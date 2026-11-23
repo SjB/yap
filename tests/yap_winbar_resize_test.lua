@@ -7,11 +7,11 @@ local spinner_frames = require("harness.ui.spinner").spinner_frames
 
 local buf = yap.new({ provider = "mock", model = "m1" })
 -- This file tests the winbar's rendering, not the sign-column badges (those
--- have their own tests). Session buffers force a padded sign column
--- (signcolumn "yes:2"), which adds a fixed gutter the width-ladder and
--- spacing assertions below do not assume. Zero it here so those assertions
--- read as content columns; the dedicated gutter-centering block at the bottom
--- sets its own numberwidth.
+-- have their own tests). Session buffers force a centered sign column (a
+-- statuscolumn over signcolumn "yes:1"), which adds a fixed gutter the
+-- width-ladder and spacing assertions below do not assume. Zero it here so
+-- those assertions read as content columns; the dedicated gutter-centering
+-- block at the bottom sets its own numberwidth.
 vim.wo.signcolumn = "no"
 -- Simulate a completed session without a network round-trip: usage lives
 -- in per-buffer state and the session total is what adopt() seeds.
