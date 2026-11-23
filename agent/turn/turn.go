@@ -214,6 +214,10 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 		case llm.EventText:
 			if inThinking {
 				closeThinking()
+				ev.Text = strings.TrimLeft(ev.Text, "\n")
+			}
+			if ev.Text == "" {
+				break
 			}
 			firstWrite()
 			prose.WriteString(ev.Text)

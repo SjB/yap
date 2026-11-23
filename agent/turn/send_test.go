@@ -244,6 +244,40 @@ func TestThinkingCloserOnOwnLine(t *testing.T) {
 	}
 }
 
+// TestThinkingProseBoundaryTrimsLeadingNewlines covers the Qwen pattern of
+// opening the visible answer with leading newlines right after the thinking.
+func TestThinkingProseBoundaryTrimsLeadingNewlines(t *testing.T) {
+	calls := 0
+	real := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			testutil.SSE(w,
+				`{"choices":[{"delta":{"reasoning_content":"thinking a bit\n"}}]}`,
+				`{"choices":[{"delta":{"content":"\n\n"}}]}`,
+				`{"choices":[{"delta":{"content":"the answer\n\nparagraph two"}}]}`,
+				`{"choices":[{"delta":{},"finish_reason":"stop"}]}`,
+			)
+			return
+		}
+		testutil.SSE(w, `{"choices":[{"delta":{"content":"done"},"finish_reason":"stop"}}]}`)
+	}))
+	defer real.Close()
+	testutil.WriteConfig(t, `"mock": {"base_url": "`+real.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}`)
+	t.Setenv("YAP_TEST_KEY", "k")
+
+	var out bytes.Buffer
+	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	s := out.String()
+	if !strings.Contains(s, "<!-- yap:thinking\nthinking a bit\n-->\n\nthe answer\n\nparagraph two") {
+		t.Fatalf("expected exactly one blank line after the thinking region and kept inner paragraph break:\n%s", s)
+	}
+	if n := strings.Count(s, "\n\n\n"); n > 0 {
+		t.Fatalf("triple blank line leaked after thinking close:\n%s", s)
+	}
+}
+
 func TestAssistantDeltasAreEmittedOnce(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.SSE(w,
