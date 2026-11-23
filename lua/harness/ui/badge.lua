@@ -49,6 +49,33 @@ local function pick_badge(cands)
   return best
 end
 
+-- Exit codes carry meaning, not just "nonzero": bash reports 126 (found but
+-- not executable), 127 (not found) and 128+N (killed by signal N), and the
+-- Go runner reports -1 when the process itself was killed by a signal. The
+-- sign glyph says which kind of failure it was; the second cell keeps the
+-- actual number when it is a single digit, and the full `[exit code N]` line
+-- stays in the tool result body for every other code.
+local function exit_kind(code)
+  if code and code < 0 then
+    return "killed"
+  elseif code == 126 then
+    return "not_executable"
+  elseif code == 127 then
+    return "not_found"
+  elseif code and code >= 128 then
+    return "killed"
+  end
+  return "failed"
+end
+
+-- Human words for the exit badge's symbol-picker label.
+local EXIT_WORD = {
+  failed = "failed",
+  not_found = "not found",
+  not_executable = "not executable",
+  killed = "killed by signal",
+}
+
 -- Guard decisions keyed by tool start (tool units) or line within a range
 -- (assistant units). Returns candidate badges and, for tool units, the latest
 -- decision timestamp (foldtext shows it). A guard timeout and a process
@@ -96,7 +123,9 @@ local function outcome_candidate(p, tool_start)
     elseif d.outcome == "timeout" then
       return badge("timeout", "[Timed out] ", "YapBadgeError", RANK.timeout)
     elseif d.outcome == "exit" then
-      return badge("exit", ("[exit %d] "):format(d.code or 0), "YapBadgeWarn", RANK.exit, d.code or 0)
+      local code = d.code or 0
+      local label = code < 0 and "[killed by signal] " or ("[exit %d: %s] "):format(code, EXIT_WORD[exit_kind(code)])
+      return badge("exit", label, "YapBadgeWarn", RANK.exit, code)
     end
   end
   return nil
@@ -190,7 +219,10 @@ local function glyphs()
     return {
       error = "󰅙", -- nf-md-close-circle
       timeout = "󰗎", -- nf-md-clock-alert-outline
-      exit = "󰅜", -- nf-md-close-octagon
+      exit_failed = "󰀨", -- nf-md-alert-circle
+      exit_not_found = "󰍉", -- nf-md-magnify
+      exit_not_executable = "󰌾", -- nf-md-lock
+      exit_killed = "󰚌", -- nf-md-skull
       denied = "󰻌", -- nf-md-shield-alert
       stopped = "󰓛", -- nf-md-stop
       force_stopped = "󰓛", -- nf-md-stop
@@ -205,7 +237,10 @@ local function glyphs()
   return {
     error = "✗",
     timeout = "⏱",
-    exit = "✗",
+    exit_failed = "✗",
+    exit_not_found = "?",
+    exit_not_executable = "⊘",
+    exit_killed = "†",
     denied = "⛔",
     stopped = "◼",
     force_stopped = "◼",
@@ -221,7 +256,7 @@ end
 -- The two-cell sign for a badge: the glyph plus, where it still fits and
 -- carries meaning, one mnemonic cell.
 local function sign_text(b)
-  local base = glyphs()[b.kind]
+  local base = glyphs()[b.kind == "exit" and ("exit_" .. exit_kind(b.n)) or b.kind]
   if not base then
     return nil
   end

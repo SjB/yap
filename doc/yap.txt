@@ -489,10 +489,14 @@ refusal (`[Denied]`), which wins over a stopped turn (`[Stopped]`,
 frontmatter fold. Each badge is two cells — one glyph plus a mnemonic suffix
 (the exit code, the denial count, `!` for a force-stop, `a` for an
 auto-approval) when it fits — and appears beside the heading whether the fold
-is open or closed. A tool fold shows the latest guard decision time in muted
-text, a long bash call's duration, and an edit or write's added/removed line
-counts (`+3/-2`) in diff colors. Badges follow the colorscheme, and
-`nerd_font = false` swaps the glyphs for plain Unicode.
+is open or closed. An exit badge's glyph says what the code means — a
+magnifier for `127` (command not found), a lock for `126` (not executable), a
+skull for `128+`/`-1` (killed by a signal), an alert for any other non-zero —
+and keeps the number in the second cell when it is one digit (the full
+`[exit code N]` line stays in the tool body). A tool fold shows the latest
+guard decision time in muted text, a long bash call's duration, and an edit or
+write's added/removed line counts (`+3/-2`) in diff colors. Badges follow the
+colorscheme, and `nerd_font = false` swaps the glyphs for plain Unicode.
 
 Tool regions                                                *yap-tool-region*
 

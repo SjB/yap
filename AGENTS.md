@@ -857,7 +857,10 @@ A fold's leading badge lives in the sign column (two cells: one glyph, plus a
 mnemonic suffix where it fits), chosen by precedence: an abnormal outcome
 (Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
 stopped turn (Stopped/Force-stopped) and the muted context badges (Cost
-override, Approved, Auto-approved, Cleared, Resumed). A fork badges the
+override, Approved, Auto-approved, Cleared, Resumed). An exit badge's glyph
+says what the code means (magnifier `127` not found, lock `126` not
+executable, skull `128+`/`-1` killed by signal, alert otherwise), keeping the
+number in the second cell when it is one digit. A fork badges the
 frontmatter fold. The badge rides the fold's anchor extmark, so it appears
 beside the heading whether the fold is open or closed. A tool fold shows the
 latest guard decision time and a long bash call's duration, and annotates an
