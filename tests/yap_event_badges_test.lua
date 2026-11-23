@@ -4,6 +4,7 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local fold = require("harness.ui.fold")
+local badge = require("harness.ui.badge")
 local structure = require("harness.model.structure")
 
 local function heading(scan, role)
@@ -53,23 +54,18 @@ assert(
   "stop: " .. vim.inspect(stop)
 )
 
--- The assistant fold shows one leading badge: `[Stopped]` outranks
--- `[Cost override]`, so the override is dropped.
-local chunks = fold.text(assistant, finish)
-assert(type(chunks) == "table", "assistant fold returned no badges")
-assert(chunks[1][1] == "[Stopped] " and chunks[1][2] == "DiagnosticWarn", vim.inspect(chunks[1]))
-assert(chunks[2][1]:find("▸ @assistant", 1, true), vim.inspect(chunks[2]))
-for _, c in ipairs(chunks) do
-  assert(
-    not c[1]:find("Cost override", 1, true),
-    "cost override should be dropped by the stop badge: " .. vim.inspect(chunks)
-  )
-end
+-- The assistant fold's sign column shows one leading badge: `[Stopped]`
+-- outranks `[Cost override]`, so the override is dropped and the stop glyph
+-- (not the cost glyph) is placed.
+local sgn = badge.sign(buf, assistant, finish)
+assert(sgn and sgn.text == "󰓛" and sgn.hl == "DiagnosticWarn", vim.inspect(sgn))
+assert(sgn.text ~= "󰇁", "cost override should be dropped by the stop badge: " .. vim.inspect(sgn))
 
 -- No fork marker here: the frontmatter fold stays a plain string.
 assert(fold.text(1, 3) == "▸ options", "frontmatter badge without fork: " .. vim.inspect(fold.text(1, 3)))
 
--- A fork is a session-level fact and badges the frontmatter fold.
+-- A fork is a session-level fact and badges the frontmatter fold's sign
+-- column.
 local fork_buf = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_set_current_buf(fork_buf)
 vim.api.nvim_buf_set_lines(fork_buf, 0, -1, false, {
@@ -88,12 +84,10 @@ vim.api.nvim_buf_set_lines(fork_buf, 0, -1, false, {
   '<!-- yap:event {"type":"session_forked","source":"file:///src","ts":"2025-09-29T19:22:33Z"} -->',
   "",
 })
-local fork_chunks = fold.text(1, 3)
-assert(type(fork_chunks) == "table", "fork badge missing")
-assert(fork_chunks[1][1] == "[Forked] " and fork_chunks[1][2] == "Comment", vim.inspect(fork_chunks[1]))
-assert(fork_chunks[2][1]:find("▸ options", 1, true), vim.inspect(fork_chunks[2]))
+local fork_sign = badge.sign(fork_buf, 1, 3)
+assert(fork_sign and fork_sign.text == "󰓁" and fork_sign.hl == "Comment", vim.inspect(fork_sign))
 
--- A reopened session badges its first reply with `[Resumed]`.
+-- A reopened session badges its first reply's sign column with `[Resumed]`.
 local resume_buf = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_set_current_buf(resume_buf)
 vim.api.nvim_buf_set_lines(resume_buf, 0, -1, false, {
@@ -108,9 +102,14 @@ vim.api.nvim_buf_set_lines(resume_buf, 0, -1, false, {
   "answer",
   "",
 })
-local resume_chunks =
-  fold.text(heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
-assert(type(resume_chunks) == "table", "resume badge missing")
-assert(resume_chunks[1][1] == "[Resumed] " and resume_chunks[1][2] == "Comment", vim.inspect(resume_chunks[1]))
+local resume_sign =
+  badge.sign(resume_buf, heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
+assert(resume_sign and resume_sign.text == "󰑐" and resume_sign.hl == "Comment", vim.inspect(resume_sign))
+
+-- In plain-Unicode mode the same stopped badge falls back to a plain glyph.
+local yap = require("harness")
+yap.setup({ nerd_font = false, model_groups = { agent = "mock/m1", flash = "" } })
+local plain = badge.sign(buf, assistant, finish)
+assert(plain and plain.text == "◼" and plain.hl == "DiagnosticWarn", vim.inspect(plain))
 
 print("OK event badges")

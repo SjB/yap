@@ -772,36 +772,28 @@ end
 
 --- Serialize the current buffer and stream the assistant reply into it.
 local function send_markers(buf, combo, cwd, override, ts)
-  local lines = {}
   local last = vim.b[buf].yap_last_send or {}
+  local parts, summary = {}, {}
   if vim.b[buf].yap_resume_pending then
-    lines[#lines + 1] = event.line("session_resumed", "Session resumed", { ts = ts })
+    parts.resumed = true
+    summary[#summary + 1] = "session resumed"
   end
   if last.combo and last.combo ~= combo then
-    lines[#lines + 1] = event.line("model_change", "Model changed: " .. last.combo .. " → " .. combo, {
-      from = last.combo,
-      to = combo,
-      ts = ts,
-    })
+    parts.model = { from = last.combo, to = combo }
+    summary[#summary + 1] = "model " .. last.combo .. " → " .. combo
   end
   if last.cwd and last.cwd ~= cwd then
-    lines[#lines + 1] = event.line("cwd_change", "Working directory changed: " .. last.cwd .. " → " .. cwd, {
-      from = last.cwd,
-      to = cwd,
-      ts = ts,
-    })
+    parts.cwd = { from = last.cwd, to = cwd }
+    summary[#summary + 1] = "cwd " .. last.cwd .. " → " .. cwd
   end
   if override and override.combo == combo then
-    lines[#lines + 1] = event.line(
-      "cost_override",
-      ("Cost warning accepted: %s (estimated $%.2f)"):format(combo, override.cost),
-      { combo = combo, estimate_usd = override.cost, ts = ts }
-    )
+    parts.cost = { combo = combo, estimate_usd = override.cost }
+    summary[#summary + 1] = ("cost override $%.2f"):format(override.cost)
   end
-  if #lines > 0 then
-    lines[#lines + 1] = ""
+  if #summary == 0 then
+    return {}
   end
-  return lines
+  return { event.prelude(parts, ts, table.concat(summary, "; ")), "" }
 end
 
 function M.send(buf, override)

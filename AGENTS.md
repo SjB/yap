@@ -128,15 +128,18 @@ text and the line-start-anchored parser never matches.
 
 #### R-session-events: Record meaningful boundaries without changing the request
 
-Dated `yap:event` lines are display-only. Guard decisions follow the matching
-tool region and carry the decision time, even when the tool takes longer to
-finish. Auto-approval is recorded per decision, not per mode toggle.
+Dated `yap:event` lines are display-only. A tool's guard decisions, duration
+and outcome sit inside the tool region, between the result and the closer, so
+they fold with it; each keys to the tool's start line. Auto-approval is
+recorded per decision, not per mode toggle.
 
 A reopened session records its first send. Between-turn model and working
 directory changes compare against the previous dispatch, including any model
 switch that took effect mid-turn. Selecting a model or viewing a saved
 transcript does not add an event. Only a dispatch authorized by a cost override
-carries that override. The fork marker belongs to the child. A clear marker
+carries that override. The resumed/model/cwd/cost changes a send records are
+grouped into one `session_prelude` marker (one line, one timestamp) rather
+than a marker per change. The fork marker belongs to the child. A clear marker
 counts results actually replaced.
 
 #### R-single-reader — One structural parser per runtime
@@ -558,8 +561,10 @@ envelope that does not fit.
 #### R-tool-region — One buffer region = one tool call+result pair
 
 A yap:tool region holds the call (single-line JSON header) and the result text
-together; parsing flattens the region into plain assistant transcript text
-(tool name, JSON arguments, result). Deleting or editing the region edits that
+together, plus, before the closer, the tool's display-only events (guard
+decisions, duration, outcome); parsing folds those events with the region but
+never flattens them into the result text (tool name, JSON arguments, result).
+Deleting or editing the region edits that
 transcript directly, so persisted history never carries native
 tool_calls/tool messages — those exist only in memory during a single send.
 Result content policy: edit/write tools return short confirmations, read-like
@@ -848,16 +853,19 @@ classifiable. Hidden sessions are reconciled synchronously on window entry.
 Unchanged ranges are not recreated. Arbitrary edits/undo reconcile too.
 Cursor/scroll restoration is distinct from the explicit follow-tail behavior.
 The winbar displays the applied view, not the number of currently open folds.
-Closed tool and assistant folds show one leading badge, chosen by precedence:
-an abnormal outcome (Error, Timed out, exit code) beats a guard refusal
-(Denied), which beats a stopped turn (Stopped/Force-stopped) and the muted
-context badges (Cost override, Approved, Auto-approved, Cleared, Resumed). A
-fork badges the frontmatter fold. A tool fold shows the latest guard
-decision time and a long bash call's duration, and annotates an edit or
-write's added/removed line counts (+3/-2) in diff colors. Badges follow the
-colorscheme. A settled fold omits its line count; only a block still
-streaming in (its fold reaches the last buffer line) shows one, as a live
-progress readout.
+A fold's leading badge lives in the sign column (two cells: one glyph, plus a
+mnemonic suffix where it fits), chosen by precedence: an abnormal outcome
+(Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
+stopped turn (Stopped/Force-stopped) and the muted context badges (Cost
+override, Approved, Auto-approved, Cleared, Resumed). A fork badges the
+frontmatter fold. The badge rides the fold's anchor extmark, so it appears
+beside the heading whether the fold is open or closed. A tool fold shows the
+latest guard decision time and a long bash call's duration, and annotates an
+edit or write's added/removed line counts (+3/-2) in diff colors. Badges
+follow the colorscheme; `nerd_font = false` swaps the glyphs for a
+plain-Unicode fallback. A settled fold omits its line count; only a block
+still streaming in (its fold reaches the last buffer line) shows one, as a
+live progress readout.
 
 #### R-async-stream — Streaming appends at the end of the buffer, fully async
 

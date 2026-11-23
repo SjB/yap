@@ -102,16 +102,16 @@ function M.is_running(buf)
 end
 
 --- The single leading badge for each reply, computed by the same resolver
---- that renders the closed-fold label, so the picker and the fold can never
---- disagree. Keyed by the owning `# @assistant` heading line.
+--- the sign column draws, so the picker and the gutter can never disagree.
+--- Keyed by the owning `# @assistant` heading line.
 local function symbol_badges(buf)
-  local fold = require("harness.ui.fold")
+  local badge = require("harness.ui.badge")
   local p = require("harness.model.structure").parse(buf)
   local badges = {}
   for i, h in ipairs(p.headings) do
     if h.role == "assistant" then
       local finish = p.headings[i + 1] and (p.headings[i + 1].line - 1) or p.count
-      local b = fold.assistant_badge(buf, h.line, finish)
+      local b = badge.assistant(buf, h.line, finish)
       if b then
         badges[h.line] = b.label:gsub("%s+$", "")
       end

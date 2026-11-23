@@ -12,7 +12,7 @@ import (
 	"boers.email/yap/agent/tools"
 )
 
-func TestToolOutcomeTrailingDisplayOnly(t *testing.T) {
+func TestToolOutcomeDisplayOnly(t *testing.T) {
 	old := toolDurationThreshold
 	toolDurationThreshold = time.Nanosecond
 	defer func() { toolDurationThreshold = old }()
@@ -21,8 +21,12 @@ func TestToolOutcomeTrailingDisplayOnly(t *testing.T) {
 	if strings.Count(s, marker) != 1 {
 		t.Fatalf("missing/duplicate outcome: %s", s)
 	}
-	if strings.Index(s, marker) < strings.Index(s, `"type":"tool_duration"`) || strings.Index(s, marker) < strings.Index(s, "<!-- /yap:tool -->") {
-		t.Fatalf("bad order: %s", s)
+	// Outcome and duration sit inside the tool region, before its closer.
+	header := strings.Index(s, "<!-- yap:tool ")
+	closer := strings.Index(s, "<!-- /yap:tool -->")
+	if header < 0 || closer < 0 || strings.Index(s, marker) < header || strings.Index(s, marker) > closer ||
+		strings.Index(s, `"type":"tool_duration"`) < header || strings.Index(s, `"type":"tool_duration"`) > closer {
+		t.Fatalf("events not inside the tool region: %s", s)
 	}
 	for _, msg := range document.Messages("# @assistant\n" + s) {
 		if strings.Contains(msg.Content, "tool_outcome") {

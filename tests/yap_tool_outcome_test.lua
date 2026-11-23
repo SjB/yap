@@ -1,8 +1,10 @@
--- Tool-outcome badges and edit-size annotations on closed tool folds.
--- Pure state: the markers are written directly, no provider traffic.
+-- Tool-outcome badges and edit-size annotations on closed tool folds. The
+-- outcome badge now lives in the sign column (badge.sign); the foldtext keeps
+-- only the edit/write diff size. Pure state, no provider traffic.
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local fold = require("harness.ui.fold")
+local badge = require("harness.ui.badge")
 local structure = require("harness.model.structure")
 
 local buf = vim.api.nvim_create_buf(false, true)
@@ -72,24 +74,23 @@ assert(by_outcome.exit and by_outcome.exit.code == 7, vim.inspect(by_outcome.exi
 assert(by_outcome.timeout, "timeout outcome missing")
 assert(by_outcome.error, "error outcome missing")
 
--- A nonzero exit badges its fold as a warning, and the marker folds into the
--- tool region.
+-- A nonzero exit badges its fold's sign column as a warning, and the marker
+-- folds into the tool region.
 local bash = region_by_name(p, "bash")
 assert(bash and bash.fold_finish >= by_outcome.exit.line, "exit marker not folded into bash tool")
-local bash_chunks = fold.text(bash.start, bash.fold_finish)
-assert(type(bash_chunks) == "table", "bash outcome badge missing")
-assert(bash_chunks[1][1] == "[exit 7] " and bash_chunks[1][2] == "DiagnosticWarn", vim.inspect(bash_chunks[1]))
+local bash_sign = badge.sign(buf, bash.start, bash.fold_finish)
+assert(bash_sign and bash_sign.text == "󰅜7" and bash_sign.hl == "DiagnosticWarn", vim.inspect(bash_sign))
 
 -- A timeout is an error-severity badge.
 local read = region_by_name(p, "read")
-local read_chunks = fold.text(read.start, read.fold_finish)
-assert(read_chunks[1][1] == "[Timed out] " and read_chunks[1][2] == "DiagnosticError", vim.inspect(read_chunks[1]))
+local read_sign = badge.sign(buf, read.start, read.fold_finish)
+assert(read_sign and read_sign.text == "󰗎" and read_sign.hl == "DiagnosticError", vim.inspect(read_sign))
 
 -- A tool error is an error-severity badge.
 local errored = region_by_name(p, "broken")
 assert(errored, "broken region missing")
-local error_chunks = fold.text(errored.start, errored.fold_finish)
-assert(error_chunks[1][1] == "[Error] " and error_chunks[1][2] == "DiagnosticError", vim.inspect(error_chunks[1]))
+local error_sign = badge.sign(buf, errored.start, errored.fold_finish)
+assert(error_sign and error_sign.text == "󰅙" and error_sign.hl == "DiagnosticError", vim.inspect(error_sign))
 
 -- An edit's display diff counts added/removed lines as colored chunks
 -- (DiffAdd for additions, DiffDelete for removals).
@@ -110,8 +111,8 @@ end
 assert(plus == "DiffAdd" and minus == "DiffDelete", "edit size colors: " .. vim.inspect(edit_chunks))
 assert(slash == "Comment", "diff separator must stay neutral: " .. vim.inspect(edit_chunks))
 
--- A :YapClear placeholder badges the tool fold `[Cleared]` (muted: the local
--- output is gone, but the audit log still has it).
+-- A :YapClear placeholder badges the tool fold's sign column `[Cleared]`
+-- (muted: the local output is gone, but the audit log still has it).
 local cleared_buf = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_set_current_buf(cleared_buf)
 vim.api.nvim_buf_set_lines(cleared_buf, 0, -1, false, {
@@ -122,8 +123,7 @@ vim.api.nvim_buf_set_lines(cleared_buf, 0, -1, false, {
 })
 local cp = structure.parse(cleared_buf)
 assert(cp.regions[1].cleared == true, "cleared flag not parsed")
-local cleared_chunks = fold.text(cp.regions[1].start, cp.regions[1].finish)
-assert(type(cleared_chunks) == "table", "cleared badge missing")
-assert(cleared_chunks[1][1] == "[Cleared] " and cleared_chunks[1][2] == "Comment", vim.inspect(cleared_chunks[1]))
+local cleared_sign = badge.sign(cleared_buf, cp.regions[1].start, cp.regions[1].finish)
+assert(cleared_sign and cleared_sign.text == "󰃢" and cleared_sign.hl == "Comment", vim.inspect(cleared_sign))
 
 print("OK tool outcome and edit size")

@@ -109,35 +109,59 @@ end
 -- One line of the forward pass.
 local function step(ctx, i, line)
   local json = line:match("^<!%-%- yap:event (.-) %-%->%s*$")
-  if json and not ctx.fence and not ctx.comment and not ctx.tool then
+  if json and not ctx.fence and not ctx.comment then
     local ok, ev = pcall(vim.json.decode, json)
     if ok and type(ev) == "table" and type(ev.type) == "string" then
       local ts = type(ev.ts) == "string" and ev.ts:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d") or nil
+      -- Tool events may trail the closer (legacy transcripts) or sit inside
+      -- the region just before it (current transcripts); both key to the
+      -- tool's start line, via the just-closed tool when trailing and the
+      -- open tool when inside.
+      local tool_start = ctx.tool and ctx.tool.start or ctx.guard_tool
       if ev.type == "guard_decision" and type(ev.outcome) == "string" then
-        -- A guard decision trails its tool's closer. Keep the tool armed so a
-        -- run of consecutive decisions all share it.
+        -- A guard decision trails its tool's closer (legacy) or sits inside
+        -- the region (current). Keep the trailing tool armed so a run of
+        -- consecutive decisions all share it.
         ctx.guard_decisions[#ctx.guard_decisions + 1] = {
           line = i,
-          tool_start = ctx.guard_tool,
+          tool_start = tool_start,
           outcome = ev.outcome,
           ts = ts,
         }
       elseif ev.type == "tool_duration" and type(ev.ms) == "number" then
-        -- A long bash call records its duration right after its tool result.
+        -- A long bash call records its duration with its tool.
         ctx.tool_durations[#ctx.tool_durations + 1] = {
           line = i,
-          tool_start = ctx.guard_tool,
+          tool_start = tool_start,
           ms = ev.ms,
         }
       elseif ev.type == "tool_outcome" and type(ev.outcome) == "string" then
-        -- An abnormal result (error, timeout, nonzero exit) trails its tool's
-        -- closer, like a guard decision or a duration.
+        -- An abnormal result (error, timeout, nonzero exit) keys to its tool,
+        -- like a guard decision or a duration.
         ctx.tool_outcomes[#ctx.tool_outcomes + 1] = {
           line = i,
-          tool_start = ctx.guard_tool,
+          tool_start = tool_start,
           outcome = ev.outcome,
           code = type(ev.code) == "number" and ev.code or nil,
         }
+      elseif ev.type == "session_prelude" then
+        -- One grouped marker carries the send's prelude changes (resumed,
+        -- model, cwd, cost) so a send does not scatter a marker per change.
+        -- Expand it back into the individual events the badge resolver and
+        -- attach_assistant read.
+        ctx.guard_tool = nil
+        if ev.resumed then
+          ctx.events[#ctx.events + 1] = { line = i, kind = "session_resumed", ts = ts }
+        end
+        if type(ev.model) == "table" then
+          ctx.events[#ctx.events + 1] = { line = i, kind = "model_change", ts = ts }
+        end
+        if type(ev.cwd) == "table" then
+          ctx.events[#ctx.events + 1] = { line = i, kind = "cwd_change", ts = ts }
+        end
+        if type(ev.cost) == "table" then
+          ctx.events[#ctx.events + 1] = { line = i, kind = "cost_override", ts = ts }
+        end
       else
         ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
         ctx.guard_tool = nil -- a non-guard event breaks the trailing run
@@ -633,6 +657,78 @@ function M.scan_lines(lines)
   return view(ctx, #lines, frontmatter_end(lines))
 end
 
+--- The structural units a buffer folds and badges: the frontmatter block,
+--- then headings and display regions merged in line order. Each unit is
+--- `{ kind = "message:<role>" | "region:<kind>", start, finish }`; `finish`
+--- is the unit's last line (regions use their extended tool fold when guard
+--- decisions, durations or outcomes trail the closer). One producer for both
+--- folding (extmark anchors) and the sign-column badges, so they can never
+--- disagree about a unit's span.
+function M.units(p)
+  local out = {}
+  if p.frontmatter then
+    out[#out + 1] = { kind = "message:frontmatter", start = 1, finish = p.frontmatter }
+  end
+  -- headings and regions are each already sorted by line; merge them instead
+  -- of a table.sort (O(n) rather than O(n log n)).
+  local h, r = p.headings, p.regions
+  local hi, ri = 1, 1
+  while hi <= #h or ri <= #r do
+    if ri > #r or (hi <= #h and h[hi].line <= r[ri].start) then
+      out[#out + 1] = {
+        kind = "message:" .. h[hi].role,
+        start = h[hi].line,
+        finish = h[hi + 1] and (h[hi + 1].line - 1) or p.count,
+      }
+      hi = hi + 1
+    else
+      out[#out + 1] = {
+        kind = "region:" .. r[ri].kind,
+        start = r[ri].start,
+        finish = r[ri].fold_finish or r[ri].finish or p.count,
+      }
+      ri = ri + 1
+    end
+  end
+  return out
+end
+
+--- First index whose `key` is >= `start` in a line-keyed event list (all the
+--- parse output lists — guard decisions, durations, outcomes — are ordered by
+--- line). Binary search; returns `#list + 1` when every entry precedes `start`.
+function M.lower_bound(list, key, start)
+  local lo, hi = 1, #list + 1
+  while lo < hi do
+    local mid = math.floor((lo + hi) / 2)
+    if list[mid][key] < start then
+      lo = mid + 1
+    else
+      hi = mid
+    end
+  end
+  return lo
+end
+
+--- The tool region whose fold starts at `start`, or nil. Regions are ordered
+--- by start line, so a binary search finds it without scanning the session.
+function M.tool_region(p, start)
+  local regions = p.regions
+  local lo, hi = 1, #regions + 1
+  while lo < hi do
+    local mid = math.floor((lo + hi) / 2)
+    if regions[mid].start < start then
+      lo = mid + 1
+    else
+      hi = mid
+    end
+  end
+  local r = regions[lo]
+  if r and r.start == start and r.kind == "tool" then
+    return r
+  end
+  return nil
+end
+
 --- Tool regions of a buffer with their header and body line ranges, for
 --- `:YapClear`. `body_start`/`body_finish` delimit the result text only (the
 --- header and the paired `yap:ui` diff are excluded); `id` is the tool-call id
@@ -646,11 +742,19 @@ function M.tool_regions(buf)
     if r.kind == "tool" then
       local finish = math.max(r.finish or #lines, r.start)
       local h = decode_header(lines, r)
+      local body_start = (r.header_finish or r.start) + 1
+      local body_finish = (r.ui_start and r.ui_start - 1) or (finish - 1)
+      -- Tool events (guard decisions, duration, outcome) sit between the
+      -- result and the closer; they are display-only, not result text, so a
+      -- clear keeps them.
+      while body_finish >= body_start and lines[body_finish]:match("^<!%-%- yap:event") do
+        body_finish = body_finish - 1
+      end
       out[#out + 1] = {
         start = r.start,
         header_finish = r.header_finish,
-        body_start = (r.header_finish or r.start) + 1,
-        body_finish = (r.ui_start and r.ui_start - 1) or (finish - 1),
+        body_start = body_start,
+        body_finish = body_finish,
         finish = finish,
         id = h and h.id or nil,
         open = r.finish == nil or r.unclosed == true,

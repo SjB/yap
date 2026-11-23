@@ -70,17 +70,27 @@ vim.ui.select = original_select
 wait_turn(buf)
 
 local events = markers(buf)
-assert(events.session_resumed)
-assert(events.model_change.from == "mock/m1" and events.model_change.to == "mock/m3")
-assert(events.cwd_change.from == first_cwd and events.cwd_change.to == cwd)
-assert(events.cost_override.combo == "mock/m3" and events.cost_override.estimate_usd == 1.25)
-assert(
-  vim.api.nvim_buf_get_lines(buf, events.cost_override.line + 1, events.cost_override.line + 2, false)[1]
-    == "# @assistant"
-)
+local prelude = assert(events.session_prelude, "no grouped prelude marker")
+assert(prelude.resumed == true, vim.inspect(prelude))
+assert(prelude.model.from == "mock/m1" and prelude.model.to == "mock/m3", vim.inspect(prelude.model))
+assert(prelude.cwd.from == first_cwd and prelude.cwd.to == cwd, vim.inspect(prelude.cwd))
+assert(prelude.cost.combo == "mock/m3" and prelude.cost.estimate_usd == 1.25, vim.inspect(prelude.cost))
+assert(vim.api.nvim_buf_get_lines(buf, prelude.line + 1, prelude.line + 2, false)[1] == "# @assistant")
 for _, message in ipairs(assert(document.messages(buf))) do
   assert(not message.content:find("yap:event", 1, true), "event leaked into conversation")
 end
+
+-- The grouped marker expands back into individual events for the badge
+-- resolver: resume and cost override attach to the reply that follows.
+local parsed = require("harness.model.structure").parse(buf)
+local by_kind = {}
+for _, d in ipairs(parsed.events) do
+  by_kind[d.kind] = by_kind[d.kind] or {}
+  by_kind[d.kind][#by_kind[d.kind] + 1] = d
+end
+assert(#by_kind.session_resumed == 1 and by_kind.session_resumed[1].assistant, "resume not expanded")
+assert(#by_kind.cost_override == 1 and by_kind.cost_override[1].assistant, "cost override not expanded")
+assert(#by_kind.model_change == 1 and #by_kind.cwd_change == 1, "model/cwd not expanded")
 
 prompt(buf, "third prompt")
 yap.send(buf)

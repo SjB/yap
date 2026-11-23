@@ -199,9 +199,11 @@ func EmitToolHeader(out *bufio.Writer, call llm.ToolCall) {
 	out.Flush()
 }
 
-// EmitToolResult finishes an open yap:tool region: the result text
-// (what the model received), an optional display-only ui section, and
-// the region closer.
+// EmitToolResult writes an open yap:tool region's result text (what the
+// model received) and an optional display-only ui section, without closing
+// the region. The caller emits the tool's display-only events (guard
+// decisions, duration, outcome) after this and then EmitToolCloser, so they
+// land inside the region and fold with it.
 func EmitToolResult(out *bufio.Writer, result, ui string) {
 	result = escapeMarkerPrefixes(result)
 	out.WriteString(result + "\n")
@@ -222,7 +224,12 @@ func EmitToolResult(out *bufio.Writer, result, ui string) {
 		fence := backtickFence(ui)
 		fmt.Fprintf(out, "<!-- yap:ui -->\n%sdiff\n%s\n%s\n<!-- /yap:ui -->\n", fence, ui, fence)
 	}
-	// Regions self-terminate with exactly one blank line (R-blank-lines).
+	out.Flush()
+}
+
+// EmitToolCloser writes the yap:tool closer and the blank line that
+// self-terminates the region (R-blank-lines).
+func EmitToolCloser(out *bufio.Writer) {
 	out.WriteString("<!-- /yap:tool -->\n\n")
 	out.Flush()
 }

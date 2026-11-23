@@ -8,11 +8,14 @@ local M = {}
 
 local structure = require("harness.model.structure")
 local view = require("harness.ui.view")
+local badge = require("harness.ui.badge")
 local HEAD = structure.HEAD
 local TOOL_OPEN = structure.TOOL_OPEN
 local parse = structure.parse
 local extend = structure.extend
 local mark_changed = structure.mark_changed
+local lower_bound = structure.lower_bound
+local tool_region = structure.tool_region
 
 -- The three view levels, bound to <leader>1..3 (the system prompt stays
 -- folded in views 1 and 2, open in view 3):
@@ -204,36 +207,20 @@ local function identify(buf, s, p)
     end
   end
   local all = {}
-  local function add(kind, start, finish)
-    local id = at[start] and at[start][kind]
+  for _, u in ipairs(structure.units(p)) do
+    local id = at[u.start] and at[u.start][u.kind]
     if not id then
-      id = vim.api.nvim_buf_set_extmark(buf, anchors, start - 1, 0, {
-        end_row = start - 1,
+      id = vim.api.nvim_buf_set_extmark(buf, anchors, u.start - 1, 0, {
+        end_row = u.start - 1,
         end_col = 1,
         right_gravity = true,
         end_right_gravity = false,
         invalidate = true,
         undo_restore = true,
       })
-      s.records[id] = kind
+      s.records[id] = u.kind
     end
-    all[#all + 1] = { id = id, kind = kind, start = start, finish = finish }
-  end
-  if p.frontmatter then
-    add("message:frontmatter", 1, p.frontmatter)
-  end
-  -- headings and regions are each already sorted by line; merge them instead
-  -- of a table.sort (O(n) rather than O(n log n)).
-  local h, r = p.headings, p.regions
-  local hi, ri = 1, 1
-  while hi <= #h or ri <= #r do
-    if ri > #r or (hi <= #h and h[hi].line <= r[ri].start) then
-      add("message:" .. h[hi].role, h[hi].line, h[hi + 1] and h[hi + 1].line - 1 or p.count)
-      hi = hi + 1
-    else
-      add("region:" .. r[ri].kind, r[ri].start, r[ri].fold_finish or r[ri].finish or p.count)
-      ri = ri + 1
-    end
+    all[#all + 1] = { id = id, kind = u.kind, start = u.start, finish = u.finish }
   end
   s.folds, s.tick = all, vim.api.nvim_buf_get_changedtick(buf)
   return all
@@ -349,6 +336,7 @@ function M.reconcile(buf, full, incremental)
   local s = state(buf)
   local p = incremental == true and extend(buf) or parse(buf)
   local all = identify(buf, s, p)
+  badge.sync(buf)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     local w = window(s, win)
     if full then
@@ -378,6 +366,7 @@ function M.set_view_level(level)
   s.default_view, w.view = level, level
   w.intent, w.rebuild, w.reset = {}, true, true
   apply(buf, win, w, intended(identify(buf, s, parse(buf)), level))
+  badge.sync(buf)
 end
 
 --- Apply an open/close choice to the fold containing `lnum`, using the
@@ -543,86 +532,6 @@ vim.api.nvim_create_autocmd("WinClosed", {
 
 -- ─── foldtext ──────────────────────────────────────────────────────────────
 
--- Badge precedence: one leading badge per fold, the highest wins. Lower rank
--- wins; a fold that qualifies for several shows only the one that matters
--- most. The split between `denied` and `stopped` is the status/provenance
--- line: an abnormal outcome always beats a context badge, so an
--- auto-approved bash that exited 1 shows `[exit 1]`, never `[Auto-approved]`.
-local RANK = {
-  error = 1,
-  timeout = 2,
-  exit = 3,
-  denied = 4,
-  stopped = 5,
-  cost_override = 6,
-  approved = 7,
-  cleared = 8,
-  resumed = 9,
-  forked = 10,
-}
-
-local function badge(label, hl, rank)
-  return { label = label, hl = hl, rank = rank }
-end
-
--- First index whose `key` is >= start (all event lists are ordered by line).
-local function lower_bound(list, key, start)
-  local lo, hi = 1, #list + 1
-  while lo < hi do
-    local mid = math.floor((lo + hi) / 2)
-    if list[mid][key] < start then
-      lo = mid + 1
-    else
-      hi = mid
-    end
-  end
-  return lo
-end
-
-local function pick_badge(cands)
-  local best
-  for _, c in ipairs(cands) do
-    if c and (not best or c.rank < best.rank) then
-      best = c
-    end
-  end
-  return best
-end
-
--- Guard decisions keyed by tool start (tool folds) or line within a range
--- (assistant folds). Returns candidate badges and, for tool folds, the latest
--- decision timestamp. A guard timeout and a process timeout share one color.
-local function guard_candidates(p, start, finish, tool)
-  local list = p.guard_decisions
-  local key = tool and "tool_start" or "line"
-  local lo = lower_bound(list, key, start)
-  local last = tool and start or finish
-  if not list[lo] or list[lo][key] > last then
-    return nil, nil
-  end
-  local counts, date = {}, nil
-  for i = lo, #list do
-    local d = list[i]
-    if d[key] > last then
-      break
-    end
-    counts[d.outcome] = (counts[d.outcome] or 0) + 1
-    date = d.ts or date
-  end
-  local cands = {}
-  local function add(outcome, label, hl, rank)
-    local n = counts[outcome]
-    if n then
-      cands[#cands + 1] = badge("[" .. label .. (n > 1 and " ×" .. n or "") .. "] ", hl, rank)
-    end
-  end
-  add("timeout", "Timed out", "DiagnosticError", RANK.timeout)
-  add("denied", "Denied", "DiagnosticError", RANK.denied)
-  add("auto-approved", "Auto-approved", "Comment", RANK.approved)
-  add("approved", "Approved", "Comment", RANK.approved)
-  return cands, tool and date or nil
-end
-
 --- A long bash call's recorded duration in milliseconds, or nil when the
 --- tool fold has none. Keyed by the tool region's start line, like guard
 --- decisions.
@@ -647,53 +556,6 @@ local function format_duration(ms)
     return ("%dm %02ds"):format(m, s % 60)
   end
   return ("%dh %02dm"):format(math.floor(m / 60), m % 60)
-end
-
---- The tool region whose fold starts at `start`, or nil. Regions are ordered
---- by start line, so a binary search finds it without scanning the session.
-local function tool_region(p, start)
-  local regions = p.regions
-  local lo, hi = 1, #regions + 1
-  while lo < hi do
-    local mid = math.floor((lo + hi) / 2)
-    if regions[mid].start < start then
-      lo = mid + 1
-    else
-      hi = mid
-    end
-  end
-  local r = regions[lo]
-  if r and r.start == start and r.kind == "tool" then
-    return r
-  end
-  return nil
-end
-
---- An abnormal tool outcome's candidate badge, or nil when the tool completed
---- normally. Keyed by the tool region's start line.
-local function outcome_candidate(p, tool_start)
-  local list = p.tool_outcomes
-  local i = lower_bound(list, "tool_start", tool_start)
-  local d = list[i]
-  if d and d.tool_start == tool_start then
-    if d.outcome == "error" then
-      return badge("[Error] ", "DiagnosticError", RANK.error)
-    elseif d.outcome == "timeout" then
-      return badge("[Timed out] ", "DiagnosticError", RANK.timeout)
-    elseif d.outcome == "exit" then
-      return badge(("[exit %d] "):format(d.code or 0), "DiagnosticWarn", RANK.exit)
-    end
-  end
-  return nil
-end
-
---- `[Cleared]` when :YapClear replaced this tool's result body.
-local function cleared_candidate(p, tool_start)
-  local r = tool_region(p, tool_start)
-  if r and r.cleared then
-    return badge("[Cleared] ", "Comment", RANK.cleared)
-  end
-  return nil
 end
 
 --- Added/removed line counts of a tool's display diff as colored chunks
@@ -721,55 +583,10 @@ local function diff_chunks(p, tool_start)
   return out
 end
 
--- Events that badge a closed assistant fold. A stop marker lands inside the
--- reply it cut short; a cost override and a resume marker sit in the block
--- that precedes the reply they describe.
-local function assistant_candidates(p, start, finish)
-  local cands = {}
-  for _, d in ipairs(p.events) do
-    if d.kind == "cost_override" and d.assistant == start then
-      cands[#cands + 1] = badge("[Cost override] ", "DiagnosticWarn", RANK.cost_override)
-    elseif d.kind == "turn_stopped" and d.line >= start and d.line <= finish then
-      if d.outcome == "killed" then
-        cands[#cands + 1] = badge("[Force-stopped] ", "DiagnosticError", RANK.stopped)
-      else
-        cands[#cands + 1] = badge("[Stopped] ", "DiagnosticWarn", RANK.stopped)
-      end
-    elseif d.kind == "session_resumed" and d.assistant == start then
-      cands[#cands + 1] = badge("[Resumed] ", "Comment", RANK.resumed)
-    end
-  end
-  return cands
-end
-
--- A fork is a session-level fact, so it badges the frontmatter fold.
-local function frontmatter_candidates(p)
-  for _, d in ipairs(p.events) do
-    if d.kind == "session_forked" then
-      return { badge("[Forked] ", "Comment", RANK.forked) }
-    end
-  end
-  return {}
-end
-
---- The single leading badge for a closed assistant fold. Exported so the
---- symbol picker and the fold renderer never disagree.
-function M.assistant_badge(buf, start, finish)
-  local p = parse(buf)
-  local cands = {}
-  local guard = guard_candidates(p, start, finish, false)
-  if guard then
-    for _, c in ipairs(guard) do
-      cands[#cands + 1] = c
-    end
-  end
-  for _, c in ipairs(assistant_candidates(p, start, finish)) do
-    cands[#cands + 1] = c
-  end
-  return pick_badge(cands)
-end
-
--- Evaluated by Vim for every visible closed fold on every screen draw.
+-- Evaluated by Vim for every visible closed fold on every screen draw. The
+-- leading status badge lives in the sign column (harness.ui.badge), so
+-- foldtext carries only identity and the live readings: duration, diff size,
+-- line count, and the latest guard decision time.
 function M.text(start, finish)
   start = start or vim.v.foldstart
   finish = finish or vim.v.foldend
@@ -780,7 +597,6 @@ function M.text(start, finish)
   local identity
   local dur
   local diff
-  local cands = {}
   local date
   -- The line count is a live progress readout: it appears only while the
   -- block is still streaming in (its fold reaches the last line), then the
@@ -789,9 +605,6 @@ function M.text(start, finish)
 
   if first:match("^%-%-%-%s*$") then
     identity = "▸ options"
-    for _, c in ipairs(frontmatter_candidates(p)) do
-      cands[#cands + 1] = c
-    end
   elseif first:match(TOOL_OPEN) then
     -- The name is on the opener line (single-line header) or in the
     -- pretty JSON below (multi-line header).
@@ -805,21 +618,8 @@ function M.text(start, finish)
     identity = "▸ tool: " .. (name or "?")
     dur = duration_for(p, start)
     diff = diff_chunks(p, start)
-    local outcome = outcome_candidate(p, start)
-    if outcome then
-      cands[#cands + 1] = outcome
-    end
-    local guard, tool_date = guard_candidates(p, start, finish, true)
-    if guard then
-      for _, c in ipairs(guard) do
-        cands[#cands + 1] = c
-      end
-    end
+    local _, tool_date = badge.guard_candidates(p, start, finish, true)
     date = tool_date
-    local cleared = cleared_candidate(p, start)
-    if cleared then
-      cands[#cands + 1] = cleared
-    end
   else
     local region = first:match("^<!%-%-.*yap:(%a+)")
     if region then
@@ -840,26 +640,10 @@ function M.text(start, finish)
         preview = "(empty)"
       end
       identity = ("▸ @%s │ %s"):format(role, preview)
-      if role == "assistant" then
-        local guard = guard_candidates(p, start, finish, false)
-        if guard then
-          for _, c in ipairs(guard) do
-            cands[#cands + 1] = c
-          end
-        end
-        for _, c in ipairs(assistant_candidates(p, start, finish)) do
-          cands[#cands + 1] = c
-        end
-      end
     end
   end
 
-  local out = {}
-  local win = pick_badge(cands)
-  if win then
-    out[#out + 1] = { win.label, win.hl }
-  end
-  out[#out + 1] = { identity, "Folded" }
+  local out = { { identity, "Folded" } }
   if dur then
     out[#out + 1] = { " · " .. format_duration(dur), "Comment" }
   end

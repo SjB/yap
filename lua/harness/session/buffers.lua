@@ -80,15 +80,23 @@ local function setup_buffer(buf)
   vim.b[buf].minidiff_disable = true
 
   -- Read-only drawers enable cursorline. Their windows are reusable (:e and
-  -- session picker), so clear that window-local option on session entry.
+  -- session picker), so clear that window-local option on session entry. The
+  -- fold badges live in the sign column, so a window that disables the sign
+  -- column entirely would hide them; lift only an explicit "no".
   vim.api.nvim_create_autocmd("BufWinEnter", {
     buffer = buf,
     callback = function()
       vim.wo.cursorline = false
+      if vim.wo.signcolumn == "no" then
+        vim.wo.signcolumn = "auto"
+      end
     end,
   })
   if vim.api.nvim_get_current_buf() == buf then
     vim.wo.cursorline = false
+    if vim.wo.signcolumn == "no" then
+      vim.wo.signcolumn = "auto"
+    end
   end
 
   -- Apply the highlight policy (markdown syntax instead of the treesitter

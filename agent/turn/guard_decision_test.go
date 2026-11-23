@@ -51,8 +51,9 @@ func TestGuardDecisionPlacementAndNativeReplay(t *testing.T) {
 			const opener = "<!-- yap:event "
 			start := strings.Index(block, opener)
 			end := strings.Index(block, "<!-- /yap:tool -->")
-			if start < 0 || end < 0 || strings.TrimSpace(block[end+len("<!-- /yap:tool -->"):start]) != "" {
-				t.Fatalf("decision not immediately after tool region: %s", block)
+			header := strings.Index(block, "<!-- yap:tool ")
+			if start < 0 || end < 0 || header < 0 || start < header || start > end {
+				t.Fatalf("decision not inside tool region: %s", block)
 			}
 			line := strings.SplitN(block[start:], "\n", 2)[0]
 			var decision wire.ApprovalDecision

@@ -872,13 +872,12 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					events = append(events, value.outcome)
 				}
 			}
+			// Emit the events between the result and the closer so they fold
+			// with the tool region instead of trailing it as visible prose.
 			for _, ev := range events {
 				fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(ev, ""))
 			}
-			if len(events) > 0 {
-				out.WriteString("\n")
-				out.Flush()
-			}
+			render.EmitToolCloser(out)
 			wire.EmitEvent(map[string]any{"type": "tool_result", "id": call.ID, "name": call.Name, "bytes": len(result), "result": result})
 			wrote, trail = true, 2 // regions self-terminate with a blank line
 			messages = append(messages, llm.Message{

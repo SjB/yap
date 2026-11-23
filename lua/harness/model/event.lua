@@ -12,4 +12,14 @@ function M.line(kind, text, fields)
   return "<!-- yap:event " .. json .. " -->"
 end
 
+--- One grouped `yap:event` marker for the send prelude (resumed, model, cwd,
+--- cost). All four changes share the send's timestamp and one line instead of
+--- scattering a marker per change. `parts` carries the structured fields; the
+--- structural parser expands them back into individual events.
+function M.prelude(parts, ts, text)
+  local event = vim.tbl_extend("keep", parts, { type = "session_prelude", text = text, ts = ts })
+  local json = vim.json.encode(event):gsub(">", "\\u003e"):gsub("<", "\\u003c")
+  return "<!-- yap:event " .. json .. " -->"
+end
+
 return M

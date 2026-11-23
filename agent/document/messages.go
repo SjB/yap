@@ -170,6 +170,12 @@ func messagesFrom(doc *Document) []Message {
 					last = r.UIStart - 1
 				}
 				for k := first; k <= last && k <= len(lines); k++ {
+					// Display-only events (guard decisions, duration, outcome)
+					// live inside the region now; they are never tool-result
+					// text, so keep them out of the flattened transcript.
+					if render.IsMarkerLine(lines[k-1]) {
+						continue
+					}
 					acc = append(acc, lines[k-1])
 				}
 			} else if r.Kind == "error" && role == "assistant" {

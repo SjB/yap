@@ -77,7 +77,7 @@ assert(
 )
 assert(state.pending_approvals[chat] == nil, "auto-accept left the approval parked")
 local transcript = table.concat(vim.api.nvim_buf_get_lines(chat, 0, -1, false), "\n")
-local json = assert(transcript:match("<!%-%- /yap:tool %-%->%s+<!%-%- yap:event (.-) %-%->"))
+local json = assert(transcript:match("<!%-%- yap:event (.-) %-%->%s*<!%-%- /yap:tool %-%->"))
 local decision = vim.json.decode(json)
 assert(decision.type == "guard_decision" and decision.outcome == "auto-approved" and decision.ts:match("Z$"))
 
