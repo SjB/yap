@@ -84,18 +84,20 @@ local function setup_buffer(buf)
   -- fold badges live in the sign column, so a window that disables the sign
   -- column entirely would hide them. A transcript is not code, so the
   -- number/relative-number columns are dropped too (line_numbers = true keeps
-  -- them), leaving the sign column as the whole gutter. A statuscolumn of
-  -- " %s " splits the padding around the two-cell badge (auto-approval "✓a",
-  -- exit "✗3"), keeping the glyph off the text edge and aligned under the
-  -- winbar's state icon. All of these are window-local and re-applied on every
-  -- window enter because a fresh split or reopen inherits the global settings.
+  -- them), leaving the sign column as the whole gutter. One leading pad
+  -- centers a one-cell badge and keeps the glyph of a two-cell badge aligned
+  -- under the winbar's state icon, without the extra trailing cell of a
+  -- symmetric pad; wrapping the pad in SignColumn keeps the whole gutter one
+  -- background instead of a LineNr-tinted pad. All of these are window-local
+  -- and re-applied on every window enter because a fresh split or reopen
+  -- inherits the global settings.
   local function style_window()
     vim.wo.cursorline = false
     if not harness().config.line_numbers then
       vim.wo.number = false
       vim.wo.relativenumber = false
       vim.wo.signcolumn = "yes:1"
-      vim.wo.statuscolumn = " %s "
+      vim.wo.statuscolumn = "%#SignColumn# %s"
     else
       vim.wo.statuscolumn = ""
       vim.wo.signcolumn = "yes:2"
