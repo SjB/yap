@@ -330,9 +330,11 @@ assert(
   "inactive idle session should keep its idle icon leftmost: " .. inactive_bar
 )
 -- The rollup island is the ACTIVE session's dashboard of other sessions,
--- not this window's own signal, so an inactive window must not show it.
+-- not this window's own signal, so an inactive window must not show it. The
+-- session's own id chip (its `:ls` token) does appear: it is this window's
+-- signal, not the rollup's dashboard of other sessions.
 assert(
-  not inactive_left:find(icons.cap_l, 1, true) and not inactive_left:find(icons.idle .. "2", 1, true),
+  not inactive_left:find(icons.idle .. "2", 1, true),
   "inactive session should hide the other-session rollup island: " .. inactive_left
 )
 state.awaiting[target] = true

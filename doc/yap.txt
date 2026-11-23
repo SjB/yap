@@ -472,15 +472,18 @@ reply; a hard stop records it after the restored prompt. A bash call that runs
 longer than ten seconds records its duration after its tool result, and a bash
 call that exits nonzero or times out records its outcome the same way.
 
-Closed tool and assistant folds show one leading badge, the highest by
-precedence: an abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins
-over a guard refusal (`[Denied]`), which wins over a stopped turn
-(`[Stopped]`, `[Force-stopped]`) and the muted context badges (`[Cost
-override]`, `[Approved]`, `[Auto-approved]`, `[Cleared]`, `[Resumed]`). A fork
-badges the frontmatter fold. A tool fold shows the latest guard decision
-time in muted text, a long bash call's duration, and an edit or write's
-added/removed line counts (`+3/-2`) in diff colors. Badges follow the
-colorscheme.
+A fold's leading badge lives in the sign column, the highest by precedence: an
+abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
+refusal (`[Denied]`), which wins over a stopped turn (`[Stopped]`,
+`[Force-stopped]`) and the muted context badges (`[Cost override]`,
+`[Approved]`, `[Auto-approved]`, `[Cleared]`, `[Resumed]`). A fork badges the
+frontmatter fold. Each badge is two cells — one glyph plus a mnemonic suffix
+(the exit code, the denial count, `!` for a force-stop, `a` for an
+auto-approval) when it fits — and appears beside the heading whether the fold
+is open or closed. A tool fold shows the latest guard decision time in muted
+text, a long bash call's duration, and an edit or write's added/removed line
+counts (`+3/-2`) in diff colors. Badges follow the colorscheme, and
+`nerd_font = false` swaps the glyphs for plain Unicode.
 
 Tool regions                                                *yap-tool-region*
 
@@ -710,9 +713,10 @@ previous turn's output was sent fresh. See |yap-audit|.
 `# @role` headings are folds; a closed fold shows the role and the first
 content line. A whole yap:tool region folds to one `▸ tool: <name>` line;
 thinking and error comment regions fold likewise. The YAML frontmatter folds
-to a single `▸ options` line. A settled fold shows no line count; only a
-block that is still streaming in (its fold reaches the last buffer line)
-shows one, as a live progress readout.
+to a single `▸ options` line. A fold's status badge lives in the sign column
+(see |yap-tool-region|), not in the fold text. A settled fold shows no line
+count; only a block that is still streaming in (its fold reaches the last
+buffer line) shows one, as a live progress readout.
 
 Three views, bound to <leader>1..3:
 
@@ -753,7 +757,11 @@ inactive window uses a static running icon instead.
 
 A running tool appears with its name and elapsed time after two seconds. The
 icons beside the state show a pending `# @steer`, queued `# @queue`, or queued
-`:YapClear`. The nearby rollup summarizes every other yap session by state:
+`:YapClear`. The session's own id (its auto-generated directory name, e.g.
+`23-004`, the token that identifies it in `:ls`) sits as a standalone island
+just left of the rollup, so a `:bd <id>` (or `:b <id>`) always has the number
+in view; it yields only at the narrowest widths, after the tool timer and
+rollup. The rollup then summarizes every other yap session by state:
 streaming, awaiting you, stopped, errored, or idle. Subagents are excluded;
 their activity appears in the parent instead. Fold views remain available
 through <leader>1..3 and do not occupy the winbar.

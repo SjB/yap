@@ -10,6 +10,7 @@ local spinner = require("harness.ui.spinner")
 local view = require("harness.ui.view")
 local picker = require("harness.ui.picker")
 local session = require("harness.session")
+local paths = require("harness.path")
 
 local running = state.running
 local live = state.live
@@ -181,6 +182,17 @@ local function full_title(buf)
   return session.file_title(session.display_path(buf)) or full_description(buf)
 end
 
+--- The session's own id: the directory name that appears in its `:ls` path
+--- (`23-004`, a named fork, or the project folder for a portable transcript).
+--- Read off the path, never persisted, so it always matches the buffer name
+--- and survives `:file` renames (which change only the filename).
+local function session_id(buf)
+  local name = paths.session_name(session.display_path(buf))
+  if name and name ~= "" and name ~= "." and name ~= "/" then
+    return name
+  end
+end
+
 -- State and rollup on the left, session identity centered, readings on the right.
 local function render_winbar(buf)
   local _, model = config.current_combo(buf)
@@ -230,8 +242,8 @@ local function render_winbar(buf)
   local rollup_counts = not inactive and other_session_counts(buf) or nil
   local busy = running and running[buf]
 
-  -- State stays visible; the timer and rollup yield in crowded splits.
-  local function left_segments(show_tool, show_rollup)
+  -- State stays visible; the timer, rollup and id yield in crowded splits.
+  local function left_segments(show_tool, show_rollup, show_id)
     local left = {}
     local has_item = false
     local function add_item(item, sep)
@@ -345,10 +357,24 @@ local function render_winbar(buf)
       add_item(state_icons)
     end
 
+    -- The session's own id as a standalone island first in the left cluster,
+    -- ahead of the rollup. It lives here rather than in the center/right
+    -- variants so it outlives the tool timer and the rollup in the width
+    -- ladder; it yields only at the sliver, after those two, to keep the
+    -- model island centered.
+    local id = show_id and session_id(buf) or nil
+    if id then
+      add_item({
+        seg(icons.cap_l, "IslandCap"),
+        seg(" " .. id .. " ", "Idle", true),
+        seg(icons.cap_r, "IslandCap"),
+      })
+    end
+
     -- The rollup island totals every OTHER session by state. It is the
     -- active session's dashboard, not this window's own signal, so an
-    -- inactive window hides it entirely: the only thing a background
-    -- session is allowed to advertise is its own leftmost state icon.
+    -- inactive window hides it entirely: a background session advertises
+    -- only its own leftmost state icon and its id.
     if show_rollup and rollup_counts then
       local counts = rollup_counts
       local order = {
@@ -617,10 +643,10 @@ local function render_winbar(buf)
     { mode = "none", cache = false },
   }
 
-  local show_tool, show_rollup = true, true
+  local show_tool, show_rollup, show_id = true, true, true
   local show_model, show_context = true, true
   local title_max, variant = 40, 1
-  local left = left_segments(show_tool, show_rollup)
+  local left = left_segments(show_tool, show_rollup, show_id)
   local left_width = width_of(left)
   while true do
     local step = VARIANTS[variant] or { mode = "none", cache = false }
@@ -638,11 +664,15 @@ local function render_winbar(buf)
       variant = variant + 1
     elseif show_tool then
       show_tool = false
-      left = left_segments(show_tool, show_rollup)
+      left = left_segments(show_tool, show_rollup, show_id)
       left_width = width_of(left)
     elseif show_rollup then
       show_rollup = false
-      left = left_segments(show_tool, show_rollup)
+      left = left_segments(show_tool, show_rollup, show_id)
+      left_width = width_of(left)
+    elseif show_id then
+      show_id = false
+      left = left_segments(show_tool, show_rollup, show_id)
       left_width = width_of(left)
     elseif show_context then
       show_context = false
