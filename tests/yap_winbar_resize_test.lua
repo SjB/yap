@@ -6,6 +6,13 @@ local icons = require("harness").config.icons
 local spinner_frames = require("harness.ui.spinner").spinner_frames
 
 local buf = yap.new({ provider = "mock", model = "m1" })
+-- This file tests the winbar's rendering, not the sign-column badges (those
+-- have their own tests). Session buffers force a padded sign column
+-- (signcolumn "yes:2"), which adds a fixed gutter the width-ladder and
+-- spacing assertions below do not assume. Zero it here so those assertions
+-- read as content columns; the dedicated gutter-centering block at the bottom
+-- sets its own numberwidth.
+vim.wo.signcolumn = "no"
 -- Simulate a completed session without a network round-trip: usage lives
 -- in per-buffer state and the session total is what adopt() seeds.
 vim.b[buf].yap_usage = { prompt = 1500, completion = 42, cost = 0.00342 }
@@ -517,6 +524,12 @@ do
   state.awaiting[g_other] = true
   vim.api.nvim_win_set_buf(0, g_target)
   vim.wo.number = true
+  -- Deterministic gutter: textoff must equal numberwidth exactly, so zero
+  -- the sign and fold columns (the session's own padded sign column may have
+  -- been re-applied by a BufWinEnter when the window returned to `buf`).
+  vim.wo.relativenumber = false
+  vim.wo.signcolumn = "no"
+  vim.wo.foldcolumn = "0"
 
   local function textoff()
     return vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff

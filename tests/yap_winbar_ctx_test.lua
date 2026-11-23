@@ -13,6 +13,11 @@ local buf = yap.new({ provider = "mock", model = "m1" })
 local function winbar_at(cols)
   vim.cmd("vsplit")
   vim.api.nvim_win_set_width(0, cols)
+  -- The session's padded sign column (fold badges) is asserted elsewhere;
+  -- zero the gutter so `cols` reads as content columns for the width ladder.
+  vim.wo.signcolumn = "no"
+  vim.wo.number = false
+  vim.wo.relativenumber = false
   local bar = yap.winbar(buf)
   vim.cmd("close")
   return bar

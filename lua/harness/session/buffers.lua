@@ -82,20 +82,20 @@ local function setup_buffer(buf)
   -- Read-only drawers enable cursorline. Their windows are reusable (:e and
   -- session picker), so clear that window-local option on session entry. The
   -- fold badges live in the sign column, so a window that disables the sign
-  -- column entirely would hide them; lift only an explicit "no". A transcript
-  -- is not code, so the number/relative-number columns are dropped too
-  -- (line_numbers = true keeps them), leaving the sign column as the whole
-  -- gutter. All of these are window-local and re-applied on every window enter
-  -- because a fresh split or reopen inherits the global number settings.
+  -- column entirely would hide them. A transcript is not code, so the
+  -- number/relative-number columns are dropped too (line_numbers = true keeps
+  -- them), leaving the sign column as the whole gutter. Two fixed sign slots
+  -- keep a two-cell gap after a two-cell badge (auto-approval "✓a", exit
+  -- "✗3"), so the glyph is not flush against the text. All of these are
+  -- window-local and re-applied on every window enter because a fresh split or
+  -- reopen inherits the global settings.
   local function style_window()
     vim.wo.cursorline = false
     if not harness().config.line_numbers then
       vim.wo.number = false
       vim.wo.relativenumber = false
     end
-    if vim.wo.signcolumn == "no" then
-      vim.wo.signcolumn = "auto"
-    end
+    vim.wo.signcolumn = "yes:2"
   end
   vim.api.nvim_create_autocmd("BufWinEnter", {
     buffer = buf,
