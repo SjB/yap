@@ -55,6 +55,7 @@ Configure the Neovim integration with `setup()`: >lua
       flash = "deepseek/deepseek-flash", -- :YapEval! and session titles
     },
     nerd_font = true,             -- false for plain-Unicode icons
+    line_numbers = false,         -- false (default) drops session line numbers
     icons = { since = "󰅐", total = "󰆼", context = "󰊚" }, -- winbar/picker glyph overrides
     keymaps = { stop = "<C-c>" }, -- override any key; "" disables it
   })
@@ -85,6 +86,11 @@ Icon keys are `since`, `total`, `context`, `cache`, `running`, `waiting`,
 `cap_l`, `cap_r`. Defaults are Nerd Font v3 glyphs; `nerd_font = false`
 selects plain-Unicode icons and the typographic spinner. Explicit `icons`
 entries win; set one to `""` to omit it.
+
+`line_numbers` defaults to false and drops the line-number and
+relative-number columns in session windows, leaving only the sign column
+(the fold badges) in the gutter. Set it to true to keep your global
+`number`/`relativenumber` settings in sessions.
 
 MODEL GROUPS                                                *yap-models*
 

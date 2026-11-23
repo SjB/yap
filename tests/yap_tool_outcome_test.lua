@@ -79,18 +79,18 @@ assert(by_outcome.error, "error outcome missing")
 local bash = region_by_name(p, "bash")
 assert(bash and bash.fold_finish >= by_outcome.exit.line, "exit marker not folded into bash tool")
 local bash_sign = badge.sign(buf, bash.start, bash.fold_finish)
-assert(bash_sign and bash_sign.text == "󰅜7" and bash_sign.hl == "DiagnosticWarn", vim.inspect(bash_sign))
+assert(bash_sign and bash_sign.text == "󰅜7" and bash_sign.hl == "YapBadgeWarn", vim.inspect(bash_sign))
 
 -- A timeout is an error-severity badge.
 local read = region_by_name(p, "read")
 local read_sign = badge.sign(buf, read.start, read.fold_finish)
-assert(read_sign and read_sign.text == "󰗎" and read_sign.hl == "DiagnosticError", vim.inspect(read_sign))
+assert(read_sign and read_sign.text == "󰗎" and read_sign.hl == "YapBadgeError", vim.inspect(read_sign))
 
 -- A tool error is an error-severity badge.
 local errored = region_by_name(p, "broken")
 assert(errored, "broken region missing")
 local error_sign = badge.sign(buf, errored.start, errored.fold_finish)
-assert(error_sign and error_sign.text == "󰅙" and error_sign.hl == "DiagnosticError", vim.inspect(error_sign))
+assert(error_sign and error_sign.text == "󰅙" and error_sign.hl == "YapBadgeError", vim.inspect(error_sign))
 
 -- An edit's display diff counts added/removed lines as colored chunks
 -- (DiffAdd for additions, DiffDelete for removals).
@@ -124,6 +124,6 @@ vim.api.nvim_buf_set_lines(cleared_buf, 0, -1, false, {
 local cp = structure.parse(cleared_buf)
 assert(cp.regions[1].cleared == true, "cleared flag not parsed")
 local cleared_sign = badge.sign(cleared_buf, cp.regions[1].start, cp.regions[1].finish)
-assert(cleared_sign and cleared_sign.text == "󰃢" and cleared_sign.hl == "Comment", vim.inspect(cleared_sign))
+assert(cleared_sign and cleared_sign.text == "󰃢" and cleared_sign.hl == "YapBadgeComment", vim.inspect(cleared_sign))
 
 print("OK tool outcome and edit size")

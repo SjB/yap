@@ -58,7 +58,7 @@ assert(
 -- outranks `[Cost override]`, so the override is dropped and the stop glyph
 -- (not the cost glyph) is placed.
 local sgn = badge.sign(buf, assistant, finish)
-assert(sgn and sgn.text == "󰓛" and sgn.hl == "DiagnosticWarn", vim.inspect(sgn))
+assert(sgn and sgn.text == "󰓛" and sgn.hl == "YapBadgeWarn", vim.inspect(sgn))
 assert(sgn.text ~= "󰇁", "cost override should be dropped by the stop badge: " .. vim.inspect(sgn))
 
 -- No fork marker here: the frontmatter fold stays a plain string.
@@ -85,7 +85,7 @@ vim.api.nvim_buf_set_lines(fork_buf, 0, -1, false, {
   "",
 })
 local fork_sign = badge.sign(fork_buf, 1, 3)
-assert(fork_sign and fork_sign.text == "󰓁" and fork_sign.hl == "Comment", vim.inspect(fork_sign))
+assert(fork_sign and fork_sign.text == "󰓁" and fork_sign.hl == "YapBadgeComment", vim.inspect(fork_sign))
 
 -- A reopened session badges its first reply's sign column with `[Resumed]`.
 local resume_buf = vim.api.nvim_create_buf(false, true)
@@ -104,12 +104,12 @@ vim.api.nvim_buf_set_lines(resume_buf, 0, -1, false, {
 })
 local resume_sign =
   badge.sign(resume_buf, heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
-assert(resume_sign and resume_sign.text == "󰑐" and resume_sign.hl == "Comment", vim.inspect(resume_sign))
+assert(resume_sign and resume_sign.text == "󰑐" and resume_sign.hl == "YapBadgeComment", vim.inspect(resume_sign))
 
 -- In plain-Unicode mode the same stopped badge falls back to a plain glyph.
 local yap = require("harness")
 yap.setup({ nerd_font = false, model_groups = { agent = "mock/m1", flash = "" } })
 local plain = badge.sign(buf, assistant, finish)
-assert(plain and plain.text == "◼" and plain.hl == "DiagnosticWarn", vim.inspect(plain))
+assert(plain and plain.text == "◼" and plain.hl == "YapBadgeWarn", vim.inspect(plain))
 
 print("OK event badges")

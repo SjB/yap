@@ -32,6 +32,10 @@ M.defaults = {
   -- Terminal glyph availability cannot be detected reliably; set false to use
   -- plain Unicode status glyphs, the original spinner and block gauge.
   nerd_font = true,
+  -- A transcript is not code: session windows drop the line-number and
+  -- relative-number columns by default, leaving only the sign column (the
+  -- fold badges) in the gutter. Set true to keep your global number settings.
+  line_numbers = false,
   -- Pre-send cost guard: ask before a turn that would cost more than this, on
   -- a worst-case estimate of context x two model steps x the model's uncached
   -- input rate (caching only ever makes it cheaper). The picker shows the same

@@ -77,10 +77,10 @@ local function guard_candidates(p, start, finish, tool)
       cands[#cands + 1] = badge(kind, "[" .. label .. (n > 1 and " ×" .. n or "") .. "] ", hl, rank, n)
     end
   end
-  add("timeout", "timeout", "Timed out", "DiagnosticError", RANK.timeout)
-  add("denied", "denied", "Denied", "DiagnosticError", RANK.denied)
-  add("auto-approved", "auto_approved", "Auto-approved", "Comment", RANK.approved)
-  add("approved", "approved", "Approved", "Comment", RANK.approved)
+  add("timeout", "timeout", "Timed out", "YapBadgeError", RANK.timeout)
+  add("denied", "denied", "Denied", "YapBadgeError", RANK.denied)
+  add("auto-approved", "auto_approved", "Auto-approved", "YapBadgeComment", RANK.approved)
+  add("approved", "approved", "Approved", "YapBadgeComment", RANK.approved)
   return cands, tool and date or nil
 end
 
@@ -92,11 +92,11 @@ local function outcome_candidate(p, tool_start)
   local d = list[i]
   if d and d.tool_start == tool_start then
     if d.outcome == "error" then
-      return badge("error", "[Error] ", "DiagnosticError", RANK.error)
+      return badge("error", "[Error] ", "YapBadgeError", RANK.error)
     elseif d.outcome == "timeout" then
-      return badge("timeout", "[Timed out] ", "DiagnosticError", RANK.timeout)
+      return badge("timeout", "[Timed out] ", "YapBadgeError", RANK.timeout)
     elseif d.outcome == "exit" then
-      return badge("exit", ("[exit %d] "):format(d.code or 0), "DiagnosticWarn", RANK.exit, d.code or 0)
+      return badge("exit", ("[exit %d] "):format(d.code or 0), "YapBadgeWarn", RANK.exit, d.code or 0)
     end
   end
   return nil
@@ -106,7 +106,7 @@ end
 local function cleared_candidate(p, tool_start)
   local r = tool_region(p, tool_start)
   if r and r.cleared then
-    return badge("cleared", "[Cleared] ", "Comment", RANK.cleared)
+    return badge("cleared", "[Cleared] ", "YapBadgeComment", RANK.cleared)
   end
   return nil
 end
@@ -118,15 +118,15 @@ local function assistant_candidates(p, start, finish)
   local cands = {}
   for _, d in ipairs(p.events) do
     if d.kind == "cost_override" and d.assistant == start then
-      cands[#cands + 1] = badge("cost_override", "[Cost override] ", "DiagnosticWarn", RANK.cost_override)
+      cands[#cands + 1] = badge("cost_override", "[Cost override] ", "YapBadgeWarn", RANK.cost_override)
     elseif d.kind == "turn_stopped" and d.line >= start and d.line <= finish then
       if d.outcome == "killed" then
-        cands[#cands + 1] = badge("force_stopped", "[Force-stopped] ", "DiagnosticError", RANK.stopped)
+        cands[#cands + 1] = badge("force_stopped", "[Force-stopped] ", "YapBadgeError", RANK.stopped)
       else
-        cands[#cands + 1] = badge("stopped", "[Stopped] ", "DiagnosticWarn", RANK.stopped)
+        cands[#cands + 1] = badge("stopped", "[Stopped] ", "YapBadgeWarn", RANK.stopped)
       end
     elseif d.kind == "session_resumed" and d.assistant == start then
-      cands[#cands + 1] = badge("resumed", "[Resumed] ", "Comment", RANK.resumed)
+      cands[#cands + 1] = badge("resumed", "[Resumed] ", "YapBadgeComment", RANK.resumed)
     end
   end
   return cands
@@ -136,7 +136,7 @@ end
 local function frontmatter_candidates(p)
   for _, d in ipairs(p.events) do
     if d.kind == "session_forked" then
-      return { badge("forked", "[Forked] ", "Comment", RANK.forked) }
+      return { badge("forked", "[Forked] ", "YapBadgeComment", RANK.forked) }
     end
   end
   return {}
@@ -242,6 +242,30 @@ local function sign_text(b)
   end
   return base
 end
+
+-- The sign column draws its own background (SignColumn); a badge glyph must
+-- tint only its foreground, never carry a Diagnostic/Comment background into
+-- the gutter. Three Yap groups pull the semantic foreground (error / warn /
+-- muted) while leaving the background to the sign column, so the badge cell
+-- reads as part of the gutter rather than a raised chip.
+local function attr(group, key)
+  local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = group, link = false })
+  if ok and hl and hl[key] then
+    return hl[key]
+  end
+end
+
+local function define_badge_hl()
+  vim.api.nvim_set_hl(0, "YapBadgeError", { fg = attr("DiagnosticError", "fg") })
+  vim.api.nvim_set_hl(0, "YapBadgeWarn", { fg = attr("DiagnosticWarn", "fg") })
+  vim.api.nvim_set_hl(0, "YapBadgeComment", { fg = attr("Comment", "fg") })
+end
+
+define_badge_hl()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("YapBadgeHl", { clear = true }),
+  callback = define_badge_hl,
+})
 
 local ns = vim.api.nvim_create_namespace("yap.badge.sign")
 local badges = {} -- buf -> { signs = extmark id -> "text\0hl" }

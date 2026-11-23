@@ -176,9 +176,9 @@ append([=[<!-- yap:tool {"id":"b","name":"read"} -->
 ]=])
 local tools = require('harness.model.structure').parse(buf).regions
 local bash = badge.sign(buf, tools[1].start, tools[1].finish)
-assert(bash.text == '󰄬a' and bash.hl == 'Comment')
+assert(bash.text == '󰄬a' and bash.hl == 'YapBadgeComment')
 local read = badge.sign(buf, tools[2].start, tools[2].finish)
-assert(read.text == '󰗎' and read.hl == 'DiagnosticError')
+assert(read.text == '󰗎' and read.hl == 'YapBadgeError')
 ''', hidden=('<!-- yap:event',), visible=('󰄬a', '󰗎', 'tool: bash', 'tool: read'))
     ui.check('fold.set_view_level(1)', hidden=('GUARDED_RESULT', '2025-09-29', '󰄬', '󰻌'),
              visible=('󰗎', '▸ @assistant'))
