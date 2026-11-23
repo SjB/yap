@@ -7,7 +7,7 @@ local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 vim.cmd("runtime plugin/yap.lua")
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
 local icons = require("harness").config.icons
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
@@ -50,7 +50,10 @@ assert(not vim.bo[board].modifiable, "guard board should be read-only")
 
 -- Closing the board defers: both approvals stay parked.
 guard.toggle()
-assert(state.pending_approvals[a] ~= nil and state.pending_approvals[b] ~= nil, "closing the board answered an approval")
+assert(
+  state.pending_approvals[a] ~= nil and state.pending_approvals[b] ~= nil,
+  "closing the board answered an approval"
+)
 
 -- Run answers one approval; the other stays parked.
 yap.answer_approval(a, true)

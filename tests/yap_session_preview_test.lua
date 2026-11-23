@@ -237,7 +237,13 @@ type_title(titled_child, "Pinned child title")
 type_title(titled_parent, "Pinned parent title")
 local titled_child_path = vim.api.nvim_buf_get_name(titled_child)
 local titled_parent_path = vim.api.nvim_buf_get_name(titled_parent)
-vim.api.nvim_buf_set_lines(titled_child, 3, 3, false, { "subagent_parent: " .. vim.fn.fnamemodify(titled_parent_path, ":h") })
+vim.api.nvim_buf_set_lines(
+  titled_child,
+  3,
+  3,
+  false,
+  { "subagent_parent: " .. vim.fn.fnamemodify(titled_parent_path, ":h") }
+)
 session.save(titled_child)
 session.save(titled_parent)
 local titled_items = session.list()

@@ -165,7 +165,10 @@ do
   vim.cmd("YapCompact Focus on unresolved bugs and next steps")
   yap.send = original_send
   assert(sent_text:match("compact markdown summary"), "built-in prompt missing")
-  assert(sent_text:find("Additional instructions: Focus on unresolved bugs and next steps", 1, true), "instructions missing")
+  assert(
+    sent_text:find("Additional instructions: Focus on unresolved bugs and next steps", 1, true),
+    "instructions missing"
+  )
   assert(sent_text:match("Do not use the colon character anywhere in the summary"), "output constraint missing")
 end
 

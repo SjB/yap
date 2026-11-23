@@ -60,7 +60,10 @@ assert(type(chunks) == "table", "assistant fold returned no badges")
 assert(chunks[1][1] == "[Stopped] " and chunks[1][2] == "DiagnosticWarn", vim.inspect(chunks[1]))
 assert(chunks[2][1]:find("▸ @assistant", 1, true), vim.inspect(chunks[2]))
 for _, c in ipairs(chunks) do
-  assert(not c[1]:find("Cost override", 1, true), "cost override should be dropped by the stop badge: " .. vim.inspect(chunks))
+  assert(
+    not c[1]:find("Cost override", 1, true),
+    "cost override should be dropped by the stop badge: " .. vim.inspect(chunks)
+  )
 end
 
 -- No fork marker here: the frontmatter fold stays a plain string.
@@ -105,7 +108,8 @@ vim.api.nvim_buf_set_lines(resume_buf, 0, -1, false, {
   "answer",
   "",
 })
-local resume_chunks = fold.text(heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
+local resume_chunks =
+  fold.text(heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
 assert(type(resume_chunks) == "table", "resume badge missing")
 assert(resume_chunks[1][1] == "[Resumed] " and resume_chunks[1][2] == "Comment", vim.inspect(resume_chunks[1]))
 

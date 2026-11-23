@@ -72,10 +72,7 @@ assert(
   full:match("Commit changes from this session"),
   "routine commit footer missing from title input (the model prompt, not a filter, classifies it): " .. full
 )
-assert(
-  full:match("housekeeping"),
-  "answer title prompt missing the housekeeping rule: " .. full
-)
+assert(full:match("housekeeping"), "answer title prompt missing the housekeeping rule: " .. full)
 assert(
   full:match("first request anchors the session's main goal"),
   "overall title prompt does not anchor the first request: " .. full
@@ -282,7 +279,8 @@ ok = vim.wait(10000, function()
 end, 100)
 assert(ok, "summary-test turn did not complete")
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n"):match("description: described%.") ~= nil
+  return table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n"):match("description: described%.")
+    ~= nil
 end, 100)
 assert(ok, "summary-test turn did not produce a description")
 
@@ -306,7 +304,8 @@ ok = vim.wait(10000, function()
 end, 100)
 assert(ok, "summary-test second turn did not complete")
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n"):match("description: described%.") ~= nil
+  return table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n"):match("description: described%.")
+    ~= nil
 end, 100)
 local summary_fm = table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n")
 assert(ok, "hand-edited description was not replaced by the next summary: " .. summary_fm)
@@ -368,15 +367,16 @@ ok = vim.wait(10000, function()
       local sys = decoded.messages[1] and decoded.messages[1].content or ""
       local req_ok, req = pcall(vim.json.decode, decoded.messages[2] and decoded.messages[2].content or "")
       if req_ok and type(req) == "table" then
-        if sys:match("Write a short title for the user's request")
-          and req.request == "Refactor the session parser" then
+        if sys:match("Write a short title for the user's request") and req.request == "Refactor the session parser" then
           instant = true
         end
-        if sys:match("centered on the overall work")
+        if
+          sys:match("centered on the overall work")
           and req.initial_request == "Refactor the session parser"
           and type(req.follow_up_requests) == "table"
           and #req.follow_up_requests == 1
-          and req.follow_up_requests[1] == "commit and close" then
+          and req.follow_up_requests[1] == "commit and close"
+        then
           whole = true
         end
       end

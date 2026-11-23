@@ -261,8 +261,7 @@ local function adopt(buf, path)
   local e = frontmatter.end_line(buf)
   local fm = e and frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, e, false)) or nil
   local created_cwd = fm and fm.created_cwd
-  vim.b[buf].yap_project_cwd =
-    (created_cwd and created_cwd ~= "" and expand_home(created_cwd))
+  vim.b[buf].yap_project_cwd = (created_cwd and created_cwd ~= "" and expand_home(created_cwd))
     or paths.project_cwd(path)
   if paths.under_sessions_root(path) then
     vim.b[buf].yap_data_dir = vim.fn.fnamemodify(path, ":h")

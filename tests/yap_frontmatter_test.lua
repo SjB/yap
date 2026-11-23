@@ -55,8 +55,14 @@ assert(
   "cwd not preserved across a rewrite: " .. vim.inspect(fm.created_cwd)
 )
 assert(fm.description == "Implement session descriptions", "description lost: " .. vim.inspect(fm))
-assert(fm.previous and fm.previous["zeta/m1"] == created, "initial combo lost its timestamp: " .. vim.inspect(fm.previous))
-assert(fm.previous and fm.previous["alpha/m2"] and fm.previous["alpha/m2"] ~= "", "switch not stamped: " .. vim.inspect(fm.previous))
+assert(
+  fm.previous and fm.previous["zeta/m1"] == created,
+  "initial combo lost its timestamp: " .. vim.inspect(fm.previous)
+)
+assert(
+  fm.previous and fm.previous["alpha/m2"] and fm.previous["alpha/m2"] ~= "",
+  "switch not stamped: " .. vim.inspect(fm.previous)
+)
 assert(vim.tbl_count(fm.previous) == 2, "history not appended: " .. vim.inspect(fm.previous))
 local bar = yap.winbar(buf)
 assert(bar:find("Implement session descriptions", 1, true), "description missing from winbar: " .. bar)
@@ -124,7 +130,10 @@ assert(
 local items = session.list()
 assert(#items == 1, "expected 1 session, got " .. #items)
 assert(items[1].text == "Implement session descriptions", "description should be the whole label: " .. items[1].text)
-assert(items[1].previous and vim.tbl_count(items[1].previous) == 2, "history not surfaced: " .. vim.inspect(items[1].previous))
+assert(
+  items[1].previous and vim.tbl_count(items[1].previous) == 2,
+  "history not surfaced: " .. vim.inspect(items[1].previous)
+)
 
 -- Assets working files (e.g. a fetched .md) are never sessions: the list must
 -- not grow when a stray markdown lands inside a session's assets folder.

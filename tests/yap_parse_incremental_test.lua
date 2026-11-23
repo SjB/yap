@@ -38,10 +38,7 @@ local function assert_consistent(label)
   local full = structure.parse(buf)
   assert(
     vim.deep_equal(extended, full),
-    label .. ": extend != parse\n  extended="
-      .. vim.inspect(extended)
-      .. "\n  full="
-      .. vim.inspect(full)
+    label .. ": extend != parse\n  extended=" .. vim.inspect(extended) .. "\n  full=" .. vim.inspect(full)
   )
 end
 

@@ -36,7 +36,10 @@ yap.live()
 assert(vim.api.nvim_get_current_buf() == tail, "tail view did not reopen beside the vertical split")
 assert(
   vim.api.nvim_win_get_width(0) == vim.api.nvim_win_get_width(chat_win),
-  "tail view drawer is not under the session column: " .. vim.api.nvim_win_get_width(0) .. " vs " .. vim.api.nvim_win_get_width(chat_win)
+  "tail view drawer is not under the session column: "
+    .. vim.api.nvim_win_get_width(0)
+    .. " vs "
+    .. vim.api.nvim_win_get_width(chat_win)
 )
 assert(
   vim.api.nvim_win_get_position(0)[2] == vim.api.nvim_win_get_position(chat_win)[2],
@@ -53,7 +56,10 @@ yap.live()
 local tail_win = vim.api.nvim_get_current_win()
 assert(vim.wo[tail_win].winfixbuf == false, "tail view should not be winfixbuf-pinned")
 vim.cmd("edit README.md")
-assert(vim.api.nvim_buf_get_name(vim.api.nvim_get_current_buf()):match("README%.md$") ~= nil, ":e did not reuse the tail window")
+assert(
+  vim.api.nvim_buf_get_name(vim.api.nvim_get_current_buf()):match("README%.md$") ~= nil,
+  ":e did not reuse the tail window"
+)
 assert(vim.api.nvim_buf_is_valid(tail), "tail buffer was wiped after :e")
 assert(#vim.fn.win_findbuf(tail) == 0, "tail buffer should be hidden after :e")
 vim.api.nvim_set_current_win(chat_win)

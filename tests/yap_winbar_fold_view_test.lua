@@ -1,10 +1,16 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
 local fold = require("harness.ui.fold")
 local buf = yap.new()
-vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "# @system", "instructions", "", "# @user", "hi", "", "# @assistant", "reply" })
+vim.api.nvim_buf_set_lines(
+  buf,
+  0,
+  -1,
+  false,
+  { "# @system", "instructions", "", "# @user", "hi", "", "# @assistant", "reply" }
+)
 fold.setup_buffer(buf)
 local left_win = vim.api.nvim_get_current_win()
 
@@ -72,13 +78,9 @@ do
   vim.b[buf].yap_session_usage = nil
   for cols = 78, 60, -1 do
     vim.api.nvim_win_set_width(win, cols)
-    local rendered =
-      vim.api.nvim_eval_statusline(bar(win), { winid = win, use_winbar = true, maxwidth = cols }).str
+    local rendered = vim.api.nvim_eval_statusline(bar(win), { winid = win, use_winbar = true, maxwidth = cols }).str
     if rendered:find(" m1 ", 1, true) then
-      assert(
-        not rendered:find(" 1  2  3 ", 1, true),
-        "fold levels appeared at " .. cols .. " cols: " .. rendered
-      )
+      assert(not rendered:find(" 1  2  3 ", 1, true), "fold levels appeared at " .. cols .. " cols: " .. rendered)
       assert(
         rendered:find(icons.idle, 1, true) and rendered:find("A session title", 1, true),
         "model island clipped the title at " .. cols .. " cols: " .. rendered

@@ -46,7 +46,9 @@ vim.ui.select = function(items, opts, cb)
   cb(items[1])
 end
 local chosen
-config.pick(function(c) chosen = c end)
+config.pick(function(c)
+  chosen = c
+end)
 vim.ui.select = orig_select
 assert(picked.opts.format_item("openai/gpt-6-astra") == "openai/gpt-6-astra", "row must stay the bare combo")
 assert(picked.opts.preview_item, "picker must offer a preview_item")
@@ -110,7 +112,7 @@ vim.fn.mkdir(bindir, "p")
 local fake = bindir .. "/yap"
 vim.fn.writefile({
   "#!/bin/sh",
-  "printf '[{\"name\":\"fake/m1\",\"input\":7,\"output\":9,\"cache_read\":0.7,\"context\":1000}]'",
+  'printf \'[{"name":"fake/m1","input":7,"output":9,"cache_read":0.7,"context":1000}]\'',
 }, fake)
 vim.fn.setfperm(fake, "rwxr-xr-x")
 vim.fn.delete(cache .. "/models")

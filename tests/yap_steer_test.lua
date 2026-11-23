@@ -1,7 +1,7 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
 
 local buf = yap.new()
 local chat_win = vim.api.nvim_get_current_win()
@@ -92,7 +92,7 @@ f:write("also check the tests\n")
 f:close()
 yap.setup({
   bin = ROOT .. "/yap",
-  model_groups = { agent = "mock/m1", flash = ""},
+  model_groups = { agent = "mock/m1", flash = "" },
   templates_dir = tmp .. "/templates",
   skills_dir = tmp .. "/skills",
 })
@@ -221,7 +221,7 @@ f2:write("---\ndescription: Interrupt the running turn\n---\nalso check the test
 f2:close()
 yap.setup({
   bin = ROOT .. "/yap",
-  model_groups = { agent = "mock/m1", flash = ""},
+  model_groups = { agent = "mock/m1", flash = "" },
   templates_dir = tmp2 .. "/templates",
   skills_dir = tmp2 .. "/skills",
 })
@@ -297,9 +297,6 @@ assert(
   table.concat(vim.api.nvim_buf_get_lines(scratch6, 0, -1, false), "\n"):find("also check the tests", 1, true),
   "stop consumed the queued steer"
 )
-assert(
-  table.concat(stop_notices, "\n"):find("steer was not delivered", 1, true),
-  "stopped steer had no warning"
-)
+assert(table.concat(stop_notices, "\n"):find("steer was not delivered", 1, true), "stopped steer had no warning")
 
 print("OK template steer, cancellation, edit, skill steer and stop with a queued steer")

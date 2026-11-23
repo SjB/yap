@@ -16,10 +16,7 @@ local fold = require("harness.ui.fold")
 
 -- strip_markers removes the binary's thinking/model/error blocks but keeps
 -- ordinary HTML comments untouched.
-assert(
-  structure.strip_markers("<!-- yap:thinking\nhidden\n-->\n\nout") == "\nout",
-  "multi-line marker not stripped"
-)
+assert(structure.strip_markers("<!-- yap:thinking\nhidden\n-->\n\nout") == "\nout", "multi-line marker not stripped")
 assert(structure.strip_markers("<!-- yap:model {} -->\nout") == "out", "single-line marker not stripped")
 assert(structure.strip_markers("<!-- normal -->\nout") == "<!-- normal -->\nout", "non-yap comment stripped")
 -- A closer with trailing whitespace must still close the marker (the buffer
@@ -34,8 +31,14 @@ os.remove("/tmp/yap-eval.log")
 -- Session buffer: the replacement is wrapped as one # @assistant message.
 local buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
-  "# @user", "question one", "# @assistant", "answer one",
-  "# @user", "question two", "# @assistant", "answer two",
+  "# @user",
+  "question one",
+  "# @assistant",
+  "answer one",
+  "# @user",
+  "question two",
+  "# @assistant",
+  "answer two",
 })
 yap.eval({ buf = buf, line1 = 1, line2 = 8, instruction = "summarize these turns" })
 local ok = vim.wait(10000, function()
@@ -53,7 +56,9 @@ assert(lines[4] == "", "session eval missing trailing blank line: " .. vim.inspe
 local plain = vim.api.nvim_create_buf(true, false)
 vim.bo[plain].filetype = "go"
 vim.api.nvim_buf_set_lines(plain, 0, -1, false, {
-  "func add(a, b int) int {", "  return a + b", "}",
+  "func add(a, b int) int {",
+  "  return a + b",
+  "}",
 })
 yap.eval({ buf = plain, line1 = 1, line2 = 3, instruction = "refactor this" })
 ok = vim.wait(10000, function()
@@ -61,14 +66,19 @@ ok = vim.wait(10000, function()
 end, 100)
 assert(ok, "plain eval did not complete")
 lines = vim.api.nvim_buf_get_lines(plain, 0, -1, false)
-assert(#lines == 1 and lines[1] == "summarized output", "plain eval added a heading or wrong body: " .. vim.inspect(lines))
+assert(
+  #lines == 1 and lines[1] == "summarized output",
+  "plain eval added a heading or wrong body: " .. vim.inspect(lines)
+)
 
 -- Selection with no instruction: the selection itself is the input, so it
 -- applies a default transform instead of prompting (visual-mode :YapEval).
 local implied = vim.api.nvim_create_buf(true, false)
 vim.bo[implied].filetype = "go"
 vim.api.nvim_buf_set_lines(implied, 0, -1, false, {
-  "func add(a, b int) int {", "  return a + b", "}",
+  "func add(a, b int) int {",
+  "  return a + b",
+  "}",
 })
 yap.eval({ buf = implied, line1 = 1, line2 = 3 })
 ok = vim.wait(10000, function()
@@ -106,8 +116,18 @@ for _, path in ipairs(eval_paths) do
   assert(recorded:find("eval_status: applied", 1, true), "eval outcome missing: " .. path)
   assert(recorded:find("summarized output", 1, true), "eval answer missing: " .. path)
   assert(recorded:find("# @user", 1, true), "eval request missing: " .. path)
-  assert(not vim.tbl_contains(vim.tbl_map(function(item) return item.path end, saved_sessions.list()), path), "eval listed")
-  assert(not vim.tbl_contains(vim.tbl_map(function(item) return item.path end, saved_sessions.list("all")), path), "eval listed globally")
+  assert(not vim.tbl_contains(
+    vim.tbl_map(function(item)
+      return item.path
+    end, saved_sessions.list()),
+    path
+  ), "eval listed")
+  assert(not vim.tbl_contains(
+    vim.tbl_map(function(item)
+      return item.path
+    end, saved_sessions.list("all")),
+    path
+  ), "eval listed globally")
 end
 local reopened = vim.fn.bufadd(eval_paths[1])
 vim.fn.bufload(reopened)
@@ -115,7 +135,12 @@ require("harness.session.buffers").adopt(reopened, eval_paths[1])
 assert(vim.b[reopened].yap, "eval record cannot reopen as session")
 require("harness.state").awaiting[reopened] = true
 assert(yap.overview(plain) == "", "eval record leaked into overview")
-assert(not vim.tbl_contains(vim.tbl_map(function(item) return item.path end, saved_sessions.list()), eval_paths[1]), "loaded eval listed")
+assert(not vim.tbl_contains(
+  vim.tbl_map(function(item)
+    return item.path
+  end, saved_sessions.list()),
+  eval_paths[1]
+), "loaded eval listed")
 vim.api.nvim_buf_delete(reopened, { force = true })
 local changed = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_buf_set_lines(changed, 0, -1, false, { "new text" })
@@ -157,9 +182,12 @@ assert(not is_listed(blank_path), "cleared eval prompt still listed")
 -- Sending an eval is a completed conversation, even if it has no description.
 vim.api.nvim_buf_set_lines(blank, last, last + 1, false, { "What does this file do?" })
 yap.send(blank)
-assert(vim.wait(10000, function()
-  return not require("harness.state").running[blank]
-end, 50), "eval turn did not finish")
+assert(
+  vim.wait(10000, function()
+    return not require("harness.state").running[blank]
+  end, 50),
+  "eval turn did not finish"
+)
 assert(is_listed(blank_path), "completed eval session missing")
 vim.api.nvim_buf_delete(blank, { force = true })
 assert(is_listed(blank_path), "completed eval hidden after unloading")
@@ -200,11 +228,17 @@ assert(spath and vim.fn.filereadable(spath) == 1, "eval session not saved: " .. 
 assert(is_listed(spath), "eval session missing from sessions()")
 local sent_buf = yap.eval_session({ buf = src, instruction = "Explain the file" })
 assert(vim.api.nvim_get_current_buf() == sent_buf, "instructed eval did not open its session")
-assert(vim.wait(10000, function()
-  return not require("harness.state").running[sent_buf]
-end, 50), "instructed eval turn did not finish")
+assert(
+  vim.wait(10000, function()
+    return not require("harness.state").running[sent_buf]
+  end, 50),
+  "instructed eval turn did not finish"
+)
 assert(is_listed(vim.b[sent_buf].yap_path), "instructed eval missing from sessions()")
-assert(vim.deep_equal(vim.api.nvim_buf_get_lines(src, 0, -1, false), { "a", "x := `y`", "c" }), "instructed eval changed source")
+assert(
+  vim.deep_equal(vim.api.nvim_buf_get_lines(src, 0, -1, false), { "a", "x := `y`", "c" }),
+  "instructed eval changed source"
+)
 yap.config.model_groups.flash = ""
 assert(select(2, eval.combo()) == "m1", "empty flash should use agent")
 

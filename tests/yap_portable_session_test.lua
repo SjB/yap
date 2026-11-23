@@ -6,7 +6,7 @@ local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 vim.cmd("runtime plugin/yap.lua")
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
 
 local paths = require("harness.path")
 local frontmatter = require("harness.model.frontmatter")
@@ -57,11 +57,12 @@ yap.scratch_toggle(reopened)
 local session = require("harness.session")
 local fork_path = session.fork(reopened, "portable-fork", false)
 assert(fork_path, "portable fork failed")
-assert(vim.fn.filereadable(vim.fn.fnamemodify(fork_path, ":h") .. "/notes.md") == 1,
-  "fork did not create a scratch")
+assert(vim.fn.filereadable(vim.fn.fnamemodify(fork_path, ":h") .. "/notes.md") == 1, "fork did not create a scratch")
 local fork_fm = frontmatter.parse(vim.fn.readfile(fork_path, "", 30))
-assert(fork_fm.data_dir == vim.fn.fnamemodify(fork_path, ":h"),
-  "fork must record its own sidecar directory as data_dir, not the source's")
+assert(
+  fork_fm.data_dir == vim.fn.fnamemodify(fork_path, ":h"),
+  "fork must record its own sidecar directory as data_dir, not the source's"
+)
 
 -- 3. Ordinary markdown is left alone.
 vim.cmd("enew")
@@ -77,9 +78,14 @@ vim.cmd("bwipeout!")
 local rooted = yap.new({ provider = "mock", model = "m1" })
 assert(paths.under_sessions_root(vim.b[rooted].yap_path), "bare :Yap left the sessions root")
 local rooted_fm = frontmatter.parse(vim.api.nvim_buf_get_lines(rooted, 0, 30, false))
-assert(rooted_fm.data_dir == vim.fn.fnamemodify(vim.b[rooted].yap_path, ":h"),
-  "rooted session must record its own directory as data_dir")
-assert(paths.audit_path(rooted) == vim.fn.fnamemodify(vim.b[rooted].yap_path, ":h") .. "/audit.jsonl", "rooted session sidecar layout changed")
+assert(
+  rooted_fm.data_dir == vim.fn.fnamemodify(vim.b[rooted].yap_path, ":h"),
+  "rooted session must record its own directory as data_dir"
+)
+assert(
+  paths.audit_path(rooted) == vim.fn.fnamemodify(vim.b[rooted].yap_path, ":h") .. "/audit.jsonl",
+  "rooted session sidecar layout changed"
+)
 
 -- 4a. Move the transcript out of its directory: reopening it elsewhere must
 -- still find the audit log via the recorded data_dir.
@@ -89,8 +95,10 @@ vim.cmd("bwipeout!")
 vim.cmd("edit " .. vim.fn.fnameescape(moved))
 local movedbuf = vim.api.nvim_get_current_buf()
 assert(vim.b[movedbuf].yap == true, "moved transcript not adopted")
-assert(paths.audit_path(movedbuf) == rooted_fm.data_dir .. "/audit.jsonl",
-  "moved transcript lost its data_dir tie: " .. tostring(vim.b[movedbuf].yap_data_dir))
+assert(
+  paths.audit_path(movedbuf) == rooted_fm.data_dir .. "/audit.jsonl",
+  "moved transcript lost its data_dir tie: " .. tostring(vim.b[movedbuf].yap_data_dir)
+)
 vim.cmd("bwipeout!")
 
 -- 4b. `:Yap <path>` creates a portable session at an arbitrary path, and
@@ -98,7 +106,10 @@ vim.cmd("bwipeout!")
 vim.cmd("bwipeout!")
 vim.cmd("Yap " .. vim.fn.fnameescape(project .. "/cli-session.md"))
 local cli = vim.api.nvim_get_current_buf()
-assert(vim.b[cli].yap_path == project .. "/cli-session.md", "command did not create the transcript at the given path: " .. tostring(vim.b[cli].yap_path))
+assert(
+  vim.b[cli].yap_path == project .. "/cli-session.md",
+  "command did not create the transcript at the given path: " .. tostring(vim.b[cli].yap_path)
+)
 local cli_fm = frontmatter.parse(vim.api.nvim_buf_get_lines(cli, 0, 30, false))
 assert(cli_fm and cli_fm.data_dir, ":Yap <path> session missing data_dir")
 assert(paths.under_sessions_root(cli_fm.data_dir), ":Yap <path> data_dir not centralised")
@@ -106,8 +117,14 @@ assert(paths.under_sessions_root(cli_fm.data_dir), ":Yap <path> data_dir not cen
 vim.cmd("bwipeout!")
 vim.cmd("Yap " .. vim.fn.fnameescape(project))
 local dirsess = vim.api.nvim_get_current_buf()
-assert(vim.b[dirsess].yap_path == project .. "/session.md", ":Yap <dir> did not create session.md inside it: " .. tostring(vim.b[dirsess].yap_path))
-assert(frontmatter.parse(vim.api.nvim_buf_get_lines(dirsess, 0, 30, false)).data_dir ~= nil, ":Yap <dir> session missing data_dir")
+assert(
+  vim.b[dirsess].yap_path == project .. "/session.md",
+  ":Yap <dir> did not create session.md inside it: " .. tostring(vim.b[dirsess].yap_path)
+)
+assert(
+  frontmatter.parse(vim.api.nvim_buf_get_lines(dirsess, 0, 30, false)).data_dir ~= nil,
+  ":Yap <dir> session missing data_dir"
+)
 
 -- 4c. `:Yap <path>` on an EXISTING transcript opens it (adoption), never
 -- replaces it with a fresh template: a moved session.md resumed via :Yap
@@ -118,12 +135,15 @@ local reopened_cli = vim.api.nvim_get_current_buf()
 assert(vim.b[reopened_cli].yap == true, "existing transcript not adopted by :Yap")
 assert(vim.b[reopened_cli].yap_path == existing, ":Yap on existing file changed its path")
 local reopened_fm = frontmatter.parse(vim.api.nvim_buf_get_lines(reopened_cli, 0, 30, false))
-assert(reopened_fm and reopened_fm.data_dir == cli_fm.data_dir,
-  ":Yap on existing file lost its data_dir tie")
-assert(reopened_fm and reopened_fm.created_at == cli_fm.created_at,
-  ":Yap on existing file created a NEW session (frontmatter replaced)")
-assert(not vim.api.nvim_buf_get_lines(reopened_cli, 0, 3, false)[1]:match("^# @system$"),
-  ":Yap on existing file replaced the transcript with a fresh template")
+assert(reopened_fm and reopened_fm.data_dir == cli_fm.data_dir, ":Yap on existing file lost its data_dir tie")
+assert(
+  reopened_fm and reopened_fm.created_at == cli_fm.created_at,
+  ":Yap on existing file created a NEW session (frontmatter replaced)"
+)
+assert(
+  not vim.api.nvim_buf_get_lines(reopened_cli, 0, 3, false)[1]:match("^# @system$"),
+  ":Yap on existing file replaced the transcript with a fresh template"
+)
 vim.cmd("bwipeout " .. reopened_cli)
 
 -- 5. Portable sessions join the session picker and the winbar rollup like
@@ -164,18 +184,26 @@ vim.cmd("cd " .. vim.fn.fnameescape(project))
 vim.cmd("bwipeout!")
 vim.cmd("Yap this is a filename")
 local bare = vim.api.nvim_get_current_buf()
-assert(vim.b[bare].yap_path == project .. "/this is a filename.md",
-  "bare filename did not resolve against cwd: " .. tostring(vim.b[bare].yap_path))
-assert(frontmatter.parse(vim.api.nvim_buf_get_lines(bare, 0, 30, false)).data_dir ~= nil,
-  "bare filename session missing data_dir")
+assert(
+  vim.b[bare].yap_path == project .. "/this is a filename.md",
+  "bare filename did not resolve against cwd: " .. tostring(vim.b[bare].yap_path)
+)
+assert(
+  frontmatter.parse(vim.api.nvim_buf_get_lines(bare, 0, 30, false)).data_dir ~= nil,
+  "bare filename session missing data_dir"
+)
 
 vim.cmd("bwipeout!")
 vim.cmd("Yap ~/from_home.md")
 local homebuf = vim.api.nvim_get_current_buf()
-assert(vim.b[homebuf].yap_path == vim.env.HOME .. "/from_home.md",
-  "~ path did not expand: " .. tostring(vim.b[homebuf].yap_path))
-assert(frontmatter.parse(vim.api.nvim_buf_get_lines(homebuf, 0, 30, false)).data_dir ~= nil,
-  "~ path session missing data_dir")
+assert(
+  vim.b[homebuf].yap_path == vim.env.HOME .. "/from_home.md",
+  "~ path did not expand: " .. tostring(vim.b[homebuf].yap_path)
+)
+assert(
+  frontmatter.parse(vim.api.nvim_buf_get_lines(homebuf, 0, 30, false)).data_dir ~= nil,
+  "~ path session missing data_dir"
+)
 
 vim.cmd("bwipeout!")
 -- 6. `:w <path>` moves the session: the buffer adopts the new transcript

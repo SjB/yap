@@ -53,7 +53,10 @@ assert(m2[3].role == "user" and m2[3].content == "next question", "user message 
 local structure = require("harness.model.structure")
 local p = structure.parse(buf)
 assert(#p.headings == 3, "expected 3 headings, got " .. #p.headings .. ": " .. vim.inspect(p.headings))
-assert(p.regions[1].kind == "thinking" and p.regions[1].finish == 10, "thinking region not bounded: " .. vim.inspect(p.regions))
+assert(
+  p.regions[1].kind == "thinking" and p.regions[1].finish == 10,
+  "thinking region not bounded: " .. vim.inspect(p.regions)
+)
 
 -- A marker escaped by the backend (\<!-- yap:...) at line start is prose,
 -- not a tool region (the unescaped form would be skipped as an orphan).

@@ -241,10 +241,7 @@ highlight.apply(buf)
 -- Deep rows (well past the ~500-line sync horizon), hit out of order.
 for _, row in ipairs({ 600, 900, 700, 4 }) do
   local g = groups_at(row, 3)
-  assert(
-    g == "diffAdded" or g == "diffRemoved",
-    ("long-fence row %d lost its diff colour, got %q"):format(row, g)
-  )
+  assert(g == "diffAdded" or g == "diffRemoved", ("long-fence row %d lost its diff colour, got %q"):format(row, g))
 end
 
 -- A session buffer whose policy never landed keeps an empty 'syntax' (what a

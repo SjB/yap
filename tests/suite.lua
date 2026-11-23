@@ -364,8 +364,9 @@ end
 --- failure traceback that the RPC error would otherwise carry.
 local function run_async(e)
   e.child.lua_notify(
-    ("local ok, err = xpcall(function() dofile(%q) end, function(msg) return debug.traceback(msg, 2) end); vim.g.yap_test_ok = ok; vim.g.yap_test_err = ok and '' or tostring(err)")
-      :format(e.script)
+    ("local ok, err = xpcall(function() dofile(%q) end, function(msg) return debug.traceback(msg, 2) end); vim.g.yap_test_ok = ok; vim.g.yap_test_err = ok and '' or tostring(err)"):format(
+      e.script
+    )
   )
 end
 

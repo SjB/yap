@@ -17,7 +17,10 @@ w(tmp .. "/templates/snip.md", "Investigate ${1:topic}\n")
 w(tmp .. "/templates/empty.md", "\n")
 w(tmp .. "/skills/frontend.md", "---\ndescription: Review frontend code\n---\nUse semantic HTML.\n")
 vim.fn.mkdir(tmp .. "/agents", "p")
-w(tmp .. "/agents/implementer.md", "---\nname: implementer\ndescription: Focused Yap implementation subagent.\n---\nImplement it.\n")
+w(
+  tmp .. "/agents/implementer.md",
+  "---\nname: implementer\ndescription: Focused Yap implementation subagent.\n---\nImplement it.\n"
+)
 w(tmp .. "/agents/audit.md", "---\nmodel: deepseek/deepseek-flash\n---\nAudit it.\n")
 
 yap.setup({
@@ -30,10 +33,7 @@ yap.setup({
 -- the skill/agent lists for the About Yap prefix resolve name + description,
 -- falling back to the filename when a definition omits `name`
 local skills = require("harness.client.template").skills_intro_lines()
-assert(
-  vim.deep_equal(skills, { "- frontend: Review frontend code" }),
-  "skills intro: " .. vim.inspect(skills)
-)
+assert(vim.deep_equal(skills, { "- frontend: Review frontend code" }), "skills intro: " .. vim.inspect(skills))
 local agents = require("harness.client.template").agents_intro_lines()
 assert(
   vim.deep_equal(agents, { "- audit", "- implementer: Focused Yap implementation subagent." }),
@@ -65,7 +65,10 @@ end
 yap.insert("frontend")
 vim.notify = orig_notify
 assert(vim.fn.foldclosed(sys_line) == -1, "system fold not opened after skill insert")
-assert(notifications[#notifications]:match("merged skill 'frontend'"), "no merge notification: " .. vim.inspect(notifications))
+assert(
+  notifications[#notifications]:match("merged skill 'frontend'"),
+  "no merge notification: " .. vim.inspect(notifications)
+)
 text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
 assert(text:match("Use semantic HTML%."), "skill body not merged: " .. text)
 assert(select(2, text:gsub("# @user", "")) == 1, "unexpected # @user count: " .. text)

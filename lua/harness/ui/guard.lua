@@ -440,9 +440,7 @@ function M.winbar()
   -- The cwd wins the space: drop the counts when the two would not fit.
   local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
   local sep = bar_hl(" · ", BAR.sep)
-  local right_w = #right_text > 0
-      and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1
-    or 0
+  local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0
   if right_w == 0 or vim.fn.strdisplaywidth(left_text) + right_w + 2 > width then
     return left
   end

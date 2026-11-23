@@ -9,7 +9,7 @@ vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
 local document = require("harness.model.document")
 local state = require("harness.state")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
 
 -- The persistent tail viewer buffer of a session buffer (`Yap Tail: <session>`).
 local function tail_buf(chat)
@@ -158,10 +158,7 @@ assert(started, "tool header not present before stop")
 local tb2 = tail_buf(buf2)
 assert(tb2, "no tail viewer buffer for the second session")
 yap.live()
-assert(
-  vim.fn.bufname(vim.api.nvim_get_current_buf()):match("^Yap Tail: "),
-  "live() did not open the tail viewer"
-)
+assert(vim.fn.bufname(vim.api.nvim_get_current_buf()):match("^Yap Tail: "), "live() did not open the tail viewer")
 assert(vim.api.nvim_win_get_cursor(0)[1] == vim.api.nvim_buf_line_count(0), "tail viewer window not at the bottom")
 
 -- The tail viewer is a winfixbuf drawer; switching its buffer would raise
@@ -171,10 +168,7 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 }) -- park away from the stream tail
 local stop_row = vim.api.nvim_win_get_cursor(0)[1]
 yap.stop()
 assert(state.stopped[buf2], "manual stop state not recorded")
-assert(
-  vim.api.nvim_win_get_cursor(0)[1] == stop_row,
-  "stop moved the cursor away from where it was parked"
-)
+assert(vim.api.nvim_win_get_cursor(0)[1] == stop_row, "stop moved the cursor away from where it was parked")
 -- M.stop() closes the stream immediately; the process exit callback may lag behind.
 local repaired = vim.wait(5000, function()
   return table.concat(vim.api.nvim_buf_get_lines(buf2, 0, -1, false), "\n"):match("<!%-%- /yap:tool %-%-%>") ~= nil

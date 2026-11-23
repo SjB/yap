@@ -24,7 +24,8 @@ local function config()
   return require("harness").config
 end
 
-local EVAL_SYSTEM = [[You follow the instruction exactly and return ONLY the result: the replacement text when transforming the provided text, the new content when generating. Do not add any explanation, preamble, sign-off, Markdown code fence, or message heading.]]
+local EVAL_SYSTEM =
+  [[You follow the instruction exactly and return ONLY the result: the replacement text when transforming the provided text, the new content when generating. Do not add any explanation, preamble, sign-off, Markdown code fence, or message heading.]]
 
 --- Instruction applied when :YapEval! gets a selection but no instruction: the
 --- selection itself is the input, so a visual-mode eval just filters it.

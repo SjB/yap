@@ -85,7 +85,8 @@ assert(
 assert(not text(fork_buf):find(vim.uri_from_fname(src_image), 1, true), "fork still points at the source asset")
 local fork_audit_ref = vim.fn.fnamemodify(paths.audit_path(fork_buf), ":~")
 assert(
-  text(fork_buf):find(fork_audit_ref, 1, true) and not text(fork_buf):find(vim.fn.fnamemodify(original_audit, ":~"), 1, true),
+  text(fork_buf):find(fork_audit_ref, 1, true)
+    and not text(fork_buf):find(vim.fn.fnamemodify(original_audit, ":~"), 1, true),
   "fork did not re-point cleared placeholder at its own audit log"
 )
 local saved_items = require("harness.session").list()
@@ -140,7 +141,10 @@ assert(
   generated:match("^" .. vim.pesc(expected_dir) .. "/%d%d%-%d%d/%d%d%-%d+/session%.md$"),
   "unexpected generated fork name: " .. generated
 )
-assert(frontmatter.parse(vim.fn.readfile(generated)).forked_from == vim.fn.fnamemodify(fork, ":h"), "nested fork parent missing")
+assert(
+  frontmatter.parse(vim.fn.readfile(generated)).forked_from == vim.fn.fnamemodify(fork, ":h"),
+  "nested fork parent missing"
+)
 local nested_items = require("harness.session").list()
 local nested_parent, nested_child
 for i, item in ipairs(nested_items) do
@@ -151,7 +155,10 @@ for i, item in ipairs(nested_items) do
   end
 end
 assert(nested_parent and nested_child == nested_parent + 1, "nested saved fork not beneath parent")
-assert(nested_items[nested_child].rail == "   └─ ", "nested fork indentation wrong: " .. vim.inspect(nested_items[nested_child]))
+assert(
+  nested_items[nested_child].rail == "   └─ ",
+  "nested fork indentation wrong: " .. vim.inspect(nested_items[nested_child])
+)
 assert(nested_items[nested_child].icon == yap.config.icons.fork, "nested fork icon wrong")
 assert(vim.wo.winbar == "%!v:lua.require'harness'.winbar()", "nested fork window has no yap winbar")
 local nested_buf = vim.api.nvim_get_current_buf()

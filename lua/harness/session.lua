@@ -350,17 +350,13 @@ function M.fork(buf, name, running)
     -- Record the fork boundary in the copy: seed_session_usage restarts its
     -- running total at this marker, so the fork's all-time counter counts
     -- only this branch, not the history it was forked from.
-    vim.fn.writefile(
-      {
-        vim.json.encode({
-          type = "session_forked",
-          ts = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-          forked_from = vim.fn.fnamemodify(vim.b[buf].yap_path, ":h"),
-        }),
-      },
-      dest,
-      "a"
-    )
+    vim.fn.writefile({
+      vim.json.encode({
+        type = "session_forked",
+        ts = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+        forked_from = vim.fn.fnamemodify(vim.b[buf].yap_path, ":h"),
+      }),
+    }, dest, "a")
   end
   return path
 end
@@ -619,7 +615,8 @@ function M.list(scope)
       if owner then
         agents[owner] = (agents[owner] or 0) + 1
         if loaded[owner] then
-          item.text = M.agent_label(role, M.file_title(path), description, M.task(lines), nil, M.label(path, description, nil))
+          item.text =
+            M.agent_label(role, M.file_title(path), description, M.task(lines), nil, M.label(path, description, nil))
           -- No type glyph: the row shows the subagent's own state icon in
           -- its place (see pick below) and the nesting already says it is a
           -- subagent.

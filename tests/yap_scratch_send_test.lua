@@ -1,7 +1,7 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
 
 local buf = yap.new()
 
@@ -35,7 +35,9 @@ vim.api.nvim_win_set_cursor(0, { 5, 0 })
 yap.scratch_send(scratch)
 local current = text(scratch)
 assert(
-  current:match("# @queue") and not current:match("task one") and not current:match("task two")
+  current:match("# @queue")
+    and not current:match("task one")
+    and not current:match("task two")
     and current:match("# @steer\nfollow up after queue"),
   "dispatch did not prioritize the queue and preserve steer:\n" .. current
 )
@@ -57,7 +59,8 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 })
 yap.scratch_send(scratch)
 assert(not text(scratch):match("follow up after queue"), "idle steer was not consumed")
 local steer_done = vim.wait(15000, function()
-  return not yap.is_running(buf) and text(buf):match("# @assistant") ~= nil
+  return not yap.is_running(buf)
+    and text(buf):match("# @assistant") ~= nil
     and text(buf):match("# @user\n\nfollow up after queue") ~= nil
 end, 100)
 assert(steer_done, "idle steer did not run:\n" .. text(buf))
@@ -71,7 +74,10 @@ assert(
   "empty queue lost its heading:\n" .. text(scratch)
 )
 
-assert(not text(scratch):match("task one") and not text(scratch):match("follow up after queue"), "consumed draft remained in scratch")
+assert(
+  not text(scratch):match("task one") and not text(scratch):match("follow up after queue"),
+  "consumed draft remained in scratch"
+)
 
 -- A steer submitted during a final-answer stream has no further model
 -- boundary. It stays in scratch and does not start a surprise follow-up.
@@ -81,7 +87,10 @@ assert(yap.send(late), "late-steer turn did not start")
 yap.scratch_toggle(late)
 local late_scratch = vim.api.nvim_get_current_buf()
 vim.api.nvim_buf_set_lines(late_scratch, 0, -1, false, {
-  "# @steer", "late instruction", "", "# @queue",
+  "# @steer",
+  "late instruction",
+  "",
+  "# @queue",
 })
 local late_notices = {}
 local original_notify = vim.notify
@@ -91,12 +100,20 @@ vim.notify = function(msg, ...)
 end
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 yap.scratch_send(late_scratch)
-assert(vim.wait(15000, function() return not yap.is_running(late) end, 100), "late-steer turn did not finish")
+assert(
+  vim.wait(15000, function()
+    return not yap.is_running(late)
+  end, 100),
+  "late-steer turn did not finish"
+)
 vim.notify = original_notify
 assert(table.concat(late_notices, "\n"):find("steer was not delivered", 1, true), "late steer had no warning")
 assert(text(late_scratch):find("late instruction", 1, true), "undelivered steer was consumed")
 assert(not text(late):find("late instruction", 1, true), "undelivered steer was sent to chat")
-assert(not text(late):find("# @assistant", text(late):find("# @assistant", 1, true) + 1, true), "late steer auto-dispatched")
+assert(
+  not text(late):find("# @assistant", text(late):find("# @assistant", 1, true) + 1, true),
+  "late steer auto-dispatched"
+)
 
 -- Stopping a running turn must likewise keep the draft for an explicit send.
 local stopped = yap.new()
@@ -105,7 +122,10 @@ assert(yap.send(stopped), "stop-steer turn did not start")
 yap.scratch_toggle(stopped)
 local stop_scratch = vim.api.nvim_get_current_buf()
 vim.api.nvim_buf_set_lines(stop_scratch, 0, -1, false, {
-  "# @steer", "unfinished instruction", "", "# @queue",
+  "# @steer",
+  "unfinished instruction",
+  "",
+  "# @queue",
 })
 local stop_notices = {}
 vim.notify = function(msg, ...)
@@ -118,7 +138,12 @@ yap.stop(stopped)
 -- stop() cancels the turn via a message to the backend (which stays alive for
 -- the next send), so completion is asynchronous: wait for the cancelled turn
 -- to finish before asserting on the notify it triggers.
-assert(vim.wait(5000, function() return not yap.is_running(stopped) end, 20), "stop did not stop the turn")
+assert(
+  vim.wait(5000, function()
+    return not yap.is_running(stopped)
+  end, 20),
+  "stop did not stop the turn"
+)
 vim.notify = original_notify
 assert(table.concat(stop_notices, "\n"):find("steer was not delivered", 1, true), "stopped steer had no warning")
 assert(text(stop_scratch):find("unfinished instruction", 1, true), "stop consumed pending steer")
@@ -132,7 +157,10 @@ local failed = yap.new()
 yap.scratch_toggle(failed)
 local failed_scratch = vim.api.nvim_get_current_buf()
 vim.api.nvim_buf_set_lines(failed_scratch, 0, -1, false, {
-  "# @steer", "", "# @queue", "keep this task",
+  "# @steer",
+  "",
+  "# @queue",
+  "keep this task",
 })
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 yap.scratch_send(failed_scratch)

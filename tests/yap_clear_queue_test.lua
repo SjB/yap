@@ -7,7 +7,12 @@ local icons = require("harness").config.icons
 local buf = yap.new()
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "do some work" })
 yap.send(buf)
-assert(vim.wait(10000, function() return yap.is_running(buf) end, 50), "turn did not start")
+assert(
+  vim.wait(10000, function()
+    return yap.is_running(buf)
+  end, 50),
+  "turn did not start"
+)
 -- Let the serve backend start the slow tool (sleep 1.5s) so the clear queues
 -- mid-turn rather than running immediately.
 vim.wait(400)
@@ -17,7 +22,12 @@ vim.wait(400)
 yap.clear(buf, 0)
 assert(yap.winbar(buf):find(icons.clear, 1, true), "queued clear icon missing: " .. yap.winbar(buf))
 
-assert(vim.wait(15000, function() return not yap.is_running(buf) end, 100), "turn did not complete")
+assert(
+  vim.wait(15000, function()
+    return not yap.is_running(buf)
+  end, 100),
+  "turn did not complete"
+)
 vim.wait(200)
 
 assert(not yap.winbar(buf):find(icons.clear, 1, true), "queued clear icon lingered after the turn: " .. yap.winbar(buf))

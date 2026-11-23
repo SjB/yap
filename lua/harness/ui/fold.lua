@@ -785,9 +785,7 @@ function M.text(start, finish)
   -- The line count is a live progress readout: it appears only while the
   -- block is still streaming in (its fold reaches the last line), then the
   -- settled fold drops it.
-  local lines = finish == vim.api.nvim_buf_line_count(buf)
-      and (" (%d lines)"):format(finish - start + 1)
-    or nil
+  local lines = finish == vim.api.nvim_buf_line_count(buf) and (" (%d lines)"):format(finish - start + 1) or nil
 
   if first:match("^%-%-%-%s*$") then
     identity = "▸ options"

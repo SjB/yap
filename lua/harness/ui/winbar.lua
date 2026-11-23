@@ -739,7 +739,11 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandSep", { fg = attr("Comment", "fg") or attr("NonText", "fg") or fg, bg = bg })
   -- Spend and context figures share the description's Title foreground, so
   -- the stats rail reads in the same voice as the session title.
-  vim.api.nvim_set_hl(0, "YapIslandUprightCount", { fg = attr("YapDescription", "fg") or attr("Title", "fg") or fg, bg = bg })
+  vim.api.nvim_set_hl(
+    0,
+    "YapIslandUprightCount",
+    { fg = attr("YapDescription", "fg") or attr("Title", "fg") or fg, bg = bg }
+  )
   vim.api.nvim_set_hl(0, "YapIslandBusy", { fg = attr("YapBusy", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandNeeds", { fg = attr("YapNeeds", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandUprightNeeds", { fg = attr("YapNeeds", "fg"), bg = bg })

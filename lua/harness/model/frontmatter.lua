@@ -142,7 +142,9 @@ function M.render(fm)
     for combo, ts in pairs(fm.previous) do
       prev[#prev + 1] = { combo = combo, ts = ts }
     end
-    table.sort(prev, function(a, b) return a.ts < b.ts end)
+    table.sort(prev, function(a, b)
+      return a.ts < b.ts
+    end)
     lines[#lines + 1] = "previous:"
     for _, entry in ipairs(prev) do
       lines[#lines + 1] = "  " .. entry.combo .. ": " .. entry.ts

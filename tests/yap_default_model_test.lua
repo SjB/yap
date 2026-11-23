@@ -10,7 +10,7 @@ vim.fn.writefile({ "openai/old" }, path)
 local system = vim.system
 vim.system = function() end
 
-yap.setup({ bin = "test-yap", model_groups = { agent = "setup/m0", flash = "" }})
+yap.setup({ bin = "test-yap", model_groups = { agent = "setup/m0", flash = "" } })
 local buf = yap.new()
 assert(vim.b[buf].yap_provider == "setup" and vim.b[buf].yap_model == "m0", "agent group is not the default")
 
@@ -21,7 +21,7 @@ assert(vim.b[buf2].yap_provider == "setup" and vim.b[buf2].yap_model == "m0", "s
 
 assert(yap.change_default_model == nil, "persistent default API still exists")
 assert(yap.config.keymaps.change_default_model == nil, "persistent default keymap still exists")
-yap.setup({ model_groups = { agent = "other/m1", flash = "" }})
+yap.setup({ model_groups = { agent = "other/m1", flash = "" } })
 local buf3 = yap.new()
 assert(vim.b[buf3].yap_provider == "other" and vim.b[buf3].yap_model == "m1", "new group not applied")
 assert(vim.b[buf2].yap_provider == "setup", "existing session was changed")
@@ -32,13 +32,13 @@ for _, key in ipairs({ "provider", "model", "models" }) do
   assert(not ok, "obsolete setup key accepted: " .. key)
 end
 for _, role in ipairs({ "agent", "flash" }) do
-  local ok = pcall(yap.setup, { model_groups = { [role] = "invalid"} })
+  local ok = pcall(yap.setup, { model_groups = { [role] = "invalid" } })
   assert(not ok, "invalid " .. role .. " group accepted")
 end
 local ok_flash = pcall(yap.setup, { model_groups = { flash = "" } })
 assert(ok_flash, "empty flash must disable titles and use agent for eval")
 for _, role in ipairs({ "editor", "title" }) do
-  local ok = pcall(yap.setup, { model_groups = { [role] = "mock/m1"} })
+  local ok = pcall(yap.setup, { model_groups = { [role] = "mock/m1" } })
   assert(not ok, "obsolete group accepted: " .. role)
 end
 vim.system = system

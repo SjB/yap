@@ -6,7 +6,7 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" }})
+yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
 local session = require("harness.session")
 local fm = require("harness.model.frontmatter")
 
@@ -83,7 +83,12 @@ local function check(rows, key, label)
     { child = n(later, later_path), parent = n(fork, fork_path), want = true, msg = "fork missing later" },
     { child = n(later, later_path), parent = n(root, root_path), want = false, msg = "later under original" },
     { child = n(later, later_path), parent = n(leaf, leaf_path), want = false, msg = "later inherited by leaf" },
-    { child = n(root_only, root_only_path), parent = n(root, root_path), want = true, msg = "original missing root_only" },
+    {
+      child = n(root_only, root_only_path),
+      parent = n(root, root_path),
+      want = true,
+      msg = "original missing root_only",
+    },
     { child = n(root_only, root_only_path), parent = n(fork, fork_path), want = false, msg = "root_only under fork" },
     { child = n(leaf_only, leaf_only_path), parent = n(leaf, leaf_path), want = true, msg = "leaf missing leaf_only" },
   }
@@ -100,9 +105,13 @@ local function check(rows, key, label)
   end
 end
 
-check(capture(function()
-  yap.sessions()
-end), "path", "picker")
+check(
+  capture(function()
+    yap.sessions()
+  end),
+  "path",
+  "picker"
+)
 
 check(session.list(), "path", "saved")
 

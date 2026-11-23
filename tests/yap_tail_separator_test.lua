@@ -19,7 +19,10 @@ local lines = vim.api.nvim_buf_get_lines(tail, 0, -1, false)
 assert(lines[1] == "$ echo one", "first header wrong: " .. lines[1])
 assert(lines[2] == "  && echo two", "first header continuation wrong: " .. lines[2])
 assert(lines[3] == "", "missing blank line before the separator: " .. vim.inspect(lines))
-assert(lines[4] ~= "" and lines[4]:gsub("─", "") == "", "no rule separator before the second command: " .. vim.inspect(lines))
+assert(
+  lines[4] ~= "" and lines[4]:gsub("─", "") == "",
+  "no rule separator before the second command: " .. vim.inspect(lines)
+)
 assert(lines[5] == "$ echo three", "second header wrong: " .. lines[5])
 
 -- Each `$ command` header is highlighted; the rule separator is not.
@@ -53,7 +56,10 @@ end
 local first = yap.new()
 local first_tail = audit.ensure(first).bufnr
 local fallback = "Yap Tail: " .. require("harness.path").session_name(vim.b[first].yap_path)
-assert(vim.fn.bufname(first_tail) == fallback, "tail fallback name wrong: " .. vim.fn.bufname(first_tail) .. " expected " .. fallback)
+assert(
+  vim.fn.bufname(first_tail) == fallback,
+  "tail fallback name wrong: " .. vim.fn.bufname(first_tail) .. " expected " .. fallback
+)
 set_description(first, "Fix buffer picker")
 assert(vim.fn.bufname(first_tail) == "Yap Tail: Fix buffer picker", "description did not rename tail")
 local second = yap.new()
@@ -87,8 +93,12 @@ yap.live(first)
 local first_lines = vim.api.nvim_buf_get_lines(first_view.bufnr, 0, -1, false)
 local header, output
 for i, text in ipairs(first_lines) do
-  if text:sub(1, 2) == "$ " then header = i end
-  if text == "result line" then output = i end
+  if text:sub(1, 2) == "$ " then
+    header = i
+  end
+  if text == "result line" then
+    output = i
+  end
 end
 assert(header and output, "missing command or output in tail")
 assert(vim.fn.maparg("Y", "n", false, true).buffer == 1, "tail missing Y map")

@@ -63,7 +63,7 @@ eq(multiline, {
   "  && git commit -q -m \"$(cat <<'EOF'",
   "msg line",
   "EOF",
-  ")\"",
+  ')"',
 }, "multi-line quoted span splits cleanly")
 for _, l in ipairs(multiline) do
   assert(not l:find("\n", 1, true), "line still contains a newline: " .. vim.inspect(l))

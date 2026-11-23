@@ -3,7 +3,7 @@ local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
 yap.setup({
-  model_groups = { agent = "mock/m1", flash = ""},
+  model_groups = { agent = "mock/m1", flash = "" },
   keymaps = { stop = "<M-Esc>", send = "" },
 })
 local buf = yap.new()

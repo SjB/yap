@@ -26,9 +26,12 @@ end
 
 local function wait_turn(buf)
   assert(yap.is_running(buf), "turn did not start")
-  assert(vim.wait(10000, function()
-    return not yap.is_running(buf)
-  end), "turn did not finish")
+  assert(
+    vim.wait(10000, function()
+      return not yap.is_running(buf)
+    end),
+    "turn did not finish"
+  )
   assert(not require("harness.state").errors[buf], "turn failed")
 end
 
@@ -71,7 +74,10 @@ assert(events.session_resumed)
 assert(events.model_change.from == "mock/m1" and events.model_change.to == "mock/m3")
 assert(events.cwd_change.from == first_cwd and events.cwd_change.to == cwd)
 assert(events.cost_override.combo == "mock/m3" and events.cost_override.estimate_usd == 1.25)
-assert(vim.api.nvim_buf_get_lines(buf, events.cost_override.line + 1, events.cost_override.line + 2, false)[1] == "# @assistant")
+assert(
+  vim.api.nvim_buf_get_lines(buf, events.cost_override.line + 1, events.cost_override.line + 2, false)[1]
+    == "# @assistant"
+)
 for _, message in ipairs(assert(document.messages(buf))) do
   assert(not message.content:find("yap:event", 1, true), "event leaked into conversation")
 end

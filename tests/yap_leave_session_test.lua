@@ -24,23 +24,27 @@ vim.bo[scratch].buflisted = true
 assert(vim.fn.buflisted(scratch) == 1, ":setlocal buflisted did not list notes")
 local other = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_win_set_buf(session_win, other)
-assert(vim.wait(1000, function()
-  return #vim.fn.win_findbuf(scratch) == 1 and #vim.fn.win_findbuf(tail) == 1
-end), "leaving the session closed its panels")
+assert(
+  vim.wait(1000, function()
+    return #vim.fn.win_findbuf(scratch) == 1 and #vim.fn.win_findbuf(tail) == 1
+  end),
+  "leaving the session closed its panels"
+)
 assert(vim.fn.buflisted(scratch) == 1, "leaving the session unlisted notes")
 assert(vim.fn.filereadable(notes_path) == 1, "scratch notes file was removed")
 assert(vim.api.nvim_buf_get_lines(scratch, 0, -1, false)[1] == "unsent task", "scratch contents were lost")
 
 -- Even unloading the owner must leave any panel windows alone.
 vim.cmd("bdelete " .. session)
-assert(#vim.fn.win_findbuf(scratch) == 1 and #vim.fn.win_findbuf(tail) == 1,
-  "deleting the session closed its panels")
+assert(#vim.fn.win_findbuf(scratch) == 1 and #vim.fn.win_findbuf(tail) == 1, "deleting the session closed its panels")
 vim.fn.bufload(session)
 vim.api.nvim_win_set_buf(session_win, session)
 vim.api.nvim_set_current_win(session_win)
 yap.scratch_toggle(session) -- explicit toggle closes the notes, not the tail
-assert(#vim.fn.win_findbuf(scratch) == 0 and #vim.fn.win_findbuf(tail) == 1,
-  "manual scratch toggle closed the wrong panel")
+assert(
+  #vim.fn.win_findbuf(scratch) == 0 and #vim.fn.win_findbuf(tail) == 1,
+  "manual scratch toggle closed the wrong panel"
+)
 assert(vim.fn.buflisted(scratch) == 1, "toggle unlisted notes")
 yap.scratch_toggle(session)
 assert(vim.api.nvim_get_current_buf() == scratch, "toggle did not reopen notes")

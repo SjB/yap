@@ -23,13 +23,24 @@ assert(vim.fn.filereadable(notes_file) == 1, "opening scratch did not create not
 assert(vim.fn.getfperm(notes_file) == "rw-------", "scratch is not private")
 assert(vim.b[scratch].yap == nil, "notes.md was adopted as a transcript")
 local initial = { "# @steer", "", "# @queue" }
-assert(table.concat(vim.fn.readfile(notes_file), "\n") == table.concat(initial, "\n"), "new scratch headings were not saved")
+assert(
+  table.concat(vim.fn.readfile(notes_file), "\n") == table.concat(initial, "\n"),
+  "new scratch headings were not saved"
+)
 assert(not vim.bo[scratch].modified, "new scratch should be clean")
-assert(vim.wait(3000, function()
-  return #vim.lsp.get_clients({ bufnr = scratch, name = "yap" }) > 0
-end), "scratch has no yap LSP client")
+assert(
+  vim.wait(3000, function()
+    return #vim.lsp.get_clients({ bufnr = scratch, name = "yap" }) > 0
+  end),
+  "scratch has no yap LSP client"
+)
 local client = vim.lsp.get_clients({ bufnr = scratch, name = "yap" })[1]
-assert(vim.wait(3000, function() return client.initialized end), "scratch LSP did not initialize")
+assert(
+  vim.wait(3000, function()
+    return client.initialized
+  end),
+  "scratch LSP did not initialize"
+)
 vim.api.nvim_buf_set_lines(scratch, -1, -1, false, { "see @fla" })
 local res = client:request_sync("textDocument/completion", {
   textDocument = { uri = vim.uri_from_bufnr(scratch) },
@@ -51,10 +62,7 @@ assert(
 )
 assert(vim.wo.winbar == "", "scratch window inherited the yap winbar")
 assert(vim.b[scratch].yap == nil, "scratch scratch was adopted as a yap session")
-assert(
-  not require("harness.state").sessions[scratch],
-  "scratch scratch registered as a session for the winbar rollup"
-)
+assert(not require("harness.state").sessions[scratch], "scratch scratch registered as a session for the winbar rollup")
 assert(
   vim.fn.maparg("<C-s>", "n", false, true).desc == "yap: send scratch",
   "scratch <C-s> must dispatch to the owner session, not send the scratch itself"
@@ -132,7 +140,10 @@ yap.scratch_toggle()
 assert(vim.api.nvim_get_current_buf() == reloaded, "scratch did not reopen beside the vertical split")
 assert(
   vim.api.nvim_win_get_width(0) == vim.api.nvim_win_get_width(chat_win),
-  "scratch drawer is not under the chat column: " .. vim.api.nvim_win_get_width(0) .. " vs " .. vim.api.nvim_win_get_width(chat_win)
+  "scratch drawer is not under the chat column: "
+    .. vim.api.nvim_win_get_width(0)
+    .. " vs "
+    .. vim.api.nvim_win_get_width(chat_win)
 )
 assert(
   vim.api.nvim_win_get_position(0)[2] == vim.api.nvim_win_get_position(chat_win)[2],

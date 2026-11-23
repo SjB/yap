@@ -29,7 +29,9 @@ end
 output(40)
 output(1)
 assert(cursor() == count(), "tail cursor did not follow output")
-assert(vim.api.nvim_win_call(win, function() return vim.fn.line("w0") end) > 1, "tail view did not scroll")
+assert(vim.api.nvim_win_call(win, function()
+  return vim.fn.line("w0")
+end) > 1, "tail view did not scroll")
 
 -- Scrolling just one line above the tail pauses following, even when it is
 -- still visible in the window (the old near-bottom heuristic moved it).

@@ -1,7 +1,7 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }, notify_done = false})
+yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }, notify_done = false })
 
 local function text(buf)
   return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
@@ -63,7 +63,10 @@ yap.scratch_send(scratch)
 wait_done(owner, "next turn")
 assert(text(scratch):find("# @queue\nqueue one\n# @user\nqueue two", 1, true), "steer send ate queue")
 assert(not text(scratch):find("# @steer\nnext turn", 1, true), "steer was not consumed")
-assert(not table.concat(vim.fn.readfile(require("harness.path").notes_path(owner)), "\n"):find("next turn", 1, true), "consumed steer survived on disk")
+assert(
+  not table.concat(vim.fn.readfile(require("harness.path").notes_path(owner)), "\n"):find("next turn", 1, true),
+  "consumed steer survived on disk"
+)
 assert(text(scratch):find("# @steer\n# @queue", 1, true) == nil, "consuming steer welded headings")
 
 -- Queue text is not enough to trigger a send: it must be authorised by <C-s>.

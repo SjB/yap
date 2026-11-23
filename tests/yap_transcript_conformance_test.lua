@@ -5,11 +5,17 @@ local cases = vim.json.decode(table.concat(vim.fn.readfile(ROOT .. "/tests/trans
 local buf = vim.api.nvim_create_buf(false, true)
 local function norm(p)
   local out = { headings = {}, regions = {}, frontmatter = p.frontmatter or 0 }
-  for _, h in ipairs(p.headings) do out.headings[#out.headings + 1] = { role = h.role, line = h.line } end
+  for _, h in ipairs(p.headings) do
+    out.headings[#out.headings + 1] = { role = h.role, line = h.line }
+  end
   for _, r in ipairs(p.regions) do
     out.regions[#out.regions + 1] = {
-      kind = r.kind, start = r.start, finish = r.finish,
-      header_finish = r.header_finish, ui_start = r.ui_start, ui_finish = r.ui_finish,
+      kind = r.kind,
+      start = r.start,
+      finish = r.finish,
+      header_finish = r.header_finish,
+      ui_start = r.ui_start,
+      ui_finish = r.ui_finish,
       unclosed = r.unclosed,
     }
   end
