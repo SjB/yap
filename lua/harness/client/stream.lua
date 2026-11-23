@@ -946,6 +946,8 @@ function M.send(buf, override)
     -- The sessions root: the `sessions` tool scopes its list/search/read to
     -- this, so the model can reach other saved sessions.
     sessions_dir = paths.sessions_root(),
+    -- Resumes approval ids from the audit log across serve restarts.
+    approval_seq = audit.max_approval_seq(buf),
   }) .. "\n"
   local ok, err = pcall(function()
     process:write(payload)

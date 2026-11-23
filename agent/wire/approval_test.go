@@ -53,3 +53,28 @@ func TestRequestApproval(t *testing.T) {
 		t.Fatalf("timeout: ok=%v err=%v", ok, err)
 	}
 }
+
+func TestSeedApprovalSeq(t *testing.T) {
+	oldSeq := approvalSeq.Load()
+	defer approvalSeq.Store(oldSeq)
+	approvalSeq.Store(0)
+
+	// Seeding advances the counter so the next id continues the session's
+	// history instead of re-issuing approval-1.
+	SeedApprovalSeq(41)
+	if approvalSeq.Load() != 41 {
+		t.Fatalf("after seed 41: seq=%d", approvalSeq.Load())
+	}
+
+	// Monotonic: a lower reseed (a stale request from an older log) is a no-op.
+	SeedApprovalSeq(3)
+	if approvalSeq.Load() != 41 {
+		t.Fatalf("after stale reseed 3: seq=%d", approvalSeq.Load())
+	}
+
+	// A higher reseed wins.
+	SeedApprovalSeq(50)
+	if approvalSeq.Load() != 50 {
+		t.Fatalf("after seed 50: seq=%d", approvalSeq.Load())
+	}
+}

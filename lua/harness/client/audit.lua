@@ -311,6 +311,26 @@ function M.flush_tail(buf)
   end
 end
 
+--- Highest approval-<n> id in the session's audit log (0 if none). The
+--- backend's counter is per process, so this is sent back each turn to keep
+--- IDs unique across serve restarts.
+function M.max_approval_seq(buf)
+  local max, path = 0, paths.audit_path(buf)
+  if vim.fn.filereadable(path) == 0 then
+    return 0
+  end
+  for _, line in ipairs(vim.fn.readfile(path)) do
+    local id = line:match('"id"%s*:%s*"approval%-(%d+)"')
+    if id then
+      local n = tonumber(id)
+      if n and n > max then
+        max = n
+      end
+    end
+  end
+  return max
+end
+
 --- Append one event as a JSON object to the session's audit log. The log is
 --- the durable record; the tail view renders none of these events.
 function M.append_event(buf, ev)

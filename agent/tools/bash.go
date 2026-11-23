@@ -306,8 +306,8 @@ func curlWritesOutside(c safety.ShellCmd) bool {
 		case len(a) > 2 && a[0] == '-' && a[1] != '-' && curlWriteShort(c.Name, a[1]):
 			target = a[2:] // glued -oFILE
 		}
-		if target == "" || target == "-" {
-			continue // stdout/stderr, or no value given
+		if target == "" || target == "-" || target == "/dev/null" {
+			continue // stdout/stderr, the discard sink, or no value given
 		}
 		if !safety.IsWritablePath(target) {
 			return true
@@ -349,12 +349,12 @@ var (
 		// may be `@file`.
 		"--upload-file", "--cookie", "--form", "--form-string",
 		"--data", "--data-ascii", "--data-binary", "--data-raw",
-		"--data-urlencode", "--json", "--netrc", "--netrc-file", "--write-out",
+		"--data-urlencode", "--json", "--netrc", "--netrc-file",
 		"--cert", "--key", "--cacert", "--capath", "--crlfile", "--pubkey",
 		"--proxy-cert", "--proxy-key", "--proxy-cacert", "--proxy-capath",
 		"--proxy-crlfile",
 	}
-	curlReadShort = "dFbTw" // -d -F -b -T -w (the read-side short flags)
+	curlReadShort = "dFbTn" // -d -F -b -T -n (the read-side short flags)
 )
 
 // flagsReadLocalFiles reports whether `flags` names an option that reads a
@@ -376,7 +376,7 @@ func flagsReadLocalFiles(flags string) bool {
 			}
 			continue
 		}
-		// The same marker glued onto a flag (-d@file, -w@file).
+		// The same marker glued onto a flag (-d@file, -F@file).
 		if strings.ContainsRune(f, '@') {
 			return true
 		}

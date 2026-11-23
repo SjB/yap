@@ -157,6 +157,9 @@ type serveRequest struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
 	V        int    `json:"v"`
+	// Highest approval ID already in the session's audit log; seeds the
+	// per-process counter so IDs stay unique across serve restarts.
+	ApprovalSeq uint64 `json:"approval_seq,omitempty"`
 }
 
 // wireError maps a Go error onto the structured error object a turn_complete
@@ -357,6 +360,7 @@ func serve(in io.Reader, out io.Writer) error {
 		} else if req.Provider == "" || req.Model == "" {
 			err = wire.CodedError{Code: wire.CodeInvalidParam, Err: fmt.Errorf("provider and model are required")}
 		} else {
+			wire.SeedApprovalSeq(req.ApprovalSeq)
 			updateMu.Lock()
 			updateCh = make(chan boundaryUpdate, 1)
 			ch := updateCh

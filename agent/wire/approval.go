@@ -25,6 +25,17 @@ type ApprovalReply struct {
 
 var approvalSeq atomic.Uint64
 
+// SeedApprovalSeq raises the per-process approval counter to n (next request
+// is n+1), so IDs stay unique across serve restarts. Monotonic.
+func SeedApprovalSeq(n uint64) {
+	for {
+		cur := approvalSeq.Load()
+		if cur >= n || approvalSeq.CompareAndSwap(cur, n) {
+			return
+		}
+	}
+}
+
 // ApprovalDecision is transcript-only metadata, never part of a native tool
 // result. TS records the decision, not when the tool eventually finishes.
 type ApprovalDecision struct {
