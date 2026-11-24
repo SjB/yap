@@ -79,14 +79,22 @@ type EventType string
 const (
 	EventReasoning EventType = "reasoning"
 	EventText      EventType = "text"
+	// EventToolCall marks the start of a tool call: its id and name are
+	// known before the arguments finish streaming, so the agent loop can
+	// open the header immediately. The complete call (arguments) still comes
+	// from Result after the stream drains.
+	EventToolCall EventType = "tool-call"
 )
 
-// Event is a display-relevant stream chunk: reasoning (thinking) or
-// assistant prose. Tool calls, usage and the final assistant message come
-// from Result after the stream drains.
+// Event is a display-relevant stream chunk: reasoning (thinking), assistant
+// prose, or a tool-call start. Tool-call arguments, usage and the final
+// assistant message come from Result after the stream drains.
 type Event struct {
 	Type EventType
 	Text string
+	// Tool-call start fields (EventToolCall):
+	ToolCallID string
+	ToolName   string
 }
 
 // Result is one generation step's outcome.

@@ -574,6 +574,14 @@ otherwise pretty-printed multi-line inside the marker) and the result text
 together, plus, before the closer, the tool's display-only events (guard
 decisions, duration, outcome); parsing folds those events with the region but
 never flattens them into the result text (tool name, JSON arguments, result).
+When a provider streams tool-call starts (id and name before the arguments
+finish), the header is written incrementally as a multi-line opener: the
+`<!-- yap:tool` opener with id+name lands as soon as the call commits, and the
+scrubbed, slimmed arguments plus the `-->` closer follow once the complete
+input is known. Arguments never stream byte-by-byte — scrubbing and slimming
+both require the whole input, so they arrive atomically. A second parallel
+call whose opener would nest inside the first still-open header falls back to
+a complete one-shot header.
 Deleting or editing the region edits that transcript directly, so persisted
 history never carries native tool_calls/tool messages — those exist only in
 memory during a single send. Result content policy: edit/write tools return
@@ -713,9 +721,10 @@ and streams its output as `tool_output` delta frames on the single channel, the
 Lua side appends new bytes into the tail (a `$ command` header per call), and
 live() opens it. The tail is a plain text buffer, never replayed from the audit
 log — the full streamed output lives in the tool's temp log, and the audit log
-carries the tail-truncated result. The session buffer only gets one-shot,
-append-only writes: the tool header when the call commits, the result when it
-finishes. Normal streaming is append-only; explicit document operations may
+carries the tail-truncated result. The session buffer only gets append-only
+writes: the tool header when the call commits (streamed as an id+name opener
+followed by the scrubbed, slimmed arguments and closer, per R-tool-region) and
+the result when it finishes. Normal streaming is append-only; explicit document operations may
 rewrite existing content: `:YapClear` replaces old tool result bodies with a
 pointer to the audit log (path plus the exact line range holding that call's
 record), `:YapCompact` can delete superseded history after confirmation,

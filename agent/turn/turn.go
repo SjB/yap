@@ -153,6 +153,11 @@ type step struct {
 	// The exact assistant message(s) GoAI produced for this step (ordered
 	// parts + provider metadata); appended verbatim to history.
 	responseMessages []llm.Message
+	// opened records tool-call ids whose header opener streamStep already
+	// wrote (an EventToolCall arrived before the arguments finished): the
+	// agent loop completes those with render.EmitToolHeaderClose instead of
+	// a fresh full header.
+	opened map[string]bool
 }
 
 // boundary is a pending mid-turn injection from the frontend, delivered at
@@ -199,6 +204,36 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 		out.WriteString("-->\n\n")
 		inThinking = false
 	}
+	// openHeader writes the yap:tool opener (id + name) as soon as the model
+	// commits to a call, bridging from the preceding block so the region
+	// still separates by exactly one blank line (R-blank-lines). The
+	// arguments cannot stream — scrubbing and slimming need the complete
+	// input — so they follow atomically from the loop via EmitToolHeaderClose.
+	openHeader := func(id, name string) {
+		if len(t.opened) > 0 {
+			// A header is already open. A parallel tool call would nest its
+			// opener inside the still-open comment, so skip it: the loop
+			// writes that call's full header after the first completes.
+			return
+		}
+		if inThinking {
+			closeThinking()
+		}
+		prose.Flush() // emit any held partial prose line before the header
+		if t.text != "" {
+			for n := trailingNL(t.text); n < 2; n++ {
+				out.WriteString("\n")
+			}
+		} else if !sawThinking {
+			firstWrite()
+		}
+		render.EmitToolHeaderOpen(out, id, name)
+		if t.opened == nil {
+			t.opened = map[string]bool{}
+		}
+		t.opened[id] = true
+		t.outWrote = true
+	}
 
 	for ev := range stream.Events {
 		switch ev.Type {
@@ -223,6 +258,8 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 			prose.WriteString(ev.Text)
 			t.text += ev.Text
 			t.outWrote = true
+		case llm.EventToolCall:
+			openHeader(ev.ToolCallID, ev.ToolName)
 		}
 	}
 
@@ -267,7 +304,11 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 	t.cacheWrite = res.Usage.CacheWriteTokens
 	t.responseMessages = res.ResponseMessages
 
-	if t.text != "" {
+	if len(t.opened) > 0 {
+		// A header opener was the last thing written; it has no trailing
+		// newline, so the loop's spacing starts from a bare marker.
+		t.outTrail = 0
+	} else if t.text != "" {
 		t.outTrail = trailingNL(t.text)
 	}
 	return t, nil
@@ -825,8 +866,15 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			// Flush the session-visible call before publishing its audit event.
 			// Both are frames on one channel, so the header is on the wire
 			// before the tool_call event (and any tool_output that follows).
-			pad()
-			render.EmitToolHeader(out, call)
+			// A header streamStep already opened (id+name) is completed in
+			// place — no pad(), no fresh opener — because the blank-line
+			// spacing was applied when the opener landed.
+			if t.opened != nil && t.opened[call.ID] {
+				render.EmitToolHeaderClose(out, call)
+			} else {
+				pad()
+				render.EmitToolHeader(out, call)
+			}
 			// Audit trail (event frame): the full call before
 			// it runs, the full result after. The Lua side appends these
 			// to the session's audit log, which is what makes slimmed
