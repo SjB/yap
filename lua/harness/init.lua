@@ -120,6 +120,40 @@ local function symbol_badges(buf)
   return badges
 end
 
+--- Preview for one outline symbol: that message's own prose in a markdown
+--- scratch buffer. Machine regions (tool calls, thinking, errors) and yap
+--- markers are left out — they are display-only and would otherwise fill the
+--- preview with tool JSON — and an entry with no prose at all (a turn that
+--- only ran tools and failed) falls back to its raw range. A picker's default
+--- preview would show the picker's own item table instead.
+local function symbol_preview(buf, item)
+  local last = math.min(item.finish or item.line, vim.api.nvim_buf_line_count(buf))
+  local lines = vim.api.nvim_buf_get_lines(buf, item.line - 1, last, false)
+  local p = require("harness.model.structure").parse(buf)
+  local hidden = {}
+  for _, r in ipairs(p.regions) do
+    for l = r.start, r.finish or p.count do
+      hidden[l] = true
+    end
+  end
+  local content, prose = {}, false
+  for i, text in ipairs(lines) do
+    local l = item.line + i - 1
+    if not hidden[l] and not text:match("^<!%-%- /?yap:") then
+      content[#content + 1] = text
+      prose = prose or (i > 1 and text:match("%S") ~= nil)
+    end
+  end
+  if not prose then
+    content = lines
+  end
+  local pbuf = vim.api.nvim_create_buf(false, true)
+  vim.bo[pbuf].filetype = "markdown"
+  vim.bo[pbuf].bufhidden = "wipe"
+  vim.api.nvim_buf_set_lines(pbuf, 0, -1, false, content)
+  return { buf = pbuf, pos = { 1, 0 } }
+end
+
 --- Document-symbol picker: one symbol per message (newest first), then the
 --- frontmatter block last, in the server's order. Subagent tool calls are
 --- children of their message and are flattened into the list. Events that
@@ -141,12 +175,16 @@ function M.symbols(buf)
     items[#items + 1] = {
       name = label and (sym.name .. "  " .. label) or sym.name,
       line = sym.line,
+      finish = sym.finish,
     }
   end
   vim.ui.select(items, {
     prompt = "yap symbols",
     format_item = function(item)
       return item.name
+    end,
+    preview_item = function(item)
+      return symbol_preview(buf, item)
     end,
   }, function(choice)
     if choice then
