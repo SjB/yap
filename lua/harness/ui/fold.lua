@@ -247,6 +247,17 @@ local function options()
   vim.wo.foldtext = "v:lua.require'harness.ui.fold'.text()"
 end
 
+-- A CTRL-C that lands while a fold Ex command runs becomes a "Keyboard
+-- interrupt" error (Nvim clears got_int), so a stream flush scheduled from a
+-- timer would otherwise throw out of the event loop. The fold projection is
+-- cosmetic; anything else still propagates (see util.redraw_status).
+local function cmd(ex)
+  local ok, err = pcall(vim.cmd, ex)
+  if not ok and not tostring(err):find("Keyboard interrupt", 1, true) then
+    error(err)
+  end
+end
+
 local function apply(buf, win, w, list)
   vim.api.nvim_win_call(win, function()
     local saved = vim.fn.winsaveview()
@@ -290,7 +301,7 @@ local function apply(buf, win, w, list)
       -- anchored intent. The old path deleted drifted folds one at a time
       -- with `zd`, which requires jumping the cursor to the fold and back on
       -- every flush — that up-and-back was the streaming flicker.
-      vim.cmd("normal! zE")
+      cmd("normal! zE")
       w.installed = {}
       local parts = {}
       for _, b in ipairs(list) do
@@ -306,7 +317,7 @@ local function apply(buf, win, w, list)
         w.installed[b.id] = { start = b.start, finish = b.finish }
       end
       if #parts > 0 then
-        vim.cmd(table.concat(parts, " | "))
+        cmd(table.concat(parts, " | "))
       end
     else
       -- Nothing moved: only install folds that are new to this window.
@@ -321,7 +332,7 @@ local function apply(buf, win, w, list)
         end
       end
       if #parts > 0 then
-        vim.cmd(table.concat(parts, " | "))
+        cmd(table.concat(parts, " | "))
       end
     end
     w.rebuild, w.reset, w.restore = false, false, false
@@ -385,7 +396,7 @@ local function choose(lnum, action)
       local open = action == "open" or action == "toggle" and vim.fn.foldclosed(b.start) ~= -1
       w.intent[b.id] = open
       local saved = vim.fn.winsaveview()
-      vim.cmd(("%dfold%s"):format(b.start, open and "open" or "close"))
+      cmd(("%dfold%s"):format(b.start, open and "open" or "close"))
       vim.fn.winrestview(saved)
       return true
     end

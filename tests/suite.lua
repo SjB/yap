@@ -114,6 +114,7 @@ local CASES = {
   { name = "yap_fold_peek_test", port = 18132, tier = "fast" },
   { name = "yap_fold_za_test", port = 18132, tier = "fast" },
   { name = "yap_fold_reconcile_test", port = 18132, tier = "fast" },
+  { name = "yap_fold_interrupt_test", port = 18132, tier = "fast" },
   { name = "yap_fold_noflicker_test", port = 18132, tier = "fast" },
   { name = "yap_fold_leak_test", port = 18132, tier = "fast" },
   { name = "yap_fold_visual_test", port = 18132, tier = "fast" },
