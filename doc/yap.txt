@@ -1088,11 +1088,14 @@ Go document parser (`agent/document`) backs the standard LSP features:
                     regions are not symbols; empty messages are dropped, and a
                     turn that only ran tools and then failed names itself by
                     its error. The symbols() picker previews where a symbol
-                    sits in the session: the lines it covers plus four lines
-                    of context on either side, unaltered, under one line
-                    naming the range (`lines 692-715 of 768`). The preview
-                    works through the generic |vim.ui.select()| `preview_item`
-                    hook, so any picker that implements it shows the excerpt.
+                    sits in the session: the session's own lines around the
+                    text the symbol is named after, under one line naming the
+                    range (`lines 692-715 of 768`). An answer sits after the
+                    tool calls that produced it, so the excerpt anchors on the
+                    prose rather than on the message heading the range starts
+                    on. The preview works through the generic
+                    |vim.ui.select()| `preview_item` hook, so any picker that
+                    implements it shows the excerpt.
   Completion        Frontmatter keys and values (`provider`, `model`,
                     `agent`, `tools`, ...), role headings, and `@path` file
                     references.

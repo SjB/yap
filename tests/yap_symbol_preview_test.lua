@@ -1,6 +1,8 @@
--- The symbol picker previews where a symbol sits in the session: its own lines
--- plus a margin of context, verbatim, headed by the line range. The items the
--- picker holds are unchanged; no marker column, gutter or dimming is drawn.
+-- The symbol picker previews where a symbol sits in the session: the session's
+-- own lines around the text the symbol is named after, verbatim, headed by the
+-- line range. An assistant answer follows the tool calls that produced it, so
+-- the excerpt anchors on that prose instead of on the `# @assistant` heading.
+-- The items the picker holds are unchanged; nothing is drawn around the lines.
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
@@ -43,6 +45,16 @@ local lines = {
   "-->", -- 32
   "", -- 33
   "final answer prose", -- 34
+  "", -- 35
+  "# @assistant", -- 36
+  "", -- 37
+  '<!-- yap:tool {"id":"t2","name":"bash","arguments":{}} -->', -- 38
+  "boom output", -- 39
+  "<!-- /yap:tool -->", -- 40
+  "", -- 41
+  "<!-- yap:error", -- 42
+  "command failed: boom", -- 43
+  "-->", -- 44
 }
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 local count = #lines
@@ -50,6 +62,7 @@ local count = #lines
 -- The outline is stubbed: the preview reads the server's range, not the name.
 lsp.symbols = function()
   return {
+    { name = "assistant: command failed: boom", line = 36, finish = 44 },
     { name = "assistant: final answer prose", line = 28, finish = 34 },
     { name = "user: second question", line = 24, finish = 27 },
     { name = "assistant: first answer line", line = 14, finish = 23 },
@@ -58,6 +71,7 @@ lsp.symbols = function()
     { name = "frontmatter", line = 1, finish = 4 },
     { name = "provider", line = 2, finish = 2 },
     { name = "model", line = 3, finish = 3 },
+    { name = "scout · scan the tree", line = 38, finish = 40 },
   }
 end
 
@@ -71,9 +85,9 @@ vim.ui.select = orig_select
 
 -- The picker's items are exactly what they were: name, line and the range the
 -- preview reads, nothing else.
-assert(#captured.items == 8, "item count changed: " .. #captured.items)
-assert(captured.items[1].name == "assistant: final answer prose", "first item is not the newest message")
-assert(captured.items[1].line == 28, "item line wrong: " .. tostring(captured.items[1].line))
+assert(#captured.items == 10, "item count changed: " .. #captured.items)
+assert(captured.items[1].name == "assistant: command failed: boom", "first item is not the newest message")
+assert(captured.items[1].line == 36, "item line wrong: " .. tostring(captured.items[1].line))
 assert(captured.opts.prompt == "yap symbols", "prompt changed")
 
 assert(type(captured.opts.preview_item) == "function", "symbols picker must offer a preview_item")
@@ -95,37 +109,52 @@ local function item_at(line)
   end
 end
 
--- The excerpt is the session's own lines: four above the symbol, four below,
--- with its own lines in between, unaltered.
-local answer = preview(item_at(14))
-assert(answer.header == ("lines 10-%d of %d"):format(27, count), "header wrong: " .. answer.header)
-assert(
-  vim.deep_equal(answer.lines, vim.list_slice(lines, 10, 27)),
-  "excerpt is not the session's lines verbatim: " .. vim.inspect(answer.lines)
-)
-assert(answer.lines[1] == "# @user", "excerpt must start four lines above the symbol: " .. answer.lines[1])
-assert(
-  answer.lines[#answer.lines] == "",
-  "excerpt must run four lines past the symbol: " .. vim.inspect(answer.lines[#answer.lines])
-)
-for _, raw in ipairs({ '<!-- yap:tool {"id":"t1","name":"bash","arguments":{}} -->', "tool output line" }) do
-  assert(vim.tbl_contains(answer.lines, raw), "excerpt must hold the buffer's own line: " .. raw)
+local function same(excerpt, first, last)
+  return vim.deep_equal(excerpt.lines, vim.list_slice(lines, first, last))
 end
 
--- A single-line symbol (a frontmatter key) still gets its context.
+-- The answer sits below the message heading: the excerpt starts at the answer,
+-- four lines above it, not at the heading the range starts on.
+local answer = preview(item_at(14))
+assert(answer.header == ("lines 12-20 of %d"):format(count), "header wrong: " .. answer.header)
+assert(same(answer, 12, 20), "excerpt is not the session's lines verbatim: " .. vim.inspect(answer.lines))
+assert(answer.lines[5] == "first answer line", "answer must be in view: " .. vim.inspect(answer.lines))
+assert(answer.lines[1] ~= "# @assistant", "preview must not lead with the heading")
+
+-- An answer after a thinking region anchors on the answer, so the pane opens
+-- on the reply instead of on the fold machinery above it.
+local final = preview(item_at(28))
+assert(final.header == ("lines 30-38 of %d"):format(count), "thinking header wrong: " .. final.header)
+assert(same(final, 30, 38), "thinking excerpt wrong: " .. vim.inspect(final.lines))
+assert(final.lines[5] == "final answer prose", "answer must be in view: " .. vim.inspect(final.lines))
+
+-- A turn that only ran tools and failed names itself by its error, so the
+-- error body anchors the excerpt.
+local failed = preview(item_at(36))
+assert(same(failed, 39, 44), "error excerpt wrong: " .. vim.inspect(failed.lines))
+assert(failed.lines[5] == "command failed: boom", "error text must be in view: " .. vim.inspect(failed.lines))
+
+-- A symbol that starts inside a machine region (a subagent call) anchors on
+-- its own line, not on the prose after the region.
+local sub = preview(item_at(38))
+assert(same(sub, 34, 42), "subagent excerpt wrong: " .. vim.inspect(sub.lines))
+assert(sub.lines[5] ~= nil and sub.lines[5]:find("yap:tool", 1, true), "subagent call must be in view")
+
+-- A plain message previews from its heading's prose, and a single-line symbol
+-- keeps its context.
+local question = preview(item_at(10))
+assert(same(question, 8, 16), "user excerpt wrong: " .. vim.inspect(question.lines))
 local key = preview(item_at(2))
 assert(key.header == ("lines 1-6 of %d"):format(count), "frontmatter key header wrong: " .. key.header)
-assert(vim.deep_equal(key.lines, vim.list_slice(lines, 1, 6)), "frontmatter key excerpt wrong")
+assert(same(key, 1, 6), "frontmatter key excerpt wrong")
 
 -- The window clamps at both ends of the buffer instead of erroring.
-local head = captured.opts.preview_item({ line = 1, finish = 1 })
-local head_lines = vim.api.nvim_buf_get_lines(head.buf, 0, -1, false)
-assert(head_lines[1] == ("lines 1-5 of %d"):format(count), "head header wrong: " .. head_lines[1])
-assert(head_lines[2] == lines[1], "head excerpt must start at line 1")
-local tail = captured.opts.preview_item({ line = count, finish = count })
-local tail_out = vim.api.nvim_buf_get_lines(tail.buf, 0, -1, false)
-assert(tail_out[1] == ("lines %d-%d of %d"):format(count - 4, count, count), "tail header wrong: " .. tail_out[1])
-assert(tail_out[#tail_out] == lines[count], "tail excerpt must end at the last line")
+local head = preview({ line = 1, finish = 1 })
+assert(head.header == ("lines 1-5 of %d"):format(count), "head header wrong: " .. head.header)
+assert(head.lines[1] == lines[1], "head excerpt must start at line 1")
+local tail = preview({ line = count, finish = count })
+assert(tail.header == ("lines %d-%d of %d"):format(count - 4, count, count), "tail header wrong: " .. tail.header)
+assert(tail.lines[#tail.lines] == lines[count], "tail excerpt must end at the last line")
 
 -- The session buffer is never the preview: each item gets its own throwaway
 -- buffer, which the picker wipes when the pane moves on.

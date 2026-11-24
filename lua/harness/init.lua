@@ -101,29 +101,59 @@ function M.is_running(buf)
   return state.is_running(buf)
 end
 
--- Lines of transcript kept above and below a symbol in the picker preview.
+-- Lines of transcript kept above and below the line a symbol is named after.
 local PREVIEW_CONTEXT = 4
 
---- Preview for one outline symbol: the symbol's own lines plus a margin of
---- context, exactly as the session buffer holds them, under a single line
---- naming the range. Nothing else is drawn: no marker column, no line-number
---- gutter, no dimming, no collapsed regions.
+--- The first line of prose inside a symbol's range: the line the server's
+--- symbol name quotes. A message's range starts at its heading, but an answer
+--- sits after the tool calls that produced it, so the range start is fold
+--- machinery rather than the text the picker row shows. Machine regions are
+--- skipped (an error body is not: a turn that only ran tools and failed names
+--- itself by its error), as are yap marker lines. A symbol that starts inside
+--- a machine region, or has no prose at all, anchors on its first line.
+local function named_line(lines, regions, count, line, stop)
+  local machine = {}
+  for _, r in ipairs(regions) do
+    local first, last = r.start, math.min(r.finish or count, count)
+    if r.kind ~= "error" and last >= line and first <= stop then
+      for l = math.max(first, line), math.min(last, stop) do
+        machine[l] = true
+      end
+    end
+  end
+  if machine[line] then
+    return line
+  end
+  for l = line + 1, stop do
+    if not machine[l] and not lines[l]:match("^<!%-%- /?yap:") and lines[l]:match("%S") then
+      return l
+    end
+  end
+  return line
+end
+
+--- Preview for one outline symbol: the session's own lines around the text
+--- the symbol is named after, exactly as the buffer holds them, under a single
+--- line naming the range. Nothing else is drawn: no marker column, no
+--- line-number gutter, no dimming, no collapsed regions.
 ---
 --- A static excerpt rather than a live window on the session: the pane shows
---- the lines *above* the symbol (a window pinned to its first line never can),
---- and drawing it cannot touch the transcript or the session's folds. Returns
---- a |vim.ui.select()| preview table, so any picker implementing the generic
---- `preview_item` protocol renders it.
+--- the lines *above* the excerpt (a window pinned to the symbol's first line
+--- cannot), and drawing it cannot touch the transcript or the session's folds.
+--- Returns a |vim.ui.select()| preview table, so any picker implementing the
+--- generic `preview_item` protocol renders it.
 local function symbol_preview(buf, item)
-  local count = vim.api.nvim_buf_line_count(buf)
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local count = #lines
   local line = math.min(math.max(item.line, 1), count)
   local stop = math.min(math.max(item.finish or line, line), count)
-  local first = math.max(1, line - PREVIEW_CONTEXT)
-  local last = math.min(count, stop + PREVIEW_CONTEXT)
+  local anchor = named_line(lines, require("harness.model.structure").parse(buf).regions, count, line, stop)
+  local first = math.max(1, anchor - PREVIEW_CONTEXT)
+  local last = math.min(count, anchor + PREVIEW_CONTEXT)
   local where = first == last and ("line %d of %d"):format(first, count)
     or ("lines %d-%d of %d"):format(first, last, count)
   local content = { where }
-  vim.list_extend(content, vim.api.nvim_buf_get_lines(buf, first - 1, last, false))
+  vim.list_extend(content, vim.list_slice(lines, first, last))
   local pbuf = vim.api.nvim_create_buf(false, true)
   vim.bo[pbuf].bufhidden = "wipe"
   vim.bo[pbuf].filetype = "markdown"
