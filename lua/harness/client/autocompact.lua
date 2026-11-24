@@ -158,13 +158,19 @@ local function history_text(messages)
 end
 
 --- Generate the summary with the `flash` model group and insert the anchor
---- once it arrives. Best-effort and silent: a failure, or a buffer that
---- changed meanwhile, leaves the turn uncompacted and the next completion
---- retries.
+--- once it arrives. A failure surfaces as a warning rather than silently
+--- doing nothing, so an over-budget session is never left uncompacted without
+--- telling the user why. The only silent skip is a buffer that is gone or
+--- mid-turn: the next completion retries then.
 local function summarize(buf, messages)
   local provider, model = config.group("flash")
   local history = provider and history_messages(messages) or {}
-  if not provider or #history == 0 then
+  if not provider then
+    state.compacting[buf] = nil
+    vim.notify("yap: auto-compact skipped (no flash model configured)", vim.log.levels.WARN)
+    return
+  end
+  if #history == 0 then
     state.compacting[buf] = nil
     return
   end
@@ -175,25 +181,27 @@ local function summarize(buf, messages)
     },
     tools = {},
   }) .. "\n"
-  local tick = vim.api.nvim_buf_get_changedtick(buf)
   vim.system(
     { harness().config.bin, "send", "--provider", provider, "--model", model },
     { stdin = payload, text = true, timeout = 120000 },
     vim.schedule_wrap(function(result)
       state.compacting[buf] = nil
-      if
-        not vim.api.nvim_buf_is_valid(buf)
-        or state.running[buf]
-        or vim.api.nvim_buf_get_changedtick(buf) ~= tick
-      then
+      if not vim.api.nvim_buf_is_valid(buf) or state.running[buf] then
         return
       end
       if result.code ~= 0 then
+        local err = (result.stderr or ""):gsub("%s+$", "")
+        if err == "" then
+          err = "exit " .. tostring(result.code)
+        end
+        vim.notify("yap: auto-compact summary failed: " .. err, vim.log.levels.WARN)
         return
       end
       local body = summary_lines(result.stdout)
       if body then
         M.insert_anchor(buf, body)
+      else
+        vim.notify("yap: auto-compact summary was empty; history kept", vim.log.levels.WARN)
       end
     end)
   )
@@ -223,10 +231,11 @@ function M.after_turn(buf)
   end
   -- summary: the history to fold is the flattened conversation (the Go
   -- server already applied any earlier anchors). Without a document server
-  -- there is no flattened source, so this turn stays uncompacted.
+  -- there is no flattened source, so this turn stays uncompacted and says so.
   local document = require("harness.model.document")
   local messages = document.messages(buf)
   if not messages then
+    vim.notify("yap: auto-compact skipped (no document server attached)", vim.log.levels.WARN)
     return
   end
   state.compacting[buf] = true
