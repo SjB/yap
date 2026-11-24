@@ -18,9 +18,11 @@ assert(
 )
 assert(vim.fn.maparg("<leader>t", "n", false, true).buffer == 1, "tail view has no buffer-local live toggle")
 -- The tail wears the guard board's chrome: a window-local winbar carrying the
--- session label, and a statusline carrying the shortcuts.
+-- session's directory id (not the description), and a statusline carrying the
+-- shortcuts.
 local frontmatter = require("harness.model.frontmatter")
 local session = require("harness.session")
+local paths = require("harness.path")
 frontmatter.update(buf, { description = "Tail winbar session" })
 session.save(buf)
 local bar_win = vim.api.nvim_get_current_win()
@@ -32,7 +34,9 @@ local rendered = vim.api.nvim_eval_statusline(vim.wo[bar_win].winbar, {
   maxwidth = 200,
 }).str
 assert(rendered:find("Yap Tail", 1, true), "tail winbar missing title: " .. rendered)
-assert(rendered:find("Tail winbar session", 1, true), "tail winbar missing session label: " .. rendered)
+local id = paths.session_name(session.display_path(buf))
+assert(rendered:find(id, 1, true), "tail winbar missing session id: " .. rendered)
+assert(not rendered:find("Tail winbar session", 1, true), "tail winbar shows the description: " .. rendered)
 yap.live(tail)
 assert(#vim.fn.win_findbuf(tail) == 0, "live from tail view did not close it")
 vim.api.nvim_set_current_win(chat_win)

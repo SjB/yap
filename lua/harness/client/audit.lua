@@ -37,16 +37,17 @@ view.link(HL_PROMPT, "Comment")
 view.link(HL_RULE, "Comment")
 
 -- Highlight groups for the tail's window-local 'winbar' strip (title chip,
--- separator and the owning session's label). Linked like the guard board's
--- bar so the two drawers read as one family.
+-- separator and the owning session's directory id). Linked like the guard
+-- board's bar so the two drawers read as one family; the id is the bar's
+-- emphasis, bold in the winbar's own foreground.
 local BAR = {
   title = "YapTailBarTitle",
   sep = "YapTailBarSep",
-  label = "YapTailBarLabel",
+  id = "YapTailBarId",
 }
 view.link(BAR.title, "Title")
 view.link(BAR.sep, "Comment")
-view.link(BAR.label, "Directory")
+vim.api.nvim_set_hl(0, BAR.id, { bold = true, default = true })
 
 -- The tail's shortcut line: a curated subset of its buffer-local keys (the
 -- same convention the guard board uses for its HINTS).
@@ -65,6 +66,14 @@ local function tail_label(buf)
   local session = require("harness.session")
   local path = session.display_path(buf)
   return session.label(path, session.description(buf))
+end
+
+--- The tail's terse identity for the winbar: the session directory's name
+--- (`24-006`), not the auto-generated description. It moves with a directory
+--- or transcript rename and never changes across turns.
+local function tail_id(buf)
+  local session = require("harness.session")
+  return paths.session_name(session.display_path(buf))
 end
 
 --- Refresh an existing tail's display name when the session description or
@@ -285,9 +294,9 @@ function M.refresh(buf)
   resync(tails[buf])
 end
 
---- The tail's window-local 'winbar': the owning session's label, right of a
---- "Yap Tail" title chip. Set as a `%!` expression (see sessions.live) so
---- Neovim re-evaluates it on redraw. Returns "" when the window shows
+--- The tail's window-local 'winbar': the owning session's directory id, right
+--- of a "Yap Tail" title chip. Set as a `%!` expression (see sessions.live)
+--- so Neovim re-evaluates it on redraw. Returns "" when the window shows
 --- anything other than a tail buffer, so a drawer reused by :e never wears
 --- the tail bar.
 function M.winbar()
@@ -305,9 +314,7 @@ function M.winbar()
   if not owner or not vim.api.nvim_buf_is_valid(owner) or not vim.b[owner].yap then
     return ""
   end
-  return bar.segment(" Yap Tail ", BAR.title)
-    .. bar.segment("· ", BAR.sep)
-    .. bar.segment(tail_label(owner), BAR.label)
+  return bar.segment(" Yap Tail ", BAR.title) .. bar.segment("· ", BAR.sep) .. bar.segment(tail_id(owner), BAR.id)
 end
 
 --- The shortcut line for the tail's statusline.
