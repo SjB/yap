@@ -338,7 +338,7 @@ are no `:Yap...` commands for them. Bind them to keys or call them directly:
   require("harness").sessions()            -- pick a saved session (current project)
   require("harness").sessions("all")       -- pick a saved session from any project
   require("harness").symbols()             -- pick a document symbol (newest first),
-                                           -- previewing the transcript at it
+                                           -- previewing its lines in the session
 <
 `sessions(scope)` lists saved sessions: `"cwd"` (the default, current
 project) or `"all"` (every project under the sessions root). `insert(name,
@@ -1090,9 +1090,12 @@ Go document parser (`agent/document`) backs the standard LSP features:
                     its error. A message whose reply was stopped or accepted
                     a cost warning carries the same badge as its closed fold
                     (`[Stopped]`, `[Force-stopped]`, `[Cost override]`). The
-                    symbols() picker previews the buffer itself, scrolled to
-                    the symbol's first line, so the pane shows the transcript
-                    around it as it appears — folds, badges and all.
+                    symbols() picker previews where a symbol sits in the
+                    session: the lines it covers plus four lines of context
+                    on either side, unaltered, under one line naming the
+                    range (`lines 692-715 of 768`). The preview works
+                    through the generic |vim.ui.select()| `preview_item`
+                    hook, so any picker that implements it shows it.
   Completion        Frontmatter keys and values (`provider`, `model`,
                     `agent`, `tools`, ...), role headings, and `@path` file
                     references.

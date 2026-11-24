@@ -120,6 +120,36 @@ local function symbol_badges(buf)
   return badges
 end
 
+-- Lines of transcript kept above and below a symbol in the picker preview.
+local PREVIEW_CONTEXT = 4
+
+--- Preview for one outline symbol: the symbol's own lines plus a margin of
+--- context, exactly as the session buffer holds them, under a single line
+--- naming the range. Nothing else is drawn: no marker column, no line-number
+--- gutter, no dimming, no collapsed regions.
+---
+--- A static excerpt rather than a live window on the session: the pane shows
+--- the lines *above* the symbol (a window pinned to its first line never can),
+--- and drawing it cannot touch the transcript or the session's folds. Returns
+--- a |vim.ui.select()| preview table, so any picker implementing the generic
+--- `preview_item` protocol renders it.
+local function symbol_preview(buf, item)
+  local count = vim.api.nvim_buf_line_count(buf)
+  local line = math.min(math.max(item.line, 1), count)
+  local stop = math.min(math.max(item.finish or line, line), count)
+  local first = math.max(1, line - PREVIEW_CONTEXT)
+  local last = math.min(count, stop + PREVIEW_CONTEXT)
+  local where = first == last and ("line %d of %d"):format(first, count)
+    or ("lines %d-%d of %d"):format(first, last, count)
+  local content = { where }
+  vim.list_extend(content, vim.api.nvim_buf_get_lines(buf, first - 1, last, false))
+  local pbuf = vim.api.nvim_create_buf(false, true)
+  vim.bo[pbuf].bufhidden = "wipe"
+  vim.bo[pbuf].filetype = "markdown"
+  vim.api.nvim_buf_set_lines(pbuf, 0, -1, false, content)
+  return { buf = pbuf, pos = { 1, 0 } }
+end
+
 --- Document-symbol picker: one symbol per message (newest first), then the
 --- frontmatter block last, in the server's order. Subagent tool calls are
 --- children of their message and are flattened into the list. Events that
@@ -141,6 +171,7 @@ function M.symbols(buf)
     items[#items + 1] = {
       name = label and (sym.name .. "  " .. label) or sym.name,
       line = sym.line,
+      finish = sym.finish,
     }
   end
   vim.ui.select(items, {
@@ -149,11 +180,7 @@ function M.symbols(buf)
       return item.name
     end,
     preview_item = function(item)
-      -- Hand the picker the session buffer itself, positioned at the symbol's
-      -- first line: the pane then shows the transcript as it appears — same
-      -- folds, badges and highlighting — around the lines the symbol covers,
-      -- instead of a copy, an excerpt, or the picker's own item table.
-      return { buf = buf, pos = { item.line, 0 } }
+      return symbol_preview(buf, item)
     end,
   }, function(choice)
     if choice then
