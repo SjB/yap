@@ -388,9 +388,9 @@ every turn.
 sessions for the current project, and `"all"` lists every saved session across
 all projects under the sessions root, suffixing each root row with its project
 so sessions from different worktrees are distinguishable. Both scopes mark
-open rows with a live status icon and nest forks and subagents under their
-parent. A fork nests under its parent in the picker; a subagent nests only
-while its parent is open, keeping an inactive conversation's row lean.
+open rows with a live status icon and nest subagents under their parent. A
+fork is a top-level branch in the picker; a subagent nests only while its
+parent is open, keeping an inactive conversation's row lean.
 Sessions belong in ordinary buffer navigation without sacrificing
 real file paths or the session trees. The saved picker lists an ordinary
 blank session while its buffer is loaded and hides it once unloaded unless it

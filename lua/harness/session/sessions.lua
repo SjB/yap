@@ -165,8 +165,8 @@ end
 
 --- Pick a session and open it. scope: "cwd" (default) or "all" (every
 --- project under the sessions root). Lists saved sessions, annotates open
---- rows with a live status icon, and nests forks (always) and subagents
---- (while their parent is open).
+--- rows with a live status icon, and nests subagents while their parent is
+--- open (forks are top-level branches).
 function M.sessions(scope)
   session.pick({ scope = scope, status = saved_session_status }, function(path)
     buffers.open(path)

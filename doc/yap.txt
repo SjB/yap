@@ -445,9 +445,8 @@ The other frontmatter fields:
 
 `forked_from` and `subagent_parent` record the session's single parent as its
 directory (not its transcript filename), so a |:file| rename never breaks the
-link. A fork always nests under its parent in the saved picker; a subagent
-nests only while its parent is open, keeping an inactive conversation's row
-lean.
+link. A fork is a top-level branch in the picker; a subagent nests only
+while its parent is open, keeping an inactive conversation's row lean.
 
 The active combo is the buffer's own: read from the frontmatter when the
 session is opened, set by change_model(), else `model_groups.agent` for a new
@@ -596,8 +595,8 @@ open: Yap cannot discover their locations after closing, so reopen the file
 directly. They otherwise behave like ordinary sessions, including in the
 winbar overview.
 
-Forks always nest under their parent. Subagents nest while their parent is
-open and remain reachable through the session link in the tool result.
+Forks are top-level branches. Subagents nest while their parent is open and
+remain reachable through the session link in the tool result.
 Open rows carry live status icons; closed subagents do not. Subagents are
 excluded from the winbar overview. Closed rows append a relative age to their
 counts clause (`(14 turns · 2d ago)`); open rows omit it.

@@ -524,8 +524,8 @@ end
 --- under the sessions root).
 --- Items: { path, mtime, text, model, previous?, turns, agents } sorted by parent
 --- recency; `model`/`previous` and the turn and agent counts come from the
---- session frontmatter. Forks always nest under their parent; subagents nest
---- only while their parent is open.
+--- session frontmatter. Forks are top-level branches; subagents nest only
+--- while their parent is open.
 function M.list(scope)
   -- Candidate transcripts: { path, project }, where `project` prefixes the
   -- label only in the "all" scope so sessions from different worktrees are
@@ -597,17 +597,11 @@ function M.list(scope)
     if fm and fm.kind == "eval" then
       -- One-shot evals are files, not entries in the conversation picker.
     elseif fm and fm.forked_from then
-      -- A fork always nests: it is part of the conversation's lineage. The
-      -- type glyph (fork icon) replaces the old "↳ fork · " wording.
-      item.text = M.label(path, description, nil)
+      -- A fork is a top-level branch, not a child of its source: forking a
+      -- fork would otherwise nest each new branch one level deeper. The fork
+      -- icon still marks it as a fork.
       item.icon = icons().fork
-      item.child_kind = "fork"
-      children[path] = item
-      local owner = by_dir[vim.fs.normalize(fm.forked_from)]
-      if owner then
-        owned_by[owner] = owned_by[owner] or {}
-        table.insert(owned_by[owner], path)
-      end
+      items[#items + 1] = item
     elseif role and fm.subagent_parent then
       -- A subagent nests only while its parent is open, so an inactive
       -- conversation's row stays lean. Its count is still reported below.
@@ -678,28 +672,6 @@ function M.list(scope)
   end
   for _, item in ipairs(items) do
     add(item, 0, {}, {}, nil)
-  end
-  -- Preserve discoverability when a fork's parent is missing. A subagent
-  -- whose parent is not open is simply omitted (not orphaned), so an inactive
-  -- conversation stays lean.
-  local orphans = {}
-  for _, child in pairs(children) do
-    if not shown[child.path] and child.child_kind == "fork" then
-      orphans[#orphans + 1] = child
-    end
-  end
-  table.sort(orphans, function(a, b)
-    return a.mtime > b.mtime
-  end)
-  for _, child in ipairs(orphans) do
-    if not shown[child.path] then
-      local orphan = vim.deepcopy(child)
-      orphan.text = orphan.text .. " (parent not shown)"
-      if scope == "all" then
-        orphan.text = paths.project_cwd(orphan.path) .. "  " .. orphan.text
-      end
-      add(orphan, 0, {}, {}, nil)
-    end
   end
   return result
 end
@@ -822,8 +794,8 @@ function M.display_path(buf)
 end
 
 --- Session label for the picker and notifications: the renamed filename,
---- else the generated `description`, else the directory name. Subagents and
---- forks are nested under their parent when it is open.
+--- else the generated `description`, else the directory name. Subagents nest
+--- under their parent when it is open.
 function M.live_label(buf, parent)
   local path = M.display_path(buf)
   local e = frontmatter.end_line(buf)
@@ -837,8 +809,7 @@ function M.live_label(buf, parent)
   end
   -- The type glyph (fork/agent icon) is added by the pickers; here the label
   -- carries only the orphan hint when the parent is not open.
-  local is_child = (fm and fm.forked_from ~= nil)
-    or (role ~= nil and ((fm and fm.subagent_parent) or vim.b[buf].yap_subagent_parent) ~= nil)
+  local is_child = role ~= nil and ((fm and fm.subagent_parent) or vim.b[buf].yap_subagent_parent) ~= nil
   if is_child and not parent then
     return label .. " (parent not shown)"
   end

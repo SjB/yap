@@ -90,18 +90,16 @@ assert(
   "fork did not re-point cleared placeholder at its own audit log"
 )
 local saved_items = require("harness.session").list()
-local source_index, fork_index
-for i, item in ipairs(saved_items) do
-  if item.path == original then
-    source_index = i
-  elseif item.path == fork then
-    fork_index = i
+local fork_item
+for _, item in ipairs(saved_items) do
+  if item.path == fork then
+    fork_item = item
   end
 end
-assert(source_index and fork_index == source_index + 1, "saved fork not beneath source: " .. vim.inspect(saved_items))
-assert(saved_items[fork_index].text == "forked", "saved fork label wrong")
-assert(saved_items[fork_index].rail == "└─ ", "saved fork rail wrong: " .. vim.inspect(saved_items[fork_index]))
-assert(saved_items[fork_index].icon == yap.config.icons.fork, "saved fork icon wrong")
+assert(fork_item, "saved fork missing: " .. vim.inspect(saved_items))
+assert(fork_item.text == "forked", "saved fork label wrong")
+assert(fork_item.depth == 0 and fork_item.rail == "", "saved fork not top-level: " .. vim.inspect(fork_item))
+assert(fork_item.icon == yap.config.icons.fork, "saved fork icon wrong")
 local select = vim.ui.select
 vim.api.nvim_set_current_buf(fork_buf)
 assert(vim.b[fork_buf].yap and vim.b[fork_buf].yap_model == vim.b[original_buf].yap_model, "fork not adopted")
@@ -146,20 +144,15 @@ assert(
   "nested fork parent missing"
 )
 local nested_items = require("harness.session").list()
-local nested_parent, nested_child
-for i, item in ipairs(nested_items) do
-  if item.path == fork then
-    nested_parent = i
-  elseif item.path == generated then
-    nested_child = i
+local nested_child
+for _, item in ipairs(nested_items) do
+  if item.path == generated then
+    nested_child = item
   end
 end
-assert(nested_parent and nested_child == nested_parent + 1, "nested saved fork not beneath parent")
-assert(
-  nested_items[nested_child].rail == "   └─ ",
-  "nested fork indentation wrong: " .. vim.inspect(nested_items[nested_child])
-)
-assert(nested_items[nested_child].icon == yap.config.icons.fork, "nested fork icon wrong")
+assert(nested_child, "nested saved fork missing: " .. vim.inspect(nested_items))
+assert(nested_child.depth == 0 and nested_child.rail == "", "nested fork not top-level: " .. vim.inspect(nested_child))
+assert(nested_child.icon == yap.config.icons.fork, "nested fork icon wrong")
 assert(vim.wo.winbar == "%!v:lua.require'harness'.winbar()", "nested fork window has no yap winbar")
 local nested_buf = vim.api.nvim_get_current_buf()
 local saved_capture
@@ -169,14 +162,14 @@ end
 yap.sessions()
 vim.ui.select = select
 local saved_positions = {}
-for i, item in ipairs(saved_capture or {}) do
-  saved_positions[item.path] = i
+for _, item in ipairs(saved_capture or {}) do
+  saved_positions[item.path] = item
 end
 assert(
   saved_positions[original]
-    and saved_positions[fork] == saved_positions[original] + 1
-    and saved_positions[generated] == saved_positions[fork] + 1,
-  "saved fork tree is broken from within its leaf: " .. vim.inspect(saved_capture)
+    and saved_positions[fork] and saved_positions[fork].depth == 0
+    and saved_positions[generated] and saved_positions[generated].depth == 0,
+  "saved fork tree nests a fork from within its leaf: " .. vim.inspect(saved_capture)
 )
 local visible = false
 for _, item in ipairs(require("harness.session").list()) do
@@ -254,12 +247,12 @@ assert(
 assert(text(active):find("active question", 1, true), "running source was altered")
 
 local after_close = require("harness.session").list()
-local positions = {}
-for i, item in ipairs(after_close) do
-  positions[item.path] = i
+local depth_by_path = {}
+for _, item in ipairs(after_close) do
+  depth_by_path[item.path] = item.depth
 end
 assert(
-  positions[original] and positions[fork] == positions[original] + 1 and positions[generated] == positions[fork] + 1,
-  "saved history lost fork nesting after :bd"
+  depth_by_path[original] == 0 and depth_by_path[fork] == 0 and depth_by_path[generated] == 0,
+  "saved history nested a fork after :bd: " .. vim.inspect(after_close)
 )
 print("OK fork")
