@@ -855,20 +855,20 @@ Cursor/scroll restoration is distinct from the explicit follow-tail behavior.
 The winbar displays the applied view, not the number of currently open folds.
 A fold's leading badge lives in the sign column (two cells: one glyph, plus a
 mnemonic suffix where it fits), chosen by precedence: an abnormal outcome
-(Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
-stopped turn (Stopped/Force-stopped) and the muted context badges (Cost
-override, Approved, Auto-approved, Cleared, Resumed). An exit badge's glyph
-says what the code means (magnifier `127` not found, lock `126` not
-executable, skull `128+`/`-1` killed by signal, alert otherwise), keeping the
-number in the second cell when it is one digit. A fork badges the
-frontmatter fold. The badge rides the fold's anchor extmark, so it appears
-beside the heading whether the fold is open or closed. A tool fold shows the
-latest guard decision time and a long bash call's duration, and annotates an
-edit or write's added/removed line counts (+3/-2) in diff colors. Badges
-follow the colorscheme; `nerd_font = false` swaps the glyphs for a
-plain-Unicode fallback. A settled fold omits its line count; only a block
-still streaming in (its fold reaches the last buffer line) shows one, as a
-live progress readout.
+(Error, Timed out, exit code) beats a guard refusal (Denied), which beats the
+muted context badges (Approved, Auto-approved, Cleared). Message headings
+(`# @user`, `# @assistant`) carry no badge. An exit badge's glyph says what
+the code means (the plain error symbol for `1`, magnifier `127` not found,
+lock `126` not executable, skull `128+`/`-1` killed by signal, alert
+otherwise) and no exit badge carries a number. A fork badges the frontmatter
+fold. The badge rides the fold's anchor extmark, so it appears beside the
+heading whether the fold is open or closed. A tool fold shows the latest
+guard decision time and a long bash call's duration, and annotates an edit or
+write's added/removed line counts (+3/-2) in diff colors. Badges follow the
+colorscheme; `nerd_font = false` swaps the glyphs for a plain-Unicode
+fallback. A settled fold omits its line count; only a block still streaming
+in (its fold reaches the last buffer line) shows one, as a live progress
+readout.
 
 #### R-async-stream — Streaming appends at the end of the buffer, fully async
 

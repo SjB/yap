@@ -1,6 +1,7 @@
--- The symbol picker suffixes the events that name a reply: a stopped turn and
--- an accepted cost warning. The suffix comes from the same parser that renders
--- the fold badges, so a message symbol and its closed-fold label agree.
+-- The symbol picker lists one symbol per message with no badge suffix: the
+-- message-heading badges are gone, so the outline shows the plain name. The
+-- parser still attaches stop/cost events to their owning reply (the same
+-- structure the removed badge resolver used). Pure state, no provider traffic.
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
@@ -57,7 +58,7 @@ assert(by_kind["turn_stopped/stopped"].assistant == 9, "graceful stop attached t
 assert(by_kind["cost_override/"].assistant == 21, "cost override attached to the wrong reply")
 assert(by_kind["turn_stopped/killed"].assistant == 29, "force-stop attached to the wrong reply")
 
--- The LSP outline is stubbed; the suffix comes from the local parser.
+-- The LSP outline is stubbed; the symbols show their plain names.
 lsp.symbols = function()
   return {
     { name = "assistant: third answer", line = 29 },
@@ -81,12 +82,9 @@ local function name_at(line)
     end
   end
 end
-assert(name_at(9) == "assistant: first answer  [Stopped]", "stop suffix missing: " .. tostring(name_at(9)))
-assert(name_at(21) == "assistant: second answer  [Cost override]", "cost suffix missing: " .. tostring(name_at(21)))
-assert(
-  name_at(29) == "assistant: third answer  [Force-stopped]",
-  "force-stop suffix missing: " .. tostring(name_at(29))
-)
+assert(name_at(9) == "assistant: first answer", "unexpected suffix: " .. tostring(name_at(9)))
+assert(name_at(21) == "assistant: second answer", "unexpected suffix: " .. tostring(name_at(21)))
+assert(name_at(29) == "assistant: third answer", "unexpected suffix: " .. tostring(name_at(29)))
 assert(#captured == 3, "symbol count changed")
 
 print("OK symbol badges")

@@ -618,7 +618,7 @@ function M.text(start, finish)
     identity = "▸ tool: " .. (name or "?")
     dur = duration_for(p, start)
     diff = diff_chunks(p, start)
-    local _, tool_date = badge.guard_candidates(p, start, finish, true)
+    local _, tool_date = badge.guard_candidates(p, start)
     date = tool_date
   else
     local region = first:match("^<!%-%-.*yap:(%a+)")

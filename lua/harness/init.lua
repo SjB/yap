@@ -101,25 +101,6 @@ function M.is_running(buf)
   return state.is_running(buf)
 end
 
---- The single leading badge for each reply, computed by the same resolver
---- the sign column draws, so the picker and the gutter can never disagree.
---- Keyed by the owning `# @assistant` heading line.
-local function symbol_badges(buf)
-  local badge = require("harness.ui.badge")
-  local p = require("harness.model.structure").parse(buf)
-  local badges = {}
-  for i, h in ipairs(p.headings) do
-    if h.role == "assistant" then
-      local finish = p.headings[i + 1] and (p.headings[i + 1].line - 1) or p.count
-      local b = badge.assistant(buf, h.line, finish)
-      if b then
-        badges[h.line] = b.label:gsub("%s+$", "")
-      end
-    end
-  end
-  return badges
-end
-
 -- Lines of transcript kept above and below a symbol in the picker preview.
 local PREVIEW_CONTEXT = 4
 
@@ -152,11 +133,10 @@ end
 
 --- Document-symbol picker: one symbol per message (newest first), then the
 --- frontmatter block last, in the server's order. Subagent tool calls are
---- children of their message and are flattened into the list. Events that
---- badge a closed fold (a stopped turn, an accepted cost warning) also suffix
---- the matching message symbol. Generic document_symbol pickers (e.g.
---- mini.extra) re-sort by line number, which would put the frontmatter back on
---- top, so yap presents the outline itself through |vim.ui.select|.
+--- children of their message and are flattened into the list. Generic
+--- document_symbol pickers (e.g. mini.extra) re-sort by line number, which
+--- would put the frontmatter back on top, so yap presents the outline itself
+--- through |vim.ui.select|.
 function M.symbols(buf)
   buf = buf or vim.api.nvim_get_current_buf()
   local syms = lsp.symbols(buf)
@@ -164,12 +144,10 @@ function M.symbols(buf)
     vim.notify("yap: no symbols in this buffer", vim.log.levels.WARN, { title = "yap" })
     return
   end
-  local badges = symbol_badges(buf)
   local items = {}
   for _, sym in ipairs(syms) do
-    local label = badges[sym.line]
     items[#items + 1] = {
-      name = label and (sym.name .. "  " .. label) or sym.name,
+      name = sym.name,
       line = sym.line,
       finish = sym.finish,
     }

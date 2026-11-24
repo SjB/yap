@@ -79,7 +79,7 @@ assert(by_outcome.error, "error outcome missing")
 local bash = region_by_name(p, "bash")
 assert(bash and bash.fold_finish >= by_outcome.exit.line, "exit marker not folded into bash tool")
 local bash_sign = badge.sign(buf, bash.start, bash.fold_finish)
-assert(bash_sign and bash_sign.text == "󰀨7" and bash_sign.hl == "YapBadgeWarn", vim.inspect(bash_sign))
+assert(bash_sign and bash_sign.text == "󰀨" and bash_sign.hl == "YapBadgeWarn", vim.inspect(bash_sign))
 
 -- A timeout is an error-severity badge.
 local read = region_by_name(p, "read")
@@ -128,8 +128,9 @@ assert(cleared_sign and cleared_sign.text == "󰃢" and cleared_sign.hl == "YapB
 
 -- The exit-code glyph says what the code *means*, not just "nonzero":
 -- 126 not executable, 127 not found, 128+/ -1 killed by signal, else failed.
--- Single-digit codes keep the number in the second cell; larger codes rely on
--- the glyph (the full `[exit code N]` line is in the tool result body).
+-- Exit code 1 is the generic failure and shares the plain error symbol, and
+-- no exit badge carries a number (the full `[exit code N]` line stays in the
+-- tool result body).
 local function exit_sign(code, name)
   local b = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_set_current_buf(b)
@@ -144,7 +145,8 @@ local function exit_sign(code, name)
   local s = badge.sign(b, p.regions[1].start, p.regions[1].finish)
   return s and s.text or nil
 end
-assert(exit_sign(1, "one") == "󰀨1", "exit 1: " .. tostring(exit_sign(1, "one")))
+assert(exit_sign(1, "one") == "󰅙", "exit 1: " .. tostring(exit_sign(1, "one")))
+assert(exit_sign(2, "two") == "󰀨", "exit 2: " .. tostring(exit_sign(2, "two")))
 assert(exit_sign(127, "nf") == "󰍉", "exit 127: " .. tostring(exit_sign(127, "nf")))
 assert(exit_sign(126, "ne") == "󰌾", "exit 126: " .. tostring(exit_sign(126, "ne")))
 assert(exit_sign(137, "kill") == "󰚌", "exit 137: " .. tostring(exit_sign(137, "kill")))

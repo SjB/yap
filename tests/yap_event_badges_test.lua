@@ -1,6 +1,7 @@
--- Parser/fold badge coverage for the session events beyond guard decisions:
--- a cost override and a stop marker badge their assistant fold; a fork badges
--- the frontmatter fold. Pure state, no provider traffic.
+-- Parser/fold badge coverage for session events: the parser still attaches a
+-- cost override and a stop marker to their assistant fold, but message
+-- headings carry no badge — only a fork badges the frontmatter fold's sign
+-- column. Pure state, no provider traffic.
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local fold = require("harness.ui.fold")
@@ -54,12 +55,10 @@ assert(
   "stop: " .. vim.inspect(stop)
 )
 
--- The assistant fold's sign column shows one leading badge: `[Stopped]`
--- outranks `[Cost override]`, so the override is dropped and the stop glyph
--- (not the cost glyph) is placed.
+-- Message headings carry no badge: a cost override or stop marker is
+-- historical content, not a summary on the `# @assistant` line.
 local sgn = badge.sign(buf, assistant, finish)
-assert(sgn and sgn.text == "󰓛" and sgn.hl == "YapBadgeWarn", vim.inspect(sgn))
-assert(sgn.text ~= "󰇁", "cost override should be dropped by the stop badge: " .. vim.inspect(sgn))
+assert(sgn == nil, "assistant heading must not badge: " .. vim.inspect(sgn))
 
 -- No fork marker here: the frontmatter fold stays a plain string.
 assert(fold.text(1, 3) == "▸ options", "frontmatter badge without fork: " .. vim.inspect(fold.text(1, 3)))
@@ -87,7 +86,7 @@ vim.api.nvim_buf_set_lines(fork_buf, 0, -1, false, {
 local fork_sign = badge.sign(fork_buf, 1, 3)
 assert(fork_sign and fork_sign.text == "󰓁" and fork_sign.hl == "YapBadgeComment", vim.inspect(fork_sign))
 
--- A reopened session badges its first reply's sign column with `[Resumed]`.
+-- A reopened session's resume marker also leaves the heading unbadged.
 local resume_buf = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_set_current_buf(resume_buf)
 vim.api.nvim_buf_set_lines(resume_buf, 0, -1, false, {
@@ -104,12 +103,6 @@ vim.api.nvim_buf_set_lines(resume_buf, 0, -1, false, {
 })
 local resume_sign =
   badge.sign(resume_buf, heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
-assert(resume_sign and resume_sign.text == "󰑐" and resume_sign.hl == "YapBadgeComment", vim.inspect(resume_sign))
-
--- In plain-Unicode mode the same stopped badge falls back to a plain glyph.
-local yap = require("harness")
-yap.setup({ nerd_font = false, model_groups = { agent = "mock/m1", flash = "" } })
-local plain = badge.sign(buf, assistant, finish)
-assert(plain and plain.text == "◼" and plain.hl == "YapBadgeWarn", vim.inspect(plain))
+assert(resume_sign == nil, "resumed assistant heading must not badge: " .. vim.inspect(resume_sign))
 
 print("OK event badges")

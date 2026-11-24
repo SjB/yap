@@ -484,20 +484,20 @@ region.
 
 A fold's leading badge lives in the sign column, the highest by precedence: an
 abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
-refusal (`[Denied]`), which wins over a stopped turn (`[Stopped]`,
-`[Force-stopped]`) and the muted context badges (`[Cost override]`,
-`[Approved]`, `[Auto-approved]`, `[Cleared]`, `[Resumed]`). A fork badges the
-frontmatter fold. Each badge is two cells — one glyph plus a mnemonic suffix
-(the exit code, the denial count, `!` for a force-stop, `a` for an
+refusal (`[Denied]`), which wins over the muted context badges (`[Approved]`,
+`[Auto-approved]`, `[Cleared]`). A fork badges the frontmatter fold. Message
+headings (`# @user`, `# @assistant`) carry no badge. Each badge is two cells
+— one glyph plus a mnemonic suffix (the denial count, `a` for an
 auto-approval) when it fits — and appears beside the heading whether the fold
-is open or closed. An exit badge's glyph says what the code means — a
-magnifier for `127` (command not found), a lock for `126` (not executable), a
-skull for `128+`/`-1` (killed by a signal), an alert for any other non-zero —
-and keeps the number in the second cell when it is one digit (the full
-`[exit code N]` line stays in the tool body). A tool fold shows the latest
-guard decision time in muted text, a long bash call's duration, and an edit or
-write's added/removed line counts (`+3/-2`) in diff colors. Badges follow the
-colorscheme, and `nerd_font = false` swaps the glyphs for plain Unicode.
+is open or closed. An exit badge's glyph says what the code means — the plain
+error symbol for exit code `1` (the generic failure), a magnifier for `127`
+(command not found), a lock for `126` (not executable), a skull for
+`128+`/`-1` (killed by a signal), an alert for any other non-zero — and no
+exit badge carries a number (the full `[exit code N]` line stays in the tool
+body). A tool fold shows the latest guard decision time in muted text, a long
+bash call's duration, and an edit or write's added/removed line counts
+(`+3/-2`) in diff colors. Badges follow the colorscheme, and
+`nerd_font = false` swaps the glyphs for plain Unicode.
 
 Tool regions                                                *yap-tool-region*
 
@@ -1087,15 +1087,12 @@ Go document parser (`agent/document`) backs the standard LSP features:
                     "agent · task". Other tool calls, thinking and machine
                     regions are not symbols; empty messages are dropped, and a
                     turn that only ran tools and then failed names itself by
-                    its error. A message whose reply was stopped or accepted
-                    a cost warning carries the same badge as its closed fold
-                    (`[Stopped]`, `[Force-stopped]`, `[Cost override]`). The
-                    symbols() picker previews where a symbol sits in the
-                    session: the lines it covers plus four lines of context
-                    on either side, unaltered, under one line naming the
-                    range (`lines 692-715 of 768`). The preview works
-                    through the generic |vim.ui.select()| `preview_item`
-                    hook, so any picker that implements it shows it.
+                    its error. The symbols() picker previews where a symbol
+                    sits in the session: the lines it covers plus four lines
+                    of context on either side, unaltered, under one line
+                    naming the range (`lines 692-715 of 768`). The preview
+                    works through the generic |vim.ui.select()| `preview_item`
+                    hook, so any picker that implements it shows the excerpt.
   Completion        Frontmatter keys and values (`provider`, `model`,
                     `agent`, `tools`, ...), role headings, and `@path` file
                     references.
