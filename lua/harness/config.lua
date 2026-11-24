@@ -46,6 +46,17 @@ M.defaults = {
     enabled = true,
     max_usd = 2.0,
   },
+  -- Auto-compaction: bound the per-send request size without deleting history
+  -- from the session file. A `yap:compact` anchor marks where the buffer's
+  -- conversation is summarized into the anchor's body at send time; when the
+  -- conversation below the last anchor outgrows `budget_tokens`, the next
+  -- turn completion folds it. `mode = "summary"` summarizes with the `flash`
+  -- model group; `mode = "truncate"` drops the history from the request with
+  -- no summary and no model call; `mode = "off"` disables it.
+  auto_compact = {
+    mode = "summary",
+    budget_tokens = 24000,
+  },
   -- UI glyphs for the winbar and session picker (see doc/yap.txt
   -- |yap-winbar|). Defaults are Nerd Font v3 glyphs; the plain-unicode
   -- fallback preset for unpatched fonts is under |yap-configuration|.

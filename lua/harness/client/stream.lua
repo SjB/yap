@@ -611,6 +611,9 @@ local function complete(turn, result)
     session.save(buf)
   end
   describe.refresh(buf, "answer")
+  -- Bound the request for the next send: fold over-budget history into a
+  -- compaction anchor (summary via flash, or truncate). Silent, best-effort.
+  require("harness.client.autocompact").after_turn(buf)
   -- Emit after the fresh user prompt and any queued clear are saved.
   vim.api.nvim_exec_autocmds("User", {
     pattern = "YapTurnDone",

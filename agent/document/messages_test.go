@@ -38,6 +38,23 @@ func TestMessagesContract(t *testing.T) {
 	}
 }
 
+func TestCompactSummarySkipsMarkers(t *testing.T) {
+	// A compaction anchor replaces the history above it with its body; any
+	// yap marker line inside the body (the summary is generated as plain
+	// prose, so there are normally none) is skipped rather than leaked into
+	// the request.
+	text := "# @system\nsys\n# @user\nold\n# @assistant\nanswer\n<!-- yap:compact\nkeep this\n<!-- yap:event ignored -->\n-->\n# @user\nnew\n"
+	got := Messages(text)
+	want := []Message{
+		{Role: "system", Content: "sys"},
+		{Role: "assistant", Content: "keep this"},
+		{Role: "user", Content: "new"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v want %#v", got, want)
+	}
+}
+
 func TestDecodeToolHeader(t *testing.T) {
 	// Single-line header.
 	lines := []string{

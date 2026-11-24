@@ -477,6 +477,7 @@ function M.setup(opts)
       pending_approvals[args.buf] = nil
       state.last_tool_call[args.buf] = nil
       state.tool_call_counts[args.buf] = nil
+      state.compacting[args.buf] = nil
       -- Release the per-buffer UI state so the winbar's rollup and cache
       -- don't iterate/retain entries for buffers that are gone.
       live[args.buf] = nil

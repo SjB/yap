@@ -8,6 +8,7 @@ yap-audit	yap.txt	/*yap-audit*
 yap-buffer	yap.txt	/*yap-buffer*
 yap-commands	yap.txt	/*yap-commands*
 yap-compact	yap.txt	/*yap-compact*
+yap-compact-anchor	yap.txt	/*yap-compact-anchor*
 yap-configuration	yap.txt	/*yap-configuration*
 yap-contents	yap.txt	/*yap-contents*
 yap-folding	yap.txt	/*yap-folding*

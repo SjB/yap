@@ -120,6 +120,21 @@ the prompt. Subagents are never blocked, and models absent from the price
 catalog are never estimated. The estimate intentionally errs high because
 caching can only lower the bill; use the audit log for accounting.
 
+`auto_compact` bounds the per-send request size without deleting anything from
+the session file (|yap-compact-anchor|). When the conversation below the last
+anchor outgrows `budget_tokens`, the turn completion inserts a fresh
+`yap:compact` anchor before the trailing prompt: >lua
+
+  auto_compact = { mode = "summary", budget_tokens = 24000 },  -- default
+<
+
+`mode` selects the anchor body. `"summary"` asks the `flash` model group for a
+plain-prose summary and stores it in the anchor, so the conversation's facts
+survive compaction; `"truncate"` inserts an empty anchor, dropping the history
+from the request with no model call and no summary; `"off"` disables it. The
+full transcript stays in the buffer either way — only the send-time flattening
+treats the history above the anchor as superseded.
+
 `keymaps` maps each action in |yap-keymaps| to its key; set one to `""` to
 disable it. `templates_dir`/`skills_dir` configure
 |yap-templates|.
@@ -278,6 +293,19 @@ success: visible edits, the winbar and pickers confirm ordinary actions.
                         Insert the built-in compact prompt, append any custom
                         instructions, send, and — once the summary has
                         streamed in — offer to delete the superseded history.
+AUTO-COMPACTION                                          *yap-compact-anchor*
+A `yap:compact` marker region is the cut point for automatic compaction. Its
+body is the summary that replaces the history above it at send time; the
+history itself stays in the buffer and the session file, navigable and
+re-readable. The sign column badges the anchor, and the folded region shows
+`yap: compact` with the summary's opening line.
+
+`auto_compact` (|yap-models| above) controls when and how a new anchor lands.
+The trigger is the size of the conversation below the last anchor, not the
+context window: after a cut the tail restarts near zero, so hysteresis is
+free. The Go document server emits the system message, then the summary (as an
+assistant message), then the verbatim tail — the buffer stays the single source
+of truth, only the request bytes shrink.
 *:YapEval*
 :YapEval [instruction]
                         Open an interactive eval session in a split about

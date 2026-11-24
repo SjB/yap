@@ -206,6 +206,27 @@ stored transcript. The `# About Yap` boilerplate is prepended as the first
 system message of every turn, independent of `agents_file` and never written
 into the session file, so the `# @system` message stays clean.
 
+#### R-compaction-anchor — A `yap:compact` region bounds the request, never the file
+
+A `yap:compact` marker region is the cut point between the conversation
+history and the live tail. The buffer and session file keep everything above
+it; only the request shrinks. At send time `document.Messages` drops the
+user/assistant history above the anchor (system messages survive) and emits
+the anchor's body as one assistant summary, so the request is `[system,
+summary, tail]`. An empty body truncates instead. The region is display-only —
+a gutter badge and a fold, never sent as buffer text (R-markers-not-sent) —
+and its send transform is Go-owned, one more case of the single reader
+(R-single-reader).
+
+A fresh anchor lands silently at turn completion, never mid-turn, when the
+conversation below the last anchor (or below the system block, which an anchor
+never shrinks) outgrows `auto_compact.budget_tokens`. `mode = "summary"` fills
+the body with a `flash`-model summary; `mode = "truncate"` leaves it empty and
+costs no model call; `mode = "off"` disables the trigger. Landing an anchor
+changes the flattened prefix, so the next turn starts cold and each later turn
+reuses the anchor + tail prefix (R-prompt-cache): the anchor is what keeps a
+long session's per-turn request bounded instead of growing with the buffer.
+
 #### R-prompt-cache — Request construction must account for cross-turn cache reuse
 
 Every choice that shapes the request bytes — message flattening, marker
@@ -246,8 +267,8 @@ assistant answer — the text-only step is appended before store — so a hit
 replays the complete assistant block and a plain-text reply is never dropped
 from history. A hit replays the native array and converts only the new tail;
 any miss — an edit to assistant prose, a tool result, or a thinking block,
-`:YapClear`, `:YapCompact`, a fork, a model switch, a mid-turn switch, a
-restart — falls back to the flattening path, which is also what `Run` without
+`:YapClear`, `:YapCompact`, a new auto-compaction anchor, a fork, a model
+switch, a mid-turn switch, a restart — falls back to the flattening path, which is also what `Run` without
 a history does. The buffer is therefore fully editable: assistant prose,
 thinking blocks, and tool output are all visible, writable buffer content, and
 an edit to any of them takes effect on the next send (R-buffer-only-state) —
