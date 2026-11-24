@@ -1,7 +1,8 @@
--- The symbol picker previews the message a symbol points at: its prose, in a
--- markdown buffer, with machine regions (tool calls, thinking) left out. A
--- picker with no preview hook of its own (mini.pick's default) would otherwise
--- dump the internal item table into the preview pane.
+-- The symbol picker previews the transcript itself: the preview item is the
+-- session buffer, positioned at the symbol's first line. Handing the picker a
+-- copy or an excerpt would lose the folds, badges and context the pane is
+-- there to show, and a picker with no preview hook of its own (mini.pick's
+-- default) would dump the internal item table instead.
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local yap = require("harness")
@@ -22,16 +23,6 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "tool output line",
   "<!-- /yap:tool -->",
   "",
-  "more answer prose",
-  "",
-  "<!-- yap:thinking",
-  "hidden thought",
-  "-->",
-  "",
-  "# @user",
-  "",
-  "second question",
-  "",
   "# @assistant",
   "",
   '<!-- yap:tool {"id":"t2","name":"bash","arguments":{}} -->',
@@ -39,14 +30,12 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "<!-- /yap:tool -->",
 })
 
--- The LSP outline is stubbed: the preview reads the server's range, not the
--- symbol name.
+-- The LSP outline is stubbed so the test does not need the server process.
 lsp.symbols = function()
   return {
-    { name = "assistant: boom", line = 23, finish = 27 },
-    { name = "user: second question", line = 19, finish = 22 },
-    { name = "assistant: first answer line", line = 5, finish = 18 },
-    { name = "user: first question", line = 1, finish = 4 },
+    { name = "assistant: boom", line = 13 },
+    { name = "assistant: first answer line", line = 5 },
+    { name = "user: first question", line = 1 },
   }
 end
 
@@ -59,38 +48,19 @@ yap.symbols(buf)
 vim.ui.select = orig_select
 
 assert(type(captured.opts.preview_item) == "function", "symbols picker must offer a preview_item")
+assert(#captured.items == 3, "symbol count changed: " .. vim.inspect(captured.items))
 
-local function preview(item)
-  local data = captured.opts.preview_item(item)
-  assert(data.buf and vim.api.nvim_buf_is_valid(data.buf), "preview must return a buffer")
-  assert(vim.bo[data.buf].filetype == "markdown", "preview buffer must be markdown")
-  return table.concat(vim.api.nvim_buf_get_lines(data.buf, 0, -1, false), "\n")
+local buffers_before = #vim.api.nvim_list_bufs()
+for _, item in ipairs(captured.items) do
+  local data = assert(captured.opts.preview_item(item), "preview_item returned nothing")
+  assert(data.buf == buf, "preview must hand the picker the session buffer, not a copy")
+  assert(data.pos[1] == item.line, ("preview must point at the symbol's line: %d ~= %d"):format(data.pos[1], item.line))
+  assert(data.pos[2] == 0, "preview must start at the first column")
 end
-
-local function item_at(line)
-  for _, item in ipairs(captured.items) do
-    if item.line == line then
-      return item
-    end
-  end
-end
-
--- Prose survives; tool output, thinking and yap markers do not.
-local answer = preview(item_at(5))
-assert(answer:find("first answer line", 1, true), "preview lost the answer: " .. answer)
-assert(answer:find("more answer prose", 1, true), "preview lost later prose: " .. answer)
-assert(answer:find("# @assistant", 1, true), "preview lost the heading: " .. answer)
-for _, hidden in ipairs({ "tool output line", "hidden thought", "yap:tool", "yap:thinking" }) do
-  assert(not answer:find(hidden, 1, true), "preview leaked machine region: " .. hidden)
-end
-
--- A plain message previews as written.
-local question = preview(item_at(19))
-assert(question == "# @user\n\nsecond question\n", "user preview wrong: " .. vim.inspect(question))
-
--- A message with no prose at all falls back to its raw range instead of an
--- empty preview.
-local failed = preview(item_at(23))
-assert(failed:find("# @assistant", 1, true) and failed:find("boom", 1, true), "empty preview: " .. failed)
+assert(#vim.api.nvim_list_bufs() == buffers_before, "previewing created a scratch buffer")
+assert(
+  vim.api.nvim_buf_get_lines(buf, captured.items[1].line - 1, -1, false)[1] == "# @assistant",
+  "preview line does not land on the message heading"
+)
 
 print("OK symbol preview")
