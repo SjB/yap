@@ -20,6 +20,7 @@ local paths = require("harness.path")
 local util = require("harness.util")
 local state = require("harness.state")
 local view = require("harness.ui.view")
+local bar = require("harness.ui.bar")
 local document = require("harness.model.document")
 
 -- The `$ command` header is highlighted so it reads as a section marker
@@ -34,6 +35,22 @@ local HL_RULE = "YapTailRule"
 view.link(HL_CMD, "Title")
 view.link(HL_PROMPT, "Comment")
 view.link(HL_RULE, "Comment")
+
+-- Highlight groups for the tail's window-local 'winbar' strip (title chip,
+-- separator and the owning session's label). Linked like the guard board's
+-- bar so the two drawers read as one family.
+local BAR = {
+  title = "YapTailBarTitle",
+  sep = "YapTailBarSep",
+  label = "YapTailBarLabel",
+}
+view.link(BAR.title, "Title")
+view.link(BAR.sep, "Comment")
+view.link(BAR.label, "Directory")
+
+-- The tail's shortcut line: a curated subset of its buffer-local keys (the
+-- same convention the guard board uses for its HINTS).
+local HINTS = "Y copy · q close"
 
 -- The tail keeps at most this many lines, always the newest: old lines are
 -- dropped from the top, so a runaway command cannot balloon the buffer.
@@ -266,6 +283,36 @@ end
 
 function M.refresh(buf)
   resync(tails[buf])
+end
+
+--- The tail's window-local 'winbar': the owning session's label, right of a
+--- "Yap Tail" title chip. Set as a `%!` expression (see sessions.live) so
+--- Neovim re-evaluates it on redraw. Returns "" when the window shows
+--- anything other than a tail buffer, so a drawer reused by :e never wears
+--- the tail bar.
+function M.winbar()
+  local _, buf = bar.target(nil)
+  if not buf then
+    return ""
+  end
+  local owner
+  for o, t in pairs(tails) do
+    if t.bufnr == buf then
+      owner = o
+      break
+    end
+  end
+  if not owner or not vim.api.nvim_buf_is_valid(owner) or not vim.b[owner].yap then
+    return ""
+  end
+  return bar.segment(" Yap Tail ", BAR.title)
+    .. bar.segment("· ", BAR.sep)
+    .. bar.segment(tail_label(owner), BAR.label)
+end
+
+--- The shortcut line for the tail's statusline.
+function M.hints()
+  return HINTS
 end
 
 --- Append a streamed chunk of one running tool's output to the tail. A line

@@ -17,6 +17,22 @@ assert(
   "tail drawer is not half the session window: " .. vim.api.nvim_win_get_height(0) .. " vs " .. math.floor(full / 2)
 )
 assert(vim.fn.maparg("<leader>t", "n", false, true).buffer == 1, "tail view has no buffer-local live toggle")
+-- The tail wears the guard board's chrome: a window-local winbar carrying the
+-- session label, and a statusline carrying the shortcuts.
+local frontmatter = require("harness.model.frontmatter")
+local session = require("harness.session")
+frontmatter.update(buf, { description = "Tail winbar session" })
+session.save(buf)
+local bar_win = vim.api.nvim_get_current_win()
+assert(vim.wo[bar_win].winbar:find("audit'.winbar()", 1, true), "tail window has no tail winbar")
+assert(vim.wo[bar_win].statusline:find("Y copy", 1, true), "tail window has no shortcut statusline")
+local rendered = vim.api.nvim_eval_statusline(vim.wo[bar_win].winbar, {
+  winid = bar_win,
+  use_winbar = true,
+  maxwidth = 200,
+}).str
+assert(rendered:find("Yap Tail", 1, true), "tail winbar missing title: " .. rendered)
+assert(rendered:find("Tail winbar session", 1, true), "tail winbar missing session label: " .. rendered)
 yap.live(tail)
 assert(#vim.fn.win_findbuf(tail) == 0, "live from tail view did not close it")
 vim.api.nvim_set_current_win(chat_win)
@@ -62,6 +78,14 @@ assert(
 )
 assert(vim.api.nvim_buf_is_valid(tail), "tail buffer was wiped after :e")
 assert(#vim.fn.win_findbuf(tail) == 0, "tail buffer should be hidden after :e")
+-- A tail window reused by :e drops the tail winbar (returns "") until it
+-- shows the tail again.
+local reused_bar = vim.api.nvim_eval_statusline(vim.wo[tail_win].winbar, {
+  winid = tail_win,
+  use_winbar = true,
+  maxwidth = 200,
+}).str
+assert(reused_bar == "", "tail winbar leaked onto a reused window: " .. reused_bar)
 vim.api.nvim_set_current_win(chat_win)
 yap.live()
 assert(vim.api.nvim_get_current_buf() == tail, "tail did not reopen after :e")

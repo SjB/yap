@@ -7,6 +7,7 @@ local state = require("harness.state")
 local picker = require("harness.ui.picker")
 local session = require("harness.session")
 local drawer = require("harness.ui.drawer")
+local bar = require("harness.ui.bar")
 local audit = require("harness.client.audit")
 local guard = require("harness.ui.guard")
 local buffers = require("harness.session.buffers")
@@ -68,6 +69,10 @@ function M.live(buf)
     return
   end
   audit.refresh(owner) -- a rule drawn while hidden may not match this window's width
+  -- The session label rides a window-local winbar and the shortcuts a
+  -- statusline, mirroring the guard board's chrome.
+  vim.wo[0].winbar = "%!v:lua.require'harness.client.audit'.winbar()"
+  vim.wo[0].statusline = " " .. bar.esc(audit.hints()) .. " "
   if harness().config.keymaps.live ~= "" then
     vim.keymap.set("n", harness().config.keymaps.live, function()
       M.live(t.bufnr)

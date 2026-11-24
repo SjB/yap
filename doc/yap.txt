@@ -702,6 +702,9 @@ log, and the audit log carries the tail-truncated result. A tail lives only
 as long as its session: wiping the session buffer wipes the tail with it.
 guard() opens the cross-session approval board; see |yap-guard-board|.
 
+The owning session's label sits in the tail window's 'winbar' and the shortcut
+line (`q` close, `Y` copy) is its 'statusline', mirroring the guard board.
+
 The session directory is kept mode 0700 and its files mode 0600 — transcripts
 and tool output routinely contain secrets.
 

@@ -17,6 +17,7 @@ local paths = require("harness.path")
 local util = require("harness.util")
 local view = require("harness.ui.view")
 local drawer = require("harness.ui.drawer")
+local bar = require("harness.ui.bar")
 
 local function harness()
   return require("harness")
@@ -29,11 +30,6 @@ local MAX_HISTORY_ROWS = 30 -- cap the settled-history list
 -- out of view; when the window-local statusline is not drawn (see render) it
 -- falls back to the last buffer line.
 local HINTS = "a auto-accept · r/x run·deny · i inspect · Y copy · c clear · q close"
-
---- Double a literal `%` so it cannot start a statusline format item.
-local function esc(text)
-  return (text or ""):gsub("%%", "%%%%")
-end
 
 -- Highlight groups: structure is colored, content stays default. Linked
 -- (not fixed colors) so every colorscheme renders them.
@@ -380,16 +376,6 @@ local function render()
   }
 end
 
---- The window a 'winbar' (or 'statusline') expression is being evaluated for:
---- the statusline context when Neovim supplies one, else the board itself.
-local function bar_target()
-  local win = tonumber(vim.g.statusline_winid)
-  if win and vim.api.nvim_win_is_valid(win) then
-    return win, vim.api.nvim_win_get_buf(win)
-  end
-  return nil, board_buf
-end
-
 --- Live counts for the winbar. The winbar expression runs on every redraw, so
 --- this must stay cheap: no sorting, no row building.
 local function live_counts()
@@ -402,17 +388,13 @@ local function live_counts()
   return parked, math.min(#state.settled_approvals, MAX_HISTORY_ROWS)
 end
 
-local function bar_hl(text, group)
-  return "%#" .. group .. "#" .. esc(text) .. "%*"
-end
-
 --- The board's window-local 'winbar': the full cwd on the left, the live
 --- counts on the right. It is set as a `%!` expression (see M.toggle), so
 --- Neovim re-evaluates it on redraw rather than the board re-rendering text.
 --- Returns "" whenever the window is showing something other than the board,
 --- so a panel reused by :e never wears the guard bar.
 function M.winbar()
-  local win, buf = bar_target()
+  local win, buf = bar.target(board_buf)
   local board = M.buf()
   if not board or buf ~= board then
     return ""
@@ -420,26 +402,26 @@ function M.winbar()
 
   local cwd = vim.fs.normalize(vim.fn.getcwd())
   local left_text = " Yap Guard · " .. cwd
-  local left = bar_hl(" Yap Guard ", BAR.title) .. bar_hl("· ", BAR.sep) .. bar_hl(cwd, BAR.cwd)
+  local left = bar.segment(" Yap Guard ", BAR.title) .. bar.segment("· ", BAR.sep) .. bar.segment(cwd, BAR.cwd)
 
   local parked, history = live_counts()
   local right, right_text = {}, {}
   if parked > 0 then
-    right[#right + 1] = bar_hl(("Parked %d"):format(parked), BAR.parked)
+    right[#right + 1] = bar.segment(("Parked %d"):format(parked), BAR.parked)
     right_text[#right_text + 1] = ("Parked %d"):format(parked)
   end
   if history > 0 then
-    right[#right + 1] = bar_hl(("History %d"):format(history), BAR.meta)
+    right[#right + 1] = bar.segment(("History %d"):format(history), BAR.meta)
     right_text[#right_text + 1] = ("History %d"):format(history)
   end
   if state.auto_accept then
-    right[#right + 1] = bar_hl("auto-accept on", BAR.parked)
+    right[#right + 1] = bar.segment("auto-accept on", BAR.parked)
     right_text[#right_text + 1] = "auto-accept on"
   end
 
   -- The cwd wins the space: drop the counts when the two would not fit.
   local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
-  local sep = bar_hl(" · ", BAR.sep)
+  local sep = bar.segment(" · ", BAR.sep)
   local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0
   if right_w == 0 or vim.fn.strdisplaywidth(left_text) + right_w + 2 > width then
     return left
@@ -617,7 +599,7 @@ function M.toggle()
   -- on screen while the rows scroll, and the statusline keeps the shortcuts
   -- visible at the bottom.
   vim.wo[win].winbar = "%!v:lua.require'harness.ui.guard'.winbar()"
-  vim.wo[win].statusline = " " .. esc(HINTS) .. " "
+  vim.wo[win].statusline = " " .. bar.esc(HINTS) .. " "
   local result = render()
   install_keymaps(buf)
   apply_folds(buf, result)
