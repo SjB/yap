@@ -90,7 +90,7 @@ flowchart TD
     A["Session buffer — only source of truth"] --> B["Parser skips or flattens yap:* marker regions; ignores pre-heading lines"]
     B --> C["Merge adjacent same-role messages; drop empty ones"]
     C --> D["Append transient context tail (from registered providers) to trailing user msg"]
-    D --> E["Send one JSON Lines record per turn (full messages array) on stdin"]
+    D --> E["Send one JSON Lines turn record per turn (raw transcript + model + tools) on stdin"]
     E --> F["Stream reply in — append-only, existing lines never rewritten"]
     F --> G["Success/graceful stop: append # @user; hard stop: restore prompt; error: keep partial + marker, exclude from next request"]
     G --> A
@@ -98,35 +98,37 @@ flowchart TD
 
 #### R-buffer-only-state — The buffer is the only conversation state
 
-Neither the Lua side nor the Go binary may keep message state between turns. An
-explicit `![FILE: name](file:///...)` reference in a user message is an image
-attachment; a standalone dropped or typed PNG/JPEG path is copied into the
-session's `assets/` folder and replaced with that reference on send. On send,
-standalone absolute PNG/JPEG paths in user messages are imported automatically
-before parsing; this also applies to typed paths and changes only matching
-user lines. Go reads references on each send, extracts filename, detected
-media type and byte size, then sends that metadata as adjacent text alongside
-the image bytes. Removing the reference removes the attachment; missing/invalid
-assets fail the send. The `assets/` folder travels with the session directory,
-so a session is self-contained on another machine. Why: branching by deletion,
-prefill by editing, and undo-tree navigation only work if the buffer is the
-single source of truth.
+Neither the Lua side nor the Go binary may keep message state between turns —
+the one sanctioned exception is the validated native-replay cache
+(R-prompt-cache), which is a cache, never conversation state. An explicit
+`![FILE: name](file:///...)` reference in a user message is an image
+attachment; on send, standalone absolute PNG/JPEG paths in user messages are
+imported into the session's `assets/` folder and replaced with that reference
+(typed paths too; only matching user lines change). Go reads each reference,
+extracts filename, detected media type and byte size, and sends that metadata
+as adjacent text alongside the image bytes. Removing the reference removes the
+attachment; missing/invalid assets fail the send. The `assets/` folder travels
+with the session directory, so a session is self-contained on another machine.
+Why: branching by deletion, prefill by editing, and undo-tree navigation only
+work if the buffer is the single source of truth.
 
 #### R-markers-not-sent — `<!-- yap:* -->` marker regions are never sent as buffer text
 
-The parser skips them (thinking, error, usage, yap:ui) or flattens them
+The parser skips them (thinking, error, model, event, yap:ui) or flattens them
 (yap:tool becomes plain assistant transcript text naming the tool, its JSON
 arguments and result — the raw region text is still never sent). Why: thinking
 or display payloads re-sent to the API pollute or break the conversation.
 (Bug of record: the first error comment WAS sent back as assistant content.)
 
-Marker regions close on a line that is exactly `-->`. The binary neutralizes
-any `-->` inside a comment region to `-- >`, escapes a tool-result line that
-starts with a yap marker opener as `\<!-- yap:…`, and escapes `<style>` /
-`<script>` open tags, so character-based markdown renderers show the literal
+Marker regions close on a `-->` line (both parsers tolerate trailing
+whitespace). The binary neutralizes any `-->` inside a comment region to
+`-- >` (or `--\u003e` for comment-embedded JSON) and backslash-escapes a bare
+`# @role` heading inside a comment; it also escapes a tool-result line that
+starts with a yap marker opener as `\<!-- yap:…`, and escapes `\<style>` /
+`\<script>` open tags, so character-based markdown renderers show the literal
 text and the line-start-anchored parser never matches.
 
-#### R-session-events: Record meaningful boundaries without changing the request
+#### R-session-events — Record meaningful boundaries without changing the request
 
 Dated `yap:event` lines are display-only. A tool's guard decisions, duration
 and outcome sit inside the tool region, between the result and the closer, so
@@ -159,14 +161,9 @@ implementation, and returns nil when no server is attached. The two are
 locked together by the shared fixtures in `tests/transcript_cases.json`
 (asserted by `agent/document/document_test.go` and
 tests/yap_transcript_conformance_test.lua), and the fence grammar is shared by
-`agent/render.FenceLine` and `tests/fence_cases.json`. Why: five hand-written
-line scanners had drifted apart, each with its own idea of where a region
-ends, and every bug in this area was one of them disagreeing with the others
-about the same buffer — an unclosed tool region swallowing the next message,
-or a `# @assistant` / `<!-- yap:tool` quoted inside a fenced result taken for
-structure. Never add a second line-level matcher for document structure in
-either runtime; extend that runtime's parser instead, and keep the shared
-fixtures covering the new case.
+`agent/render.FenceLine` and `tests/fence_cases.json`. Never add a second
+line-level matcher for document structure in either runtime; extend that
+runtime's parser instead, and keep the shared fixtures covering the new case.
 
 A tool region ends at its own closer. A `# @role` line inside a *closed* region
 is content (a model quoting a heading); an *unclosed* region is malformed and
@@ -179,24 +176,21 @@ next real message so broken output cannot swallow the conversation.
 The `yap lsp` server (agent/lsp) owns document symbols, completion,
 diagnostics and code actions, plus the Go-owned frontmatter field inventory
 and the provider/model/tool catalogs those features draw on. The Lua harness owns only
-the plumbing: starting the client, attaching it to `b:yap` buffers (never
-scratch notes or ordinary Markdown), and sending editor context (live cwd and
-streaming state) over `yap/context`. Neovim's built-in completion is enabled
-by default; external completion engines can use their generic LSP source to
-consume the same server completions. Folding, text objects, navigation and
-their synchronous structural parse stay in Lua; the language server is
-optional and its failure or absence must not affect editing. Send-time
-transcript-to-request conversion is Go's (`agent/document.Messages`), reached
-over the `yap/messages` request; the harness asks and forwards, it never
-re-derives the rules. Feature logic must not creep into Lua: no completion or
-diagnostic rules, no second frontmatter field list, no re-implementation of
-document structure or message conversion in the harness.
+the plumbing: starting the client, attaching it to `b:yap` session buffers and
+to the per-session scratch notes (for `@file` completion only), never ordinary
+Markdown, and sending editor context (live cwd and streaming state) over
+`yap/context`. Folding, text objects, navigation and their synchronous
+structural parse stay in Lua; the language server is optional and its failure
+or absence must not affect editing. Feature logic must not creep into Lua: no
+completion or diagnostic rules, no second frontmatter field list, no
+re-implementation of document structure or message conversion in the harness
+(those conversions are Go's, per R-single-reader).
 
 #### R-pre-heading-ignored — Lines before the first heading are ignored
 
-The session header lives there. The parser's flush must clear the accumulator
-when no role is set. (Bug of record: pre-heading text was prepended to the
-first message until this was fixed.)
+The session header lives there. `document.Messages`'s flush must clear the
+accumulator when no role is set. (Bug of record: pre-heading text was prepended
+to the first message until this was fixed.)
 
 #### R-role-alternation — Adjacent same-role messages are merged on send; empty messages dropped
 
@@ -237,71 +231,61 @@ per-step `step_cache_read` beside the cumulative totals, so a turn's flattening
 cost is the gap between step 1 and the rest rather than an average that hides
 it.
 
-Two shapes are deliberately not built, and both are legitimate landing spots if
-native replay (see below) turns out to be unmaintainable:
-
-- **Canonical text-only wire.** Flatten tool regions as text within a turn too,
-  never sending native `function_call`/`function_call_output` items. Prefix
-  stability then holds by construction with zero extra state, at the cost of the
-  reasoning replay providers ask for and of degrading tool continuation to text.
-  Keep it as the honest zero-state baseline to measure against.
-- **Server-side continuation.** `store: true` plus `previous_response_id`,
-  which the pinned SDK supports through provider options. It cannot be used on
-  the ChatGPT subscription route, which requires `store: false`, so it is at
-  best an optional fast path for API-key providers.
-
-The gap both are measured against: inside a turn the agent loop already sends
-the exact native items (`Result.ResponseMessages`); only the *cross-turn* replay
-used to lose them, re-flattening the previous turn's tool round into assistant
-text and dropping its reasoning items.
-
-That replay is now built, in memory, in the serve process (`agent/turn`
+The cross-turn replay is built in memory in the serve process (`agent/turn`
 `NativeHistory`, `RunCached`): one process serves every turn of a buffer, so the
-array it already built is kept and extended. It is a cache with three checks —
-the flattened input must still start with what the last turn sent, the
-transcript must still show the output that turn wrote when re-parsed
+native item array it already built is kept and extended. It is a cache with
+three checks — the flattened input must still start with what the last turn
+sent, the transcript must still show the output that turn wrote when re-parsed
 (`document.Messages`), and the visible transcript (thinking included, via
-`document.VisibleLines`) must still match. The third check is what makes
-thinking blocks hackable: `Messages` strips thinking before a send, so a
-thinking edit is invisible to the first two checks, yet it must still
-invalidate the cached reasoning items rather than replay them. The stored
-native array ends with the turn's final assistant answer — the text-only step
-is appended before store — so a hit replays the complete assistant block and a
-plain-text reply is never dropped from history. A hit replays the native array
-and converts only the new tail; any miss — an edit to assistant prose, a tool
-result, or a thinking block, `:YapClear`, `:YapCompact`, a fork, a model
-switch, a mid-turn switch, a restart — falls back to the flattening path above,
-which is also what `Run` without a history does. The buffer is therefore fully
-editable: assistant prose, thinking blocks, and tool output are all visible,
-writable buffer content, and an edit to any of them takes effect on the next
-send (R-buffer-only-state) — the cache never silently re-sends the pre-edit
-bytes nor drops the post-edit answer. Why in memory: the only thing the
-markdown cannot reconstruct is reasoning ciphertext, and losing it on restart
-costs one cold turn rather than a second history on disk (R-buffer-only-state).
-`agent/turn/prefix_replay_test.go` pins these cases; it is the guardrail that
-fails if history is re-rendered or a skipped region is edited without a cold
-start.
+`document.VisibleLines`) must still be a prefix of the cached turn's (a new
+tail is allowed). The third check is what makes thinking blocks hackable:
+`Messages` strips thinking before a send, so a thinking edit is invisible to
+the first two checks, yet it must still invalidate the cached reasoning items
+rather than replay them. The stored native array ends with the turn's final
+assistant answer — the text-only step is appended before store — so a hit
+replays the complete assistant block and a plain-text reply is never dropped
+from history. A hit replays the native array and converts only the new tail;
+any miss — an edit to assistant prose, a tool result, or a thinking block,
+`:YapClear`, `:YapCompact`, a fork, a model switch, a mid-turn switch, a
+restart — falls back to the flattening path, which is also what `Run` without
+a history does. The buffer is therefore fully editable: assistant prose,
+thinking blocks, and tool output are all visible, writable buffer content, and
+an edit to any of them takes effect on the next send (R-buffer-only-state) —
+the cache never silently re-sends the pre-edit bytes nor drops the post-edit
+answer. Why in memory: the only thing the markdown cannot reconstruct is
+reasoning ciphertext, and losing it on restart costs one cold turn rather than
+a second history on disk. `agent/turn/prefix_replay_test.go` pins the core
+cases (replay, no-cache, transcript edit, failed turn, model switch, thinking
+replay/edit, text-only answer) and is the guardrail that fails if history is
+re-rendered or a skipped region is edited without a cold start.
 
 #### R-cost-guard — Every send path goes through the pre-send cost guard, and a subagent is never blocked
 
 `stream.send()` is the single funnel for a turn: the send key, a queued
 `# @queue`, a `# @steer`, and a subagent's first turn all reach it. The cost
-guard (`lua/harness/client/costguard.lua`) is called from there before anything
-is written to the buffer or spawned, so a turn that would cost more than
-`config.price_guard.max_usd` spends nothing until a human agrees. Anything that
-adds a fifth route to a model request must call the guard too, or that route
-becomes the one that silently spends.
+guard (`lua/harness/client/costguard.lua`) is called from there, so a turn
+that would cost more than `config.price_guard.max_usd` spends nothing until a
+human agrees.
 
 Two consequences that are easy to break by accident:
 
 - **Never block a subagent.** A child has nobody to answer the confirmation, so
-  it inherits the parent's decision and proceeds when there is none. A hung
-  child is worse than an unguarded one. `check(..., unattended)` takes the flag;
-  keep it true for `fm.subagent_parent`.
+  it proceeds without asking. A hung child is worse than an unguarded one.
+  `check(..., unattended)` takes the flag; keep it true for
+  `fm.subagent_parent`.
 - **Never nag twice.** "Send anyway" approves that model for the rest of the
-  session (`costguard.approved[buf]`), so a repeated expensive turn does not ask
-  again. The approval is keyed by combo, so switching model re-arms the guard —
-  which is the whole point: the accident being guarded against is a switch.
+  session (`vim.b[buf].yap_cost_approved`), so a repeated expensive turn does
+  not ask again. The approval dies with the buffer, so reopening a session
+  re-arms the guard. It is keyed by combo, so switching model re-arms the guard
+  too — which is the whole point: the accident being guarded against is a
+  switch.
+
+The guard gates the *turn* funnel. Two bounded one-shot `yap send` routes do
+not pass through it: session titling (`describe.lua`) and `:YapEval!`
+(`eval.lua`). Both send a single tool-less request with no conversation
+history, so they carry no re-billing risk; if a new model route is added, it
+must either call the guard too or be justified here as an equally bounded
+one-shot.
 
 The estimate assumes every step re-sends the whole context at the uncached
 input rate (context × 2 steps × `input`). It errs high, because caching only
@@ -319,16 +303,15 @@ Structural appends (headings, error markers) go through `append_lines()`,
 which trims trailing blanks and prepends exactly one blank line itself — never
 append a heading with `append_text()`. Before the append-only send starts,
 standalone image paths in user messages are replaced locally by durable
-references; other existing lines are not rewritten. The binary separates streamed tool
-regions with blank lines. There is no buffer-wide normalize pass: apart from
-those image-path replacements, sends do not rewrite existing lines, so what
-gets sent is visible in the buffer before the request starts. Binary-emitted regions (thinking, tool regions, error markers)
-carry no leading newlines and self-terminate with exactly one blank line; a
-`pad()` in the agent loop bridges the two stateful transitions (heading → first
-message, streamed text → first tool header).
-
-(Bug of record: regions prepended `\n\n` while regions also ended in `\n`,
-giving two blank lines between tool calls.)
+references; other existing *message* lines are not rewritten (frontmatter
+metadata lines — `updated_at`, `description` — are updated in place when they
+change). The binary separates streamed tool regions with blank lines. There is
+no buffer-wide normalize pass: apart from those image-path replacements, sends
+do not rewrite existing message lines, so what gets sent is visible in the
+buffer before the request starts. Binary-emitted regions (thinking, tool
+regions, error markers) carry no leading newlines and self-terminate with
+exactly one blank line; a `pad()` in the agent loop bridges the two stateful
+transitions (heading → first message, streamed text → first tool header).
 
 A successful turn appends an empty `# @user` after its assistant reply. A
 graceful stop does the same, keeping the partial answer it finished as
@@ -337,68 +320,68 @@ sent prompt; a failure keeps the partial and an error marker as a visible
 record, opens a fresh prompt, and excludes both from the next request. The
 audit log keeps the turn's terminal status and tool events. No failed
 assistant fragment is sent as a completed answer on the next turn. A rejected
-pre-flight send changes neither the transcript nor the status; no turn
-started.
+pre-flight send starts no turn and does not change the turn status; note that
+a titling request may still run and refresh the `description` before the guard
+denies the send.
 
 A settled turn sets exactly one terminal disposition, and it persists until
 the next send: `awaiting` (success), `stopped` (cancel), or `errors` (failure).
-The winbar, session picker and rollup all derive their glyph from that one
-fact (`picker.state()`), so a turn cannot read differently in two places.
-`stopped` is session-local: a cancelled turn leaves no marker, so reopening
-reads it as an unsent prompt (idle or waiting) rather than as stopped.
+The session picker and rollup derive their glyph from that one fact
+(`picker.state()`), and the winbar applies the same precedence inline, so a
+turn cannot read differently in two places. `stopped` is session-local: the
+disposition is not persisted — only the display-only `turn_stopped` event line
+is — so reopening reads a cancelled turn as an unsent prompt (idle or waiting)
+rather than as stopped.
 
-Why: readable diffs, stable folds, gptel-like staticness. (Bug of record:
-hand-rolled `"\n"` prefixes broke separation when trailing-blank trimming was
-added; a buffer-wide normalize pass made every send rewrite the whole buffer
-and churn fold state.)
+Why: readable diffs, stable folds, gptel-like staticness.
 
 #### R-session-is-file — Sessions are a small file set; file operations are the session operations
 
 The file is created at buffer creation so a fresh session is file-backed
-before the first reply. Saves follow every turn exit,
-including errors and a cancelled stop(), and go through `:write!` (not
-`writefile()`): the buffer owns the file, so mtime bookkeeping, `:w`, and E13
-all behave normally. The first stop finishes the current model response and
-its tool calls without cancelling them, then stops before another model step;
-the serve backend survives. A second stop while that work is still running
-terminates the backend and its tracked tool processes, finishing the turn as
-cancelled and starting a new backend on the next send. While a stop is pending,
-the winbar keeps its spinner and shows the stopped icon immediately before it
-in the gutter, like the steer icon, instead of the running tool. Every turn
-exit, including backend errors and a cancelled stop(), repairs any dangling
-streamed marker, appends a fresh
-`# @user` message, and saves that final writable state. The markdown file is the only serialization of the
-message history, but a session is a small set of sibling files: the audit log
-(R-audit-log), the scratch notes file, and the `assets/` folder of dropped
-photos. A session's directory is its identity: `:file` and `:saveas` do
-not move its sidecars or re-root its saves. Forking copies the transcript,
-audit log and assets into a new directory. Why: no second
-serialization format to keep in sync. Ordinary session buffers are listed
-and keep their real markdown filenames, so native buffer navigation and file
-explorers work. Subagents (`b:yap_agent`) and live tail buffers remain unlisted;
-subagents remain excluded from the winbar overview. A session's tool tail opens
-with live(). Deletion uses Neovim's ordinary replacement-buffer behavior;
-closing the sole remaining buffer swaps in an empty replacement first so the
-session still wipes. Session status must not redirect focus. The transcript filename is the only
-permanent title: a renamed transcript's filename outranks the generated
-description in every session view, and the description is regenerated after
-every turn.
+before the first reply. Saves follow every turn exit, including errors and a
+cancelled stop(), and go through `:write!` (not `writefile()`): the buffer owns
+the file, so mtime bookkeeping, `:w`, and E13 all behave normally. The first
+stop finishes the current model response and its tool calls without cancelling
+them, then stops before another model step; the serve backend survives. A
+second stop while that work is still running terminates the backend and its
+tracked tool processes, finishing the turn as cancelled and starting a new
+backend on the next send. While a stop is pending, the winbar keeps its spinner
+and shows the stopped icon immediately before it in the gutter, like the steer
+icon, instead of the running tool. Every turn exit, including backend errors
+and a cancelled stop(), repairs any dangling streamed marker, appends a fresh
+`# @user` message (except a hard stop, which restores the sent prompt), and
+saves that final writable state. The markdown file is the only serialization of
+the message history, but a session is a small set of sidecar files: the audit
+log (R-audit-log), the scratch notes file, and the `assets/` folder of dropped
+photos. Sidecars sit beside the transcript inside the sessions root, or in the
+frontmatter `data_dir` for a transcript kept outside the root. A session's
+directory is its identity: `:file` and `:saveas` do not move its sidecars or
+re-root its saves. Forking copies the transcript, audit log and assets into a
+new directory. Why: no second serialization format to keep in sync. Ordinary
+session buffers are listed and keep their real markdown filenames, so native
+buffer navigation and file explorers work. Subagents (`b:yap_agent`) and live
+tail buffers remain unlisted; subagents remain excluded from the winbar
+overview. A session's tool tail opens with live(). Deletion uses Neovim's
+ordinary replacement-buffer behavior; closing the sole remaining buffer swaps
+in an empty replacement first so the session still wipes. Session status must
+not redirect focus. The transcript filename is the only permanent title: a
+renamed transcript's filename outranks the generated description in every
+session view, and the description is regenerated after each successful turn.
 
 `sessions(scope)` is the session picker: `"cwd"` (the default) lists saved
 sessions for the current project, and `"all"` lists every saved session across
-all projects under the sessions root, suffixing each root row with its project
-so sessions from different worktrees are distinguishable. Both scopes mark
-open rows with a live status icon and nest subagents under their parent. A
-fork is a top-level branch in the picker; a subagent nests only while its
-parent is open, keeping an inactive conversation's row lean.
-Sessions belong in ordinary buffer navigation without sacrificing
-real file paths or the session trees. The saved picker lists an ordinary
-blank session while its buffer is loaded and hides it once unloaded unless it
-has a prompt, a completed turn, a description or a renamed transcript. A
-scaffold-only `:YapEval` (no selection, no instruction) stays hidden until a
-question is typed or a turn completes. One-shot eval records (`kind: eval`)
-remain hidden from the picker and overview even while loaded, but can be
-opened by their file path.
+all projects under the sessions root, suffixing root rows with their project
+when the list spans more than one project. Both scopes mark open rows with a
+live status icon and nest subagents under their parent. A fork is a top-level
+branch in the picker; a subagent nests only while its parent is open, keeping
+an inactive conversation's row lean. Sessions belong in ordinary buffer
+navigation without sacrificing real file paths or the session trees. The saved
+picker lists an ordinary blank session while its buffer is loaded and hides it
+once unloaded unless it has a prompt, a completed turn, a description or a
+renamed transcript. A scaffold-only `:YapEval` (no selection, no instruction)
+stays hidden until a question is typed or a turn completes. One-shot eval
+records (`kind: eval`) remain hidden from the picker and overview even while
+loaded, but can be opened by their file path.
 
 #### R-data-paths — Data directories resolve against the real home directory, never the project
 
@@ -427,8 +410,10 @@ names to restrict the session to only those). A child session gets the tool
 names selected on each `subagent` call by the calling model; agent definitions
 do not grant tools. The child still uses the normal approval guard and sandbox.
 The frontmatter also holds `description` — the generated
-summary shown in session views, refreshed after every turn and never a
-title: renaming the transcript is the only permanent title.
+summary shown in session views, refreshed after each successful turn and never
+a title: renaming the transcript is the only permanent title — plus the
+bookkeeping fields `agent`, `data_dir`, `forked_from`, `subagent_parent`, and,
+for one-shot eval records, `kind` and `eval_status`.
 yap writes the model fields only on `:Yap` and
 change_model() — never during a send, so the append-only rule holds
 (R-blank-lines) — and
@@ -438,10 +423,9 @@ sessions() picker. `kind: eval` marks a one-shot `:YapEval!` transcript
 for picker and overview exclusion; `eval_status` records whether its output
 was applied.
 Token/cost totals are deliberately NOT frontmatter:
-they accumulate in per-buffer memory for the winbar and reset on reopen. The
-earlier frontmatter design got this wrong by folding per-reply usage into the
-header, which made every metadata update a non-local buffer edit that fought
-R-blank-lines.
+the since-opened counter accumulates in per-buffer memory for the winbar and
+resets on reopen, while the all-time total is re-derived from the audit log on
+open (and a fork restarts it).
 
 #### R-templates-skills — Templates and skills are plain markdown files inserted into the buffer
 
@@ -449,17 +433,18 @@ R-blank-lines.
 heading is wrapped automatically; a leading `# @role` heading (including
 `# @user`) is used as-is to set the role, and append_message reuses the
 trailing heading when it already has that role, so a `# @user` heading never
-duplicates. `skills_dir` files merge into the `# @system` message and so carry
-no `# @user`/`# @assistant` headings of their own (except an agent skill that
-quotes the message format). A skill's optional frontmatter may carry
-`description:` for the skills intro (skills_intro) and is stripped on insert.
-Nothing is auto-loaded and nothing is hidden: the inserted text is visible,
-editable buffer content like any other. In scratch, `<C-Enter>` inserts a
-template at the cursor as a draft, without sending it or merging it into the
-session's system message; a skill is still reachable as `insert(name)` and
-its frontmatter is stripped.
-The intro is a short visible list,
-never injected bodies. Why: the buffer stays the only state (R-buffer-only-state), and
+duplicates. A plain template insert sends immediately; a mid-turn insert
+steers instead. `skills_dir` files merge into the `# @system` message and so
+carry no `# @user`/`# @assistant` headings of their own (except an agent skill
+that quotes the message format). A skill's optional frontmatter may carry
+`description:` for the skills intro (`skills_intro_lines`) and is stripped on
+insert. Nothing is auto-loaded except the name-and-description list (which the
+About Yap prefix injects request-only, never into the buffer); skill bodies are
+never injected. The inserted text is otherwise visible, editable buffer content
+like any other. In scratch, `<C-Enter>` inserts a template at the cursor as a
+draft, without sending it or merging it into the session's system message; a
+skill is still reachable as `insert(name)` and its frontmatter is stripped.
+Why: the buffer stays the only state (R-buffer-only-state), and
 templates/skills are just text, so one insert command covers compaction,
 snippets and skills. Compaction folds the history into a visible summary,
 never an invisible rewrite: the archive-marker idea (folding old messages
@@ -471,7 +456,9 @@ either in context or gone, and folding it away would be hidden state.
 `# @steer` and `# @queue` each hold one message.
 `<C-s>` acts on the section under the cursor. In steer while running it
 submits a replaceable instruction for the next model boundary; if the turn
-ends first, the draft remains and can be sent as the next message while idle.
+ends first, the draft remains and can be sent as the next message while idle
+(a submitted steer that never lands is moved into the session's `# @user`
+prompt instead).
 In queue while idle it sends the whole body; while running it authorizes one
 follow-up after successful completion, using the live text at that time.
 Simply typing in queue never schedules a send. Clearing the body retracts
@@ -489,19 +476,18 @@ visible buffer — not a stale disk snapshot — is the control surface.
 
 `:YapEval!` sends the selected lines to `model_groups.flash` through the one-shot
 `yap send` path (`tools: []`, so the model cannot call tools or touch other
-files) and replaces the selection with the response. It never runs the agent
-loop, the guard gate, or a serve process. Each invocation also creates a
-normal, timestamp-named session file in its own numbered session directory,
-with `kind: eval` and the captured request, reply (or error), and
-`eval_status` (`running`, `applied`, `failed`, `source_changed`, or
-`source_closed`). It is reopenable directly as a session, but excluded from
-both saved session pickers and the winbar overview, including while loaded.
-The source edit and one-shot no-tools call stay unchanged. `<!-- yap:* -->` markers and the
-binary's framing newlines are stripped from the response. In a session buffer
-the replacement is wrapped as a single `# @assistant` message (so a selection
-of turns collapses to a summary, like compaction scoped to a range); in any
-other buffer it is plain text (refactor a function in place). The replacement
-is an ordinary, undoable buffer edit, applied only when the selected lines are
+files) and replaces the selection with the response. It never runs a tool loop
+or a serve process. Each invocation also creates a normal, timestamp-named
+session file in its own numbered session directory, with `kind: eval` and the
+captured request, reply (or error), and `eval_status` (`running`, `applied`,
+`failed`, `source_changed`, or `source_closed`). It is reopenable directly as a
+session, but excluded from the saved-session picker scopes and the winbar
+overview, including while loaded. `<!-- yap:* -->` markers and leading/trailing
+blank lines are stripped from the response. In a session buffer the
+replacement is wrapped as a single `# @assistant` message (so a selection of
+turns collapses to a summary, like compaction scoped to a range); in any other
+buffer it is plain text (refactor a function in place). The replacement is an
+ordinary, undoable buffer edit, applied only when the selected lines are
 unchanged since the call started. With no range, the output is inserted at the
 cursor as new lines instead (generate content into a fresh buffer); a selection
 with no instruction is transformed with a default instruction (the selection is
@@ -519,66 +505,68 @@ the source buffer.
 
 ### Backend and wire protocol
 
-#### R-plain-text-only — The binary emits plain text and yap markers only
+#### R-plain-text-only — Buffer content is plain text and yap markers only
 
-No ANSI, no padding, no rendering. Why: markdown rendering is the user's
-ft=markdown setup; cell-based TUIs break Neovim yanking.
+The payload of every `text` frame — and therefore everything written into a
+session buffer — is plain markdown plus yap markers: no ANSI, no padding, no
+rendering. Why: markdown rendering is the user's ft=markdown setup; cell-based
+TUIs break Neovim yanking.
 
 #### R-goai-adapter — Providers go through the GoAI SDK behind Yap's own adapter
 
 Native OpenAI (Responses API), Anthropic, Google/Gemini and DeepSeek, plus any
 OpenAI-compatible /chat/completions endpoint (Moonshot/Kimi, OpenRouter,
-z.ai, local servers) via the compat provider. The wire protocol is
-unchanged in spirit — buffer text and yap markers — but is now carried as
-framed records on a single channel (R-framed-stream).
+z.ai, local servers) via the compat provider. The buffer-level contract is
+unchanged — text and yap markers — but is carried as framed records on a single
+channel (R-framed-stream).
 
 #### R-framed-stream — Lua and the agent talk over one framed, versioned, typed record stream
 
-The agent process exposes stdout as the single Go→Lua channel: every record
-is one JSON Lines object with a `type` field. stderr carries process logs
-only (nothing protocol-shaped), and stdin carries the Lua→Go records (the
-`turn` request plus the typed replies and injections). One ordered channel
-makes completion total: the terminal `turn_complete` record is received only
-after every preceding `text`/`event`/`tool_output` record, so there is no
-cross-pipe completion barrier and no reserved byte. This is a typed event
-stream, not JSON-RPC — the turn is one request that yields a long stream of
-records and one terminal record, which JSON-RPC's request/response model
-cannot express without re-inventing streaming as notifications. The parts of
-JSON-RPC worth keeping are borrowed where they earn their keep: a protocol
-`v` version on the `turn` and `turn_complete` records (both sides reject a
-mismatch), structured `{code,message,data}` errors on the terminal record
-(using JSON-RPC's familiar code ranges as a convention), and `id` correlation
-for the two genuine request/response pairs — `approval_request`/
-`approval_result` and `subagent_request`/`subagent_result`. Why: the firehose
-is the product (incremental text interleaved with tool calls, approvals and
-progress), and framing it with one ordered channel removes the RS sentinel,
-the `yap:event` stderr regex, the dual-signal completion barrier, and the
-temp-file polling — the four wire-level wonkinesses — without adopting an
-envelope that does not fit.
+Under `yap serve`, the agent process exposes stdout as the single Go→Lua
+channel: every record is one JSON Lines object with a `type` field. stderr
+carries process logs only (nothing protocol-shaped), and stdin carries the
+Lua→Go records (the `turn` request plus the typed replies and injections). The
+one-shot `yap send` is the exception: its frames stay on stderr and its plain
+content goes to stdout (R-eval). One ordered channel makes completion total:
+the terminal `turn_complete` record is received only after every preceding
+`text`/`event`/`tool_output`/`progress` record, so there is no cross-pipe
+completion barrier and no reserved byte. This is a typed event stream, not
+JSON-RPC — the turn is one request that yields a long stream of records and one
+terminal record, which JSON-RPC's request/response model cannot express. The
+parts of JSON-RPC worth keeping are borrowed where they earn their keep: a
+protocol `v` version on the `turn` and `turn_complete` records (the backend
+rejects an unsupported `turn` version; the frontend always sends `v: 1`),
+structured `{code,message,data}` errors on the terminal record (using
+JSON-RPC's familiar code ranges as a convention), and `id` correlation for the
+two genuine request/response pairs — `approval_request`/`approval_result` and
+`subagent_request`/`subagent_result`. Why: the firehose is the product
+(incremental text interleaved with tool calls, approvals and progress), and a
+single ordered channel removes the completion barrier and reserved-byte
+wonkiness of a bare stream without adopting an envelope that does not fit.
 
 ### Tools and audit trail
 
 #### R-tool-region — One buffer region = one tool call+result pair
 
-A yap:tool region holds the call (single-line JSON header) and the result text
+A yap:tool region holds the call (a JSON header: one line when it fits,
+otherwise pretty-printed multi-line inside the marker) and the result text
 together, plus, before the closer, the tool's display-only events (guard
 decisions, duration, outcome); parsing folds those events with the region but
 never flattens them into the result text (tool name, JSON arguments, result).
-Deleting or editing the region edits that
-transcript directly, so persisted history never carries native
-tool_calls/tool messages — those exist only in memory during a single send.
-Result content policy: edit/write tools return short confirmations, read-like
-tools return truncated content (pi: 2000 lines / 50KB); pretty payloads
-(diffs) go in parse-excluded yap:ui subsections. write/edit headers are slimmed
-at emission time (`[N lines]` for content, `[N edits, +A/-B lines]` for
-edits): the header is the tool name and JSON arguments the model sees flattened
-into its history, and kilobytes of file content there buy nothing the yap:ui
-diff and the file on disk don't already show (Anthropic's clear_tool_inputs is
-the same idea); the full arguments are in the audit log. Old result bodies can
-be cleared explicitly with `:YapClear`. Content-bearing results are fenced
-with a backtick run one longer than any run inside the result, so an embedded
-fence line cannot close it early; the same fenced string is replayed to the
-model across turns.
+Deleting or editing the region edits that transcript directly, so persisted
+history never carries native tool_calls/tool messages — those exist only in
+memory during a single send. Result content policy: edit/write tools return
+short confirmations, read-like tools return truncated content (pi: 2000 lines /
+50KB); pretty payloads (diffs) go in parse-excluded yap:ui subsections.
+write/edit headers are slimmed at emission time (`[N lines]` for content,
+`[N edits, +A/-B lines]` for edits): the header is the tool name and JSON
+arguments the model sees flattened into its history, and kilobytes of file
+content there buy nothing the yap:ui diff and the file on disk don't already
+show (Anthropic's clear_tool_inputs is the same idea); the full arguments are
+in the audit log. Old result bodies can be cleared explicitly with
+`:YapClear`. Content-bearing results are fenced with a backtick run one longer
+than any run inside the result, so an embedded fence line cannot close it
+early; the same fenced string is replayed to the model across turns.
 
 #### R-mcp — MCP tools are runtime-discovered, never files in agent/tools/
 
@@ -625,14 +613,15 @@ outside the allowlist is refused by the kernel (EROFS); if bash output
 contains "Read-only file system", the guard says "bash hit read-only
 filesystem; rerun unsandboxed" — approve to re-run the entire command
 unsandboxed, deny to keep the read-only failure. The output alone does not
-identify the failed path. The same allowlist (safety.IsWritablePath)
-bounds the `write` and `edit` tools via an OutsideWritableRule pre-run gate
-("write target outside allowed write paths (pre-run)" / corresponding edit
-reason), so every mutating path shares one definition of "where the agent may
-write"; `read` is deliberately not bounded. On top of that barrier sit the
+identify the failed path. The `write` and `edit` tools are bounded by an
+OutsideWritableRule pre-run gate ("write target outside allowed write paths
+(pre-run)" / corresponding edit reason) that reuses the sandbox's
+project/assets/`allow_write` list plus scratch temp dirs; the build caches are
+sandbox-only and the temp dirs are write/edit-only, so the two sets are not
+identical. `read` is deliberately not bounded. On top of that barrier sit the
 static rules (`tools.Gate`), which cover what the barrier cannot see and
-deliberately do not restate it: filesystem writes are its job, and a rule for one
-(`rm -rf /`, a redirect onto /etc, `chmod -R`) would prompt twice for one
+deliberately do not restate it: filesystem writes are its job, and a rule for
+one (`rm -rf /`, a redirect onto /etc, `chmod -R`) would prompt twice for one
 decision. The bash list is: a raw network tool opening a listener or running a
 command (`nc -l`, `socat … EXEC:`), remote content executed by the shell that
 receives it (`curl … | sh`, `$(curl …)`), reaching another host (`ssh`, `scp`,
@@ -640,13 +629,16 @@ receives it (`curl … | sh`, `$(curl …)`), reaching another host (`ssh`, `scp
 publish/push, a `gh` merge/release), local destruction the barrier permits
 (`git reset --hard`, `git clean -f`), data leaving the machine (`curl` with a
 local-file READ flag, an `env`/`printenv` dump), machine state and privilege
-(`shutdown`, `systemctl reboot`, `sudo`), fork bombs, and secret-reveal
-commands — decrypting with age/gpg/sops/openssl, generating or exporting a
-private key, reading a file under a secret directory. A command that matches
-one of these rules was already approved, so it runs unsandboxed outright and
-never prompts twice.
-read/write/edit/search pause before touching a secret path (~/.ssh, ~/.gnupg, ~/.aws, ~/.config/sops, /etc/ssh, /run/agenix,
-/etc/agenix) — secret paths are approvable, never silently read or written.
+(`shutdown`, `systemctl reboot`, `sudo`), a fetch writing a file outside the
+sandbox (curl's own EROFS text does not match the barrier's phrase, so the
+gate asks instead), fork bombs, and secret-reveal commands — decrypting with
+age/gpg/sops/openssl, generating or exporting a private key, reading a file
+under a secret directory. A command that matches one of these rules was already
+approved, so it runs unsandboxed outright and never prompts twice.
+read/write/edit/search pause before touching a secret path (~/.ssh, ~/.gnupg,
+~/.aws, ~/.config/sops, /etc/ssh, /run/agenix, /run/agenix.d, /etc/agenix) —
+secret paths are approvable, never silently read or written.
+
 Those rules are declared in the tool's own file via `Gate` (with
 `safety.Pattern` for a regex rule over inspected text, or
 `safety.Shell`/`safety.ShellAny` for a rule over the parsed command line);
@@ -665,119 +657,89 @@ command instead of three patterns to keep in sync. Two costs to respect when
 adding a rule: a command whose name is computed (`eval "$CMD"`, `xargs`,
 `bash -c "$VAR"`) is invisible to it — flag the *runner* instead, as Crush
 does — and a command that does not parse trips no shell rule, so never write a
-rule that must fail closed. Denial,
-timeout, and the absence of a serve process (yap send) all deny. The rule list
-is a pre-flight tripwire, not a boundary: a rule cannot see a computed command
-name, and the path rules match text. The sandbox is the hard boundary. It is a write and read
-barrier, not a network or confidentiality boundary — the sandbox does not
-unshare the network namespace and still shows everything not on the
-denied-read list.
-bash's operational mechanics are unchanged: own process
-group, group kill on timeout and on turn cancellation, tail-truncation, closed
-stdin.
-
-```mermaid
-flowchart TD
-    A[Model emits a tool call] --> B{On the allowlist?}
-    B -- no --> E1["error: unknown tool"]
-    B -- yes --> C["staticGate: tools.Match(name, args)"]
-
-    C --> D{Any rule matches?}
-    D -- no --> R[Run the tool]
-    D -- yes --> G[utils.RequestApproval]
-
-    G --> G1["emit approval_request event<br/>(audit log + notify + guard board)"]
-    G1 --> G2[Park the turn, wait on the reply channel]
-    G2 --> A1{Answer}
-    A1 -- approved --> R
-    A1 -- denied --> E2["error: <tool> rejected by user"]
-    A1 -- timeout / no serve --> E3["error: approval timed out / requires yap serve"]
-
-    R --> S[Scrub result] --> F[Fence result] --> M[Back to the model]
-
-    subgraph Rules[Rules — declared in each tool's source via Gate]
-        RP[Pattern — text rules: fork bomb]
-        RSh["Shell — parsed command line: bash list + secret-reveal commands"]
-        RS[SecretPathRule — read/write/edit/search]
-        RS2["one secretPaths list drives both SecretPathRule and bash's secret-reveal rules"]
-    end
-    C -.-> Rules
-```
+rule that must fail closed. Denial, timeout, and the absence of a serve process
+(yap send) all deny. The rule list is a pre-flight tripwire, not a boundary: a
+rule cannot see a computed command name, and the path rules match text. The
+sandbox is the hard boundary. It is a write and read barrier, not a network or
+confidentiality boundary — the sandbox does not unshare the network namespace
+and still shows everything not on the denied-read list. bash's operational
+mechanics are unchanged: own process group, group kill on timeout and on turn
+cancellation, tail-truncation, closed stdin.
 
 Rule matching (`tools.Match` → `safety.MatchRules`) walks the tool's rules in
 declaration order and returns the first matching rule's name as the reason
 shown in the approval dialog and audit log; the command line is parsed at most
-once per call, and only when a `Shell` rule is reached. `yap guard` and the guard board
-both read the same registry (`tools.Rules`), so declaring a rule in a tool's
-source is the only step to surface it everywhere. Secret paths and
+once per call, and only when a `Shell` rule is reached. `yap guard` and the
+guard board both read the same registry (`tools.Rules`), so declaring a rule
+in a tool's source is the only step to surface it everywhere. Secret paths and
 secret-reveal commands share one location list in `agent/safety/secrets.go`;
 `scrub.go` redacts whatever still reaches a result as the final backstop.
 
-The guard board is bound to this Neovim process: it lists every open
-session's parked approvals beside the settled decision history (granted/
-denied/timed-out) recorded since Neovim started. The board never reads the
-audit log back, so it is empty on startup and only shows what happened while
-this Neovim was open. `c` clears that in-memory history; the audit log is left
-intact and parked approvals are untouched.
+The guard board is bound to this Neovim process: it lists every open session's
+parked approvals beside the settled decision history (granted/denied/timed-out)
+recorded since Neovim started. The board never reads the audit log back, so it
+is empty on startup and only shows what happened while this Neovim was open.
+`c` clears that in-memory history; the audit log is left intact and parked
+approvals are untouched.
 
 #### R-live-output-tail — Live tool output never enters the session buffer
 
-The buffer is the parseable conversation document (R-buffer-only-state); streaming command
-output into it forces incremental escaping, dangling-region repair and
-post-turn dedup (the yap:stream/keepstream design this rule replaced). Instead
-each session has ONE persistent live tail (`Yap Tail: <session>`): bash
-announces its temp log via a `tool_start` frame and streams its output as
-`tool_output` delta frames on the single channel, the Lua side appends new
-bytes into the tail (a `$ command` header per call), and live() opens it.
-The tail is a plain text buffer, never replayed from the audit log — the full
-streamed output lives in the tool's temp log, and the audit log carries the
-tail-truncated result. The session buffer only gets one-shot, append-only
-writes: the tool header when the call commits, the result when it finishes.
-Normal streaming is append-only; explicit document operations may rewrite
-existing content: `:YapClear` replaces old tool result bodies with a pointer
-to the audit log (path plus the exact line range holding that call's record),
-`:YapCompact` can delete superseded history after confirmation, frontmatter
-changes with the selected model; usage arrives as a `usage` event frame and
-is folded into the winbar's in-memory totals, never a buffer marker. Why:
-output exists in exactly one place at any moment, and the buffer format has no
-transient states to repair.
+The buffer is the parseable conversation document (R-buffer-only-state);
+streaming command output into it forces incremental escaping, dangling-region
+repair and post-turn dedup. Instead each session has ONE persistent live tail
+(`Yap Tail: <session>`): bash announces its temp log via a `tool_start` frame
+and streams its output as `tool_output` delta frames on the single channel, the
+Lua side appends new bytes into the tail (a `$ command` header per call), and
+live() opens it. The tail is a plain text buffer, never replayed from the audit
+log — the full streamed output lives in the tool's temp log, and the audit log
+carries the tail-truncated result. The session buffer only gets one-shot,
+append-only writes: the tool header when the call commits, the result when it
+finishes. Normal streaming is append-only; explicit document operations may
+rewrite existing content: `:YapClear` replaces old tool result bodies with a
+pointer to the audit log (path plus the exact line range holding that call's
+record), `:YapCompact` can delete superseded history after confirmation,
+frontmatter changes with the selected model; usage arrives as a `usage` event
+frame and is folded into the winbar's in-memory totals, never a buffer marker.
+Why: output exists in exactly one place at any moment, and the buffer format
+has no transient states to repair.
 
 #### R-audit-log — The audit log is the durable record of everything the context doesn't carry
 
-`audit.jsonl` beside the session markdown (in its own
+`audit.jsonl` beside the session markdown (or, for a transcript outside the
+sessions root, in the central `data_dir` its frontmatter records) — in its own
 `<cwd-slug>/<yy-mm>/<dd>-<sequence>/` directory, with `session.md` inside;
-older `<dd-hh.mm.ss>/` directories remain readable and are not renamed;
 subagents nest in the parent's `<yy-mm>/`; named forks live at
-`<cwd-slug>/<name>/`), JSON Lines (one timestamped JSON object per line),
+`<cwd-slug>/<name>/` — JSON Lines (one timestamped JSON object per line),
 append-only, written by the Lua side from event frames: full tool arguments,
 full results, `attachment` events for image imports (success metadata or the
-failure), approval decisions, one journal line per turn (model,
-tokens, cost, ms), and one `summary` line per generated session description
-(`kind` `user` or `answer` plus the `description`), so the history of
-auto-generated titles is durable even though the frontmatter keeps only the
-current label. Streamed bash output is NOT duplicated here — it
-lives in the tool's temp log and is followed live by the tool tail
-(R-live-output-tail). The per-session directory is kept mode 0700 and
-the session markdown, notes, and audit log files mode 0600 — transcripts and
-tool output routinely contain secrets, so nothing in the session directory is
-world-readable. The audit file is the authoritative record and survives
-restarts. A `:file` rename moves the log to match the new name; a `:saveas`
-copy copies it, so the original session keeps its own history. This is what
-makes slimmed headers (R-tool-region) and `:YapClear` lossless.
+failure), approval decisions, one journal line per turn (model, tokens, cost,
+ms), and one `summary` line per generated session description (`kind` `user`
+or `answer` plus the `description`), so the history of auto-generated titles is
+durable even though the frontmatter keeps only the current label. Streamed bash
+output is NOT duplicated here — it lives in the tool's temp log and is followed
+live by the tool tail (R-live-output-tail). Session *data* directories under
+the sessions root are kept mode 0700 (a project directory holding a portable
+transcript is only created, never chmodded) and the session markdown, notes,
+and audit log files mode 0600 — transcripts and tool output routinely contain
+secrets, so nothing in the session directory is world-readable. The audit file
+is the authoritative record and survives restarts. A fork copies the audit log;
+a `:file`/`:saveas` rename keeps the same log (the sidecar name is fixed, and
+the rename stays inside the session directory). This is what makes slimmed
+headers (R-tool-region) and `:YapClear` lossless.
 
 ### Neovim presentation and turn lifecycle
 
 #### R-error-surface — Errors surface three ways
 
 `vim.notify` (transient), winbar error state (persistent until the next
-accepted send, restored when reopening a session), and a parse-excluded buffer
-marker after the partial reply (record). The marker poisons the assistant
-block it follows, so neither the marker nor the partial is re-sent on retry.
-Spawn failures of the binary are caught and reported the same way. Stopping
-shows an unwinding icon beside the spinner while the backend finishes the
-current step; a graceful stop keeps the partial answer and opens a fresh
-prompt, while a hard stop returns to the sent prompt. Both keep the stop icon
-until the next send.
+accepted send, restored on reopen when the error marker is the one directly
+before the trailing prompt), and a parse-excluded buffer marker after the
+partial reply (record). The marker poisons the assistant block it follows, so
+neither the marker nor the partial is re-sent on retry. Spawn failures of the
+binary are caught and reported the same way. Stopping shows an unwinding icon
+beside the spinner while the backend finishes the current step; a graceful stop
+keeps the partial answer and opens a fresh prompt, while a hard stop returns to
+the sent prompt. Both keep the stop icon until the next send.
 
 #### R-health-check — Every silent environment fallback is visible in one place
 
@@ -796,34 +758,34 @@ silent fallback or first-run failure gets a check here in the same change.
 
 Session buffers set `b:minidiff_disable = true` so mini.diff does not attach
 to transcripts, even though ordinary sessions are listed. An LspAttach guard
-detaches any non-yap LSP client buffer-locally, so semantic-token/inlay-hint streams — meaningless on a
-transcript — don't pay per-redraw cost, while the `yap lsp` client (symbols,
-completion, diagnostics) stays attached (R-language-intelligence). Session
-buffers are coloured by Vim's markdown syntax
-(`syntax/markdown.vim`) instead of the tree-sitter highlighter: the
+detaches any non-yap LSP client buffer-locally, so semantic-token/inlay-hint
+streams — meaningless on a transcript — don't pay per-redraw cost, while the
+`yap lsp` client (symbols, completion, diagnostics) stays attached
+(R-language-intelligence). Session buffers are coloured by Vim's markdown
+syntax (`syntax/markdown.vim`) instead of the tree-sitter highlighter: the
 highlighter's per-redraw range is `line('w0')..line('w$')`, which with folds
-closed spans thousands of *buffer* rows on a long transcript, so its cost
-grows with session size and holding j/k stalls. The syntax engine only
-evaluates displayed lines, and it covers inline emphasis plus embedded fence
-languages (`g:markdown_fenced_languages`). Only the highlighter is stopped
+closed spans thousands of *buffer* rows on a long transcript, so its cost grows
+with session size and holding j/k stalls. The syntax engine only evaluates
+displayed lines, and it covers inline emphasis plus embedded fence languages
+(`g:markdown_fenced_languages`). Only the highlighter is stopped
 (`session/highlight.lua`).
 
-Each syntax group is then merged with the tree-sitter capture that describes the
-same construct (`markdownBlockquote` + `@markup.quote`, `markdownCode` +
+Each syntax group is then merged with the tree-sitter capture that describes
+the same construct (`markdownBlockquote` + `@markup.quote`, `markdownCode` +
 `@markup.raw`, ...), plus touchup's `@markup.heading.N.markdown` attributes, so
 the syntax engine renders a construct the way the highlighter did. Merging
-rather than `hi def link` is deliberate: `syntax/markdown.vim` already links most
-of these groups, so a `default` definition is silently ignored — that is how
-`markdownBlockquote` kept `Comment`'s colour but lost `@markup.quote`'s italic,
-and how `# @user` lost its underline.
+rather than `hi def link` is deliberate: `syntax/markdown.vim` already links
+most of these groups, so a `default` definition is silently ignored — that is
+how `markdownBlockquote` kept `Comment`'s colour but lost `@markup.quote`'s
+italic, and how `# @user` lost its underline.
 
 Session buffers also clear the per-keystroke option hooks a markdown setup
 installs (`indentexpr`, `formatexpr`). nvim-treesitter's FileType handling sets
 `indentexpr` for any language with an `indents` query — markdown has one — and
-Vim evaluates it on every new line (<CR>, `o`, `O`) and on `=`. Its query parses
-from the top of the buffer and folds make its `w0..w$` range span thousands of
-rows, so one <CR> measured 577 ms on a 64k-line session against 9 ms with the
-hook cleared. A transcript is not code.
+Vim evaluates it on every new line (<CR>, `o`, `O`) and on `=`. Its query
+parses from the top of the buffer and folds make its `w0..w$` range span
+thousands of rows, so one keystroke can stall a long transcript. A transcript
+is not code.
 
 The parser is left fully intact, injections included. Decoration renderers are
 consumers of the parsed tree, not of the highlighter, so stopping the
@@ -831,58 +793,53 @@ highlighter does not make the injected trees redundant: touchup reads the main
 markdown tree for its block renderers and the `markdown_inline` child for
 link/marker styling, and render-markdown dispatches a handler per injected
 language (`markdown`, `markdown_inline`, `html`, `yaml`, `latex`). Dropping
-injections to speed up the first render was measured at 25 -> 9 touchup marks
-and 15 -> 11 render-markdown marks on the same buffer, so the policy must not
-touch them. The cost that remains is per *open*, not per scroll: a renderer
-parses the whole buffer synchronously on its first render (166 ms at 34.5k
-lines for the main tree alone), which is the renderer's to fix — Neovim
-time-slices the same parse when handed a callback.
+injections to speed up the first render measurably reduced decoration coverage,
+so the policy must not touch them. The cost that remains is per *open*, not per
+scroll: a renderer parses the whole buffer synchronously on its first render,
+which is the renderer's to fix — Neovim time-slices the same parse when handed
+a callback.
 
 #### R-folding — Folding is a projection of anchored structural units
 
 Each window owns its view (initially 2) and open/closed choices. View 1 folds
 system and assistant messages, including the newest; view 2 folds system and
 regions; view 3 removes folds. Explicit view keys reset this window only.
-Native commands and Tab share state. New folds follow defaults, not
-neighbours; growing folds retain the user's choice. A mouse click on a closed
-fold opens it (the same state as Tab); clicks on open content stay native.
-Identity survives position
-changes and undo through extmarks. Streaming updates text and fold ranges
-synchronously before yielding; incomplete marker prefixes are buffered until
-classifiable. Hidden sessions are reconciled synchronously on window entry.
-Unchanged ranges are not recreated. Arbitrary edits/undo reconcile too.
-Cursor/scroll restoration is distinct from the explicit follow-tail behavior.
-The winbar displays the applied view, not the number of currently open folds.
-A fold's leading badge lives in the sign column (two cells: one glyph, plus a
-mnemonic suffix where it fits), chosen by precedence: an abnormal outcome
-(Error, Timed out, exit code) beats a guard refusal (Denied), which beats the
-muted context badges (Approved, Auto-approved, Cleared). Message headings
+Native commands and Tab share state. New folds follow defaults, not neighbours;
+growing folds retain the user's choice. A newly split window inherits the last
+*selected* view as its default, not always 2. A mouse click on a closed fold
+opens it (the same state as Tab); clicks on open content stay native. Identity
+survives position changes and undo through extmarks. Streaming updates text and
+fold ranges synchronously before yielding; incomplete marker prefixes are
+buffered until classifiable. Hidden sessions are reconciled synchronously on
+window entry. Unchanged ranges are not recreated. Arbitrary edits/undo
+reconcile too. Cursor/scroll restoration is distinct from the explicit
+follow-tail behavior. A fold's leading badge lives in the sign column (two
+cells: one glyph, plus a mnemonic suffix where it fits), chosen by precedence:
+an abnormal outcome (Error, Timed out, exit code) beats a guard refusal
+(Denied), which beats the muted context badges (Approved, Auto-approved,
+Cleared), which beat an informational skill-file read (Skill). Message headings
 (`# @user`, `# @assistant`) carry no badge. An exit badge's glyph says what
-the code means (the plain error symbol for `1`, magnifier `127` not found,
-lock `126` not executable, skull `128+`/`-1` killed by signal, alert
-otherwise) and no exit badge carries a number. A fork badges the frontmatter
-fold. The badge rides the fold's anchor extmark, so it appears beside the
-heading whether the fold is open or closed. A tool fold shows the latest
-guard decision time and a long bash call's duration, and annotates an edit or
-write's added/removed line counts (+3/-2) in diff colors. Badges follow the
-colorscheme; `nerd_font = false` swaps the glyphs for a plain-Unicode
-fallback. A settled fold omits its line count; only a block still streaming
-in (its fold reaches the last buffer line) shows one, as a live progress
-readout.
+the code means (the plain error symbol for `1`, magnifier `127` not found, lock
+`126` not executable, skull `128+`/`-1` killed by signal, alert otherwise) and
+no exit badge carries a number. A fork badges the frontmatter fold. The badge
+rides the fold's anchor extmark, so it appears beside the heading whether the
+fold is open or closed. A tool fold shows the latest guard decision time and a
+long bash call's duration, and annotates an edit or write's added/removed line
+counts (+3/-2) in diff colors. Badges follow the colorscheme;
+`nerd_font = false` swaps the glyphs for a plain-Unicode fallback. A settled
+fold omits its line count; only a block still streaming in (its fold reaches
+the last buffer line) shows one, as a live progress readout.
 
 #### R-async-stream — Streaming appends at the end of the buffer, fully async
 
 gptel-style: the buffer stays editable while a reply streams in. Editing above
 the streaming reply is safe; typing inside/below it interleaves with the
-stream. Accepted trade-off; the fix (extmark insertion point) is documented as
-future work, not done.
+stream. Accepted trade-off; the fix (extmark insertion point) is not done.
 
 A window whose cursor sits on the last line FOLLOWS the stream (the Lua side
-re-pins the cursor to the end after every append; Neovim never scrolls a window
-for an API edit, so without that the view only tracked the end while a chunk
-happened to land exactly on the cursor, i.e. while the last line was empty, and
-then stranded it mid-reply). A window scrolled away is NEVER dragged during
-the stream, and nothing moves from a non-normal mode. (The one deliberate
+re-pins the cursor to the end after every append, because Neovim never scrolls
+a window for an API edit). A window scrolled away is NEVER dragged during the
+stream, and nothing moves from a non-normal mode. (The one deliberate
 exception, unchanged: a completed turn puts the cursor on the new `# @user`
 heading, so the next prompt is ready to type.)
 
@@ -896,110 +853,87 @@ detaches the turn and cancels its timer before stopping the process.
 
 After a successful terminal frame, the Lua side emits `User YapTurnDone` with
 `data = { buf, turn, close_requested }`. `turn` is the binary's `turn_end`
-payload when usage was reported: model, prompt, completion, cost, ms.
-`close_requested` is true when the buffer will be wiped after the event. Spawn
-errors, backend exits before completion, and replies with an agent error
-marker (for example an empty completion or the tool-iteration bound) do not
-emit the event. The default handler (installed by setup(), disabled with
-`notify_done = false`) calls vim.notify — only for a buffer not visible in any
-window, and never on the error path, which already notifies (R-error-surface). Delegated
-child results and failures are reported to the running parent, not toasted
-separately; a direct child follow-up can notify normally. A completed turn sets
-the awaiting hint, which drives the `󰫁N` rollup counting the OTHER awaiting
-buffers (the buffer's own winbar shows the waiting icon): an imperative UI hint
-like `errors`/`yap_usage`, not conversation state (R-buffer-only-state); reopened sessions seed
-the rollup from their content on open. Why: herdr's "working → blocked → idle"
-notification is a completion *event*, and an autocmd is the Neovim-native hook
-for it (noice/nf-notify, chaining a next send) instead of a hardcoded side
-effect.
+payload — model, prompt, completion, cost, ms (plus `cache_read`/`cache_write`
+when observed) — present whenever the turn reached the recorder, not only when
+usage was reported. `close_requested` is true when the buffer will be wiped
+after the event. Spawn errors, backend exits before completion, and replies
+with an agent error marker (for example an empty completion or the
+tool-iteration bound) do not emit the event. The default handler (installed by
+setup(), disabled with `notify_done = false`) calls vim.notify — only for a
+buffer not visible in any window, never on the error path (which already
+notifies, R-error-surface), and suppressed when `close_requested` is set.
+Delegated child results and failures are reported to the running parent, not
+toasted separately; a direct child follow-up can notify normally. A completed
+turn sets the awaiting hint, which drives the `󰫁N` rollup counting the OTHER
+awaiting buffers (the buffer's own winbar shows the waiting icon): an
+imperative UI hint like `errors`/`yap_usage`, not conversation state
+(R-buffer-only-state); reopened sessions seed the rollup from their content on
+open. Why: herdr's "working → blocked → idle" notification is a completion
+*event*, and an autocmd is the Neovim-native hook for it (noice/nf-notify,
+chaining a next send) instead of a hardcoded side effect.
 
 ## Lua <-> Go protocol (implementation reference)
 
-One turn, end to end. One ordered channel — stdout carries every Go→Lua
-record (`text`, `event`, `tool_output`, and the two reply-requesting records
-`approval_request`/`subagent_request`, ended by a terminal `turn_complete`);
-stdin carries the Lua→Go records (`turn`, plus `steer`, `model`,
-`approval_result`, `subagent_result`); stderr is process logs only:
+One turn, end to end. One ordered channel — under `yap serve` stdout carries
+every Go→Lua record (`text`, `event`, `tool_output`, `progress`, the two
+reply-requesting records `approval_request`/`subagent_request`, and the
+side-effect `close_session`, ended by a terminal `turn_complete`); stdin
+carries the Lua→Go records (`turn`, plus `steer`, `model`, `approval_result`,
+`subagent_result`, `subagent_progress`, `cancel`); stderr is process logs only:
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Nvim as Neovim/Lua
-    participant Go as yap serve
-    participant API as Provider API
-
-    Nvim->>Go: stdin: {"type":"turn","v":1,provider,model,messages,cwd,assets_dir}
-    Go->>API: chat request (messages + compiled tool defs)
-    Note over Go,API: 429/5xx/network retried before any output
-    loop until final answer or iteration bound
-        API-->>Go: streamed completion chunks
-        Go-->>Nvim: stdout: {"type":"text","text":...} (prose + yap markers)
-        opt tool call
-            Go-->>Nvim: {"type":"event","event":{tool_call}} then tool_start / tool_output* / tool_end / tool_result
-        end
-        opt guard rule matched
-            Go-->>Nvim: {"type":"approval_request",id,command,tool,reason}
-            Nvim->>Go: stdin: {"type":"approval_result",id,approved}
-        end
-    end
-    Go-->>Nvim: {"type":"turn_complete","v":1,ok,error?}
-    Nvim->>Nvim: timestamp event records into audit.jsonl
-```
-
-- **stdin** — one JSON Lines record per turn (a single newline-terminated JSON
-  object carrying the full `messages` array, not one message):
-  `{"type":"turn","v":1,"provider":"...","model":"...","messages":[...],"cwd":"...","assets_dir":"..."}`
-  (roles `system`/`user`/`assistant`; persisted tool regions arrive flattened
-  as assistant transcript text). `cwd` is request-only (independent from the
-  context tail):
-  the serve process's own working directory is fixed when the buffer spawns it,
-  so this is what keeps bash's documented "default: the Neovim cwd" true
-  after a `:cd`; absent for a one-shot `yap send`, whose tools then use the
-  process cwd.
-  `assets_dir` is the session's `assets/` folder; the backend writes transient tool
-  files (live-tail logs, inline scripts, header files) there
-  instead of the system temp dir, and the agent is told to put its scratch
-  scripts and generated artifacts there too. Explicit user `![FILE: name](file:///...)`
-  references stay in Markdown and Go converts them into ordered image parts
-  when sending; binary data is never in the session or stdin.
-  The other stdin records are typed injections, replies and one control
-  record:
+- **stdin** — one JSON Lines `turn` record per turn, carrying the raw transcript
+  (not a pre-flattened messages array):
+  `{"type":"turn","v":1,"provider":"...","model":"...","transcript":"...","system":"...","context":"...","tools":[...],"cwd":"...","assets_dir":"...","sessions_dir":"...","approval_seq":N}`.
+  The transcript is the raw session markdown; Go flattens marker regions,
+  merges roles and drops empties server-side (R-single-reader), so persisted
+  tool regions arrive as assistant transcript text only after that conversion.
+  The `messages` array shape is the one-shot `yap send` shape (`tools: []`
+  evals and titling), not the serve shape. `cwd` is request-only (independent
+  from the context tail): the serve process's own working directory is fixed
+  when the buffer spawns it, so this is what keeps bash's documented "default:
+  the Neovim cwd" true after a `:cd`; absent for a one-shot `yap send`, whose
+  tools then use the process cwd. `assets_dir` is the session's `assets/`
+  folder; the backend writes transient tool files (live-tail logs, inline
+  scripts, header files) there instead of the system temp dir, and the agent is
+  told to put its scratch scripts and generated artifacts there too. Explicit
+  user `![FILE: name](file:///...)` references stay in Markdown and Go converts
+  them into ordered image parts when sending; binary data is never in the
+  session or stdin. The other stdin records are typed injections, replies and
+  one control record:
   `{"type":"steer","text":...}` (empty text cancels a pending steer),
   `{"type":"model","provider":...,"model":...}`,
   `{"type":"approval_result","id":...,"approved":bool}`,
-  `{"type":"subagent_result","id":...,"path":...}` (child path
-  confirmation, sent as soon as the child session is created) and
-  `{"type":"subagent_result","id":...,"path":...,"result":...}` (final
-  answer),
-  `{"type":"subagent_progress","id":...,"status":...}` (a liveness signal
-  the frontend relays as the child works: `tool`, `output`, `text` or
-  `approval`; it resets the child's inactivity deadline, or suspends it while
-  the child waits for a human approval), and
-  `{"type":"cancel"}` — finish the current model response and any tool calls
-  without aborting them, then stop before the next model step. The serve
-  process and its tool state survive for the next send. Exception: a turn
-  blocked waiting on a `subagent` child aborts that wait immediately (the
-  frontend stops the child separately), so a stop never hangs on the child's
-  result frame.
+  `{"type":"subagent_result","id":...,"path":...}` (child path confirmation,
+  sent as soon as the child session is created) and
+  `{"type":"subagent_result","id":...,"path":...,"result":...}` (final answer),
+  `{"type":"subagent_progress","id":...,"status":...}` (a liveness signal the
+  frontend relays as the child works: `tool`, `output`, `text` or `approval`;
+  it resets the child's inactivity deadline, or suspends it while the child
+  waits for a human approval), and `{"type":"cancel"}` — finish the current
+  model response and any tool calls without aborting them, then stop before the
+  next model step. The serve process and its tool state survive for the next
+  send. Exception: a turn blocked waiting on a `subagent` child aborts that wait
+  immediately (the frontend stops the child separately), so a stop never hangs
+  on the child's result frame.
 - **argv** — `yap serve` (one persistent process per session buffer).
 - **stdout** — the single Go→Lua channel, JSON Lines, one record per line:
 
   - `text` `{"type":"text","text":...}` — buffer content (prose plus the
-    thinking/tool/usage markers), appended verbatim; this is the raw markdown
-    the old stdout carried, now framed so no reserved byte or sentinel is
-    needed.
+    thinking/tool/model/error markers), appended verbatim; this is the raw
+    markdown the old stdout carried, now framed so no reserved byte or sentinel
+    is needed.
   - `event` `{"type":"event","event":{...}}` — the audit/UI trail, one record
     per event; the nested object is exactly the payload the old `yap:event`
     line carried, so the Lua handler is unchanged:
     `tool_start` `{type,name:"bash",log,command}` (output streams into `log`;
     the live tail follows it), `tool_end` `{type,name,log,truncated}`,
-    `tool_call` `{type,name,args}` (full arguments before the tool runs),
-    `tool_result` `{type,name,bytes,result}` (full result),
+    `tool_call` `{type,id,name,args}` (full arguments before the tool runs),
+    `tool_result` `{type,id,name,bytes,result}` (full result),
     `approval_timeout` `{type,id}`, `subagent_timeout` `{type,id,reason?}`,
     `retry` `{type,attempt,delay_ms,error}`,
-    `steer`, `model_change`, `tool_text_warning`, `usage`,
+    `steer`, `model_change`, `tool_text_warning` `{type,detail}`, `usage`,
     `error` `{type,code,message}` (a failed turn), and
-    `turn_end` `{type,model,prompt,completion,context_prompt,cost?,context_window?,ms,status,error?}`
+    `turn_end` `{type,model,prompt,completion,context_prompt,cost?,context_window?,ms,status,cache_read?,cache_write?,error?}`
     — `status` is `ok`|`error`|`cancelled`; every turn leaves exactly one, and
     a failed turn also gets an `error` line with the classified code.
   - `tool_output` `{"type":"tool_output","log":...,"delta":...}` — a chunk of a
@@ -1009,8 +943,9 @@ sequenceDiagram
   - `progress` `{"type":"progress","log":...,"tool":...,"bytes":...,"lines":...,"ms":...}`
     — throttled throughput for the running streamed tool, emitted on a timer
     (not on output) so a quiet command still reports elapsed time; the winbar
-    renders it as `<tool> <Ns>` instead of inferring time from a
-    start timestamp. Not audited — transient UI state, like `usage`.
+    renders it as `<tool> <Ns>` instead of inferring time from a start
+    timestamp. Not audited — transient UI state (unlike the audited `usage`
+    line).
   - `approval_request` `{"type":"approval_request","id":...,"command":...,"tool":...,"reason":...}`
     — a guard rule matched, so the call parks until the Lua side replies
     `{"type":"approval_result","id","approved"}` on stdin (or auto-accepts, or
@@ -1023,9 +958,9 @@ sequenceDiagram
     `path` lets a timeout or cancellation still point at the recoverable child
     session. While the child runs, the frontend relays `subagent_progress`
     liveness signals (tool start, streamed output, generated text, approval
-    wait) so the waiting tool resets its inactivity deadline; the child's
-    full output stays in its own session and only the final answer reaches
-    the parent model.
+    wait) so the waiting tool resets its inactivity deadline; the child's full
+    output stays in its own session and only the final answer reaches the
+    parent model.
   - `close_session` `{"type":"close_session"}` — a frontend side effect: the
     Lua side closes the session buffer once the turn completes and the session
     file is saved.
@@ -1037,18 +972,20 @@ sequenceDiagram
     JSON-RPC's ranges — `-32700` parse, `-32600` invalid request, `-32602`
     invalid params, `-32603` internal, `-32800` cancelled — plus provider
     classes in the server range: `-32001` auth (401/403), `-32002` rate
-    limited (429), `-32003` network, `-32004` context-window overflow
-    (classified by `goai.Classify`). The frontend branches on `code` to word
-    the notification and store `state.error_code`. A `cancelled:true` record
-    is a user-initiated stop, not a failure: the frontend closes the turn
-    without an error marker, and the serve process stays alive.
+    limited (429), `-32003` network, `-32004` context-window overflow,
+    `-32005` provider-side 5xx/retryable 404 (classified by `goai.Classify`).
+    The frontend branches on `code` to word the notification and store
+    `state.error_code`. A `cancelled:true` record is a user-initiated stop, not
+    a failure: the frontend closes the turn without an error marker, and the
+    serve process stays alive.
 
-  `yap send --provider NAME --model MODEL` remains available for one-off
-  calls (e.g. generating a session description) and still reads a bare JSON
-  request and writes raw text — it is a CLI convenience, not the persistent
-  protocol, so the framing applies to `yap serve` only.
-- **stderr** — process logs only (error messages on exit 1). Nothing on
-  stderr is protocol-shaped.
+  `yap send --provider NAME --model MODEL` remains available for one-off calls
+  (e.g. generating a session description) and still reads a bare JSON request
+  and writes raw text to stdout — but its framing records are emitted on
+  stderr, so the single-stdout-channel framing applies to `yap serve` only.
+- **stderr** — process logs only (error messages on exit 1) under `yap serve`;
+  under `yap send`, the framing records go here instead. Nothing on stderr is
+  protocol-shaped under `yap serve`.
 
 Streamed bash output is not re-recorded in the audit log — it lives in the
 tool's temp log (teed from the `tool_output` stream) and is followed by the
