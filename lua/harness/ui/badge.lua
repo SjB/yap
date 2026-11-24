@@ -26,6 +26,9 @@ local RANK = {
   approved = 5,
   cleared = 6,
   forked = 7,
+  -- A skill read is informational: any abnormal outcome or guard decision
+  -- (a denied read, an error) outranks it.
+  skill = 8,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -147,10 +150,91 @@ local function frontmatter_candidates(p)
   return {}
 end
 
+--- A `read` whose target lies under skills_dir is a skill load, worth its own
+--- marker. Detection keys off the tool header (name + arguments), so it uses
+--- the transcript's own record and never guesses from result content.
+local function normalize_path(p)
+  if p:sub(1, 1) == "~" then
+    p = vim.fn.expand(p)
+  end
+  return vim.fs.normalize(p):gsub("/+$", "")
+end
+
+-- The read tool accepts a trailing :START-END line range on the path; strip
+-- it before comparing, mirroring agent/tools/read.go's splitPathRange.
+local function strip_line_range(p)
+  local colon = p:match("^.*():")
+  if not colon then
+    return p
+  end
+  local suffix = p:sub(colon + 1)
+  if suffix:match("^%d+$") or suffix:match("^%d+%-%d*$") or suffix:match("^%d*%-%d+$") then
+    return p:sub(1, colon - 1)
+  end
+  return p
+end
+
+-- Decode a tool region's header JSON from just the header lines (single-line
+-- form, or the few JSON lines of a pretty-printed multi-line header). A
+-- targeted fetch keeps badge sync off the streaming critical path, where a
+-- full-buffer read per reconcile would cost O(n) on every append. Kept in
+-- sync with structure.decode_header, which decodes the same JSON from a full
+-- line list.
+local function tool_header(buf, r)
+  if not r.header_finish then
+    return nil
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, r.start - 1, r.header_finish, false)
+  local text
+  if r.header_finish == r.start then
+    text = (lines[1] or ""):match("^<!%-%- yap:tool (.+) %-%->%s*$")
+  else
+    local acc = {}
+    for i = 2, #lines - 1 do
+      acc[#acc + 1] = lines[i]
+    end
+    text = table.concat(acc, "\n")
+  end
+  if not text then
+    return nil
+  end
+  local ok, h = pcall(vim.json.decode, text)
+  if ok and type(h) == "table" and h.id and h.name then
+    return h
+  end
+  return nil
+end
+
+local function skill_candidate(p, buf, start)
+  local r = tool_region(p, start)
+  if not r then
+    return nil
+  end
+  local h = tool_header(buf, r)
+  if not h or h.name ~= "read" then
+    return nil
+  end
+  local args = h.arguments
+  local path = type(args) == "table" and (args.file_path or args.path) or nil
+  if type(path) ~= "string" or path == "" then
+    return nil
+  end
+  local dir = require("harness").config.skills_dir
+  if not dir or dir == "" then
+    return nil
+  end
+  dir = normalize_path(dir)
+  path = normalize_path(strip_line_range(path))
+  if path == dir or vim.startswith(path, dir .. "/") then
+    return badge("skill", "[skill] ", "YapBadgeComment", RANK.skill)
+  end
+  return nil
+end
+
 --- The winning badge for a unit span, given its structural kind (the unit
 --- list from structure.units). A unit that qualifies for several badges shows
 --- only the highest-precedence one.
-local function resolve(p, kind, start, finish)
+local function resolve(p, kind, start, finish, buf)
   local cands = {}
   if kind == "message:frontmatter" then
     for _, c in ipairs(frontmatter_candidates(p)) do
@@ -170,6 +254,10 @@ local function resolve(p, kind, start, finish)
     local cleared = cleared_candidate(p, start)
     if cleared then
       cands[#cands + 1] = cleared
+    end
+    local skill = skill_candidate(p, buf, start)
+    if skill then
+      cands[#cands + 1] = skill
     end
   end
   return pick_badge(cands)
@@ -193,6 +281,7 @@ local function glyphs()
       auto_approved = "󰄬", -- nf-md-check
       cleared = "󰃢", -- nf-md-broom
       forked = "󰓁", -- nf-md-source-fork
+      skill = "󱓷", -- nf-md-book-open-variant
     }
   end
   return {
@@ -207,6 +296,7 @@ local function glyphs()
     auto_approved = "✓",
     cleared = "⌫",
     forked = "⑂",
+    skill = "§",
   }
 end
 
@@ -278,7 +368,7 @@ function M.sync(buf)
     at[mark[2] + 1] = mark[1]
   end
   for _, u in ipairs(structure.units(p)) do
-    local win = resolve(p, u.kind, u.start, u.finish)
+    local win = resolve(p, u.kind, u.start, u.finish, buf)
     local text = win and sign_text(win) or ""
     local hl = win and win.hl or nil
     local key = text .. "\0" .. (hl or "")
@@ -322,7 +412,7 @@ function M.sign(buf, start, finish)
   else
     kind = "message:" .. (first:match(HEAD) or "?")
   end
-  local b = resolve(p, kind, start, finish)
+  local b = resolve(p, kind, start, finish, buf)
   if not b then
     return nil
   end

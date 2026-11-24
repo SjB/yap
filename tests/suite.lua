@@ -109,6 +109,7 @@ local CASES = {
   { name = "yap_event_badges_test", port = 18132, tier = "fast" },
   { name = "yap_tool_duration_test", port = 18132, tier = "fast" },
   { name = "yap_tool_outcome_test", port = 18132, tier = "fast" },
+  { name = "yap_skill_badge_test", port = 18132, tier = "fast" },
   { name = "yap_tool_event_inside_test", port = 18132, tier = "fast" },
   { name = "yap_fold_peek_test", port = 18132, tier = "fast" },
   { name = "yap_fold_za_test", port = 18132, tier = "fast" },
