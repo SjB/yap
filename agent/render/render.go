@@ -167,13 +167,16 @@ func escapeMarkerPrefixes(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// toolHeaderArgs returns the scrubbed, slimmed `arguments` value for a tool
-// header. write/edit carry their full content in the arguments; the header
-// keeps only the shape — the yap:ui diff shows the change and the audit log
-// has the full arguments (R-tool-region). Scrubbing and slimming both need
-// the complete input, so a streamed header opens with id+name only and
-// completes these atomically once the call finishes.
-func toolHeaderArgs(call llm.ToolCall) any {
+// EmitToolHeader writes the yap:tool opener (full call as JSON)
+// immediately when the model commits to the call — the arguments are
+// visible in the buffer while the tool runs, and the gap to the result
+// honestly represents execution time. Flushed so the header lands
+// before a long-running tool's result. Blocks carry no leading
+// newlines; the caller pads (one blank line between blocks, R-blank-lines).
+func EmitToolHeader(out *bufio.Writer, call llm.ToolCall) {
+	// write/edit carry their full content in the arguments; the header
+	// keeps only the shape — the yap:ui diff shows the change and the
+	// audit log has the full arguments (R-tool-region).
 	argsJSON := safety.Scrub(string(call.Input))
 	args, ok := utils.SlimArgs(call.Name, argsJSON)
 	if !ok {
@@ -181,55 +184,18 @@ func toolHeaderArgs(call llm.ToolCall) any {
 			args = argsJSON // malformed/truncated JSON: keep raw
 		}
 	}
-	return args
-}
-
-// EmitToolHeader writes the complete yap:tool opener (full call as JSON)
-// immediately when the model commits to the call — the arguments are
-// visible in the buffer while the tool runs, and the gap to the result
-// honestly represents execution time. Flushed so the header lands
-// before a long-running tool's result. Blocks carry no leading
-// newlines; the caller pads (one blank line between blocks, R-blank-lines).
-func EmitToolHeader(out *bufio.Writer, call llm.ToolCall) {
 	// Struct, not map: stable key order (id, name, arguments).
 	header := MarshalCommentJSON(struct {
 		ID        string `json:"id"`
 		Name      string `json:"name"`
 		Arguments any    `json:"arguments"`
-	}{call.ID, call.Name, toolHeaderArgs(call)}, "")
+	}{call.ID, call.Name, args}, "")
 	if len(header) <= toolHeaderMaxSingle {
 		fmt.Fprintf(out, "<!-- yap:tool %s -->\n", header)
 	} else {
 		pretty := MarshalCommentJSON(json.RawMessage(header), "  ")
 		fmt.Fprintf(out, "<!-- yap:tool\n%s\n-->\n", pretty)
 	}
-	out.Flush()
-}
-
-// EmitToolHeaderOpen writes the multi-line opener and the id+name, leaving
-// the header comment open so the agent loop can complete it with the
-// scrubbed, slimmed arguments once the call finishes (EmitToolHeaderClose).
-// id+name carry no secret-bearing content, so they can stream as soon as the
-// model commits to the call — before the arguments finish generating. The
-// opener carries no trailing newline; the caller owns the preceding blank
-// line (R-blank-lines).
-func EmitToolHeaderOpen(out *bufio.Writer, id, name string) {
-	head := MarshalCommentJSON(struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}{id, name}, "")
-	head = head[:len(head)-1] // strip the closing `}`; Close re-adds it after arguments
-	fmt.Fprintf(out, "<!-- yap:tool\n%s", head)
-	out.Flush()
-}
-
-// EmitToolHeaderClose completes a header opened by EmitToolHeaderOpen: the
-// scrubbed, slimmed arguments, the closing `}` and the `-->` terminator.
-func EmitToolHeaderClose(out *bufio.Writer, call llm.ToolCall) {
-	args := MarshalCommentJSON(struct {
-		Arguments any `json:"arguments"`
-	}{toolHeaderArgs(call)}, "")
-	fmt.Fprintf(out, ",%s\n-->\n", args[1:]) // args[1:] drops the leading `{`
 	out.Flush()
 }
 

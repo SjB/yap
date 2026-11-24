@@ -263,14 +263,6 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 				if ch.Text != "" {
 					events <- llm.Event{Type: llm.EventText, Text: ch.Text}
 				}
-			case provider.ChunkToolCallStreamStart:
-				// Forward the tool-call start so the agent loop can open the
-				// header before the arguments finish streaming. Deltas and the
-				// complete call are not forwarded: the header's arguments are
-				// scrubbed and slimmed from the authoritative Result.ToolCalls.
-				if ch.ToolCallID != "" {
-					events <- llm.Event{Type: llm.EventToolCall, ToolCallID: ch.ToolCallID, ToolName: ch.ToolName}
-				}
 			}
 		}
 		res := ts.Result()

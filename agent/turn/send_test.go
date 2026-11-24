@@ -547,13 +547,13 @@ func TestToolCallEventFollowsVisibleHeader(t *testing.T) {
 	}
 	s := journal.String()
 	usage := strings.Index(s, `{"event":{"completion":10,"context_prompt":100,"prompt":100,"step":1,"step_cache_read":0,"step_cache_write":0,"step_completion":10,"step_prompt":100,"type":"usage"},"type":"event"}`)
-	header := strings.Index(s, `<!-- yap:tool`)
+	header := strings.Index(s, `<!-- yap:tool {"id":"c1"`)
 	event := strings.Index(s, `{"event":{"args":"{}","id":"c1","name":"missing_test_tool","type":"tool_call"},"type":"event"}`)
 	result := strings.Index(s, "error: unknown tool missing_test_tool")
 	after := strings.Index(s, "after")
 	finalUsage := strings.Index(s, `"type":"turn_end"`)
 	if usage < 0 || header < 0 || event < 0 || result < 0 || after < 0 || finalUsage < 0 ||
-		header >= usage || usage >= event || event >= result || result >= after || after >= finalUsage ||
+		usage >= header || header >= event || event >= result || result >= after || after >= finalUsage ||
 		!strings.Contains(s, `"completion":30,"context_prompt":200,"model":"m1","ms":`) ||
 		!strings.Contains(s, `"prompt":300,"status":"ok","type":"turn_end"`) {
 		t.Fatalf("usage should update after each model step and before tool execution; final event should carry cumulative usage:\n%s", s)
