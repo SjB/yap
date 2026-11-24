@@ -576,4 +576,30 @@ do
   vim.api.nvim_buf_delete(g_target, { force = true })
   vim.api.nvim_buf_delete(g_other, { force = true })
 end
+-- The session's own id shares the overview island with the state counts: the
+-- id is the first chip, divided from them by the same │ the counts use among
+-- themselves. Without other sessions the island keeps the caps for the id
+-- alone.
+do
+  local id_buf = vim.api.nvim_create_buf(false, true)
+  local id_other = vim.api.nvim_create_buf(false, true)
+  for _, b in ipairs({ id_buf, id_other }) do
+    vim.b[b].yap = true
+    state.sessions[b] = true
+  end
+  vim.b[id_buf].yap_provider = "mock"
+  vim.b[id_buf].yap_model = "m1"
+  vim.b[id_buf].yap_path = "/tmp/24-010/session.md"
+  vim.api.nvim_win_set_buf(0, id_buf)
+  state.awaiting[id_other] = true
+  local rendered =
+    vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
+  local want = icons.cap_l .. " 24-010 │ " .. icons.waiting .. "1 " .. icons.cap_r
+  assert(rendered:find(want, 1, true), "id should open the overview island: " .. rendered)
+  vim.api.nvim_buf_delete(id_other, { force = true })
+  local solo =
+    vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
+  assert(solo:find(icons.cap_l .. " 24-010 " .. icons.cap_r, 1, true), "id island lost its caps: " .. solo)
+  vim.api.nvim_buf_delete(id_buf, { force = true })
+end
 print("OK winbar_resize")

@@ -29,8 +29,18 @@ local function left_text(buf)
   return (left:gsub("%%#.-#", ""):gsub("%%%*", ""):gsub("%s+$", " "))
 end
 local rollup_left = left_text(buf2)
+-- The overview island opens with the session's own id (its `:ls` token),
+-- divided from the other sessions' counts by the same │.
+local function own_id(b)
+  local path = vim.b[b].yap_path or vim.api.nvim_buf_get_name(b)
+  return vim.fn.fnamemodify(path, ":h:t")
+end
+local function island(id, chips)
+  local body = chips and chips ~= "" and (id .. " │ " .. chips) or id
+  return icons.cap_l .. " " .. body .. " " .. icons.cap_r
+end
 assert(
-  rollup_left == icons.idle .. "  " .. icons.cap_l .. " " .. icons.running .. "1 " .. icons.cap_r .. " ",
+  rollup_left == icons.idle .. " " .. island(own_id(buf2), icons.running .. "1") .. " ",
   "rollup spacing is inconsistent: " .. rollup_left
 )
 local state = require("harness.state")
@@ -38,7 +48,7 @@ state.running[buf2] = {}
 local with_both = left_text(buf)
 state.running[buf2] = nil
 assert(
-  with_both:find("  " .. icons.cap_l .. " " .. icons.running .. "1 " .. icons.cap_r, 1, true),
+  with_both:find(island(own_id(buf), icons.running .. "1"), 1, true),
   "rollup missing after local spinner: " .. with_both
 )
 assert(not with_both:find("   ", 1, true), "left sections should have two-column gaps: " .. with_both)
@@ -55,10 +65,10 @@ vim.api.nvim_buf_set_lines(buf2, 0, 0, false, {
 })
 local titled_bar = yap.winbar(buf2)
 local titled_plain = (titled_bar:match("^(.-)%%="):gsub("%%#.-#", ""):gsub("%%%*", ""))
--- The state icon and rollup keep their two-column glue at the far left; the
+-- The state icon and rollup keep their glue at the far left; the
 -- description now lives inside the centered fused island, not the left rail.
 assert(
-  titled_plain:match("^" .. icons.idle .. "  " .. icons.cap_l .. " " .. icons.running .. "1 " .. icons.cap_r .. " +"),
+  titled_plain:find(icons.idle .. " " .. island(own_id(buf2), icons.running .. "1"), 1, true) == 1,
   "rollup cluster should stay glued to the state icon: " .. titled_plain
 )
 assert(not titled_plain:find("second session", 1, true), "description leaked into the left cluster: " .. titled_plain)

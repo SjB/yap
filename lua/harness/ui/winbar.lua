@@ -357,24 +357,21 @@ local function render_winbar(buf)
       add_item(state_icons)
     end
 
-    -- The session's own id as a standalone island first in the left cluster,
-    -- ahead of the rollup. It lives here rather than in the center/right
-    -- variants so it outlives the tool timer and the rollup in the width
-    -- ladder; it yields only at the sliver, after those two, to keep the
-    -- model island centered.
+    -- The session's own id and the rollup share one island: the id is the
+    -- first chip, divided from the state counts by the same │ the counts use
+    -- among themselves. It lives here rather than in the center/right
+    -- variants so it outlives the tool timer in the width ladder, and it
+    -- keeps the caps when the counts yield at a narrow width.
     local id = show_id and session_id(buf) or nil
+    local chips = {}
     if id then
-      add_item({
-        seg(icons.cap_l, "IslandCap"),
-        seg(" " .. id .. " ", "Idle", true),
-        seg(icons.cap_r, "IslandCap"),
-      })
+      chips[#chips + 1] = { id, "Idle" }
     end
 
-    -- The rollup island totals every OTHER session by state. It is the
-    -- active session's dashboard, not this window's own signal, so an
-    -- inactive window hides it entirely: a background session advertises
-    -- only its own leftmost state icon and its id.
+    -- The rollup totals every OTHER session by state. It is the active
+    -- session's dashboard, not this window's own signal, so an inactive
+    -- window hides it entirely: a background session advertises only its own
+    -- leftmost state icon and its id.
     if show_rollup and rollup_counts then
       local counts = rollup_counts
       local order = {
@@ -385,22 +382,24 @@ local function render_winbar(buf)
         { icons.error, counts.error, "Error" },
         { icons.idle, counts.idle, "Idle" },
       }
-      local rollup = { seg(icons.cap_l, "IslandCap"), seg(" ", nil, true) }
-      local first = true
       for _, chip in ipairs(order) do
         if chip[2] > 0 then
-          if not first then
-            rollup[#rollup + 1] = seg(" │ ", "Sep", true)
-          end
-          rollup[#rollup + 1] = seg(chip[1] .. chip[2], chip[3], true)
-          first = false
+          chips[#chips + 1] = { chip[1] .. chip[2], chip[3] }
         end
       end
-      if not first then
-        rollup[#rollup + 1] = seg(" ", nil, true)
-        rollup[#rollup + 1] = seg(icons.cap_r, "IslandCap")
-        add_item(rollup)
+    end
+
+    if #chips > 0 then
+      local island = { seg(icons.cap_l, "IslandCap"), seg(" ", nil, true) }
+      for i, chip in ipairs(chips) do
+        if i > 1 then
+          island[#island + 1] = seg(" │ ", "Sep", true)
+        end
+        island[#island + 1] = seg(chip[1], chip[2], true)
       end
+      island[#island + 1] = seg(" ", nil, true)
+      island[#island + 1] = seg(icons.cap_r, "IslandCap")
+      add_item(island)
     end
 
     -- The running command hangs off the rollup as the session's current
