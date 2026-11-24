@@ -4,6 +4,7 @@
 local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(ROOT)
 local audit = require("harness.client.audit")
+local drawer = require("harness.ui.drawer")
 
 local buf = vim.api.nvim_create_buf(true, true)
 vim.api.nvim_buf_set_name(buf, "tail-sep-test")
@@ -30,7 +31,8 @@ local ns = vim.api.nvim_get_namespaces()["yap.tail.hl"]
 assert(ns, "tail highlight namespace missing")
 local function hl_on(line)
   local row = line - 1
-  local marks = vim.api.nvim_buf_get_extmarks(tail, ns, { row, 0 }, { row, 0 }, { details = true })
+  local text = vim.api.nvim_buf_get_lines(tail, row, row + 1, false)[1] or ""
+  local marks = vim.api.nvim_buf_get_extmarks(tail, ns, { row, 0 }, { row, #text }, { details = true })
   for _, m in ipairs(marks) do
     if m[4] and m[4].hl_group == "YapTailCommand" then
       return true
@@ -42,6 +44,24 @@ assert(hl_on(1), "first header not highlighted")
 assert(hl_on(2), "first header continuation not highlighted")
 assert(not hl_on(4), "rule separator should not be highlighted")
 assert(hl_on(5), "second header not highlighted")
+
+-- The rule separator is dimmed, and each header splits into a muted `$ `
+-- prompt plus a bright command. Both are single-cell marks in the same
+-- namespace, so their groups identify them by column.
+local function group_at(line, col)
+  local row = line - 1
+  local marks = vim.api.nvim_buf_get_extmarks(tail, ns, { row, col }, { row, col + 1 }, { details = true })
+  for _, m in ipairs(marks) do
+    if m[4] and m[4].hl_group then
+      return m[4].hl_group
+    end
+  end
+  return nil
+end
+assert(group_at(4, 0) == "YapTailRule", "rule separator should carry YapTailRule")
+assert(group_at(1, 0) == "YapTailPrompt", "header `$ ` prompt should be muted")
+assert(group_at(1, 2) == "YapTailCommand", "header command should be bright")
+assert(group_at(2, 0) == "YapTailCommand", "header continuation should be bright")
 
 -- Tail names follow the session description and filename title. A suffix
 -- keeps two sessions with the same display name distinct.
@@ -81,6 +101,24 @@ vim.api.nvim_open_win(tail, false, { relative = "editor", width = 40, height = 5
 audit.refresh(buf)
 local resized = vim.api.nvim_buf_get_lines(tail, 0, -1, false)
 assert(vim.fn.strchars(resized[4]) == 40, "rule did not resize to the window width: " .. vim.fn.strchars(resized[4]))
+
+-- A drawer split below the session must not inherit the session's badge
+-- 'statuscolumn' ("%#SignColumn# %s"): it renders a one-cell gutter that
+-- would push a full-width rule one cell past the text area. The style pass
+-- clears it, so the rule spans the whole window without overflowing.
+for _, w in ipairs(vim.fn.win_findbuf(tail)) do
+  if vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_config(w).relative ~= "" then
+    vim.api.nvim_win_close(w, true)
+  end
+end
+local anchor = vim.api.nvim_get_current_win()
+vim.wo[anchor].statuscolumn = "%#SignColumn# %s"
+local drawer_win = drawer.open_at(tail, 5, nil, "below", anchor)
+assert(drawer_win, "tail drawer did not open below the anchor")
+assert(vim.wo[drawer_win].statuscolumn == "", "tail inherited the session statuscolumn: " .. vim.inspect(vim.wo[drawer_win].statuscolumn))
+audit.refresh(buf)
+local redrawn = vim.api.nvim_buf_get_lines(tail, 0, -1, false)
+assert(vim.fn.strchars(redrawn[4]) == vim.api.nvim_win_get_width(drawer_win), "rule should span the window width once the statuscolumn is cleared")
 
 -- Y in the live tail copies the original command from its header or output,
 -- not the wrapped lines shown on screen. Separator lines do nothing.

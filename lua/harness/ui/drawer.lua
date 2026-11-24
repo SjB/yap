@@ -39,6 +39,13 @@ function M.style(win, opts)
     vim.wo[win].number = false
     vim.wo[win].relativenumber = false
     vim.wo[win].signcolumn = "no"
+    -- A drawer split below the session inherits the session's badge
+    -- 'statuscolumn' ("%#SignColumn# %s"), which renders a one-cell gutter
+    -- even with 'signcolumn' off. That gutter is a session presentation
+    -- concern, not a panel one, and it silently eats one text column: the
+    -- tail's rule separator (drawn to nvim_win_get_width, which does not
+    -- subtract the status column) overflows by exactly one cell.
+    vim.wo[win].statuscolumn = ""
     vim.wo[win].cursorline = true
     -- Long single commands (a fetch with many flags, a long git line)
     -- have no shell operator to break at, so soft-wrap them at word

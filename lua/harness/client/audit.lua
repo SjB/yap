@@ -25,10 +25,15 @@ local document = require("harness.model.document")
 -- The `$ command` header is highlighted so it reads as a section marker
 -- against streamed output; a horizontal rule separates consecutive commands.
 -- Linked (not a fixed color) so every colorscheme renders it; `default`
--- keeps user overrides.
+-- keeps user overrides. The `$ ` prompt and the rule separator are muted
+-- (Comment) so the command itself stays the only bright text in the block.
 local ns = vim.api.nvim_create_namespace("yap.tail.hl")
 local HL_CMD = "YapTailCommand"
+local HL_PROMPT = "YapTailPrompt"
+local HL_RULE = "YapTailRule"
 view.link(HL_CMD, "Title")
+view.link(HL_PROMPT, "Comment")
+view.link(HL_RULE, "Comment")
 
 -- The tail keeps at most this many lines, always the newest: old lines are
 -- dropped from the top, so a runaway command cannot balloon the buffer.
@@ -187,18 +192,36 @@ function M.tool_start(buf, command)
   local start_row = append_lines(t, lines)
   if has_prior then
     t.rules[start_row + 1] = true -- lines[2] is the rule separator
+    vim.api.nvim_buf_set_extmark(t.bufnr, ns, start_row + 1, 0, {
+      hl_group = HL_RULE,
+      hl_eol = true,
+    })
   end
   t.commands[#t.commands + 1] = { start = start_row + (has_prior and 2 or 0), command = command }
   -- Highlight the trailing `$ command` header (possibly multi-line after
-  -- shell-operator wrapping) so it stands apart from the output below.
+  -- shell-operator wrapping) so it stands apart from the output below: the
+  -- `$ ` prompt is muted, the command itself bright.
   local head = vim.api.nvim_buf_line_count(t.bufnr) - #cmd
   for i = 0, #cmd - 1 do
     local text = vim.api.nvim_buf_get_lines(t.bufnr, head + i, head + i + 1, false)[1] or ""
-    vim.api.nvim_buf_set_extmark(t.bufnr, ns, head + i, 0, {
-      hl_group = HL_CMD,
-      end_col = #text,
-      right_gravity = false,
-    })
+    if i == 0 and text:sub(1, 2) == "$ " then
+      vim.api.nvim_buf_set_extmark(t.bufnr, ns, head + i, 0, {
+        hl_group = HL_PROMPT,
+        end_col = 2,
+        right_gravity = false,
+      })
+      vim.api.nvim_buf_set_extmark(t.bufnr, ns, head + i, 2, {
+        hl_group = HL_CMD,
+        end_col = #text,
+        right_gravity = false,
+      })
+    else
+      vim.api.nvim_buf_set_extmark(t.bufnr, ns, head + i, 0, {
+        hl_group = HL_CMD,
+        end_col = #text,
+        right_gravity = false,
+      })
+    end
   end
 end
 
