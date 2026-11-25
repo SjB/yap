@@ -445,7 +445,7 @@ function M.scratch_toggle(buf)
       callback = function()
         local win = vim.api.nvim_get_current_win()
         if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == scratch then
-          vim.wo[win].spell = false
+          vim.api.nvim_set_option_value("spell", false, { win = win, scope = "local" })
         end
       end,
     })
@@ -531,12 +531,22 @@ function M.scratch_toggle(buf)
   if not drawer.toggle(buf, scratch, SCRATCH_HEIGHT, { editable = true }) then
     return
   end
-  vim.wo.foldmethod = "expr"
-  vim.wo.foldexpr = "v:lua.require'harness'.scratch_foldexpr(v:lnum)"
-  vim.wo.foldtext = "getline(v:foldstart) . ' · ' . (v:foldend-v:foldstart) . ' lines'"
-  vim.wo.foldlevel = 99
-  vim.wo.foldenable = true
-  vim.wo.spell = true
+  -- The drawer window is current once it opens; keep its fold and spell
+  -- presentation out of every other window.
+  vim.api.nvim_set_option_value("foldmethod", "expr", { win = 0, scope = "local" })
+  vim.api.nvim_set_option_value(
+    "foldexpr",
+    "v:lua.require'harness'.scratch_foldexpr(v:lnum)",
+    { win = 0, scope = "local" }
+  )
+  vim.api.nvim_set_option_value(
+    "foldtext",
+    "getline(v:foldstart) . ' · ' . (v:foldend-v:foldstart) . ' lines'",
+    { win = 0, scope = "local" }
+  )
+  vim.api.nvim_set_option_value("foldlevel", 99, { win = 0, scope = "local" })
+  vim.api.nvim_set_option_value("foldenable", true, { win = 0, scope = "local" })
+  vim.api.nvim_set_option_value("spell", true, { win = 0, scope = "local" })
   M.refresh(scratch)
 end
 

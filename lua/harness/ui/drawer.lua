@@ -27,33 +27,35 @@ end
 --- The shared panel window options. `editable` marks the scratch buffer; the
 --- read-only panels (tail, guard) additionally drop line numbers and the
 --- sign column so a streaming projection reads as a dashboard, not a buffer.
+--- Writes are window-local: these panels must not change editor defaults.
 function M.style(win, opts)
   opts = opts or {}
-  vim.wo[win].winfixheight = true
+  vim.api.nvim_set_option_value("winfixheight", true, { win = win, scope = "local" })
   -- Panels are plain windows, never 'winfixbuf'-pinned: :e and file pickers
   -- must be able to reuse them like any other window. Their buffers survive
   -- (bufhidden = hide) and reopen via their toggle (<leader>g / <leader>t /
   -- <leader>j), so clobbering a panel view never loses data.
-  vim.wo[win].winbar = "" -- the session winbar is for sessions; the guard sets its own
+  -- The session winbar is for sessions; the guard sets its own.
+  vim.api.nvim_set_option_value("winbar", "", { win = win, scope = "local" })
   if not opts.editable then
-    vim.wo[win].number = false
-    vim.wo[win].relativenumber = false
-    vim.wo[win].signcolumn = "no"
+    vim.api.nvim_set_option_value("number", false, { win = win, scope = "local" })
+    vim.api.nvim_set_option_value("relativenumber", false, { win = win, scope = "local" })
+    vim.api.nvim_set_option_value("signcolumn", "no", { win = win, scope = "local" })
     -- A drawer split below the session inherits the session's badge
     -- 'statuscolumn' ("%#SignColumn# %s"), which renders a one-cell gutter
     -- even with 'signcolumn' off. That gutter is a session presentation
     -- concern, not a panel one, and it silently eats one text column: the
     -- tail's rule separator (drawn to nvim_win_get_width, which does not
     -- subtract the status column) overflows by exactly one cell.
-    vim.wo[win].statuscolumn = ""
-    vim.wo[win].cursorline = true
+    vim.api.nvim_set_option_value("statuscolumn", "", { win = win, scope = "local" })
+    vim.api.nvim_set_option_value("cursorline", true, { win = win, scope = "local" })
     -- Long single commands (a fetch with many flags, a long git line)
     -- have no shell operator to break at, so soft-wrap them at word
     -- boundaries with a hanging indent. Display-only: 'linebreak' never
     -- inserts newlines, so folds and per-line highlights are unaffected.
-    vim.wo[win].wrap = true
-    vim.wo[win].linebreak = true
-    vim.wo[win].breakindent = true
+    vim.api.nvim_set_option_value("wrap", true, { win = win, scope = "local" })
+    vim.api.nvim_set_option_value("linebreak", true, { win = win, scope = "local" })
+    vim.api.nvim_set_option_value("breakindent", true, { win = win, scope = "local" })
   end
 end
 
@@ -165,7 +167,7 @@ function M.open_at(bufnr, height, opts, split, anchor)
   local anchor_fixed
   if anchor and vim.api.nvim_win_is_valid(anchor) then
     anchor_fixed = vim.wo[anchor].winfixheight
-    vim.wo[anchor].winfixheight = false
+    vim.api.nvim_set_option_value("winfixheight", false, { win = anchor, scope = "local" })
   end
   local win = vim.api.nvim_open_win(bufnr, true, {
     split = split,
@@ -175,7 +177,7 @@ function M.open_at(bufnr, height, opts, split, anchor)
   })
   M.style(win, opts)
   if anchor and vim.api.nvim_win_is_valid(anchor) then
-    vim.wo[anchor].winfixheight = anchor_fixed
+    vim.api.nvim_set_option_value("winfixheight", anchor_fixed, { win = anchor, scope = "local" })
   end
   drawer_anchor[bufnr] = anchor
   return win
@@ -197,8 +199,8 @@ function M.close(buf, owner)
         -- Keep the drawer buffer available to reopen later. Clear any pin
         -- options for the swap; its replacement is an ordinary empty buffer,
         -- not a drawer, so a pin stays cleared.
-        vim.wo[win].winfixbuf = false
-        vim.wo[win].winfixheight = false
+        vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
+        vim.api.nvim_set_option_value("winfixheight", false, { win = win, scope = "local" })
         vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(false, true))
       end
     end

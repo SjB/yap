@@ -34,6 +34,84 @@ local function expand_home(p)
   return vim.fs.normalize(p)
 end
 
+-- A transcript is not code: its window drops the number columns
+-- (line_numbers = true keeps them), keeps cursorline off (read-only drawers
+-- enable it and their windows are reusable via :e and the session picker) and
+-- narrows the sign column to the gutter the fold badges need. Badges live in
+-- the sign column, so a window that disables it entirely would hide them; the
+-- badge 'statuscolumn' pads them one cell, which centers a one-cell badge and
+-- keeps a two-cell badge's glyph aligned under the winbar's state icon without
+-- the extra trailing cell of a symmetric pad. Wrapping that pad in SignColumn
+-- keeps the whole gutter one background instead of a LineNr-tinted one.
+--
+-- All of these are window-local and outlive the buffer in a window, so a
+-- window that showed a session gets its own values back when another buffer
+-- takes it over. Each write is scoped to its window: `vim.wo[win].x = v` is
+-- `:set`, not `:setlocal` (:h vim.wo), and would change the global default.
+local styled = {} -- window id -> window-local option values the styling replaced
+
+--- The window-local options a session window wants under the current config.
+local function session_values()
+  if not harness().config.line_numbers then
+    return {
+      cursorline = false,
+      number = false,
+      relativenumber = false,
+      signcolumn = "yes:1",
+      statuscolumn = "%#SignColumn# %s",
+    }
+  end
+  return { cursorline = false, signcolumn = "yes:2", statuscolumn = "" }
+end
+
+local function style_window(win)
+  local want = session_values()
+  if not styled[win] then
+    local saved, inherited = {}, true
+    for name in pairs(want) do
+      saved[name] = vim.wo[win][name]
+      inherited = inherited and saved[name] == want[name]
+    end
+    if inherited then
+      -- A window split off a session has no unstyled state: use the defaults.
+      for name in pairs(want) do
+        saved[name] = vim.api.nvim_get_option_value(name, { scope = "global" })
+      end
+    end
+    styled[win] = saved
+  end
+  for name, value in pairs(want) do
+    vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+  end
+end
+
+local function unstyle_window(win)
+  local saved = styled[win]
+  if not saved then
+    return
+  end
+  styled[win] = nil
+  for name, value in pairs(saved) do
+    vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+  end
+end
+
+-- Re-applied on every window enter: a fresh split inherits the source
+-- window's settings, not the session's. Non-session buffers get their window
+-- back. The event names the buffer, so style the windows that show it.
+vim.api.nvim_create_autocmd("BufWinEnter", {
+  group = vim.api.nvim_create_augroup("YapSessionWindow", { clear = true }),
+  callback = function(ev)
+    for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
+      if vim.b[ev.buf].yap then
+        style_window(win)
+      else
+        unstyle_window(win)
+      end
+    end
+  end,
+})
+
 local function setup_buffer(buf)
   -- Mark the buffer as a yap conversation BEFORE the filetype triggers the
   -- LSP's FileType autocommand, so the LspAttach guard in M.setup can see it.
@@ -79,36 +157,10 @@ local function setup_buffer(buf)
   vim.bo[buf].buflisted = not picker.agent(nil, buf)
   vim.b[buf].minidiff_disable = true
 
-  -- Read-only drawers enable cursorline. Their windows are reusable (:e and
-  -- session picker), so clear that window-local option on session entry. The
-  -- fold badges live in the sign column, so a window that disables the sign
-  -- column entirely would hide them. A transcript is not code, so the
-  -- number/relative-number columns are dropped too (line_numbers = true keeps
-  -- them), leaving the sign column as the whole gutter. One leading pad
-  -- centers a one-cell badge and keeps the glyph of a two-cell badge aligned
-  -- under the winbar's state icon, without the extra trailing cell of a
-  -- symmetric pad; wrapping the pad in SignColumn keeps the whole gutter one
-  -- background instead of a LineNr-tinted pad. All of these are window-local
-  -- and re-applied on every window enter because a fresh split or reopen
-  -- inherits the global settings.
-  local function style_window()
-    vim.wo.cursorline = false
-    if not harness().config.line_numbers then
-      vim.wo.number = false
-      vim.wo.relativenumber = false
-      vim.wo.signcolumn = "yes:1"
-      vim.wo.statuscolumn = "%#SignColumn# %s"
-    else
-      vim.wo.statuscolumn = ""
-      vim.wo.signcolumn = "yes:2"
-    end
-  end
-  vim.api.nvim_create_autocmd("BufWinEnter", {
-    buffer = buf,
-    callback = style_window,
-  })
+  -- BufWinEnter fired before this buffer was flagged as a session, so style
+  -- the entry window explicitly; the autocmd covers later windows.
   if vim.api.nvim_get_current_buf() == buf then
-    style_window()
+    style_window(vim.api.nvim_get_current_win())
   end
 
   -- Apply the highlight policy (markdown syntax instead of the treesitter
@@ -173,7 +225,7 @@ local function setup_buffer(buf)
   -- yap bar onto whichever window happens to be current. The caller that
   -- shows the buffer sets it (see eval.lua and fork()).
   if vim.api.nvim_get_current_buf() == buf then
-    vim.wo.winbar = "%!v:lua.require'harness'.winbar()"
+    vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = 0, scope = "local" })
   end
 end
 
@@ -196,7 +248,7 @@ function M.new(opts)
     -- window stays pinned.
     win = vim.api.nvim_get_current_win()
     fixed = vim.wo[win].winfixbuf
-    vim.wo[win].winfixbuf = false
+    vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
     vim.cmd("enew")
     buf = vim.api.nvim_get_current_buf()
   end
@@ -253,7 +305,7 @@ function M.new(opts)
 
   setup_buffer(buf)
   if not opts.hidden then
-    vim.wo[win].winfixbuf = fixed
+    vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
   end
 
   return buf
@@ -321,9 +373,9 @@ M.adopt = adopt
 local function switch_buf(buf)
   local win = vim.api.nvim_get_current_win()
   local fixed = vim.wo[win].winfixbuf
-  vim.wo[win].winfixbuf = false
+  vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
   vim.api.nvim_set_current_buf(buf)
-  vim.wo[win].winfixbuf = fixed
+  vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
 end
 
 --- Focus an already-loaded buffer: jump to an existing window, otherwise
@@ -348,7 +400,7 @@ end
 local function edit_buf(path)
   local win = vim.api.nvim_get_current_win()
   local fixed = vim.wo[win].winfixbuf
-  vim.wo[win].winfixbuf = false
+  vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
   vim.cmd("edit ++enc=utf-8 " .. vim.fn.fnameescape(path))
   local buf = vim.api.nvim_get_current_buf()
   -- A lossy read (that stray byte became `?`) makes Vim mark the buffer
@@ -358,7 +410,7 @@ local function edit_buf(path)
   if vim.bo[buf].readonly and vim.fn.filewritable(path) == 1 then
     vim.bo[buf].readonly = false
   end
-  vim.wo[win].winfixbuf = fixed
+  vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
 end
 
 --- Fork the in-memory transcript into an independent managed session. Keep
@@ -384,7 +436,7 @@ function M.fork(name)
   vim.b[buf].yap_resume_pending = nil -- creation is a fork, not a reopen
   -- bufload may have adopted the fork while the source was still current;
   -- winbar is window/buffer-local, so set it on the now-visible fork too.
-  vim.wo.winbar = "%!v:lua.require'harness'.winbar()"
+  vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = 0, scope = "local" })
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(buf), 0 })
   return path
 end

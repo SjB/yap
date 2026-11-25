@@ -94,7 +94,7 @@ local function close_if_requested(turn)
     -- remaining windows an ordinary replacement, then wipe the session.
     if vim.api.nvim_buf_is_valid(buf) then
       for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-        vim.wo[win].winfixbuf = false
+        vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
         vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
       end
       vim.api.nvim_buf_delete(buf, { force = true })

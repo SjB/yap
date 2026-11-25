@@ -450,9 +450,13 @@ local function apply_folds(buf, result)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     if vim.api.nvim_win_is_valid(win) then
       vim.api.nvim_win_call(win, function()
-        vim.wo.foldmethod = "manual"
-        vim.wo.foldminlines = 0
-        vim.wo.foldtext = "v:lua.require'harness.ui.guard'.foldtext()"
+        vim.api.nvim_set_option_value("foldmethod", "manual", { win = win, scope = "local" })
+        vim.api.nvim_set_option_value("foldminlines", 0, { win = win, scope = "local" })
+        vim.api.nvim_set_option_value(
+          "foldtext",
+          "v:lua.require'harness.ui.guard'.foldtext()",
+          { win = win, scope = "local" }
+        )
         vim.cmd("normal! zE")
         for _, f in ipairs(result.folds) do
           vim.cmd(("%d,%dfold"):format(f[1], f[2]))
@@ -598,8 +602,8 @@ function M.toggle()
   -- The cwd and the counts are window chrome, not rows: the winbar keeps them
   -- on screen while the rows scroll, and the statusline keeps the shortcuts
   -- visible at the bottom.
-  vim.wo[win].winbar = "%!v:lua.require'harness.ui.guard'.winbar()"
-  vim.wo[win].statusline = " " .. bar.esc(HINTS) .. " "
+  vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness.ui.guard'.winbar()", { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("statusline", " " .. bar.esc(HINTS) .. " ", { win = win, scope = "local" })
   local result = render()
   install_keymaps(buf)
   apply_folds(buf, result)

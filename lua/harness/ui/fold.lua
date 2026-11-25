@@ -241,10 +241,15 @@ local function intended(all, level)
   return list
 end
 
-local function options()
-  vim.wo.foldmethod = "manual"
-  vim.wo.foldminlines = 0 -- even the first complete opener arrives folded
-  vim.wo.foldtext = "v:lua.require'harness.ui.fold'.text()"
+local function options(win)
+  vim.api.nvim_set_option_value("foldmethod", "manual", { win = win, scope = "local" })
+  -- foldminlines = 0: even the first complete opener arrives folded
+  vim.api.nvim_set_option_value("foldminlines", 0, { win = win, scope = "local" })
+  vim.api.nvim_set_option_value(
+    "foldtext",
+    "v:lua.require'harness.ui.fold'.text()",
+    { win = win, scope = "local" }
+  )
 end
 
 -- A CTRL-C that lands while a fold Ex command runs becomes a "Keyboard
@@ -261,7 +266,7 @@ end
 local function apply(buf, win, w, list)
   vim.api.nvim_win_call(win, function()
     local saved = vim.fn.winsaveview()
-    options()
+    options(win)
     local wanted = {}
     for _, b in ipairs(list) do
       wanted[b.id] = b

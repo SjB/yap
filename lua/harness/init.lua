@@ -325,8 +325,8 @@ function M.show_keymaps(buf)
     title = " Yap shortcuts ",
     title_pos = "center",
   })
-  vim.wo[win].wrap = false
-  vim.wo[win].cursorline = true
+  vim.api.nvim_set_option_value("wrap", false, { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("cursorline", true, { win = win, scope = "local" })
   vim.keymap.set("n", "q", function()
     vim.api.nvim_win_close(win, true)
   end, { buffer = panel, silent = true, desc = "Close Yap shortcuts" })

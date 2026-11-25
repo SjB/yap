@@ -71,8 +71,12 @@ function M.live(buf)
   audit.refresh(owner) -- a rule drawn while hidden may not match this window's width
   -- The session label rides a window-local winbar and the shortcuts a
   -- statusline, mirroring the guard board's chrome.
-  vim.wo[0].winbar = "%!v:lua.require'harness.client.audit'.winbar()"
-  vim.wo[0].statusline = " " .. bar.esc(audit.hints()) .. " "
+  vim.api.nvim_set_option_value(
+    "winbar",
+    "%!v:lua.require'harness.client.audit'.winbar()",
+    { win = 0, scope = "local" }
+  )
+  vim.api.nvim_set_option_value("statusline", " " .. bar.esc(audit.hints()) .. " ", { win = 0, scope = "local" })
   if harness().config.keymaps.live ~= "" then
     vim.keymap.set("n", harness().config.keymaps.live, function()
       M.live(t.bufnr)

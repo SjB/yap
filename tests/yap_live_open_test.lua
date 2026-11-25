@@ -93,12 +93,19 @@ assert(reused_bar == "", "tail winbar leaked onto a reused window: " .. reused_b
 vim.api.nvim_set_current_win(chat_win)
 yap.live()
 assert(vim.api.nvim_get_current_buf() == tail, "tail did not reopen after :e")
+-- The reopen is a fresh split: track the drawer window, not the peeked one.
+tail_win = vim.api.nvim_get_current_win()
 assert(vim.wo[tail_win].cursorline, "tail should highlight its current line")
 -- Reusing a drawer window for an existing or new session must not carry its
--- cursorline into the transcript; reopening the drawer still enables it.
+-- cursorline into the transcript; reopening the drawer enables it again.
 vim.api.nvim_win_set_buf(tail_win, buf)
 assert(not vim.wo[tail_win].cursorline, "existing session inherited tail cursorline")
 vim.api.nvim_win_set_buf(tail_win, tail)
+vim.api.nvim_set_current_win(chat_win)
+yap.live() -- the tail is on screen: closes it
+yap.live() -- reopens it through the drawer, which applies its styling
+tail_win = vim.api.nvim_get_current_win()
+assert(vim.api.nvim_get_current_buf() == tail, "tail did not reopen in a drawer window")
 assert(vim.wo[tail_win].cursorline, "tail lost its cursorline")
 vim.api.nvim_set_current_win(tail_win)
 local hidden = yap.new({ hidden = true })
