@@ -72,7 +72,7 @@ Use `subagent` to delegate a self-contained subtask that is large or independent
       .. sdir
       .. "/assets/`) — scripts you want to reuse, generated reports and the images the conversation references — so it stays with the session, out of the project and /tmp. Regenerable scratch goes in the session cache folder (`"
       .. cdir
-      .. "`), which is NOT synced: fetched downloads, quick-inspection clones, build trees and extracted archives. Put anything big or re-derivable in the cache folder; put only what is worth keeping in `assets/`."
+      .. "`), which is NOT synced: fetched downloads, quick-inspection clones, build trees, extracted archives, and bash's `/tmp` writes (they persist across calls). Put anything big or re-derivable in the cache folder; put only what is worth keeping in `assets/`."
   end
   return about
 end

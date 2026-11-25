@@ -73,7 +73,7 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 			}
 		}()
 	}
-	out, err := os.CreateTemp(utils.AssetsBase(), "yap-"+name+"-*.log")
+	out, err := os.CreateTemp(utils.ScratchBase(), "yap-"+name+"-*.log")
 	if err != nil {
 		return "", -1, err
 	}

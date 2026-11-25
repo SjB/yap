@@ -628,9 +628,8 @@ bash runs inside a bubblewrap (bwrap) sandbox on Linux
 (agent/safety/sandbox.go): the filesystem is bind-mounted read-only, a small
 allowlist (the live :pwd, the session assets dir, the session cache dir, the
 XDG cache home and the off-XDG tool caches, plus `sandbox.allow_write`) is
-re-mounted writable, /tmp
-is a private temp dir
-that persists for the session, and the secret directories are shadowed with
+re-mounted writable, /tmp is the session cache dir's tmp/ (a private temp dir
+that persists for the session), and the secret directories are shadowed with
 empty mounts so the sandboxed process cannot read them. A write
 outside the allowlist is refused by the kernel (EROFS); if bash output
 contains "Read-only file system", the guard says "bash hit read-only
@@ -916,12 +915,11 @@ carries the Lua→Go records (`turn`, plus `steer`, `model`, `approval_result`,
   when the buffer spawns it, so this is what keeps bash's documented "default:
   the Neovim cwd" true after a `:cd`; absent for a one-shot `yap send`, whose
   tools then use the process cwd. `assets_dir` is the session's `assets/`
-  folder; the backend writes transient tool files (live-tail logs, inline
-  scripts, header files) there instead of the system temp dir, and the agent is
-  told to put its durable work product (reusable scripts, generated reports,
-  dropped images) there. `cache_dir` is the non-synced counterpart: the
-  session's regenerable scratch (fetched downloads, quick-inspection clones,
-  build trees) under the XDG cache home, bound writable by the sandbox so big
+  folder, the durable bucket: the agent is told to put its durable work product
+  (reusable scripts, generated reports, dropped images) there. `cache_dir` is
+  the non-synced counterpart: the session's regenerable scratch (fetched
+  downloads, quick-inspection clones, build trees, transient tool logs, and the
+  sandbox's /tmp) under the XDG cache home, bound writable by the sandbox so big
   or re-derivable files never enter the synced tree. Explicit
   user `![FILE: name](file:///...)` references stay in Markdown and Go converts
   them into ordered image parts when sending; binary data is never in the

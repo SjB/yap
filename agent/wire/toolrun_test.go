@@ -87,12 +87,12 @@ func TestRunStreamedDoesNotWaitForBackgroundChildren(t *testing.T) {
 	}
 }
 
-func TestRunStreamedUsesAssetsBase(t *testing.T) {
-	// When the frontend supplies a per-session assets dir, the live-tail log
-	// lands there instead of the system temp dir.
+func TestRunStreamedUsesScratchBase(t *testing.T) {
+	// When the frontend supplies a per-session cache dir, the live-tail log
+	// lands there (the non-synced scratch bucket) instead of the system temp dir.
 	base := t.TempDir()
-	utils.SetAssetsBase(base)
-	defer utils.SetAssetsBase("")
+	utils.SetCacheBase(base)
+	defer utils.SetCacheBase("")
 
 	cmd := exec.Command("echo", "hi")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -102,7 +102,7 @@ func TestRunStreamedUsesAssetsBase(t *testing.T) {
 	}
 	logs, _ := filepath.Glob(base + "/yap-bash-*.log")
 	if len(logs) != 1 {
-		t.Fatalf("expected the log under the temp base, got %v", logs)
+		t.Fatalf("expected the log under the scratch base, got %v", logs)
 	}
 	_ = os.Remove(logs[0])
 }

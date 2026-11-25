@@ -296,24 +296,24 @@ function M.notes_path(buf)
   return M.data_dir(buf) .. "/notes.md"
 end
 
---- The session's assets folder: <data_dir>/assets. It is the session's single
---- working-files folder: dropped photos are copied here (the `![FILE: …](file://…)`
---- reference is the manifest), the backend writes live-tail logs, inline
---- scripts and header files here instead of the system temp dir, and the agent
---- writes its throwaway scripts, fetched downloads and generated artifacts here
---- too — so nothing scatters into /tmp or the project, everything moves with
---- the session's data directory, and the agent can find files it saved earlier
---- in the session.
+--- The session's assets folder: <data_dir>/assets. It holds the session's
+--- durable work product: dropped photos are copied here (the
+--- `![FILE: …](file://…)` reference is the manifest), and the agent writes
+--- reusable scripts and generated reports here — everything worth keeping,
+--- out of the project and /tmp, moving with the session's data directory.
+--- Regenerable scratch (fetched downloads, build trees, transient tool logs,
+--- bash /tmp writes) belongs in the cache dir (see cache_dir), never here.
 function M.assets_dir(buf)
   return M.data_dir(buf) .. "/assets"
 end
 
 --- The session's cache folder: the regenerable counterpart to assets/, kept
 --- under the XDG cache home (outside the synced sessions tree) so build
---- caches, fetched downloads and quick-inspection clones never sync. It
---- mirrors the session's data-dir path under ~/.cache/yap/sessions, so one
---- cache folder maps to one session and is cleaned with it. It is NOT created
---- here — the backend sandbox creates it lazily on first use.
+--- caches, fetched downloads, quick-inspection clones, transient tool logs and
+--- the sandbox's /tmp writes never sync. It mirrors the session's data-dir path
+--- under ~/.cache/yap/sessions, so one cache folder maps to one session and is
+--- cleaned with it. It is NOT created here — the backend creates it lazily on
+--- first use.
 function M.cache_dir(buf)
   local data = M.data_dir(buf)
   local root = M.sessions_root()

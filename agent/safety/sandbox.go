@@ -174,12 +174,13 @@ func tempPaths() []string {
 
 // persistentTmp is the per-session temp dir the sandbox binds over /tmp, so a
 // command's temp files survive to the next call instead of vanishing with the
-// per-call tmpfs. It lives under the session assets dir (cleaned with the
-// session). Returns "" for a one-shot `yap send`, which has no session dir to
-// persist into.
+// per-call tmpfs. It lives under the session cache dir (the non-synced scratch
+// bucket, cleaned with the session) rather than the assets dir, so `/tmp`
+// scratch never enters the synced tree. Returns "" for a one-shot `yap send`,
+// which has no session cache dir to persist into — the private tmpfs stays.
 func persistentTmp() string {
-	base := utils.AssetsBase()
-	if base == "" || base == os.TempDir() {
+	base := utils.CacheBase()
+	if base == "" {
 		return ""
 	}
 	d := filepath.Join(base, "tmp")

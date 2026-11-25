@@ -164,16 +164,16 @@ func TestSandboxWrapArgs(t *testing.T) {
 // instead of a fresh tmpfs, so scratch files survive across calls.
 func TestSandboxSetupBindsPersistentTemp(t *testing.T) {
 	reset()
-	assets := t.TempDir()
-	utils.SetAssetsBase(assets)
-	defer utils.SetAssetsBase("")
+	cache := t.TempDir()
+	utils.SetCacheBase(cache)
+	defer utils.SetCacheBase("")
 
 	args := sandboxSetup("/srv/proj")
 	joined := strings.Join(args, " ")
 	if strings.Contains(joined, "--tmpfs "+os.TempDir()) {
 		t.Fatalf("persistent temp must not use a fresh tmpfs: %v", args)
 	}
-	if !strings.Contains(joined, "--bind "+filepath.Join(assets, "tmp")+" /tmp") {
+	if !strings.Contains(joined, "--bind "+filepath.Join(cache, "tmp")+" /tmp") {
 		t.Fatalf("missing persistent temp bind: %v", args)
 	}
 }
@@ -185,9 +185,9 @@ func TestSandboxTempPersists(t *testing.T) {
 	requireBwrap(t)
 	reset()
 	project := t.TempDir()
-	assets := t.TempDir()
-	utils.SetAssetsBase(assets)
-	defer utils.SetAssetsBase("")
+	cache := t.TempDir()
+	utils.SetCacheBase(cache)
+	defer utils.SetCacheBase("")
 	SetSandboxConfig(SandboxConfig{Enabled: true})
 
 	if out, err := SandboxWrap("echo hello > /tmp/persist.txt", project).CombinedOutput(); err != nil {

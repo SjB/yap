@@ -28,6 +28,22 @@ func TestExpandHome(t *testing.T) {
 	}
 }
 
+func TestScratchBase(t *testing.T) {
+	// No session cache dir: scratch falls back to the system temp dir.
+	SetCacheBase("")
+	if got := ScratchBase(); got != os.TempDir() {
+		t.Fatalf("no session: got %q want %q", got, os.TempDir())
+	}
+
+	// With a session cache dir, scratch is that dir (created on demand).
+	dir := t.TempDir()
+	SetCacheBase(dir)
+	defer SetCacheBase("")
+	if got := ScratchBase(); got != dir {
+		t.Fatalf("session: got %q want %q", got, dir)
+	}
+}
+
 func TestResolvePath(t *testing.T) {
 	dir := t.TempDir()
 	real := filepath.Join(dir, "real")

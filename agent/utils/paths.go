@@ -148,3 +148,18 @@ func SetCacheBase(dir string) { cacheBase = dir }
 func CacheBase() string {
 	return cacheBase
 }
+
+// ScratchBase returns the directory for regenerable files the backend itself
+// writes (the live-tail logs in wire.RunStreamed), mirroring where the sandbox
+// points /tmp (safety.persistentTmp): the session cache dir when the frontend
+// sent one (creating it), else the system temp dir for a one-shot `yap send`.
+// Transient files must never land in the synced assets dir — that is the
+// durable bucket, and everything regenerable belongs in the cache dir.
+func ScratchBase() string {
+	if cacheBase != "" {
+		if err := os.MkdirAll(cacheBase, 0o700); err == nil {
+			return cacheBase
+		}
+	}
+	return os.TempDir()
+}
