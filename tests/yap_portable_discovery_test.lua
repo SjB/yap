@@ -2,11 +2,8 @@
 -- transcript while its buffer pins it: a session created next to a file or at
 -- a custom path has no fixed discoverable location, so closing the buffer
 -- removes it (there is no index to find it again).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 
 local session = require("harness.session")
 local frontmatter = require("harness.model.frontmatter")

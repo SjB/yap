@@ -1,21 +1,16 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" }, notify_done = false })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK, notify_done = false })
 
-local function text(buf)
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
-end
 local function cursor(row)
   vim.api.nvim_win_set_cursor(0, { row, 0 })
 end
 local function wait_done(buf, matches)
   assert(
     vim.wait(15000, function()
-      local t = text(buf)
+      local t = th.lines(buf)
       return not yap.is_running(buf) and t:find(matches, 1, true) ~= nil
     end, 50),
-    "turn did not finish: " .. text(buf)
+    "turn did not finish: " .. th.lines(buf)
   )
 end
 local function heading(buf, name)
@@ -54,27 +49,27 @@ vim.api.nvim_buf_set_lines(scratch, 0, -1, false, {
 })
 require("harness.client.scratch").refresh(scratch)
 assert(vim.bo[scratch].buftype == "", "scratch should be file-backed")
-assert(not text(scratch):find("uncommitted", 1, true), "virtual state label leaked into file")
+assert(not th.lines(scratch):find("uncommitted", 1, true), "virtual state label leaked into file")
 assert(hint(scratch, 4) == "  · uncommitted", "queue draft has no state label: " .. hint(scratch, 4))
 assert(vim.fn.foldlevel(6) == 1, "unknown heading incorrectly ended queue fold")
 -- Sending the steer while idle dispatches it, even with queue filled.
 cursor(2)
 yap.scratch_send(scratch)
 wait_done(owner, "next turn")
-assert(text(scratch):find("# @queue\nqueue one\n# @user\nqueue two", 1, true), "steer send ate queue")
-assert(not text(scratch):find("# @steer\nnext turn", 1, true), "steer was not consumed")
+assert(th.lines(scratch):find("# @queue\nqueue one\n# @user\nqueue two", 1, true), "steer send ate queue")
+assert(not th.lines(scratch):find("# @steer\nnext turn", 1, true), "steer was not consumed")
 assert(
   not table.concat(vim.fn.readfile(require("harness.path").notes_path(owner)), "\n"):find("next turn", 1, true),
   "consumed steer survived on disk"
 )
-assert(text(scratch):find("# @steer\n# @queue", 1, true) == nil, "consuming steer welded headings")
+assert(th.lines(scratch):find("# @steer\n# @queue", 1, true) == nil, "consuming steer welded headings")
 
 -- Queue text is not enough to trigger a send: it must be authorised by <C-s>.
 vim.api.nvim_buf_set_lines(owner, -1, -1, false, { "ordinary turn" })
 assert(yap.send(owner), "initial send failed")
 wait_done(owner, "ordinary turn")
-assert(text(scratch):find("queue one", 1, true), "unarmed queue disappeared")
-assert(not text(owner):find("queue one", 1, true), "unarmed queue auto-sent")
+assert(th.lines(scratch):find("queue one", 1, true), "unarmed queue disappeared")
+assert(not th.lines(owner):find("queue one", 1, true), "unarmed queue auto-sent")
 
 vim.api.nvim_buf_set_lines(owner, -1, -1, false, { "start an in-flight turn" })
 assert(yap.send(owner), "running send failed")
@@ -108,17 +103,17 @@ yap.scratch_send(scratch)
 assert(vim.b[scratch].yap_queue_armed, "revised queue was not re-armed")
 assert(
   vim.wait(16000, function()
-    local t = text(owner)
+    local t = th.lines(owner)
     return t:find("kept as content", 1, true) and not yap.is_running(owner)
   end, 50),
-  "armed queue did not send: " .. text(owner)
+  "armed queue did not send: " .. th.lines(owner)
 )
-assert(not text(owner):find("queue one", 1, true), "armed queue sent stale text")
-assert(text(owner):find("edited queue", 1, true), "edited queue was not sent")
-assert(text(owner):find("\\# @user\nkept as content", 1, true), "pasted role heading split the queued message")
-assert(text(owner):find("\\<!-- yap:tool -->", 1, true), "pasted marker became a tool region")
-assert(text(scratch):find("# @queue\n?$"), "queue was not cleared")
-assert(text(scratch):find("# @steer\n# @queue", 1, true) == nil, "queue clear lost section spacing")
+assert(not th.lines(owner):find("queue one", 1, true), "armed queue sent stale text")
+assert(th.lines(owner):find("edited queue", 1, true), "edited queue was not sent")
+assert(th.lines(owner):find("\\# @user\nkept as content", 1, true), "pasted role heading split the queued message")
+assert(th.lines(owner):find("\\<!-- yap:tool -->", 1, true), "pasted marker became a tool region")
+assert(th.lines(scratch):find("# @queue\n?$"), "queue was not cleared")
+assert(th.lines(scratch):find("# @steer\n# @queue", 1, true) == nil, "queue clear lost section spacing")
 
 -- A second <C-s> disarms the queue without removing its draft; a third
 -- <C-s> arms it again, with the same live text.
@@ -133,8 +128,8 @@ assert(not vim.b[scratch].yap_queue_armed, "second send did not disarm queue")
 assert(hint(scratch, heading(scratch, "queue")) == "  · uncommitted", "disarmed queue lost draft label")
 wait_done(owner, "toggle an in-flight queue")
 vim.wait(100)
-assert(not text(owner):find("keep this draft", 1, true), "disarmed queue was sent")
-assert(text(scratch):find("keep this draft", 1, true), "disarming removed queue draft")
+assert(not th.lines(owner):find("keep this draft", 1, true), "disarmed queue was sent")
+assert(th.lines(scratch):find("keep this draft", 1, true), "disarming removed queue draft")
 
 -- Re-arm the same draft during another turn.
 vim.api.nvim_buf_set_lines(owner, -1, -1, false, { "rearm an in-flight queue" })
@@ -145,7 +140,7 @@ yap.scratch_send(scratch)
 assert(not vim.b[scratch].yap_queue_armed, "re-armed queue could not be disarmed")
 wait_done(owner, "rearm an in-flight queue")
 vim.wait(100)
-assert(not text(owner):find("keep this draft", 1, true), "retracted re-arm was sent")
+assert(not th.lines(owner):find("keep this draft", 1, true), "retracted re-arm was sent")
 
 -- Clearing an armed queue before the turn ends cancels the follow-up.
 vim.api.nvim_buf_set_lines(owner, -1, -1, false, { "one more in-flight turn" })
@@ -159,7 +154,7 @@ assert(not vim.b[scratch].yap_queue_armed, "clearing queue did not disarm")
 wait_done(owner, "one more in-flight turn")
 vim.wait(100)
 assert(not yap.is_running(owner), "cancelled queue auto-sent")
-assert(not text(owner):find("to be cancelled", 1, true), "cancelled queue reached transcript")
+assert(not th.lines(owner):find("to be cancelled", 1, true), "cancelled queue reached transcript")
 
 -- A stop must not launch an authorized follow-up either; its draft remains.
 vim.api.nvim_buf_set_lines(owner, -1, -1, false, { "stop this turn" })
@@ -169,18 +164,15 @@ cursor(heading(scratch, "queue") + 1)
 yap.scratch_send(scratch)
 assert(vim.b[scratch].yap_queue_armed, "queue was not armed")
 yap.stop(owner)
-assert(
-  vim.wait(5000, function()
-    return not yap.is_running(owner)
-  end, 50),
-  "turn did not stop"
-)
+th.wait_until(function()
+  return not yap.is_running(owner)
+end, "turn did not stop", 5000, 50)
 vim.wait(100)
 assert(not vim.b[scratch].yap_queue_armed, "stop left queue armed")
 assert(not yap.is_running(owner), "stop auto-sent follow-up")
 assert(
-  text(scratch):find("save for later", 1, true),
-  "stop lost queue draft: " .. text(scratch) .. "\nowner: " .. text(owner)
+  th.lines(scratch):find("save for later", 1, true),
+  "stop lost queue draft: " .. th.lines(scratch) .. "\nowner: " .. th.lines(owner)
 )
 -- A session closed with :bd keeps its scratch: the next <C-s> loads the
 -- session again and dispatches, instead of silently doing nothing.
@@ -198,7 +190,7 @@ assert(vim.b[owner].yap_scratch == nil, "precondition: :bd drops the buffer-loca
 yap.scratch_send(scratch)
 assert(vim.api.nvim_buf_is_loaded(owner), "send did not reload the closed session")
 wait_done(owner, "draft survives the close")
-assert(text(owner):find("draft survives the close", 1, true), "queued message lost after :bd")
+assert(th.lines(owner):find("draft survives the close", 1, true), "queued message lost after :bd")
 
 require("harness.state").steer[owner] = "pending"
 vim.api.nvim_buf_delete(owner, { force = true })

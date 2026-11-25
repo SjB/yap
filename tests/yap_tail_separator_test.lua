@@ -1,8 +1,7 @@
 -- The live tool tail separates consecutive commands with a horizontal rule
 -- and highlights each `$ command` header, so dense streamed output reads as
 -- distinct blocks.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local audit = require("harness.client.audit")
 local drawer = require("harness.ui.drawer")
 
@@ -66,7 +65,7 @@ assert(group_at(2, 0) == "YapTailCommand", "header continuation should be bright
 -- Tail names follow the session description and filename title. A suffix
 -- keeps two sessions with the same display name distinct.
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 local frontmatter = require("harness.model.frontmatter")
 local session = require("harness.session")
 local function set_description(buf, description)
@@ -115,10 +114,16 @@ local anchor = vim.api.nvim_get_current_win()
 vim.wo[anchor].statuscolumn = "%#SignColumn# %s"
 local drawer_win = drawer.open_at(tail, 5, nil, "below", anchor)
 assert(drawer_win, "tail drawer did not open below the anchor")
-assert(vim.wo[drawer_win].statuscolumn == "", "tail inherited the session statuscolumn: " .. vim.inspect(vim.wo[drawer_win].statuscolumn))
+assert(
+  vim.wo[drawer_win].statuscolumn == "",
+  "tail inherited the session statuscolumn: " .. vim.inspect(vim.wo[drawer_win].statuscolumn)
+)
 audit.refresh(buf)
 local redrawn = vim.api.nvim_buf_get_lines(tail, 0, -1, false)
-assert(vim.fn.strchars(redrawn[4]) == vim.api.nvim_win_get_width(drawer_win), "rule should span the window width once the statuscolumn is cleared")
+assert(
+  vim.fn.strchars(redrawn[4]) == vim.api.nvim_win_get_width(drawer_win),
+  "rule should span the window width once the statuscolumn is cleared"
+)
 
 -- Y in the live tail copies the original command from its header or output,
 -- not the wrapped lines shown on screen. Separator lines do nothing.

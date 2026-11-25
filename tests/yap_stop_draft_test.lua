@@ -1,9 +1,7 @@
 -- Stopping during a slow response waits for it to finish rather than
 -- discarding a partial answer; the session remains writable afterwards.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = vim.env.YAP_TEST_BIN or ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ bin = vim.env.YAP_TEST_BIN or th.BIN, model_groups = th.MOCK })
 
 local buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "Testing123" })
@@ -18,13 +16,10 @@ end
 assert(stop_map, "missing Ctrl-C mapping")
 stop_map()
 assert(yap.is_running(buf), "first press interrupted the provider stream")
-assert(
-  vim.wait(10000, function()
-    return not yap.is_running(buf)
-  end, 20),
-  "turn did not stop"
-)
-local all = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+th.wait_until(function()
+  return not yap.is_running(buf)
+end, "turn did not stop", 10000, 20)
+local all = th.lines(buf)
 assert(all:find("late answer", 1, true), "stopping discarded the response")
 local stop_marker = assert(all:match("<!%-%- yap:event (.-) %-%->"), "graceful stop left no marker")
 local stop_event = vim.json.decode(stop_marker)
@@ -34,12 +29,9 @@ assert(vim.api.nvim_win_get_cursor(0)[1] == vim.api.nvim_buf_line_count(buf), "c
 vim.cmd("stopinsert")
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "Testing123 adjusted" })
 assert(yap.send(buf))
-assert(
-  vim.wait(10000, function()
-    return not yap.is_running(buf)
-  end, 20),
-  "follow-up turn did not finish"
-)
-all = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+th.wait_until(function()
+  return not yap.is_running(buf)
+end, "follow-up turn did not finish", 10000, 20)
+all = th.lines(buf)
 assert(all:find("Testing123 adjusted", 1, true), "follow-up prompt was lost")
 print("OK early stop finishes response")

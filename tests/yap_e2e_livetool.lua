@@ -4,12 +4,11 @@
 -- in the buffer. The result lands once, at completion. stop()
 -- mid-run leaves the buffer parseable (dangling tool region repaired on
 -- process exit). auto_open_live opens the tail viewer by itself.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 local state = require("harness.state")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 -- The persistent tail viewer buffer of a session buffer (`Yap Tail: <session>`).
 local function tail_buf(chat)
@@ -38,11 +37,10 @@ yap.send()
 -- spinner until the tool has run 2s, then its name joins it. No output
 -- has streamed into the buffer (the mock sleeps ~2.2s between l2 and l3,
 -- so l1 must be absent until completion).
-local header_ok = vim.wait(10000, function()
-  local t = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+th.wait_until(function()
+  local t = th.lines(buf)
   return t:match("<!%-%- yap:tool") ~= nil
-end, 10)
-assert(header_ok, "tool header not visible mid-run")
+end, "tool header not visible mid-run", 10000, 10)
 assert(not yap.winbar():match("bash"), "winbar shows the tool name before 2s: " .. yap.winbar())
 local sparkle_frames = require("harness.ui.spinner").spinner_frames
 local has_colored_icon = false
@@ -64,17 +62,16 @@ local mid_ok = vim.wait(10000, function()
   return bar:find("bash", 1, true) ~= nil and bar:find("%#YapBusyText#", 1, true) ~= nil
 end, 10)
 assert(mid_ok, "winbar did not show readable, separately highlighted tool text after 2s: " .. yap.winbar())
-local mid_text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+local mid_text = th.lines(buf)
 assert(not mid_text:match("\nl1\n"), "output streamed into the buffer (should stay in the log)")
 assert(not mid_text:match("stream done"), "turn completed before mid-run check could run")
 
 -- the tail view buffer IS filling while the tool runs
 local tb1
-local tail_filling = vim.wait(10000, function()
+th.wait_until(function()
   tb1 = tail_buf(buf)
-  return tb1 and table.concat(vim.api.nvim_buf_get_lines(tb1, 0, -1, false), "\n"):match("\nl1\n") ~= nil
-end, 20)
-assert(tail_filling, "tail viewer buffer not filling during the run")
+  return tb1 and th.lines(tb1):match("\nl1\n") ~= nil
+end, "tail viewer buffer not filling during the run", 10000, 20)
 
 local done = vim.wait(30000, function()
   return vim.api.nvim_buf_get_lines(buf, -2, -1, false)[1] == ""
@@ -82,7 +79,7 @@ local done = vim.wait(30000, function()
 end, 50)
 assert(done, "tool turn did not complete")
 
-local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+local text = th.lines(buf)
 assert(text:match("<!%-%- yap:tool"), "no tool header: " .. text)
 assert(text:match("<!%-%- /yap:tool %-%-%>"), "tool region not closed: " .. text)
 assert(not text:match("yap:stream"), "stream region leaked: " .. text)
@@ -107,7 +104,7 @@ assert(not yap.winbar():match("bash"), "winbar still shows the tool after comple
 
 -- the tail view holds the FULL output (tool_end drains before the temp log
 -- of an untruncated run is deleted), with the command as a `$` header
-local tail_text = table.concat(vim.api.nvim_buf_get_lines(tb1, 0, -1, false), "\n")
+local tail_text = th.lines(tb1)
 assert(tail_text:match("%$ printf"), "no command header in the tail view: " .. tail_text)
 assert(
   tail_text:match("\nl1\nl2\n") and tail_text:match("tail%-without%-newline"),
@@ -151,10 +148,9 @@ yap.send()
 
 -- wait until the tool header has landed, then live() opens the
 -- (already created) tail viewer in a split, scrolled to the bottom
-local started = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(buf2, 0, -1, false), "\n"):match("<!%-%- yap:tool") ~= nil
-end, 20)
-assert(started, "tool header not present before stop")
+th.wait_until(function()
+  return th.lines(buf2):match("<!%-%- yap:tool") ~= nil
+end, "tool header not present before stop", 10000, 20)
 local tb2 = tail_buf(buf2)
 assert(tb2, "no tail viewer buffer for the second session")
 yap.live()
@@ -170,10 +166,9 @@ yap.stop()
 assert(state.stopped[buf2], "manual stop state not recorded")
 assert(vim.api.nvim_win_get_cursor(0)[1] == stop_row, "stop moved the cursor away from where it was parked")
 -- M.stop() closes the stream immediately; the process exit callback may lag behind.
-local repaired = vim.wait(5000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(buf2, 0, -1, false), "\n"):match("<!%-%- /yap:tool %-%-%>") ~= nil
-end, 20)
-assert(repaired, "tool region not closed after stop")
+th.wait_until(function()
+  return th.lines(buf2):match("<!%-%- /yap:tool %-%-%>") ~= nil
+end, "tool region not closed after stop", 5000, 20)
 
 local stopped_lines = vim.api.nvim_buf_get_lines(buf2, 0, -1, false)
 assert(

@@ -4,10 +4,8 @@
 -- which raises E1513 on a pinned window — so both are asserted here. Their
 -- buffers survive (hidden) and their toggles reopen them, so a stray :e or
 -- pick never loses panel state.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap" })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot()
 local guard = require("harness.ui.guard")
 
 local buf = yap.new()

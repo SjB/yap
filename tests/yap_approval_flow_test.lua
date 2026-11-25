@@ -3,11 +3,8 @@
 -- (not running), and the guard board's single list shows every parked
 -- approval. Answering clears the approval; closing
 -- the board defers (never denies).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local icons = require("harness").config.icons
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
@@ -43,7 +40,7 @@ park(b, "approval-2", "write", vim.json.encode({ path = "~/.aws/credentials" }),
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open: " .. vim.fn.bufname(board))
-local text = table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n")
+local text = th.lines(board)
 assert(text:find("publishes to a remote", 1, true), "board missing first reason")
 assert(text:find("writes a secret path", 1, true), "board missing second reason")
 assert(not vim.bo[board].modifiable, "guard board should be read-only")

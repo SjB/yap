@@ -2,12 +2,11 @@
 -- user can start typing with i/p instead of o. Covers the unit guarantee and
 -- the repair of a saved transcript that ends on the heading itself (older
 -- builds and hand edits).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 local paths = require("harness.path")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 local function tail(buf)
   return vim.api.nvim_buf_get_lines(buf, 0, -1, false)

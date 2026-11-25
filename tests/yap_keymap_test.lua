@@ -1,11 +1,6 @@
 vim.g.mapleader = ","
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({
-  model_groups = { agent = "mock/m1", flash = "" },
-  keymaps = { stop = "<M-Esc>", send = "" },
-})
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK, keymaps = { stop = "<M-Esc>", send = "" } })
 local buf = yap.new()
 
 local function get_lhs(mode, desc)

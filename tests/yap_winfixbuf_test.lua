@@ -2,10 +2,8 @@
 -- window whose buffer is pinned with 'winfixbuf' (mini.files pins its
 -- explorer window) must not raise E1513, and must leave a pinned window on
 -- its original buffer.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 local win = vim.api.nvim_get_current_win()
 local parent = vim.api.nvim_get_current_buf()

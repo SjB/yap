@@ -1,7 +1,6 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local structure = require("harness.model.structure")
-local cases = vim.json.decode(table.concat(vim.fn.readfile(ROOT .. "/tests/transcript_cases.json"), "\n"))
+local cases = vim.json.decode(table.concat(vim.fn.readfile(th.ROOT .. "/tests/transcript_cases.json"), "\n"))
 local buf = vim.api.nvim_create_buf(false, true)
 local function norm(p)
   local out = { headings = {}, regions = {}, frontmatter = p.frontmatter or 0 }

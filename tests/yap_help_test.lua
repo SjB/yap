@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local buf = yap.new()
 
 local function find_map(maps, lhs, desc)
@@ -15,7 +13,7 @@ end
 assert(find_map(vim.api.nvim_buf_get_keymap(buf, "n"), "g?", "yap: show shortcuts"), "g? shortcut missing")
 local panel, win = yap.show_keymaps(buf)
 assert(vim.api.nvim_win_is_valid(win), "shortcut panel did not open")
-local lines = table.concat(vim.api.nvim_buf_get_lines(panel, 0, -1, false), "\n")
+local lines = th.lines(panel)
 assert(lines:match("Yap shortcuts %(current buffer%)"), "panel heading missing")
 assert(lines:match("send"), "buffer-local shortcuts missing")
 assert(lines:match("sessions"), "global shortcuts missing")

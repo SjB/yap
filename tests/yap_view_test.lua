@@ -1,8 +1,7 @@
 -- The shell-command line breaker shared by the guard board and tail viewer:
 -- break at top-level && / || / | / ; and at existing newlines, but never
 -- inside quotes, backticks, $()/${}, or a heredoc body.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local view = require("harness.ui.view")
 
 local function eq(got, want, msg)

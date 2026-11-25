@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local parent = yap.new()
 local parent_path = vim.b[parent].yap_path
 local name = require("harness.path").session_name(parent_path) .. "-abc123"
@@ -31,4 +29,25 @@ assert(open_agent, "subagent missing from the session picker under its parent")
 yap.open(child_path)
 assert(vim.b[vim.api.nvim_get_current_buf()].yap, "child not reopenable")
 assert(vim.b[vim.api.nvim_get_current_buf()].yap_tools[1] == "read", "role permissions lost on reopen")
+-- A hidden subagent is created without a window, and a buffer switch resets
+-- the window-local 'winbar' to its global default; opening the child must
+-- re-apply the session bar on the now-visible window.
+assert(
+  vim.wo.winbar == "%!v:lua.require'harness'.winbar()",
+  "opened subagent has no yap winbar: " .. tostring(vim.wo.winbar)
+)
+
+-- A subagent's parked approval flags the parent's own winbar with the guard
+-- shield: the parent is what is blocked on the decision, even though the
+-- approval entry lives on the child buffer.
+local state = require("harness.state")
+local icons = require("harness").config.icons
+state.subagent_children[parent] = { child = child }
+state.pending_approvals[child] = { id = "1", tool = "read", reason = "review" }
+state.running[parent] = {}
+local parent_bar = yap.winbar(parent):gsub("%%#.-#", ""):gsub("%%%*", "")
+assert(parent_bar:find(icons.approval, 1, true), "subagent approval missing from parent winbar: " .. parent_bar)
+state.running[parent] = nil
+state.pending_approvals[child] = nil
+state.subagent_children[parent] = nil
 print("OK subagent session")

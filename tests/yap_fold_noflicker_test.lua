@@ -5,8 +5,7 @@
 -- (a growing fold) with the cursor parked away from the stream, for both a
 -- closed fold (view default) and a user-opened fold (the <leader>2 open-and-
 -- watch flow).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local document = require("harness.model.document")
 

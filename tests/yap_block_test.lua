@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap" })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot()
 local icons = require("harness").config.icons
 
 -- buffer ends ON the user's text (normalize trimmed trailing blanks)
@@ -80,17 +78,15 @@ assert(titled_center:find(" │ ", 1, true), "fused island missing its separator
 -- A new session must still be able to send while the first streams: each
 -- buffer owns its backend, so turns from different sessions run at once.
 yap.send()
-local done2 = vim.wait(10000, function()
+th.wait_until(function()
   local l = vim.api.nvim_buf_get_lines(buf2, 0, -1, false)
   return l[#l] == "" and l[#l - 1] == "# @user"
-end, 100)
-assert(done2, "second session did not stream to completion")
+end, "second session did not stream to completion", 10000, 100)
 -- wait for completion and check the whole buffer obeys R-blank-lines
-local done = vim.wait(8000, function()
+th.wait_until(function()
   local l = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   return l[#l] == "" and l[#l - 1] == "# @user"
-end, 100)
-assert(done, "stream did not complete")
+end, "stream did not complete", 8000, 100)
 lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 assert(lines[#lines] == "", "no typing line at end")
 for i = 2, #lines do

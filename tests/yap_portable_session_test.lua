@@ -2,11 +2,8 @@
 -- the sessions root is adopted on open, keeps its audit log and assets in a
 -- central data directory (recorded in frontmatter as `data_dir`), and does not
 -- chmod the containing project directory. Ordinary markdown is not adopted.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 
 local paths = require("harness.path")
 local frontmatter = require("harness.model.frontmatter")

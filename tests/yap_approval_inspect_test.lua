@@ -1,11 +1,8 @@
 -- A parked approval is non-blocking: it notifies (distinctly) instead of
 -- popping a modal, the guard board shows it, Inspect focuses the matching
 -- tool region, and Deny (the board's answer path) continues the turn.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local chat = yap.new()
 vim.api.nvim_buf_set_lines(chat, -1, -1, false, { "try a push" })
 
@@ -18,12 +15,9 @@ end
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
 yap.send()
-assert(
-  vim.wait(10000, function()
-    return state.pending_approvals[chat] ~= nil
-  end, 50),
-  "approval did not park the turn"
-)
+th.wait_until(function()
+  return state.pending_approvals[chat] ~= nil
+end, "approval did not park the turn")
 
 -- The notification must be unmistakable but lean: ERROR level, a dedicated
 -- title and shield icon, and no full call — that belongs in the board and
@@ -48,7 +42,7 @@ assert(not notice.msg:find("guard", 1, true), "notification should not reference
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
-local text = table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n")
+local text = th.lines(board)
 assert(text:find("publishes to a remote", 1, true), "board missing approval reason")
 guard.toggle() -- close (defer)
 
@@ -72,12 +66,9 @@ assert(state.pending_approvals[chat] ~= nil, "Inspect cleared the pending approv
 -- Deny continues the turn.
 yap.answer_approval(chat, false)
 assert(state.pending_approvals[chat] == nil, "Deny left the approval pending")
-assert(
-  vim.wait(10000, function()
-    return table.concat(vim.api.nvim_buf_get_lines(chat, 0, -1, false), "\n"):find("Denied as requested.", 1, true)
-  end, 50),
-  "turn did not continue after denial"
-)
+th.wait_until(function()
+  return th.lines(chat):find("Denied as requested.", 1, true)
+end, "turn did not continue after denial")
 
 vim.notify = old_notify
 print("OK approval inspect")

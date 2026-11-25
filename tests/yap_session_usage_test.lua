@@ -1,18 +1,15 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/gpt-4o", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = { agent = "mock/gpt-4o", flash = "" } })
 
 -- A fresh session has no audit log yet, so no session total until a turn
 -- completes and its turn_end journal lands.
 local buf = yap.new({ provider = "mock", model = "gpt-4o" })
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "hello" })
 yap.send()
-local ok = vim.wait(10000, function()
+th.wait_until(function()
   local l = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   return l[#l - 1] == "# @user"
-end, 100)
-assert(ok, "send did not complete")
+end, "send did not complete", 10000, 100)
 vim.wait(300)
 
 -- The per-buffer total and the durable session total both landed with the

@@ -81,9 +81,8 @@ vim.lsp.completion.enable = function(on, id, buf, opts)
   enabled[#enabled + 1] = { on = on, id = id, buf = buf, autotrigger = opts.autotrigger, convert = opts.convert }
 end
 
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 
 -- Defer scheduled callbacks (the setup warm-up and the guard's deferred
 -- detach) so the test can flush them deterministically instead of racing
@@ -101,7 +100,7 @@ local function flush()
   end
 end
 
-yap.setup({ bin = ROOT .. "/yap" })
+yap.setup({ bin = th.BIN })
 
 -- 1. a new yap buffer is marked; a pre-attached markdown client is detached
 --    (not stopped), and the yap client is attached.
@@ -184,7 +183,7 @@ assert(#requested == 2, "file retry triggered on an email address or role headin
 
 -- With an external completion engine configured, Yap skips its native UI
 -- when future LspAttach events fire. The language server stays attached.
-yap.setup({ bin = ROOT .. "/yap", builtin_completion = false })
+yap.setup({ bin = th.BIN, builtin_completion = false })
 local enabled_before = #enabled
 local requested_before = #requested
 vim.api.nvim_exec_autocmds("LspAttach", { buffer = buf, data = { client_id = yap_client_id } })

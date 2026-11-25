@@ -1,10 +1,8 @@
 -- Streaming follow: a window whose cursor starts on the last line stays
 -- pinned to the real stream end for the whole turn; a window scrolled
 -- elsewhere is never moved.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap" })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot()
 
 --- A conversation long enough that its end is off-screen (the headless
 --- window is 22 rows), so following requires real scrolling. Re-applying
@@ -69,13 +67,10 @@ do
   end)
   assert(n >= 5, "sampler barely ran (" .. n .. " samples)")
   assert(vim.fn.winsaveview().topline > base, "the window never scrolled to follow the end")
-  assert(
-    vim.wait(2000, function()
-      local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
-      return lines[1] == "# @user" and lines[2] == ""
-    end, 20),
-    "turn did not finish"
-  )
+  th.wait_until(function()
+    local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
+    return lines[1] == "# @user" and lines[2] == ""
+  end, "turn did not finish", 2000, 20)
   local done = vim.api.nvim_win_get_cursor(0)
   assert(
     done[1] == vim.api.nvim_buf_line_count(buf) and done[2] == 0,
@@ -90,32 +85,23 @@ do
   conversation(buf, 200)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(buf), 0 })
   yap.send()
-  assert(
-    vim.wait(20000, function()
-      return vim.api.nvim_buf_line_count(buf) > 208
-    end, 20),
-    "stream did not start"
-  )
+  th.wait_until(function()
+    return vim.api.nvim_buf_line_count(buf) > 208
+  end, "stream did not start", 20000, 20)
   vim.cmd("normal! k")
   local row0 = vim.api.nvim_win_get_cursor(0)[1]
   local count0 = vim.api.nvim_buf_line_count(buf)
-  assert(
-    vim.wait(3000, function()
-      return vim.api.nvim_buf_line_count(buf) > count0
-    end, 20),
-    "stream did not advance"
-  )
+  th.wait_until(function()
+    return vim.api.nvim_buf_line_count(buf) > count0
+  end, "stream did not advance", 3000, 20)
   assert(vim.api.nvim_win_get_cursor(0)[1] == row0, "moving off the tail did not cancel follow")
   -- Let this turn finish before the next section starts; a second
   -- send() in the SAME buffer while it is still streaming would be
   -- (correctly) refused with "already streaming".
-  assert(
-    vim.wait(20000, function()
-      local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
-      return lines[1] == "# @user" and lines[2] == ""
-    end, 20),
-    "turn did not finish"
-  )
+  th.wait_until(function()
+    local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
+    return lines[1] == "# @user" and lines[2] == ""
+  end, "turn did not finish", 20000, 20)
 end
 
 -- ── 3. cursor parked mid-buffer: neither cursor nor view moves ───────────
@@ -142,13 +128,10 @@ do
   end)
   assert(n >= 5, "sampler barely ran (" .. n .. " samples)")
   assert(#drift == 0, "the view moved for a window scrolled away:\n  " .. table.concat(drift, "\n  "))
-  assert(
-    vim.wait(2000, function()
-      local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
-      return lines[1] == "# @user" and lines[2] == ""
-    end, 20),
-    "turn did not finish"
-  )
+  th.wait_until(function()
+    local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
+    return lines[1] == "# @user" and lines[2] == ""
+  end, "turn did not finish", 2000, 20)
   local cur, view = vim.api.nvim_win_get_cursor(0), vim.fn.winsaveview()
   assert(cur[1] == row0 and view.topline == top0, "completion moved a window that did not start at the tail")
   print(("no-follow: cursor and view untouched through completion over %d samples"):format(n))
@@ -162,12 +145,9 @@ do
   vim.cmd("normal! zt")
 
   yap.send()
-  assert(
-    vim.wait(20000, function()
-      return vim.api.nvim_buf_line_count(buf) > 208
-    end, 20),
-    "stream did not start"
-  )
+  th.wait_until(function()
+    return vim.api.nvim_buf_line_count(buf) > 208
+  end, "stream did not start", 20000, 20)
   vim.cmd("normal! G") -- join the tail after the send; must be adopted
   local n = watch(buf, function(i)
     local count = vim.api.nvim_buf_line_count(buf)
@@ -178,13 +158,10 @@ do
     )
   end)
   assert(n >= 5, "sampler barely ran (" .. n .. " samples)")
-  assert(
-    vim.wait(2000, function()
-      local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
-      return lines[1] == "# @user" and lines[2] == ""
-    end, 20),
-    "turn did not finish"
-  )
+  th.wait_until(function()
+    local lines = vim.api.nvim_buf_get_lines(buf, -3, -1, false)
+    return lines[1] == "# @user" and lines[2] == ""
+  end, "turn did not finish", 2000, 20)
   assert(
     vim.api.nvim_win_get_cursor(0)[1] == vim.api.nvim_buf_line_count(buf),
     "G-joiner did not stay pinned through the thinking region"

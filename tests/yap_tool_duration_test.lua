@@ -1,8 +1,7 @@
 -- A long bash call records a tool_duration marker after its tool region; the
 -- parser attaches it to the tool fold and the closed fold label shows the
 -- wall-clock duration. Pure state, no provider traffic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local structure = require("harness.model.structure")
 

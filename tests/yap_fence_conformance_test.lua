@@ -1,11 +1,10 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local structure = require("harness.model.structure")
 
 -- Assert structure.fence_run classifies fence openers identically to Go's
 -- fenceLine. The cases live in a shared JSON fixture so the two grammars
 -- cannot drift apart unnoticed.
-local path = ROOT .. "/tests/fence_cases.json"
+local path = th.ROOT .. "/tests/fence_cases.json"
 local f = io.open(path, "r")
 assert(f, "fence conformance fixture not found: " .. path)
 local data = f:read("*a")

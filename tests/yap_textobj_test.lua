@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 local function fresh(lines)
   local buf = yap.new()
@@ -177,7 +175,7 @@ do
   })
   at(buf, 5, 0)
   vim.cmd.normal("dat")
-  local got = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  local got = th.lines(buf)
   assert(not got:find("not a block", 1, true), "tool result was not selected")
   assert(got:find("Answer.", 1, true), "answer deleted with tool")
 end

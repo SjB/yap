@@ -1,9 +1,7 @@
 -- A close_session turn must actually wipe a session even when it is the
 -- only buffer in the editor. Neovim silently retains a deleted sole buffer.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local buf = yap.new()
 for _, other in ipairs(vim.api.nvim_list_bufs()) do
   if other ~= buf and vim.api.nvim_buf_is_valid(other) then
@@ -19,12 +17,9 @@ for i = #lines, 1, -1 do
   end
 end
 yap.send(buf)
-assert(
-  vim.wait(30000, function()
-    return not vim.api.nvim_buf_is_valid(buf)
-  end, 50),
-  "close_session kept the sole session buffer alive"
-)
+th.wait_until(function()
+  return not vim.api.nvim_buf_is_valid(buf)
+end, "close_session kept the sole session buffer alive", 30000, 50)
 local replacement = vim.api.nvim_get_current_buf()
 assert(replacement ~= buf and not vim.b[replacement].yap, "no ordinary replacement buffer")
 assert(vim.fn.filereadable(path) == 1, "closed session transcript lost")

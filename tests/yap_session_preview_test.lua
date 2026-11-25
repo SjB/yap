@@ -1,11 +1,10 @@
 -- The session picker previews the saved file: the initial # @user message and
 -- the last # @assistant answer, rendered as markdown. preview() is also the
 -- shared preview used by the single sessions() picker.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local session = require("harness.session")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 -- preview() returns a { buf = ... } table per the vim.ui.select() preview
 -- contract; the buffer is markdown so pickers syntax-highlight the excerpts.

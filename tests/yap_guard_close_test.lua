@@ -2,11 +2,8 @@
 -- tab (like native :q), not raise E444 "Cannot close last window". This
 -- happens after :bd on the anchored session: the redirect collapses the
 -- session's now-empty split, leaving the board alone in the tab.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local guard = require("harness.ui.guard")
 
 local s = yap.new()

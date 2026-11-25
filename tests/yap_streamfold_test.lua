@@ -1,6 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local fold = require("harness.ui.fold")
 local buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_win_set_buf(vim.api.nvim_get_current_win(), buf)

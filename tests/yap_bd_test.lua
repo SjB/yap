@@ -1,9 +1,8 @@
 -- Session deletion uses native Neovim landing and still cleans up child drawers.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local state = require("harness.state")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 local function current()
   return vim.api.nvim_get_current_buf()

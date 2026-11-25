@@ -3,17 +3,12 @@
 -- the picker labels) derives from harness.model.structure, so a construct that
 -- *looks* like structure but is quoted inside a fence or a marker region is
 -- never mistaken for one.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 local structure = require("harness.model.structure")
 local maintain = require("harness.session.maintain")
 local session = require("harness.session")
-
-local function text(buf)
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
-end
 
 local buf = yap.new()
 
@@ -37,7 +32,7 @@ document.append_message(buf, "user", { "next question" })
 local headings = structure.parse(buf).headings
 assert(#headings == 3, "expected a fresh user heading, got " .. vim.inspect(headings))
 assert(headings[3].role == "user", "appended text landed under the wrong role")
-assert(text(buf):find("# @user\n\nnext question", 1, true), "appended text misplaced: " .. text(buf))
+assert(th.lines(buf):find("# @user\n\nnext question", 1, true), "appended text misplaced: " .. th.lines(buf))
 
 -- 2. An unclosed tool region is bounded at the next message instead of
 -- swallowing the rest of the conversation (R-buffer-only-state).
@@ -82,7 +77,7 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "",
 })
 maintain.clear(buf, 1)
-local cleared = text(buf)
+local cleared = th.lines(buf)
 assert(cleared:find('"id":"fake"', 1, true), "fenced fake tool region was cleared")
 assert(not cleared:find("first result body", 1, true), "oldest real result not cleared")
 assert(cleared:find("second result body", 1, true), "kept region was cleared")
@@ -125,7 +120,7 @@ vim.api.nvim_buf_set_lines(
 )
 vim.api.nvim_buf_delete(seeded, { force = true })
 maintain.delete(buf)
-local kept = text(buf)
+local kept = th.lines(buf)
 assert(kept:find("the summary", 1, true), "summary was deleted: " .. kept)
 assert(not kept:find("old answer", 1, true), "superseded history survived: " .. kept)
 assert(kept:find("# @system\n\nsys", 1, true), "system message lost: " .. kept)

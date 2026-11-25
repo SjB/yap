@@ -6,8 +6,7 @@
 -- deselected. The fix reverts the tail-fold growth to the cursor-free
 -- `zE` + re-`:fold` rebuild, so the cursor never moves and visual mode is
 -- never left.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local document = require("harness.model.document")
 

@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local icons = require("harness").config.icons
 local spinner_frames = require("harness.ui.spinner").spinner_frames
 
@@ -597,8 +595,7 @@ do
   local want = icons.cap_l .. " 24-010 │ " .. icons.waiting .. "1 " .. icons.cap_r
   assert(rendered:find(want, 1, true), "id should open the overview island: " .. rendered)
   vim.api.nvim_buf_delete(id_other, { force = true })
-  local solo =
-    vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
+  local solo = vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
   assert(solo:find(icons.cap_l .. " 24-010 " .. icons.cap_r, 1, true), "id island lost its caps: " .. solo)
   vim.api.nvim_buf_delete(id_buf, { force = true })
 end

@@ -7,10 +7,8 @@
 -- a single 0xBF/0xB7 byte. Reopening a session must pin the read to utf-8, so
 -- the stray byte is repaired (`?`) instead of latinizing everything written
 -- afterwards.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local session = require("harness.session")
 
 local function read_bytes(path)

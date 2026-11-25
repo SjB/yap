@@ -378,6 +378,17 @@ local function switch_buf(buf)
   vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
 end
 
+--- Re-apply the yap winbar on the current window when it now shows a session.
+--- A buffer switch resets the window-local 'winbar' to its global default, and
+--- a hidden session (a subagent) is created without ever being current, so its
+--- first showing has no bar until the caller that shows it sets one (see
+--- eval.lua and fork()). Every focus path lands here.
+local function apply_session_winbar(buf)
+  if vim.b[buf].yap then
+    vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = 0, scope = "local" })
+  end
+end
+
 --- Focus an already-loaded buffer: jump to an existing window, otherwise
 --- show it in the current one.
 local function focus_buf(buf)
@@ -387,6 +398,7 @@ local function focus_buf(buf)
   else
     switch_buf(buf)
   end
+  apply_session_winbar(buf)
 end
 
 --- Load `path` into the current window, briefly clearing `winfixbuf` so a

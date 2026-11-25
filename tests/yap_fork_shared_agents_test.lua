@@ -3,10 +3,8 @@
 -- into a fork. Both pickers nest a subagent under its one parent; a fork does
 -- not inherit its source's agents, and a pre-fork agent stays under its
 -- original parent only.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local session = require("harness.session")
 local fm = require("harness.model.frontmatter")
 

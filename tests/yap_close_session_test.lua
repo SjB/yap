@@ -7,11 +7,10 @@
 --   * closing the CURRENT session returns to the alternate listed buffer;
 --   * a turn finishing in the BACKGROUND wipes the buffer quietly and leaves
 --     the user where they are (no redirect, no notification).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local state = require("harness.state")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 -- Replace the typing line under the LAST # @user heading.
 local function set_prompt(b, text)

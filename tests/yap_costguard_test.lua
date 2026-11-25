@@ -3,10 +3,8 @@
 -- Pure state: no provider traffic. The price map is seeded through the same
 -- JSON cache the backend writes, so this pins the decoding as well as the
 -- arithmetic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "openai/gpt-6-astra", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = { agent = "openai/gpt-6-astra", flash = "" } })
 
 local config = require("harness.config")
 local costguard = require("harness.client.costguard")
@@ -120,11 +118,10 @@ vim.fn.delete(cache .. "/models.json")
 yap.config.bin = fake
 -- A discovery may already be in flight from setup(); refresh_models is a no-op
 -- while one runs, so retry from the wait predicate until the fake bin lands.
-local settled = vim.wait(20000, function()
+th.wait_until(function()
   config.refresh_models()
   return config.model_price("fake/m1") ~= nil
-end, 50)
-assert(settled, "refresh never wrote the price cache")
+end, "refresh never wrote the price cache", 20000, 50)
 assert(vim.fn.readfile(config.models_cache_path())[1] == "fake/m1", "plain list cache not written")
 local refreshed = assert(config.model_price("fake/m1"), "price cache not written")
 assert(refreshed.input == 7 and refreshed.output == 9 and refreshed.cache_read == 0.7)
@@ -145,9 +142,6 @@ local parked = stream.send(wired)
 costguard.check = orig_check
 assert(consulted, "send() did not consult the cost guard")
 assert(parked == false, "a parked send must report false")
-assert(
-  not table.concat(vim.api.nvim_buf_get_lines(wired, 0, -1, false), "\n"):find("# @assistant", 1, true),
-  "a parked send appended an assistant heading"
-)
+assert(not th.lines(wired):find("# @assistant", 1, true), "a parked send appended an assistant heading")
 
 print("OK costguard")

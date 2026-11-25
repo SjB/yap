@@ -1,6 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 
 local tmp = vim.fn.tempname()
@@ -24,7 +23,7 @@ w(
 w(tmp .. "/agents/audit.md", "---\nmodel: deepseek/deepseek-flash\n---\nAudit it.\n")
 
 yap.setup({
-  bin = ROOT .. "/yap",
+  bin = th.BIN,
   templates_dir = tmp .. "/templates",
   skills_dir = tmp .. "/skills",
   agents_dir = tmp .. "/agents",
@@ -43,7 +42,7 @@ assert(
 -- a new buffer's system block holds only the user's system prompt: skills and
 -- agents are injected in the About Yap prefix on send, not baked in here
 local buf = yap.new()
-local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+local text = th.lines(buf)
 assert(not text:match("frontend: Review frontend code"), "skills list leaked into buffer: " .. text)
 
 -- a skill merges into the system block, not a new # @user, and reveals the
@@ -69,7 +68,7 @@ assert(
   notifications[#notifications]:match("merged skill 'frontend'"),
   "no merge notification: " .. vim.inspect(notifications)
 )
-text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+text = th.lines(buf)
 assert(text:match("Use semantic HTML%."), "skill body not merged: " .. text)
 assert(select(2, text:gsub("# @user", "")) == 1, "unexpected # @user count: " .. text)
 local sys, usr = text:find("# @system"), text:find("# @user")
@@ -86,7 +85,7 @@ yap.send = function(b)
 end
 yap.insert("compact")
 assert(vim.deep_equal(sent, { buf }), "plain template was not sent exactly once")
-text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+text = th.lines(buf)
 assert(select(2, text:gsub("# @user", "")) == 1, "template added a duplicate # @user: " .. text)
 assert(text:match("Summarize the conversation above%."), "template body missing: " .. text)
 
@@ -104,7 +103,7 @@ assert(msgs[2].content == "Summarize the conversation above.", "user content: " 
 local buf2 = yap.new()
 yap.insert("snip")
 assert(#sent == 1, "snippet template sent before editing")
-text = table.concat(vim.api.nvim_buf_get_lines(buf2, 0, -1, false), "\n")
+text = th.lines(buf2)
 assert(select(2, text:gsub("# @user", "")) == 1, "snippet added a duplicate # @user: " .. text)
 assert(text:match("Investigate topic"), "snippet body missing: " .. text)
 

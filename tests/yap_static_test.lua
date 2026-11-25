@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/gpt-4o", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = { agent = "mock/gpt-4o", flash = "" } })
 local src = vim.fn.tempname() .. ".md"
 vim.fn.writefile({
   "# @system",
@@ -42,11 +40,10 @@ vim.api.nvim_buf_set_lines(buf, last_user, last_user + 1, false, { "follow up qu
 local n_before = vim.api.nvim_buf_line_count(buf)
 local pre = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 yap.send()
-local ok = vim.wait(8000, function()
+th.wait_until(function()
   local l = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   return l[#l - 1] == "# @user" and (l[#l - 3] or ""):match("slow answer")
-end, 100)
-assert(ok, "turn did not complete cleanly")
+end, "turn did not complete cleanly", 8000, 100)
 vim.wait(300)
 -- 1. a send preserves manual fold state: the user's open of asst1 is kept
 -- (a send no longer snaps folds back to the view); the new assistant stays

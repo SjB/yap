@@ -1,7 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap" }) -- backend discovery only
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot() -- backend discovery only
 local buf = yap.new({ provider = "alpha", model = "m1" })
 local captured
 vim.ui.select = function(items, _, cb)
@@ -9,10 +7,9 @@ vim.ui.select = function(items, _, cb)
   cb(items[2])
 end
 yap.change_model()
-local ok = vim.wait(5000, function()
+th.wait_until(function()
   return captured ~= nil
-end, 100)
-assert(ok, "picker never opened")
+end, "picker never opened", 5000, 100)
 assert(vim.deep_equal(captured, { "alpha/m1", "alpha/m2" }), vim.inspect(captured))
 assert(vim.b[buf].yap_model == "m2", "selection not applied")
 -- A setup-supplied picker list cannot bypass backend discovery.

@@ -1,8 +1,7 @@
 -- Tool-outcome badges and edit-size annotations on closed tool folds. The
 -- outcome badge now lives in the sign column (badge.sign); the foldtext keeps
 -- only the edit/write diff size. Pure state, no provider traffic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local badge = require("harness.ui.badge")
 local structure = require("harness.model.structure")

@@ -1,8 +1,7 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
-yap.setup({ bin = ROOT .. "/yap" })
+yap.setup({ bin = th.BIN })
 
 local source = vim.fn.tempname() .. " photo.png"
 local image = "\137PNG\r\n\26\n" .. string.rep("x", 50)

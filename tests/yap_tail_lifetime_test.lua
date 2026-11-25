@@ -1,12 +1,11 @@
 -- A live tail must not outlive its session: closing the session wipes the tail
 -- with it, and a tail buffer is never resolved back to a dead session buffer
 -- id (`q` in an orphaned tail raised "Invalid buffer id" from display_path).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local audit = require("harness.client.audit")
 local sessions = require("harness.session.sessions")
-yap.setup({ bin = ROOT .. "/yap" })
+yap.setup({ bin = th.BIN })
 
 local buf = yap.new()
 local chat = vim.api.nvim_get_current_win()

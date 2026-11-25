@@ -1,11 +1,8 @@
 -- `a` on the guard board toggles auto-accept: it sweeps any parked approvals
 -- as Run, shows the mode in the board's winbar, and (until toggled off) answers
 -- incoming approval requests Run immediately instead of parking them.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 -- The winbar drops its right-side counts when the cwd + counts cannot fit the
 -- window (the cwd wins the space); widen the nominal width so the counts are
 -- always rendered however deep the checkout's path is (e.g. on the runner).
@@ -17,7 +14,7 @@ local chat = yap.new()
 vim.api.nvim_buf_set_lines(chat, -1, -1, false, { "try auto-accept" })
 
 local function board_text()
-  return table.concat(vim.api.nvim_buf_get_lines(vim.fn.bufnr("Yap Guard"), 0, -1, false), "\n")
+  return th.lines(vim.fn.bufnr("Yap Guard"))
 end
 
 -- The counts and the auto-accept marker live in the board's winbar, which is a
@@ -69,14 +66,11 @@ guard.toggle() -- close
 vim.api.nvim_set_current_buf(chat)
 
 yap.send(chat)
-assert(
-  vim.wait(10000, function()
-    return table.concat(vim.api.nvim_buf_get_lines(chat, 0, -1, false), "\n"):find("Approved and ran.", 1, true)
-  end, 50),
-  "turn did not complete after auto-accept"
-)
+th.wait_until(function()
+  return th.lines(chat):find("Approved and ran.", 1, true)
+end, "turn did not complete after auto-accept")
 assert(state.pending_approvals[chat] == nil, "auto-accept left the approval parked")
-local transcript = table.concat(vim.api.nvim_buf_get_lines(chat, 0, -1, false), "\n")
+local transcript = th.lines(chat)
 local json = assert(transcript:match("<!%-%- yap:event (.-) %-%->%s*<!%-%- /yap:tool %-%->"))
 local decision = vim.json.decode(json)
 assert(decision.type == "guard_decision" and decision.outcome == "auto-approved" and decision.ts:match("Z$"))

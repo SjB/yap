@@ -4,9 +4,8 @@
 -- multi-line tool headers, fences, and headings — and it must fall back to a
 -- full rescan (and stay correct) when a middle edit invalidates the tail-only
 -- assumption.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local fold = require("harness.ui.fold")
 local document = require("harness.model.document")
 local structure = require("harness.model.structure")

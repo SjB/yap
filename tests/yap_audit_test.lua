@@ -1,11 +1,9 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap" })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot()
 local buf = yap.new({ provider = "mock", model = "gpt-4o" })
 yap.send()
 local ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"):match("File written%.") ~= nil
+  return th.lines(buf):match("File written%.") ~= nil
 end, 100)
 assert(ok, "send did not complete")
 vim.wait(300) -- let the last scheduled event handlers run
@@ -73,7 +71,7 @@ assert(
 -- (tool_call → tool_result for the write call; turn_start opens the log and
 -- that step's usage line follows, so the two records are lines 3-4)
 yap.clear(buf, 0)
-local cleared = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+local cleared = th.lines(buf)
 assert(
   cleared:match("%[output cleared — full output in the audit log: .-%.jsonl:3%-4%]"),
   "placeholder missing exact line ref: " .. cleared

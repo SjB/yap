@@ -1,6 +1,5 @@
 -- Exercise the Go/Lua event handshake without network or user agent-definition files.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local home = vim.fn.tempname()
 vim.fn.mkdir(home .. "/.config/yap/agents", "p")
 vim.env.HOME = home
@@ -80,13 +79,10 @@ local function delegate(task)
   local lines = vim.api.nvim_buf_get_lines(parent, 0, -1, false)
   vim.api.nvim_buf_set_lines(parent, #lines - 1, #lines, false, { task })
   yap.send(parent)
-  assert(
-    vim.wait(5000, function()
-      return not yap.is_running(parent)
-    end, 10),
-    "parent did not unblock"
-  )
-  return table.concat(vim.api.nvim_buf_get_lines(parent, 0, -1, false), "\n")
+  th.wait_until(function()
+    return not yap.is_running(parent)
+  end, "parent did not unblock", 5000, 10)
+  return th.lines(parent)
 end
 local success = delegate("delegate success")
 assert(success:find("child finished", 1, true), success)

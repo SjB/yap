@@ -1,10 +1,8 @@
 -- Reopening a saved session that is already loaded and has unsaved changes
 -- must reuse the live buffer instead of :edit (which raises E37 rather than
 -- discard the changes).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 local buf = yap.new()
 local path = vim.b[buf].yap_path

@@ -1,14 +1,8 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 vim.cmd("runtime plugin/yap.lua")
 local paths = require("harness.path")
 local frontmatter = require("harness.model.frontmatter")
-
-local function text(buf)
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
-end
 
 local original_buf = yap.new()
 local original = vim.b[original_buf].yap_path
@@ -56,12 +50,12 @@ assert(
   vim.b[original_buf].yap_path == original and vim.api.nvim_buf_get_name(original_buf) == original,
   "source renamed"
 )
-assert(text(original_buf):match("fork%-only unsaved change"), "source changed")
+assert(th.lines(original_buf):match("fork%-only unsaved change"), "source changed")
 assert(vim.fn.filereadable(fork) == 1 and not vim.bo[fork_buf].modified, "fork should be a clean file-backed buffer")
-assert(text(fork_buf):match("fork%-only unsaved change"), "unsaved source text was not copied")
-assert(not text(original_buf):find("session_forked", 1, true), "fork marker leaked into the source")
+assert(th.lines(fork_buf):match("fork%-only unsaved change"), "unsaved source text was not copied")
+assert(not th.lines(original_buf):find("session_forked", 1, true), "fork marker leaked into the source")
 assert(not vim.b[fork_buf].yap_resume_pending, "a fresh fork was marked as resumed")
-local fork_marker = assert(text(fork_buf):match("<!%-%- yap:event (.-) %-%->"), "fork marker missing")
+local fork_marker = assert(th.lines(fork_buf):match("<!%-%- yap:event (.-) %-%->"), "fork marker missing")
 local fork_event = vim.json.decode(fork_marker)
 assert(fork_event.type == "session_forked" and fork_event.source == vim.uri_from_fname(original))
 assert(
@@ -79,14 +73,14 @@ assert(
   "fork asset copy differs from the source"
 )
 assert(
-  text(fork_buf):find(vim.uri_from_fname(fork_image), 1, true),
+  th.lines(fork_buf):find(vim.uri_from_fname(fork_image), 1, true),
   "fork asset reference was not re-pointed at the copy"
 )
-assert(not text(fork_buf):find(vim.uri_from_fname(src_image), 1, true), "fork still points at the source asset")
+assert(not th.lines(fork_buf):find(vim.uri_from_fname(src_image), 1, true), "fork still points at the source asset")
 local fork_audit_ref = vim.fn.fnamemodify(paths.audit_path(fork_buf), ":~")
 assert(
-  text(fork_buf):find(fork_audit_ref, 1, true)
-    and not text(fork_buf):find(vim.fn.fnamemodify(original_audit, ":~"), 1, true),
+  th.lines(fork_buf):find(fork_audit_ref, 1, true)
+    and not th.lines(fork_buf):find(vim.fn.fnamemodify(original_audit, ":~"), 1, true),
   "fork did not re-point cleared placeholder at its own audit log"
 )
 local saved_items = require("harness.session").list()
@@ -126,7 +120,7 @@ assert(#vim.fn.readfile(original_audit) == 1, "fork wrote into source audit")
 
 vim.api.nvim_buf_set_lines(fork_buf, -1, -1, false, { "fork's next prompt" })
 require("harness.session").save(fork_buf)
-assert(not text(original_buf):match("fork's next prompt"), "fork edits leaked into source buffer")
+assert(not th.lines(original_buf):match("fork's next prompt"), "fork edits leaked into source buffer")
 assert(
   table.concat(vim.fn.readfile(original), "\n"):match("fork%-only unsaved change"),
   "fork save changed source file"
@@ -167,8 +161,10 @@ for _, item in ipairs(saved_capture or {}) do
 end
 assert(
   saved_positions[original]
-    and saved_positions[fork] and saved_positions[fork].depth == 0
-    and saved_positions[generated] and saved_positions[generated].depth == 0,
+    and saved_positions[fork]
+    and saved_positions[fork].depth == 0
+    and saved_positions[generated]
+    and saved_positions[generated].depth == 0,
   "saved fork tree nests a fork from within its leaf: " .. vim.inspect(saved_capture)
 )
 local visible = false
@@ -188,7 +184,7 @@ assert(
   frontmatter.parse(vim.fn.readfile(fork)).forked_from == vim.fn.fnamemodify(original, ":h"),
   "fork parent link lost after reopen"
 )
-assert(not text(original_buf):match("fork's next prompt"), "source displays fork state")
+assert(not th.lines(original_buf):match("fork's next prompt"), "source displays fork state")
 -- A running fork excludes the user request being answered and the partial
 -- assistant response, retaining only the last completed turn and its audit.
 local active = yap.new()
@@ -211,15 +207,12 @@ vim.fn.writefile(
   active_audit
 )
 yap.send(active)
-assert(
-  vim.wait(5000, function()
-    return text(active):find("The slow", 1, true) ~= nil
-  end, 20),
-  "mock did not start streaming"
-)
+th.wait_until(function()
+  return th.lines(active):find("The slow", 1, true) ~= nil
+end, "mock did not start streaming", 5000, 20)
 local running_fork = assert(yap.fork("while-running"))
 local running_buf = vim.api.nvim_get_current_buf()
-local running_text = text(running_buf)
+local running_text = th.lines(running_buf)
 assert(
   running_text:find("completed answer", 1, true) and not running_text:find("active question", 1, true),
   "running turn leaked into fork"
@@ -234,17 +227,14 @@ assert(
     and vim.json.decode(running_audit[2]).type == "session_forked",
   "in-flight audit leaked into fork: " .. vim.inspect(running_audit)
 )
-assert(
-  vim.wait(10000, function()
-    return not yap.is_running(active)
-  end, 50),
-  "original did not finish"
-)
+th.wait_until(function()
+  return not yap.is_running(active)
+end, "original did not finish")
 assert(
   frontmatter.parse(vim.fn.readfile(running_fork)).forked_from == vim.fn.fnamemodify(active_path, ":h"),
   "running fork parent link missing"
 )
-assert(text(active):find("active question", 1, true), "running source was altered")
+assert(th.lines(active):find("active question", 1, true), "running source was altered")
 
 local after_close = require("harness.session").list()
 local depth_by_path = {}

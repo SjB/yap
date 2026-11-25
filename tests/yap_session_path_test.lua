@@ -1,5 +1,4 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local paths = require("harness.path")
 local dir = paths.session_dir(vim.fn.getcwd())
 local month = os.date("%y-%m")

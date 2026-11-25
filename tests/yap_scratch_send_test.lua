@@ -1,17 +1,7 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 local buf = yap.new()
-
-local function lines(b)
-  return vim.api.nvim_buf_get_lines(b, 0, -1, false)
-end
-
-local function text(b)
-  return table.concat(lines(b), "\n")
-end
 
 -- A queued send dispatches the ENTIRE # @queue body as one message. A
 -- deliberately stale file snapshot must not influence what is dispatched.
@@ -33,7 +23,7 @@ vim.api.nvim_buf_set_lines(scratch, 0, -1, false, {
 })
 vim.api.nvim_win_set_cursor(0, { 5, 0 })
 yap.scratch_send(scratch)
-local current = text(scratch)
+local current = th.lines(scratch)
 assert(
   current:match("# @queue")
     and not current:match("task one")
@@ -45,10 +35,10 @@ assert(
 -- The whole body arrives as a single turn; the queue is already empty, so
 -- nothing is left to auto-dispatch afterward.
 local done = vim.wait(15000, function()
-  return not yap.is_running(buf) and text(buf):match("# @assistant") ~= nil
+  return not yap.is_running(buf) and th.lines(buf):match("# @assistant") ~= nil
 end, 100)
-assert(done, "queued turn did not run:\n" .. text(buf))
-local chat = text(buf)
+assert(done, "queued turn did not run:\n" .. th.lines(buf))
+local chat = th.lines(buf)
 assert(chat:match("task one") and chat:match("task two"), "queue body missing from chat:\n" .. chat)
 assert(not chat:match("follow up after queue"), "steer ran ahead of the queue")
 assert(not chat:match("stale disk task"), "dispatch read stale saved file contents")
@@ -57,25 +47,25 @@ assert(not chat:match("stale disk task"), "dispatch read stale saved file conten
 -- cursor there. Queue and steer never override each other.
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 yap.scratch_send(scratch)
-assert(not text(scratch):match("follow up after queue"), "idle steer was not consumed")
+assert(not th.lines(scratch):match("follow up after queue"), "idle steer was not consumed")
 local steer_done = vim.wait(15000, function()
   return not yap.is_running(buf)
-    and text(buf):match("# @assistant") ~= nil
-    and text(buf):match("# @user\n\nfollow up after queue") ~= nil
+    and th.lines(buf):match("# @assistant") ~= nil
+    and th.lines(buf):match("# @user\n\nfollow up after queue") ~= nil
 end, 100)
-assert(steer_done, "idle steer did not run:\n" .. text(buf))
+assert(steer_done, "idle steer did not run:\n" .. th.lines(buf))
 
 -- A further <C-s> with both sections empty starts nothing.
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 yap.scratch_send(scratch)
 assert(not yap.is_running(buf), "empty scratch dispatched a turn")
 assert(
-  text(scratch):match("# @queue") and not text(scratch):match("task"),
-  "empty queue lost its heading:\n" .. text(scratch)
+  th.lines(scratch):match("# @queue") and not th.lines(scratch):match("task"),
+  "empty queue lost its heading:\n" .. th.lines(scratch)
 )
 
 assert(
-  not text(scratch):match("task one") and not text(scratch):match("follow up after queue"),
+  not th.lines(scratch):match("task one") and not th.lines(scratch):match("follow up after queue"),
   "consumed draft remained in scratch"
 )
 
@@ -100,18 +90,15 @@ vim.notify = function(msg, ...)
 end
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 yap.scratch_send(late_scratch)
-assert(
-  vim.wait(15000, function()
-    return not yap.is_running(late)
-  end, 100),
-  "late-steer turn did not finish"
-)
+th.wait_until(function()
+  return not yap.is_running(late)
+end, "late-steer turn did not finish", 15000, 100)
 vim.notify = original_notify
 assert(table.concat(late_notices, "\n"):find("steer was not delivered", 1, true), "late steer had no warning")
-assert(text(late_scratch):find("late instruction", 1, true), "undelivered steer was consumed")
-assert(not text(late):find("late instruction", 1, true), "undelivered steer was sent to chat")
+assert(th.lines(late_scratch):find("late instruction", 1, true), "undelivered steer was consumed")
+assert(not th.lines(late):find("late instruction", 1, true), "undelivered steer was sent to chat")
 assert(
-  not text(late):find("# @assistant", text(late):find("# @assistant", 1, true) + 1, true),
+  not th.lines(late):find("# @assistant", th.lines(late):find("# @assistant", 1, true) + 1, true),
   "late steer auto-dispatched"
 )
 
@@ -138,21 +125,18 @@ yap.stop(stopped)
 -- stop() cancels the turn via a message to the backend (which stays alive for
 -- the next send), so completion is asynchronous: wait for the cancelled turn
 -- to finish before asserting on the notify it triggers.
-assert(
-  vim.wait(5000, function()
-    return not yap.is_running(stopped)
-  end, 20),
-  "stop did not stop the turn"
-)
+th.wait_until(function()
+  return not yap.is_running(stopped)
+end, "stop did not stop the turn", 5000, 20)
 vim.notify = original_notify
 assert(table.concat(stop_notices, "\n"):find("steer was not delivered", 1, true), "stopped steer had no warning")
-assert(text(stop_scratch):find("unfinished instruction", 1, true), "stop consumed pending steer")
-assert(not text(stopped):find("unfinished instruction", 1, true), "stop sent pending steer")
+assert(th.lines(stop_scratch):find("unfinished instruction", 1, true), "stop consumed pending steer")
+assert(not th.lines(stopped):find("unfinished instruction", 1, true), "stop sent pending steer")
 
 -- A failed backend spawn must not consume the queued message in the live
 -- scratch buffer.
 yap.config.model_groups.flash = ""
-yap.config.bin = ROOT .. "/no-such-yap-binary"
+yap.config.bin = th.ROOT .. "/no-such-yap-binary"
 local failed = yap.new()
 yap.scratch_toggle(failed)
 local failed_scratch = vim.api.nvim_get_current_buf()
@@ -164,9 +148,9 @@ vim.api.nvim_buf_set_lines(failed_scratch, 0, -1, false, {
 })
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 yap.scratch_send(failed_scratch)
-assert(text(failed_scratch):find("keep this task", 1, true), "failed send consumed live queue")
+assert(th.lines(failed_scratch):find("keep this task", 1, true), "failed send consumed live queue")
 -- The message the failed send appended is rolled back, so a retry from the
 -- draft cannot end up in the transcript twice.
-assert(not text(failed):find("keep this task", 1, true), "failed send left the message in the transcript")
+assert(not th.lines(failed):find("keep this task", 1, true), "failed send left the message in the transcript")
 
 print("OK scratch_send, late steer, stop steer and failed send")

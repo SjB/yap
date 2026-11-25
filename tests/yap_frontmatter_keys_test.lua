@@ -1,11 +1,10 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local frontmatter = require("harness.model.frontmatter")
 
 -- Assert the Lua frontmatter writer/parser knows the same key set as the Go
 -- language-service inventory. The keys live in a shared JSON fixture so the
 -- two sides cannot drift apart unnoticed.
-local path = ROOT .. "/tests/frontmatter_keys.json"
+local path = th.ROOT .. "/tests/frontmatter_keys.json"
 local f = io.open(path, "r")
 assert(f, "frontmatter keys fixture not found: " .. path)
 local data = f:read("*a")

@@ -26,6 +26,7 @@ local model_switch = state.model_switch
 local clear_queued = state.clear_queued
 local sessions = state.sessions
 local pending_approvals = state.pending_approvals
+local subagent_children = state.subagent_children
 
 -- Last completed turn per buffer (the binary's `turn_end` event), handed to
 -- the User YapTurnDone autocmd and read as state.last_turn (no local alias)
@@ -63,6 +64,23 @@ local function queued(buf)
     return false
   end
   return vim.b[scratch].yap_queue_armed and true or false
+end
+
+--- True while any running subagent of `buf` has a parked approval. The guard
+--- board lists the child's row, but the parent's own winbar must also flag the
+--- decision it is blocked on: the parent's `pending_approvals` entry stays
+--- empty while its subagent tool waits for the child's answer.
+local function subagent_approval_pending(buf)
+  local children = subagent_children[buf]
+  if not children then
+    return false
+  end
+  for _, child in pairs(children) do
+    if vim.api.nvim_buf_is_valid(child) and pending_approvals[child] then
+      return true
+    end
+  end
+  return false
 end
 
 -- Other yap sessions (every buffer in `state.sessions` except the current
@@ -278,10 +296,11 @@ local function render_winbar(buf)
       else
         state_icons[#state_icons + 1] = seg(icons.stopped, "Needs")
       end
-    elseif pending_approvals[buf] then
+    elseif pending_approvals[buf] or subagent_approval_pending(buf) then
       -- A parked approval outranks the busy spinner: the session needs a
       -- decision, not a "streaming" signal, and must stay visible from an
-      -- inactive window too.
+      -- inactive window too. A subagent's parked approval counts here as well
+      -- (its own buffer carries the entry, but the parent is what is blocked).
       state_icons[#state_icons + 1] = seg(icons.approval, "Approval")
     elseif not inactive and busy then
       -- A queued message, a pending clear, a pending steer and a pending

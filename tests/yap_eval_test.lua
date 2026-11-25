@@ -1,11 +1,9 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-package.loaded.harness = nil
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load({ reload = true })
 assert(yap.config.model_groups.agent == "openai/gpt-6.1-sol", "agent default")
 assert(yap.config.model_groups.flash == "deepseek/deepseek-flash", "flash default")
 yap.setup({
-  bin = ROOT .. "/yap",
+  bin = th.BIN,
   model_groups = { agent = "mock/m1", flash = "mock/flash" },
 })
 
@@ -42,7 +40,7 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
 })
 yap.eval({ buf = buf, line1 = 1, line2 = 8, instruction = "summarize these turns" })
 local ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"):find("summarized output") ~= nil
+  return th.lines(buf):find("summarized output") ~= nil
 end, 100)
 assert(ok, "session eval did not complete")
 local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
@@ -62,7 +60,7 @@ vim.api.nvim_buf_set_lines(plain, 0, -1, false, {
 })
 yap.eval({ buf = plain, line1 = 1, line2 = 3, instruction = "refactor this" })
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(plain, 0, -1, false), "\n"):find("summarized output") ~= nil
+  return th.lines(plain):find("summarized output") ~= nil
 end, 100)
 assert(ok, "plain eval did not complete")
 lines = vim.api.nvim_buf_get_lines(plain, 0, -1, false)
@@ -82,7 +80,7 @@ vim.api.nvim_buf_set_lines(implied, 0, -1, false, {
 })
 yap.eval({ buf = implied, line1 = 1, line2 = 3 })
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(implied, 0, -1, false), "\n"):find("summarized output") ~= nil
+  return th.lines(implied):find("summarized output") ~= nil
 end, 100)
 assert(ok, "no-instruction eval did not complete")
 lines = vim.api.nvim_buf_get_lines(implied, 0, -1, false)
@@ -95,10 +93,9 @@ vim.api.nvim_set_current_buf(gen)
 vim.api.nvim_buf_set_lines(gen, 0, -1, false, { "before", "after" })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 yap.eval({ buf = gen, instruction = "generate three addresses" })
-ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(gen, 0, -1, false), "\n"):find("summarized output") ~= nil
-end, 100)
-assert(ok, "generate eval did not complete")
+th.wait_until(function()
+  return th.lines(gen):find("summarized output") ~= nil
+end, "generate eval did not complete", 10000, 100)
 lines = vim.api.nvim_buf_get_lines(gen, 0, -1, false)
 assert(#lines == 3, "generate eval wrong length: " .. vim.inspect(lines))
 assert(lines[1] == "before", "generate eval clobbered earlier line: " .. vim.inspect(lines))
@@ -182,12 +179,9 @@ assert(not is_listed(blank_path), "cleared eval prompt still listed")
 -- Sending an eval is a completed conversation, even if it has no description.
 vim.api.nvim_buf_set_lines(blank, last, last + 1, false, { "What does this file do?" })
 yap.send(blank)
-assert(
-  vim.wait(10000, function()
-    return not require("harness.state").running[blank]
-  end, 50),
-  "eval turn did not finish"
-)
+th.wait_until(function()
+  return not require("harness.state").running[blank]
+end, "eval turn did not finish")
 assert(is_listed(blank_path), "completed eval session missing")
 vim.api.nvim_buf_delete(blank, { force = true })
 assert(is_listed(blank_path), "completed eval hidden after unloading")
@@ -219,7 +213,7 @@ assert(
   vim.deep_equal(vim.api.nvim_buf_get_lines(src, 0, -1, false), { "a", "x := `y`", "c" }),
   "eval session changed the source buffer"
 )
-local stext = table.concat(vim.api.nvim_buf_get_lines(sbuf, 0, -1, false), "\n")
+local stext = th.lines(sbuf)
 assert(stext:find("\n```go\nx := `y`\n```\n\n$"), "selection not fenced at the end of the user turn: " .. stext)
 assert(not stext:find("# @assistant"), "eval session sent without an instruction: " .. stext)
 assert(not stext:find("return ONLY the result", 1, true), "eval session kept the one-shot system prompt")
@@ -228,12 +222,9 @@ assert(spath and vim.fn.filereadable(spath) == 1, "eval session not saved: " .. 
 assert(is_listed(spath), "eval session missing from sessions()")
 local sent_buf = yap.eval_session({ buf = src, instruction = "Explain the file" })
 assert(vim.api.nvim_get_current_buf() == sent_buf, "instructed eval did not open its session")
-assert(
-  vim.wait(10000, function()
-    return not require("harness.state").running[sent_buf]
-  end, 50),
-  "instructed eval turn did not finish"
-)
+th.wait_until(function()
+  return not require("harness.state").running[sent_buf]
+end, "instructed eval turn did not finish")
 assert(is_listed(vim.b[sent_buf].yap_path), "instructed eval missing from sessions()")
 assert(
   vim.deep_equal(vim.api.nvim_buf_get_lines(src, 0, -1, false), { "a", "x := `y`", "c" }),

@@ -1,12 +1,10 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime! plugin/yap.lua")
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load({ plugin = true })
 local document = require("harness.model.document")
 local session = require("harness.session")
 local frontmatter = require("harness.model.frontmatter")
 local paths = require("harness.path")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "def/default-m", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = { agent = "def/default-m", flash = "" } })
 
 -- 1. new() writes the frontmatter with the initial combo + history
 local buf = yap.new({ provider = "zeta", model = "m1" })

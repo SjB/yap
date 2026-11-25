@@ -1,11 +1,8 @@
 -- Direct row keys on the guard board: r/x run/deny the approval under the
 -- cursor without opening the transient, and i is bound for every row. Rule
 -- rows are informational (r/x/i are no-ops there).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
 
@@ -92,7 +89,7 @@ assert(vim.fn.getreg('"') == "printf 'first\\nsecond'\necho done", "Y lost the m
 assert(vim.fn.getreg("+") == vim.fn.getreg('"'), "Y lost the clipboard copy")
 vim.api.nvim_feedkeys("c", "mtx", false)
 assert(state.pending_approvals[a] ~= nil, "c cleared a parked approval")
-local text = table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n")
+local text = th.lines(board)
 assert(text:find("clear-me", 1, true) == nil, "c did not clear the settled history")
 local paths = require("harness.path")
 local gf = paths.session_dir(vim.fn.getcwd()) .. "/guard.json"

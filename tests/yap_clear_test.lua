@@ -1,8 +1,7 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
-yap.setup({ bin = ROOT .. "/yap" })
+yap.setup({ bin = th.BIN })
 local buf = yap.new()
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "# @system",
@@ -55,7 +54,7 @@ end
 yap.clear(buf, 1)
 vim.notify = notify
 assert(#notices == 0, "successful clear should not notify: " .. table.concat(notices, " | "))
-local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+local text = th.lines(buf)
 -- the two older regions are cleared, the last one is kept
 assert(not text:match("file1"), "old bash body not cleared")
 assert(not text:match("Successfully wrote"), "old write body not cleared")
@@ -85,5 +84,5 @@ end
 yap.clear(buf, 1)
 vim.notify = notify
 assert(#notices == 0, "idempotent clear should not notify: " .. table.concat(notices, " | "))
-assert(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") == text, "second clear changed the buffer")
+assert(th.lines(buf) == text, "second clear changed the buffer")
 print("OK clear")

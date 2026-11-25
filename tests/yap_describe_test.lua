@@ -1,11 +1,9 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-package.loaded.harness = nil -- start-packages may have loaded the installed copy before this test prepended the repo
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load({ reload = true })
 local frontmatter = require("harness.model.frontmatter")
 local paths = require("harness.path")
 yap.setup({
-  bin = ROOT .. "/yap",
+  bin = th.BIN,
   model_groups = { agent = "mock/m1", flash = "mock/m1" },
 })
 
@@ -25,7 +23,7 @@ vim.api.nvim_buf_set_lines(buf, -1, -1, false, {
 yap.send()
 
 local ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"):match("described%.") ~= nil
+  return th.lines(buf):match("described%.") ~= nil
 end, 100)
 assert(ok, "send did not complete")
 
@@ -100,7 +98,7 @@ end
 -- The requests are logged before their replies complete. Wait for the
 -- asynchronous description callback to update the frontmatter.
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, 8, false), "\n"):match("description: described%.") ~= nil
+  return th.lines(buf, 8):match("description: described%.") ~= nil
 end, 50)
 local lines = vim.api.nvim_buf_get_lines(buf, 0, 8, false)
 assert(
@@ -113,7 +111,7 @@ local tiny_buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(tiny_buf, -1, -1, false, { "Add a searchable session filter" })
 yap.send(tiny_buf)
 ok = vim.wait(10000, function()
-  local text = table.concat(vim.api.nvim_buf_get_lines(tiny_buf, 0, -1, false), "\n")
+  local text = th.lines(tiny_buf)
   local answers = 0
   for _ in text:gmatch("described%.") do
     answers = answers + 1
@@ -172,7 +170,7 @@ vim.api.nvim_buf_set_lines(fence_buf, -1, -1, false, {
 })
 yap.send(fence_buf)
 ok = vim.wait(10000, function()
-  local text = table.concat(vim.api.nvim_buf_get_lines(fence_buf, 0, -1, false), "\n")
+  local text = th.lines(fence_buf)
   return text:find("described%.") ~= nil
 end, 100)
 assert(ok, "fence-regression turn did not complete")
@@ -205,7 +203,7 @@ local call_buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(call_buf, -1, -1, false, { "Tool call regression trigger" })
 yap.send(call_buf)
 ok = vim.wait(10000, function()
-  local text = table.concat(vim.api.nvim_buf_get_lines(call_buf, 0, -1, false), "\n")
+  local text = th.lines(call_buf)
   return text:find("described%.") ~= nil
 end, 100)
 assert(ok, "tool-call-regression turn did not complete")
@@ -222,7 +220,7 @@ assert(ok, "tool-call-regression title requests were not both logged")
 -- Both replies answer with markup and are rejected, so nothing is written; give
 -- the asynchronous callbacks a moment to (wrongly) land before asserting.
 vim.wait(500)
-local call_fm = table.concat(vim.api.nvim_buf_get_lines(call_buf, 0, 8, false), "\n")
+local call_fm = th.lines(call_buf, 8)
 assert(not call_fm:match("description: %S"), "tool-call markup was persisted as the title: " .. call_fm)
 
 -- A title echoing the "Subject: change" pattern is sanitized before it is
@@ -232,11 +230,11 @@ local colon_buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(colon_buf, -1, -1, false, { "Colon regression trigger" })
 yap.send(colon_buf)
 ok = vim.wait(10000, function()
-  local text = table.concat(vim.api.nvim_buf_get_lines(colon_buf, 0, 8, false), "\n")
+  local text = th.lines(colon_buf, 8)
   return text:match("description: Neovim") ~= nil
 end, 100)
 assert(ok, "colon-regression turn did not finish")
-local colon_fm = table.concat(vim.api.nvim_buf_get_lines(colon_buf, 0, 8, false), "\n")
+local colon_fm = th.lines(colon_buf, 8)
 assert(colon_fm:match("description: Neovim 0%.13 %– API migrations"), "colon title not sanitized: " .. colon_fm)
 assert(not colon_fm:match("0%.13: API"), "unsanitized colon reached frontmatter: " .. colon_fm)
 
@@ -265,7 +263,7 @@ local function idle(buf)
 end
 
 local function assistant_count(buf)
-  return select(2, table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"):gsub("# @assistant", ""))
+  return select(2, th.lines(buf):gsub("# @assistant", ""))
 end
 
 -- Each generated summary is recorded in the audit log, so the history of
@@ -279,8 +277,7 @@ ok = vim.wait(10000, function()
 end, 100)
 assert(ok, "summary-test turn did not complete")
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n"):match("description: described%.")
-    ~= nil
+  return th.lines(summary_buf, 8):match("description: described%.") ~= nil
 end, 100)
 assert(ok, "summary-test turn did not produce a description")
 
@@ -304,10 +301,9 @@ ok = vim.wait(10000, function()
 end, 100)
 assert(ok, "summary-test second turn did not complete")
 ok = vim.wait(10000, function()
-  return table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n"):match("description: described%.")
-    ~= nil
+  return th.lines(summary_buf, 8):match("description: described%.") ~= nil
 end, 100)
-local summary_fm = table.concat(vim.api.nvim_buf_get_lines(summary_buf, 0, 8, false), "\n")
+local summary_fm = th.lines(summary_buf, 8)
 assert(ok, "hand-edited description was not replaced by the next summary: " .. summary_fm)
 assert(not summary_fm:match("pinned_description"), "pinned_description still written: " .. summary_fm)
 
@@ -359,7 +355,7 @@ ok = vim.wait(10000, function()
   return idle(late_buf)
 end, 100)
 assert(ok, "late commit/close turn did not complete")
-ok = vim.wait(10000, function()
+th.wait_until(function()
   local instant, whole = false, false
   for line in read_log():gmatch("[^\n]+") do
     local d_ok, decoded = pcall(vim.json.decode, line)
@@ -383,7 +379,6 @@ ok = vim.wait(10000, function()
     end
   end
   return instant and whole
-end, 100)
-assert(ok, "late commit/close title requests missing or mistitled")
+end, "late commit/close title requests missing or mistitled", 10000, 100)
 
 print("OK describe")

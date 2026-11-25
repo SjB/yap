@@ -2,9 +2,8 @@
 -- send with the turn payload; the default handler toasts only for a
 -- buffer the user isn't looking at. The winbar shows no idle/waiting
 -- glyph — only errors get one.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local state = require("harness.state")
 
 -- Capture the event independently of the default handler.
@@ -24,7 +23,7 @@ vim.notify = function(msg, level, opts)
   notified[#notified + 1] = { msg = msg, level = level, opts = opts }
 end
 
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 local icons = require("harness").config.icons
 assert(icons.waiting == "󰫁", "default waiting icon changed")
 
@@ -35,10 +34,9 @@ assert(yap.winbar(buf):find(icons.idle, 1, true), "fresh chat should show idle: 
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "# @user", "", "hi" })
 yap.send()
 
-local ok = vim.wait(10000, function()
+th.wait_until(function()
   return fired
-end, 50)
-assert(ok, "YapTurnDone did not fire")
+end, "YapTurnDone did not fire")
 assert(event_buf == buf, "event buf mismatch: " .. tostring(event_buf))
 assert(type(turn) == "table" and turn.model == "m1", "turn payload missing: " .. vim.inspect(turn))
 

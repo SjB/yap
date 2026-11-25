@@ -1,6 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 local structure = require("harness.model.structure")
 local autocompact = require("harness.client.autocompact")
@@ -11,7 +10,7 @@ vim.fn.mkdir(tmp .. "/templates", "p")
 vim.fn.mkdir(tmp .. "/skills", "p")
 
 yap.setup({
-  bin = ROOT .. "/yap",
+  bin = th.BIN,
   templates_dir = tmp .. "/templates",
   skills_dir = tmp .. "/skills",
 })

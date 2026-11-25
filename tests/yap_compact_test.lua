@@ -1,6 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 
 local tmp = vim.fn.tempname()
@@ -14,7 +13,7 @@ local function w(path, text)
 end
 
 yap.setup({
-  bin = ROOT .. "/yap",
+  bin = th.BIN,
   templates_dir = tmp .. "/templates",
   skills_dir = tmp .. "/skills",
 })
@@ -51,7 +50,7 @@ do
     "",
   })
   require("harness.session.maintain").delete(buf)
-  local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  local text = th.lines(buf)
   assert(text:match("^%-%-%-"), "frontmatter lost: " .. text)
   assert(text:match("# @system"), "system block lost: " .. text)
   -- System content may come from a user AGENTS.md or the default; require it to be non-empty,
@@ -124,13 +123,12 @@ do
   end
 
   yap.compact()
-  local done = vim.wait(8000, function()
-    local t = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  th.wait_until(function()
+    local t = th.lines(buf)
     return t:match("The slow answer arrives in parts%.") ~= nil and not t:match("original question")
-  end, 100)
-  assert(done, "compact flow did not complete")
+  end, "compact flow did not complete", 8000, 100)
   assert(offered and offered.items[1] == "Delete history", "delete offer not shown")
-  local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  local text = th.lines(buf)
   assert(text:match("The slow answer arrives in parts%."), "summary lost: " .. text)
   assert(text:match("# @system"), "system lost: " .. text)
   assert(text:match("# @user"), "trailing user prompt lost: " .. text)
@@ -142,7 +140,7 @@ do
   local original_send = yap.send
   local sent_text
   yap.send = function()
-    sent_text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+    sent_text = th.lines(buf)
   end
   yap.compact()
   yap.send = original_send
@@ -160,7 +158,7 @@ do
   local original_send = yap.send
   local sent_text
   yap.send = function()
-    sent_text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+    sent_text = th.lines(buf)
   end
   vim.cmd("YapCompact Focus on unresolved bugs and next steps")
   yap.send = original_send

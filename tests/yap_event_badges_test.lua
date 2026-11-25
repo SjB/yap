@@ -2,8 +2,7 @@
 -- cost override and a stop marker to their assistant fold, but message
 -- headings carry no badge — only a fork badges the frontmatter fold's sign
 -- column. Pure state, no provider traffic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local badge = require("harness.ui.badge")
 local structure = require("harness.model.structure")

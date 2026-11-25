@@ -1,13 +1,12 @@
 -- Every terminal outcome should leave a sendable transcript. Drive the wire
 -- frames directly so partial output, embedded errors and the graceful-vs-hard
 -- stop distinction are deterministic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local state = require("harness.state")
 local document = require("harness.model.document")
 local picker = require("harness.ui.picker")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 local real_system = vim.system
 local backend = nil
@@ -35,15 +34,9 @@ end
 local buf
 local function finish(f)
   frame(f)
-  assert(
-    vim.wait(3000, function()
-      return not yap.is_running(buf)
-    end, 10),
-    "turn still running"
-  )
-end
-local function text()
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  th.wait_until(function()
+    return not yap.is_running(buf)
+  end, "turn still running", 3000, 10)
 end
 local function last_line()
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
@@ -65,7 +58,7 @@ vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "original request" })
 assert(yap.send(buf))
 frame({ type = "text", text = "partial answer\n" })
 finish({ type = "turn_complete", ok = false, error = { code = -32003, message = "connection reset" } })
-local t = text()
+local t = th.lines(buf)
 assert(t:find("partial answer", 1, true), "error dropped the partial reply:\n" .. t)
 assert(t:find("<!-- yap:error", 1, true), "error marker missing:\n" .. t)
 assert(t:match("# @user\n$"), "error did not open a fresh prompt:\n" .. t)
@@ -96,18 +89,15 @@ document.follow_windows = function(target, wins, expected)
   return follow_windows(target, wins, expected)
 end
 frame({ type = "text", text = "second partial\nmore output" })
-assert(
-  vim.wait(3000, function()
-    return followed ~= nil
-  end, 10),
-  "second turn did not flush"
-)
+th.wait_until(function()
+  return followed ~= nil
+end, "second turn did not flush", 3000, 10)
 document.follow_windows = follow_windows
 assert(not followed, "reused backend ignored this turn's paused follower")
 yap.stop(buf)
 assert(backend.cancelled and state.stopped[buf], "stop did not enter unwinding")
 finish({ type = "turn_complete", ok = false, cancelled = true })
-t = text()
+t = th.lines(buf)
 assert(t:find("second partial", 1, true), "graceful stop dropped the partial:\n" .. t)
 assert(t:match("# @user\n$"), "graceful stop did not open a fresh prompt:\n" .. t)
 assert(last_line() == "", "graceful stop did not leave a blank line after # @user:\n" .. t)
@@ -122,13 +112,10 @@ assert(yap.send(buf))
 frame({ type = "text", text = "third partial" })
 yap.stop(buf) -- first press: graceful unwind
 backend.exit(15) -- the second press kills the backend
-assert(
-  vim.wait(3000, function()
-    return not yap.is_running(buf)
-  end, 10),
-  "hard stop did not finish"
-)
-t = text()
+th.wait_until(function()
+  return not yap.is_running(buf)
+end, "hard stop did not finish", 3000, 10)
+t = th.lines(buf)
 assert(not t:find("third partial", 1, true), "hard stop kept the partial reply:\n" .. t)
 assert(t:find("third request", 1, true), "hard stop did not restore the prompt:\n" .. t)
 assert(t:find("Turn force-stopped", 1, true), "hard stop did not record the force-stop marker:\n" .. t)
@@ -151,7 +138,7 @@ vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "fifth request" })
 assert(yap.send(buf))
 frame({ type = "text", text = "<!-- yap:error\nempty completion\n-->\n" })
 finish({ type = "turn_complete", ok = true })
-t = text()
+t = th.lines(buf)
 assert(t:find("<!-- yap:error", 1, true), "embedded error marker missing:\n" .. t)
 assert(state.errors[buf] == "empty completion" and not state.awaiting[buf])
 assert(picker.state(buf) == "error", "embedded error did not report error")

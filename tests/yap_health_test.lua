@@ -1,10 +1,9 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local health = require("harness.health")
 local paths = require("harness.path")
 
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 --- collect() keyed by check name.
 local function items()
@@ -125,7 +124,7 @@ yap.config.bin = "/nonexistent/yap"
 it = items()
 assert(it["yap binary"].status == "error", "missing binary should error")
 assert(has(it["yap binary"], "not found or not executable"), "missing binary advice is not actionable")
-yap.config.bin = ROOT .. "/yap"
+yap.config.bin = th.BIN
 assert(items()["yap binary"].status == "ok", "restoring the binary did not recover")
 
 -- ── rendering ───────────────────────────────────────────────────────────────

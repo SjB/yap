@@ -2,14 +2,13 @@
 -- book glyph in the sign column instead of no badge, so a glance shows when a
 -- turn actually loaded a skill. Detection keys off the tool header's name +
 -- arguments, never the result body. Pure state, no provider traffic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 -- skills_dir lives under the real home so the `~`-prefixed read path case can
 -- be exercised against the same directory in any environment.
 local skills_dir = vim.fn.expand("~") .. "/skills"
 yap.setup({
-  model_groups = { agent = "mock/m1", flash = "" },
+  model_groups = th.MOCK,
   skills_dir = skills_dir,
 })
 local badge = require("harness.ui.badge")
@@ -58,8 +57,7 @@ local ordinary = sign_for(header("o", '{"file_path":"/etc/nixos/flake.nix"}'))
 assert(ordinary == nil, vim.inspect(ordinary))
 
 -- A non-read tool under skills_dir is not a skill load.
-local not_read =
-  sign_for('<!-- yap:tool {"id":"b","name":"bash","arguments":{"command":"ls /skills"}} -->')
+local not_read = sign_for('<!-- yap:tool {"id":"b","name":"bash","arguments":{"command":"ls /skills"}} -->')
 assert(not_read == nil, vim.inspect(not_read))
 
 -- An abnormal outcome outranks the skill marker: a skill read that errored

@@ -2,11 +2,8 @@
 -- approval is live state and always shown first: a backlog of settled rows
 -- must never hide a parked approval. History is recorded in memory for this
 -- Neovim process, so the cap applies to rows accumulated since startup.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
 
@@ -34,7 +31,7 @@ state.pending_approvals[a] = {
 
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
-local text = table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n")
+local text = th.lines(board)
 assert(text:find("parked-but-visible", 1, true), "parked approval dropped by cap: " .. text)
 
 -- Only the newest 30 settled rows are listed (the oldest is capped away).
@@ -52,7 +49,7 @@ guard.record_result(a, {
   reason = "new-decision",
 }, false)
 guard.touch()
-text = table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n")
+text = th.lines(board)
 assert(text:find("new-decision", 1, true), "new decision not reflected in board: " .. text)
 
 guard.toggle() -- close

@@ -1,8 +1,7 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local frontmatter = require("harness.model.frontmatter")
-yap.setup({ bin = ROOT .. "/tests/mock_tools.py" })
+yap.setup({ bin = th.ROOT .. "/tests/mock_tools.py" })
 
 -- 1. a normal session is unrestricted: no `tools:` frontmatter block, so the
 -- built-in tools and any runtime-discovered MCP tools are all available.
@@ -19,12 +18,9 @@ assert(
 )
 vim.api.nvim_buf_set_lines(buf2, -1, -1, false, { "hi" })
 yap.send()
-assert(
-  vim.wait(2000, function()
-    local text = table.concat(vim.api.nvim_buf_get_lines(buf2, 0, -1, false), "\n")
-    return text:find("received-tools:ls,read", 1, true) ~= nil
-  end, 20),
-  "explicit allowlist did not reach the binary"
-)
+th.wait_until(function()
+  local text = th.lines(buf2)
+  return text:find("received-tools:ls,read", 1, true) ~= nil
+end, "explicit allowlist did not reach the binary", 2000, 20)
 
 print("OK tools allowlist")

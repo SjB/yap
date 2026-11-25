@@ -1,8 +1,7 @@
 -- The statusline redraw is cosmetic: a CTRL-C that lands while the command
 -- runs (Nvim reports it as "Keyboard interrupt" and clears got_int) must not
 -- throw out of a timer or scheduled callback. Real failures still propagate.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local util = require("harness.util")
 
 local real = vim.cmd.redrawstatus

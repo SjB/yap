@@ -1,6 +1,5 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.load()
 local document = require("harness.model.document")
 
 -- 1. parse excludes error regions (and thinking)
@@ -56,7 +55,7 @@ assert(send_err.level == vim.log.levels.ERROR, "notify level not ERROR")
 local bar = yap.winbar(buf2)
 local icons = require("harness").config.icons
 assert(bar:find("%#YapError#" .. icons.error, 1, true), "winbar has no error state: " .. bar)
-local text = table.concat(vim.api.nvim_buf_get_lines(buf2, 0, -1, false), "\n")
+local text = th.lines(buf2)
 assert(text:match("<!%-%- yap:error"), "no error marker in buffer")
 assert(not text:find("# @assistant", 1, true), "empty failed turn left a phantom assistant reply: " .. text)
 assert(text:find("hi", 1, true), "sent prompt was lost: " .. text)

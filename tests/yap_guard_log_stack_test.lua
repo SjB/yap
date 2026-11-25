@@ -4,11 +4,8 @@
 -- below it, <leader>g inside the log opens the board above it — and both
 -- shortcuts are bound in every yap panel (session, guard board, live tail,
 -- scratch).
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local guard = require("harness.ui.guard")
 
 local s = yap.new()

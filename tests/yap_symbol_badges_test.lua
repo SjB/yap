@@ -2,10 +2,8 @@
 -- message-heading badges are gone, so the outline shows the plain name. The
 -- parser still attaches stop/cost events to their owning reply (the same
 -- structure the removed badge resolver used). Pure state, no provider traffic.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 local lsp = require("harness.client.lsp")
 local structure = require("harness.model.structure")
 

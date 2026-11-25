@@ -2,10 +2,8 @@
 -- session into the current working directory: save() keeps its basename in
 -- the session directory, so the write stays there and the project directory's
 -- permissions are untouched.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 -- Run from a throwaway project directory so its permissions are what we
 -- assert on (a concurrent test must never chmod the repo root).

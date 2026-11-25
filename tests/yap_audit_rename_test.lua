@@ -1,21 +1,14 @@
 -- Renaming a session means renaming its directory: the audit log and notes
 -- move with the directory (they live inside it), while the display name comes
 -- from the transcript filename (the title), not the directory name.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
-
-local function text(buf)
-  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
-end
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 local buf = yap.new()
 yap.send()
-local ok = vim.wait(10000, function()
-  return text(buf):match("File written%.") ~= nil
-end, 100)
-assert(ok, "first send did not complete")
+th.wait_until(function()
+  return th.lines(buf):match("File written%.") ~= nil
+end, "first send did not complete", 10000, 100)
 vim.wait(300) -- let the turn-end save and description settle
 
 local paths = require("harness.path")

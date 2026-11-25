@@ -3,11 +3,8 @@
 -- folded. The board aggregates every open session, so a parked approval in
 -- another session appears too — the newest parked approval, whichever session
 -- it belongs to, takes the focus.
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-vim.cmd("runtime plugin/yap.lua")
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
 

@@ -1,5 +1,4 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local path = vim.fn.stdpath("cache") .. "/yap/models"
 vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
 vim.fn.writefile({ "alpha/old" }, path)
@@ -25,7 +24,7 @@ end
 local JSON = '[{"name":"alpha/new"},{"name":"beta/new"}]'
 
 local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap" })
+yap.setup({ bin = th.BIN })
 assert(#callbacks == 1, "setup should refresh models in the background")
 local buf = yap.new({ provider = "alpha", model = "old" })
 local picked = {}

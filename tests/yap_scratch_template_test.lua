@@ -1,5 +1,4 @@
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local dir = vim.fn.tempname()
 vim.fn.mkdir(dir .. "/templates", "p")
 vim.fn.mkdir(dir .. "/skills", "p")
@@ -13,16 +12,13 @@ yap.scratch_toggle(owner)
 local scratch = vim.api.nvim_get_current_buf()
 vim.api.nvim_win_set_cursor(0, { 3, 0 }) -- queue heading
 require("harness.client.template").insert("check", { at_cursor = true })
-local text = table.concat(vim.api.nvim_buf_get_lines(scratch, 0, -1, false), "\n")
+local text = th.lines(scratch)
 assert(text:find("# @queue\n# @user\n\nrun the suite", 1, true), "template was not inserted in queue: " .. text)
 assert(not yap.is_running(owner), "scratch template started a turn")
-assert(
-  not table.concat(vim.api.nvim_buf_get_lines(owner, 0, -1, false), "\n"):find("run the suite", 1, true),
-  "template leaked to session"
-)
+assert(not th.lines(owner):find("run the suite", 1, true), "template leaked to session")
 vim.api.nvim_win_set_cursor(0, { 1, 0 }) -- steer heading
 require("harness.client.template").insert("plan", { at_cursor = true })
-text = table.concat(vim.api.nvim_buf_get_lines(scratch, 0, -1, false), "\n")
+text = th.lines(scratch)
 assert(text:find("# @steer\ndraft a plan", 1, true), "skill was not inserted in steer: " .. text)
 assert(not text:find("description: A small skill", 1, true), "skill frontmatter leaked")
 local next_owner = yap.new()

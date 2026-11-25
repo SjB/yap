@@ -3,10 +3,8 @@
 -- reload it from disk or prompt about the divergence: the in-memory text
 -- stays, and the next save re-serializes it. Regression for the
 -- FileChangedShell guard in setup().
-local ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
-vim.opt.rtp:prepend(ROOT)
-local yap = require("harness")
-yap.setup({ bin = ROOT .. "/yap", model_groups = { agent = "mock/m1", flash = "" } })
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
 
 local buf = yap.new()
 local path = vim.b[buf].yap_path
