@@ -27,6 +27,9 @@ assert(fm.data_dir ~= project, "data_dir must not be the project directory")
 -- Sidecars resolve to the central directory, not beside the transcript.
 assert(paths.audit_path(buf) == fm.data_dir .. "/audit.jsonl", "audit log not centralised")
 assert(paths.assets_dir(buf) == fm.data_dir .. "/assets", "assets not centralised")
+local about = require("harness.client.system").about(buf)
+assert(about:find(paths.assets_dir(buf) .. "/", 1, true), "session guidance must point at central assets")
+assert(about:find(paths.cache_dir(buf), 1, true), "session guidance must point at session cache")
 -- The cache dir mirrors the central data_dir under the XDG cache home, so
 -- regenerable scratch stays outside the (synced) sessions tree.
 local cache_dir = paths.cache_dir(buf)

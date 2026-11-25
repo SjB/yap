@@ -57,22 +57,21 @@ Use `subagent` to delegate a self-contained subtask that is large or independent
     .. "\n\n## Sessions\n\nOther Yap conversations are plain Markdown transcripts under `"
     .. paths.sessions_root()
     .. '`. Use the `sessions` tool to reach them instead of guessing paths: `action="list"` names saved sessions with their descriptions, cwd and model (most recent first, capped — narrow with `filter`, `since`/`until`, or `path`); `action="search"` greps every transcript; `action="read"` prints one session\'s message outline plus its prose with tool and thinking regions stripped and its `# @system` message skipped unless `include_system` is set. Outline or search first, then page a large session with `start`/`count` or `read` a narrow line range — never load a whole huge session into context.'
-  -- The agent needs the session's scratch location to write throwaway
-  -- scripts and generated artifacts into the session instead of /tmp or the
-  -- project. This prefix is the only per-send, per-buffer message, so the
-  -- path is injected here rather than stored in the session file.
+  -- The agent needs the session's two file locations on every send. Authored
+  -- work belongs with the session; disposable inputs and build output do not.
   local spath = buf and paths.session_path(buf)
   if spath then
     local sdir = vim.fn.fnamemodify(spath, ":h")
+    local adir = paths.assets_dir(buf)
     local cdir = paths.cache_dir(buf)
     about = about
       .. "\n\n## Session files\n\nThis session lives in `"
       .. sdir
-      .. "`. Two folders serve different purposes: durable work product goes in `assets/` (`"
-      .. sdir
-      .. "/assets/`) — scripts you want to reuse, generated reports and the images the conversation references — so it stays with the session, out of the project and /tmp. Regenerable scratch goes in the session cache folder (`"
+      .. "`. Keep authored supporting files in `assets/` (`"
+      .. adir
+      .. "/`): Python/Lua repro scripts, analysis notes and data, generated reports, and images referenced in this conversation. They stay with the session and are synced. Use the session cache folder (`"
       .. cdir
-      .. "`), which is NOT synced: fetched downloads, quick-inspection clones, build trees, extracted archives, and bash's `/tmp` writes (they persist across calls). Put anything big or re-derivable in the cache folder; put only what is worth keeping in `assets/`."
+      .. "`) for disposable inputs and output: fetched downloads, inspection clones, extracted archives, build trees, and transient logs. Bash's `/tmp` is backed by that cache and persists across calls; `write` and `edit` see the host's `/tmp` and require approval for cache paths. Edit project source in the project; do not put supporting scripts there just because the project is writable. Do not put authored supporting files in the cache just because they could be recreated."
   end
   return about
 end

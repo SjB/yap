@@ -299,21 +299,21 @@ end
 --- The session's assets folder: <data_dir>/assets. It holds the session's
 --- durable work product: dropped photos are copied here (the
 --- `![FILE: …](file://…)` reference is the manifest), and the agent writes
---- reusable scripts and generated reports here — everything worth keeping,
---- out of the project and /tmp, moving with the session's data directory.
---- Regenerable scratch (fetched downloads, build trees, transient tool logs,
---- bash /tmp writes) belongs in the cache dir (see cache_dir), never here.
+--- authored supporting scripts, analysis notes/data and reports here, even
+--- when used once. They move with the session's data directory, not the project.
+--- Disposable downloads, build trees, transient tool logs and bash /tmp
+--- writes belong in the cache dir (see cache_dir), never here.
 function M.assets_dir(buf)
   return M.data_dir(buf) .. "/assets"
 end
 
 --- The session's cache folder: the regenerable counterpart to assets/, kept
---- under the XDG cache home (outside the synced sessions tree) so build
---- caches, fetched downloads, quick-inspection clones, transient tool logs and
---- the sandbox's /tmp writes never sync. It mirrors the session's data-dir path
---- under ~/.cache/yap/sessions, so one cache folder maps to one session and is
---- cleaned with it. It is NOT created here — the backend creates it lazily on
---- first use.
+--- under the XDG cache home (outside the synced sessions tree) so disposable
+--- downloads, clones, build trees, transient tool logs and the sandbox's /tmp
+--- writes never sync. It mirrors the session's data-dir path under
+--- ~/.cache/yap/sessions, so one cache folder maps to one session. It is NOT
+--- created here; the backend creates it lazily on first use. Deleting the
+--- session does not currently delete this cache folder.
 function M.cache_dir(buf)
   local data = M.data_dir(buf)
   local root = M.sessions_root()
