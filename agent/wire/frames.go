@@ -18,8 +18,13 @@ import (
 //
 // The frame types are:
 //   - text              — buffer content (prose + yap markers), append verbatim
-//   - event             — audit/UI trail; the nested payload is byte-for-byte
-//                         what the old `yap:event` lines carried
+//   - event             — audit/UI trail; the nested payload is exactly what
+//                         the old `yap:event` lines carried, per type:
+//                         tool_start/tool_end (toolrun.go), approval_timeout
+//                         (approval.go), subagent_timeout
+//                         (agent/tools/subagent.go), and usage, turn_end,
+//                         retry, model_change, tool_text_warning
+//                         (agent/turn/turn.go).
 //   - tool_output       — streamed bytes of a running tool (live tail)
 //   - approval_request  — request: the frontend replies approval_result
 //   - subagent_request  — request: the frontend replies subagent_result

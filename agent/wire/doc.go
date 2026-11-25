@@ -8,4 +8,64 @@
 // Everything Go emits to the frontend travels through frames.go; stderr is
 // reserved for process logs. One channel means total ordering, so the
 // frontend needs no cross-pipe completion barrier.
+//
+// # Channels and argv
+//
+// `yap serve` runs one persistent process per session buffer, so tool state
+// (MCP connections, background jobs) and the native replay cache survive
+// across turns (R-prompt-cache). Under it:
+//
+//   - stdin carries the Lua→Go records, one JSON Lines object each (below).
+//   - stdout carries every Go→Lua frame; frames.go holds that vocabulary and
+//     the error codes.
+//   - stderr carries process logs only, nothing protocol-shaped.
+//
+// The one-shot `yap send` inverts the framing: plain content on stdout and
+// the frames on stderr.
+//
+// # Lua→Go records
+//
+// `turn` starts a turn and is the only record that runs one:
+//
+//	{"type":"turn","v":1,"provider":"...","model":"...", ...turn.Request}
+//
+// `v` must be 1 — any other version is rejected with CodeInvalidReq, and a
+// malformed line with CodeParse — before anything else is looked at. The
+// remaining fields are turn.Request (transcript or flattened messages,
+// system, context, tools, cwd, assets_dir, cache_dir, sessions_dir), whose
+// per-field meaning is documented in agent/turn/turn.go, plus `approval_seq`
+// (the highest approval ID already in the session's audit log, so IDs stay
+// unique across serve restarts).
+//
+// The rest are injections and replies to the current turn:
+//
+//   - {"type":"steer","text":...} — steer instructions for the next model
+//     boundary; empty text cancels a pending steer.
+//   - {"type":"model","provider":...,"model":...} — switch model mid-turn.
+//   - {"type":"approval_result","id":...,"approved":bool} — the answer to an
+//     approval_request frame.
+//   - {"type":"subagent_result","id":...,"path":...} — the child session
+//     exists (sent as soon as it is created, so a timeout or cancellation can
+//     still point at it); a second one with "result" carries the final answer.
+//   - {"type":"subagent_progress","id":...,"status":...} — liveness while the
+//     child works (tool, output, text, approval); it resets the child's
+//     inactivity deadline, or suspends it while the child waits for a human.
+//   - {"type":"cancel"} — graceful stop: finish the current model response and
+//     its tool calls, then stop before the next model step. Serve and its tool
+//     state survive; a turn blocked waiting on a subagent aborts that wait
+//     immediately (the frontend stops the child separately), so a stop never
+//     hangs on the child's reply.
+//
+// A steer or model injection rides a one-slot channel polled at each model
+// boundary, so the newest one wins; an injection that arrives while no turn is
+// running is dropped, since the frontend degrades a missed steer into a
+// follow-up turn itself.
+//
+// # Event payloads
+//
+// The nested object of an `event` frame is the audit/UI trail carried by the
+// old `yap:event` lines. Its per-type payloads are documented where they are
+// built: tool_start/tool_end in toolrun.go, approval_timeout in approval.go,
+// subagent_timeout in agent/tools/subagent.go, and usage, turn_end, retry,
+// model_change and tool_text_warning in agent/turn/turn.go.
 package wire

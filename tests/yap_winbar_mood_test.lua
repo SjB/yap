@@ -36,7 +36,9 @@ local function face()
   error("missing spinner glyph: " .. bar)
 end
 
-assert(#spinner.spinner_frames == 40, "expected 40 circle glyphs")
+-- 39 uniform circle glyphs: check-circle was dropped (commit 270790c) so the
+-- beacon never shows the checkmark the done state means.
+assert(#spinner.spinner_frames == 39, "expected 39 circle glyphs")
 
 local glyph = face()
 local seen = { [glyph] = true }

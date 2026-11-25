@@ -38,8 +38,9 @@ local ROOT = vim.env.YAP_ROOT or vim.fn.fnamemodify(TESTS, ":h")
 
 -- The case list is the scripts themselves: every tests/yap_*_test.lua, sorted,
 -- so a new test script is a new case without a second place to edit. The glob
--- pattern is deliberately yap_*_test.lua: perf.lua, fold_diagnostic.lua and
--- fold_*_perf.lua are diagnostics, not cases, and stay out.
+-- pattern is deliberately yap_*_test.lua: manual profilers under tests/tools/
+-- (perf.lua, fold_stream_perf.lua) and the yap_fold_ui_test.py driver are
+-- diagnostics, not cases, and stay out.
 --
 -- A case nobody overrides runs on the default port with no provider traffic in
 -- the fast tier — buffer semantics, folds, winbar and parsing.
@@ -319,23 +320,52 @@ local function run_async(e)
   )
 end
 
---- Block until a spawned child's test finishes, then stop it and report. The
---- blocking lua_get waits for the queued dofile to complete (requests are
---- ordered on the channel), while other children keep running in their own
---- processes.
-local function await(e)
-  local err = e.err
-  if e.ok then
+-- How long a pooled child gets to record its result before the run is
+-- abandoned. Generous: a slow-tier case is never pooled, and a fast case that
+-- legitimately waits on a mock does so for ~10s.
+local RESULT_TIMEOUT_MS = 120000
+
+--- Wait until a spawned child records its result, then return it. A single
+--- blocking lua_get is not enough: the queued dofile runs in the child's own
+--- event loop, and a script that calls vim.wait inside it yields to RPC
+--- requests, so the parent's request is served re-entrantly — mid-test, with
+--- yap_test_ok still unset. Poll instead, until the child sets the flag (or
+--- the deadline passes); every other child keeps running in its own process.
+--- Returns true/false, or nil plus the reason no result arrived.
+local function child_result(e)
+  local deadline = vim.uv.now() + RESULT_TIMEOUT_MS
+  while true do
     local ok, res = pcall(function()
       return e.child.lua_get("vim.g.yap_test_ok")
     end)
     if not ok then
-      err = res
-    elseif res == false then
+      return nil, res -- the channel is gone: the child died
+    end
+    if res == true or res == false then
+      return res
+    end
+    if vim.uv.now() > deadline then
+      return nil, ("child recorded no test result within %dms"):format(RESULT_TIMEOUT_MS)
+    end
+    vim.uv.sleep(20)
+  end
+end
+
+--- Block until a spawned child's test finishes, then stop it and report.
+local function await(e)
+  local err = e.err
+  if e.ok then
+    local res, rerr = child_result(e)
+    if rerr then
+      err = rerr
+    elseif res ~= true then
+      -- Only an explicit `true` is a pass. A child that dies before recording
+      -- its result (:cq, a crash outside the xpcall) leaves yap_test_ok nil;
+      -- reading nil as success hid whole broken cases.
       local ok2, serr = pcall(function()
         return e.child.lua_get("vim.g.yap_test_err")
       end)
-      err = ok2 and serr or "child failed without a message"
+      err = (ok2 and type(serr) == "string" and serr ~= "" and serr) or "child failed without a message"
     end
   end
   pcall(e.child.stop)

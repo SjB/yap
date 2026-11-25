@@ -16,9 +16,10 @@ local function pick(t)
   return t[rng_state % #t + 1]
 end
 
--- Uniform spinner set: 40 Material Design circle glyphs that all render at
+-- Uniform spinner set: 39 Material Design circle glyphs that all render at
 -- the same size (measured 1.00×1.00 em) and the same filled weight, so random
--- picks never jump between sizes.
+-- picks never jump between sizes. check-circle is deliberately absent: a
+-- checkmark in the busy beacon reads as the done state it does not mean.
 local function nf(cp)
   return vim.fn.nr2char(cp)
 end

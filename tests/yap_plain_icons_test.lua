@@ -15,7 +15,11 @@ state.sessions[other] = true
 state.awaiting[other] = true
 local bar = yap.winbar(buf)
 local rendered = vim.api.nvim_eval_statusline(bar, { winid = 0, use_winbar = true, maxwidth = 200 }).str
-assert(rendered:find("[ ◉1 ]", 1, true), "plain island missing: " .. rendered)
+-- The overview island opens with the session's own id (its `:ls` token),
+-- divided from the other sessions' counts by the same │ the counts use among
+-- themselves (commit 8077d80 fused the id into the island).
+local own_id = vim.fn.fnamemodify(vim.b[buf].yap_path, ":h:t")
+assert(rendered:find("[ " .. own_id .. " │ ◉1 ]", 1, true), "plain island missing: " .. rendered)
 assert(yap.overview(buf) == "◉1")
 state.last_turn[buf] = { prompt = 23000, context_window = 250000 }
 bar = yap.winbar(buf)

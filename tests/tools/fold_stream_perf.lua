@@ -1,6 +1,6 @@
 -- Measure fold reconciliation on a long transcript, including the synchronous
--- stream-append projection (the existing tests/perf.lua times only parse/text).
--- Run: nvim --headless -u NONE -l tests/fold_stream_perf.lua
+-- stream-append projection (tests/tools/perf.lua times only parse/text).
+-- Run: nvim --headless -u NONE -l tests/tools/fold_stream_perf.lua
 local root = vim.env.YAP_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 local fold = require("harness.ui.fold")

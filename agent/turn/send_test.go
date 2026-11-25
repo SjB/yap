@@ -305,92 +305,6 @@ func TestAssistantDeltasAreEmittedOnce(t *testing.T) {
 	}
 }
 
-// TestUsageCostFromCatalog: the committed catalog supplies both the cost and
-// the context window for a known model. The model id is tried verbatim first,
-// so an OpenAI-compatible provider name (mock) still resolves "gpt-4o".
-func TestUsageCostFromCatalog(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.SSE(w,
-			`{"choices":[{"delta":{"content":"ok"}}]}`,
-			`{"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":1000}}`,
-		)
-	}))
-	defer srv.Close()
-	testutil.WriteConfigJSON(t, `{"providers": {"mock": {"base_url": "`+srv.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}}}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	var out bytes.Buffer
-	old := wire.SetFrameWriter(&out)
-	defer wire.SetFrameWriter(old)
-	if err := Send("mock", "gpt-4o", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	s := out.String()
-	// gpt-4o is $2.5 in / $10 out per 1M tokens, so 1000/1000 costs $0.0125.
-	if !strings.Contains(s, `"cost":0.0125`) {
-		t.Fatalf("catalog cost missing or wrong:\n%s", s)
-	}
-	if !strings.Contains(s, `"context_window":128000`) {
-		t.Fatalf("catalog context window missing:\n%s", s)
-	}
-}
-
-// TestUsageCostIncludesCacheRead: cached input is billed at the cache-read
-// rate, not dropped. gpt-4o is $2.5 in / $1.25 cache-read / $10 out per 1M
-// tokens, so 200 uncached + 800 cached in and 100 out costs $0.0025.
-func TestUsageCostIncludesCacheRead(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.SSE(w,
-			`{"choices":[{"delta":{"content":"ok"}}]}`,
-			`{"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":100,"prompt_tokens_details":{"cached_tokens":800}}}`,
-		)
-	}))
-	defer srv.Close()
-	testutil.WriteConfigJSON(t, `{"providers": {"mock": {"base_url": "`+srv.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}}}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	var out bytes.Buffer
-	old := wire.SetFrameWriter(&out)
-	defer wire.SetFrameWriter(old)
-	if err := Send("mock", "gpt-4o", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	if !strings.Contains(out.String(), `"cost":0.0025`) {
-		t.Fatalf("cache-read cost missing or wrong:\n%s", out.String())
-	}
-}
-
-// TestContextPromptIncludesCachedTokens: the context-fill gauge's
-// context_prompt must reflect the full prompt the model saw (including cached
-// input), while prompt keeps its normalized non-cached value so token counts
-// and cost are unaffected. OpenAI-compatible providers report cached input via
-// prompt_tokens_details.cached_tokens.
-func TestContextPromptIncludesCachedTokens(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.SSE(w,
-			`{"choices":[{"delta":{"content":"ok"}}]}`,
-			`{"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":100,"prompt_tokens_details":{"cached_tokens":800}}}`,
-		)
-	}))
-	defer srv.Close()
-	testutil.WriteConfig(t, `"mock": {"base_url": "`+srv.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	var out bytes.Buffer
-	old := wire.SetFrameWriter(&out)
-	defer wire.SetFrameWriter(old)
-	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	s := out.String()
-	if !strings.Contains(s, `"context_prompt":1000`) {
-		t.Fatalf("context_prompt should carry the full prompt (1000), not the non-cached count:\n%s", s)
-	}
-	if !strings.Contains(s, `"prompt":200`) {
-		t.Fatalf("prompt should stay normalized to non-cached tokens (200):\n%s", s)
-	}
-}
-
 // cacheOnlyUsageModel reports usage exclusively via cache counters.
 type cacheOnlyUsageModel struct{}
 
@@ -407,105 +321,168 @@ type cacheOnlyUsageProvider struct{}
 
 func (cacheOnlyUsageProvider) Model(string) llm.LanguageModel { return cacheOnlyUsageModel{} }
 
-// TestUsageEventsCarryPerStepSplit: a multi-step turn emits one usage event
-// per model step, each with its own step_cache_read. That is what separates
-// "this step reused the previous turn's history" from "this step reused what
-// the turn already sent", instead of hiding both behind a turn average.
-func TestUsageEventsCarryPerStepSplit(t *testing.T) {
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		if calls == 1 {
-			testutil.SSE(w,
-				`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"missing_test_tool","arguments":"{}"}}]}}]}`,
-				`{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`,
-				`{"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":10}}`,
-			)
-			return
-		}
-		testutil.SSE(w,
-			`{"choices":[{"delta":{"content":"done"}}]}`,
-			`{"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":180}}}`,
-		)
-	}))
-	defer srv.Close()
-	testutil.WriteConfig(t, `"mock": {"base_url": "`+srv.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	var out bytes.Buffer
-	old := wire.SetFrameWriter(&out)
-	defer wire.SetFrameWriter(old)
-	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	s := out.String()
-	if got := strings.Count(s, `"type":"usage"`); got != 2 {
-		t.Fatalf("usage events = %d, want one per step (2):\n%s", got, s)
-	}
-	// Step 1 had nothing to reuse; step 2 read the turn's own prefix.
-	if !strings.Contains(s, `"step":1,"step_cache_read":0,"step_cache_write":0`) {
-		t.Fatalf("step 1 should report no cache read:\n%s", s)
-	}
-	if !strings.Contains(s, `"step":2,"step_cache_read":180`) {
-		t.Fatalf("step 2 should report its own cache read (180):\n%s", s)
-	}
-	// Cumulative fields stay turn-wide for the winbar chips.
-	if !strings.Contains(s, `"cache_read":180`) {
-		t.Fatalf("cumulative cache_read missing:\n%s", s)
-	}
-}
-
-// TestUsageEmitsForCacheOnlyUsage: cache-only usage must still emit a usage
-// event, and cache counters must be carried cumulatively into turn_end.
-func TestUsageEmitsForCacheOnlyUsage(t *testing.T) {
-	testutil.WriteConfig(t, `"mock": {"base_url": "http://127.0.0.1:1/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	oldFactory := providerFactory
-	providerFactory = func(string, config.Provider) (llm.Provider, error) { return cacheOnlyUsageProvider{}, nil }
-	defer func() { providerFactory = oldFactory }()
-
-	var out bytes.Buffer
-	old := wire.SetFrameWriter(&out)
-	defer wire.SetFrameWriter(old)
-	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	s := out.String()
-	if !strings.Contains(s, `"cache_read":3`) || !strings.Contains(s, `"cache_write":7`) {
-		t.Fatalf("cache counters missing:\n%s", s)
-	}
-	if !strings.Contains(s, `"completion":0,"context_prompt":10,"prompt":0,"step":1,"step_cache_read":3,"step_cache_write":7,"step_completion":0,"step_prompt":0,"type":"usage"`) {
-		t.Fatalf("cache-only step should still emit usage event:\n%s", s)
-	}
-	if !strings.Contains(s, `"cache_read":3,"cache_write":7,"completion":0,"context_prompt":10,"model":"m1"`) {
-		t.Fatalf("turn_end should include cumulative cache usage:\n%s", s)
-	}
-}
-
-// TestUsageOmitsCacheWhenProviderReportsNone: when usage has no cache status,
-// do not synthesize zero cache counters.
-func TestUsageOmitsCacheWhenProviderReportsNone(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.SSE(w,
+// TestUsage drives the turn's usage accounting against one mock provider and
+// asserts the frames the harness reads. The cases are the shapes a provider
+// can report usage in:
+//
+//   - the committed catalog supplies both the cost and the context window for
+//     a known model. The model id is tried verbatim first, so an
+//     OpenAI-compatible provider name (mock) still resolves "gpt-4o";
+//   - cached input is billed at the cache-read rate, not dropped;
+//   - context_prompt reflects the full prompt the model saw (cached input
+//     included) while prompt keeps its normalized non-cached value, so token
+//     counts and cost are unaffected;
+//   - a multi-step turn emits one usage event per model step, each with its
+//     own step_cache_read. That is what separates "this step reused the
+//     previous turn's history" from "this step reused what the turn already
+//     sent", instead of hiding both behind a turn average;
+//   - cache-only usage still emits a usage event, and the cache counters are
+//     carried cumulatively into turn_end;
+//   - a provider that reports no cache status gets no synthesized zero
+//     counters.
+//
+// OpenAI-compatible providers report cached input via
+// prompt_tokens_details.cached_tokens.
+func TestUsage(t *testing.T) {
+	// oneStep is a single-step turn: a content frame and a usage frame.
+	oneStep := func(usage string) [][]string {
+		return [][]string{{
 			`{"choices":[{"delta":{"content":"ok"}}]}`,
-			`{"choices":[],"usage":{"prompt_tokens":4,"completion_tokens":2}}`,
-		)
-	}))
-	defer srv.Close()
-	testutil.WriteConfig(t, `"mock": {"base_url": "`+srv.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
+			`{"choices":[],"usage":` + usage + `}`,
+		}}
+	}
+	// 800 of the 1000 prompt tokens were a cache read.
+	cachedInput := `{"prompt_tokens":1000,"completion_tokens":100,"prompt_tokens_details":{"cached_tokens":800}}`
 
+	cases := []struct {
+		name      string
+		model     string
+		steps     [][]string                                          // SSE frames per model step, replayed in order
+		factory   func(string, config.Provider) (llm.Provider, error) // stub provider, no HTTP
+		want      []string                                            // substrings the frames must contain
+		wantCount map[string]int                                      // substring -> exact occurrence count
+		notWant   []string                                            // substrings that must be absent
+	}{
+		{
+			// gpt-4o is $2.5 in / $10 out per 1M tokens, so 1000/1000 costs $0.0125.
+			name:  "catalog cost and context window",
+			model: "gpt-4o",
+			steps: oneStep(`{"prompt_tokens":1000,"completion_tokens":1000}`),
+			want:  []string{`"cost":0.0125`, `"context_window":128000`},
+		},
+		{
+			// gpt-4o is $2.5 in / $1.25 cache-read / $10 out per 1M tokens, so
+			// 200 uncached + 800 cached in and 100 out costs $0.0025.
+			name:  "cache read billed at the cache rate",
+			model: "gpt-4o",
+			steps: oneStep(cachedInput),
+			want:  []string{`"cost":0.0025`},
+		},
+		{
+			name:  "context prompt carries cached tokens",
+			model: "m1",
+			steps: oneStep(cachedInput),
+			want:  []string{`"context_prompt":1000`, `"prompt":200`},
+		},
+		{
+			name:  "per-step cache split",
+			model: "m1",
+			steps: [][]string{
+				{
+					`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"missing_test_tool","arguments":"{}"}}]}}]}`,
+					`{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`,
+					`{"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":10}}`,
+				},
+				{
+					`{"choices":[{"delta":{"content":"done"}}]}`,
+					`{"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":180}}}`,
+				},
+			},
+			// Step 1 had nothing to reuse; step 2 read the turn's own prefix.
+			// Cumulative fields stay turn-wide for the winbar chips.
+			want: []string{
+				`"step":1,"step_cache_read":0,"step_cache_write":0`,
+				`"step":2,"step_cache_read":180`,
+				`"cache_read":180`,
+			},
+			wantCount: map[string]int{`"type":"usage"`: 2},
+		},
+		{
+			name:    "cache-only usage",
+			model:   "m1",
+			factory: func(string, config.Provider) (llm.Provider, error) { return cacheOnlyUsageProvider{}, nil },
+			want: []string{
+				`"cache_read":3`,
+				`"cache_write":7`,
+				`"completion":0,"context_prompt":10,"prompt":0,"step":1,"step_cache_read":3,"step_cache_write":7,"step_completion":0,"step_prompt":0,"type":"usage"`,
+				`"cache_read":3,"cache_write":7,"completion":0,"context_prompt":10,"model":"m1"`,
+			},
+		},
+		{
+			name:    "no cache status reported",
+			model:   "m1",
+			steps:   oneStep(`{"prompt_tokens":4,"completion_tokens":2}`),
+			notWant: []string{`"cache_read"`, `"cache_write"`},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := usageFrames(t, tc.model, tc.steps, tc.factory)
+			for _, want := range tc.want {
+				if !strings.Contains(s, want) {
+					t.Fatalf("%s: missing %s:\n%s", tc.name, want, s)
+				}
+			}
+			for sub, count := range tc.wantCount {
+				if got := strings.Count(s, sub); got != count {
+					t.Fatalf("%s: %q emitted %d times, want %d:\n%s", tc.name, sub, got, count, s)
+				}
+			}
+			for _, absent := range tc.notWant {
+				if strings.Contains(s, absent) {
+					t.Fatalf("%s: %s should be absent:\n%s", tc.name, absent, s)
+				}
+			}
+		})
+	}
+}
+
+// usageFrames runs one Send against a mock provider that replays steps, one
+// SSE response per model step, and returns the emitted frames. A nil factory
+// keeps the real provider; nil steps leave the request pointing at a dead
+// address, for a stub provider that answers without dialing.
+func usageFrames(t *testing.T, model string, steps [][]string, factory func(string, config.Provider) (llm.Provider, error)) string {
+	t.Helper()
+	baseURL := "http://127.0.0.1:1"
+	if steps != nil {
+		served := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if served >= len(steps) {
+				t.Errorf("request %d beyond the %d mocked step(s)", served+1, len(steps))
+				testutil.SSE(w, `{"choices":[{"delta":{"content":"unexpected"}}]}`)
+				return
+			}
+			testutil.SSE(w, steps[served]...)
+			served++
+		}))
+		defer srv.Close()
+		baseURL = srv.URL + "/v1"
+	}
+	testutil.WriteConfigJSON(t, `{"providers": {"mock": {"base_url": "`+baseURL+`", "api_key_env": "YAP_TEST_KEY"}}}`)
+	t.Setenv("YAP_TEST_KEY", "k")
+	if factory != nil {
+		oldFactory := providerFactory
+		providerFactory = factory
+		defer func() { providerFactory = oldFactory }()
+	}
 	var out bytes.Buffer
 	old := wire.SetFrameWriter(&out)
 	defer wire.SetFrameWriter(old)
-	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
+	if err := Send("mock", model, strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
 		t.Fatalf("send: %v", err)
 	}
-	s := out.String()
-	if strings.Contains(s, `"cache_read":0`) || strings.Contains(s, `"cache_write":0`) || strings.Contains(s, `"cache_read"`) || strings.Contains(s, `"cache_write"`) {
-		t.Fatalf("cache fields should be absent when provider reports no cache status:\n%s", s)
-	}
+	return out.String()
 }
 
 func TestToolCallEventFollowsVisibleHeader(t *testing.T) {

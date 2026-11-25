@@ -30,11 +30,15 @@ require("harness.ui.winbar").seed_awaiting(buf)
 assert(left():find("%#YapNeeds#" .. icons.waiting, 1, true), "reopened awaiting chat should show a waiting icon")
 state.awaiting[buf] = nil
 -- A finished subagent is done, not waiting: its own state icon is `done`.
+-- The state icon sits in the gutter, so the bar opens with its (possibly
+-- empty) centering pad rather than with the glyph itself.
 local sub = yap.new({ agent = "scout", hidden = true })
 state.awaiting[sub] = true
+local sub_left = yap.winbar(sub):match("^(.-)%%=")
+assert(sub_left:find("%#YapIdle#" .. icons.done, 1, true), "finished subagent needs a done icon: " .. yap.winbar(sub))
 assert(
-  yap.winbar(sub):find("%#YapIdle#" .. icons.done, 1, true) == 1,
-  "finished subagent needs a done icon: " .. yap.winbar(sub)
+  not sub_left:find("%#YapNeeds#" .. icons.waiting, 1, true),
+  "finished subagent still shows a waiting icon: " .. yap.winbar(sub)
 )
 state.awaiting[sub] = nil
 vim.api.nvim_buf_delete(sub, { force = true })
