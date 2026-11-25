@@ -212,11 +212,11 @@ local function session_id(buf)
 end
 
 -- State and rollup on the left, session identity centered, readings on the right.
-local function render_winbar(buf)
+local function render_winbar(buf, win)
+  win = win or vim.api.nvim_get_current_win()
   local _, model = config.current_combo(buf)
   local title = full_title(buf)
   local icons = require("harness").config.icons
-  local win = tonumber(vim.g.statusline_winid) or vim.api.nvim_get_current_win()
   local inactive = win ~= vim.api.nvim_get_current_win()
   local ok_w, width = pcall(vim.api.nvim_win_get_width, win)
   if not ok_w or not width or width <= 0 then
@@ -714,19 +714,21 @@ end
 --- this function, so it always reflects current buffer state on redraw —
 --- no imperative refresh calls anywhere.
 function M.winbar(buf)
+  -- The %! expression is evaluated in the current window/buffer context, even
+  -- when drawing another window's bar; g:actual_curbuf is only set for %{}
+  -- items. g:statusline_winid is the only thing that identifies the window
+  -- being drawn, so resolve both the window and its buffer from it — falling
+  -- back to the current window/buffer for direct (non-statusline) calls and
+  -- for a stale or zero statusline window id.
+  local win = tonumber(vim.g.statusline_winid)
+  if not win or win <= 0 or not vim.api.nvim_win_is_valid(win) then
+    win = vim.api.nvim_get_current_win()
+  end
   if buf == nil then
-    -- The %! expression is evaluated in the current window/buffer context,
-    -- even when drawing another window's bar; g:actual_curbuf is only set for
-    -- %{} items. g:statusline_winid is the only thing that identifies the
-    -- window being drawn, so resolve the buffer from it — falling back to the
-    -- current buffer for direct (non-statusline) calls.
-    local win = tonumber(vim.g.statusline_winid)
-    if win and vim.api.nvim_win_is_valid(win) then
-      buf = vim.api.nvim_win_get_buf(win)
-    end
+    buf = vim.api.nvim_win_get_buf(win)
   end
   buf = buf or vim.api.nvim_get_current_buf()
-  return render_winbar(buf)
+  return render_winbar(buf, win)
 end
 
 --- Drop a buffer's cached title (BufWipeout). The changedtick check already
