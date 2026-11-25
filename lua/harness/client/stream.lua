@@ -13,6 +13,7 @@ local state = require("harness.state")
 local document = require("harness.model.document")
 local event = require("harness.model.event")
 local audit = require("harness.client.audit")
+local drawer = require("harness.ui.drawer")
 local costguard = require("harness.client.costguard")
 local guard = require("harness.ui.guard")
 local scratchmod = require("harness.client.scratch")
@@ -89,6 +90,19 @@ end
 local function close_if_requested(turn)
   local buf = turn.buf
   if turn.close_requested and not running[buf] and vim.api.nvim_buf_is_valid(buf) then
+    -- Close the session's panels first. Wiping the session buffer would
+    -- otherwise leave an open notes/tail drawer as the surviving window, so
+    -- "close the session" lands the user in their scratch notes instead of on
+    -- a normal buffer. Only the drawer windows close: the notes draft and the
+    -- tail state survive in their buffers.
+    local scratch = vim.b[buf].yap_scratch
+    if scratch and vim.api.nvim_buf_is_valid(scratch) then
+      drawer.close(scratch, buf)
+    end
+    local t = audit.view(buf)
+    if t and vim.api.nvim_buf_is_valid(t.bufnr) then
+      drawer.close(t.bufnr, buf)
+    end
     vim.api.nvim_buf_delete(buf, { force = true })
     -- Neovim reports success but keeps the sole buffer alive. Give any
     -- remaining windows an ordinary replacement, then wipe the session.

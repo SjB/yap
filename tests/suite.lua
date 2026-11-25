@@ -65,6 +65,7 @@ local OVERRIDES = {
   yap_close_session_test = { port = 18142, mock = "mock_close.py" },
   yap_close_sole_session_test = { port = 18142, mock = "mock_close.py" },
   yap_close_session_picker_test = { port = 18142, mock = "mock_close.py" },
+  yap_close_session_drawers_test = { port = 18142, mock = "mock_close.py" },
   yap_e2e_livetool = { port = 18141, mock = "mock_stream.py", tier = "slow" },
   yap_e2e_streamfold = { port = 18135, mock = "mock_write.py" },
   yap_audit_test = { port = 18135, mock = "mock_write.py" },

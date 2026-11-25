@@ -1094,7 +1094,8 @@ approval rules that sit in front of them (|yap-guard-gate|).
   subagent       Run a saved agent definition in a child session.
   sessions       List, search, and read other saved sessions (see |yap-sessions|).
   models         List provider/model combos and their prices.
-  close_session  Close the session buffer once the turn has finished.
+  close_session  Close the session buffer (and its notes/tail drawers)
+                once the turn has finished.
 
 Configured MCP servers (see the `mcp` block in |yap-configuration|) add their
 tools at runtime, named `mcp_<server>_<tool>`; they are discovered each turn
