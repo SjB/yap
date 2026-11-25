@@ -938,6 +938,9 @@ function M.send(buf, override)
     -- The session's assets/ folder: transient tool files (live-tail logs,
     -- inline scripts, header files) land here instead of /tmp.
     assets_dir = paths.assets_dir(buf),
+    -- The session's cache folder: regenerable scratch (fetched downloads,
+    -- inspection clones, build trees), outside the synced sessions tree.
+    cache_dir = paths.cache_dir(buf),
     -- The sessions root: the `sessions` tool scopes its list/search/read to
     -- this, so the model can reach other saved sessions.
     sessions_dir = paths.sessions_root(),

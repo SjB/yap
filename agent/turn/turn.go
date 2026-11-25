@@ -58,6 +58,12 @@ type Request struct {
 	// those files live with the session instead of the system temp dir.
 	// Empty for a one-shot `yap send`.
 	AssetsDir string `json:"assets_dir,omitempty"`
+	// CacheDir is the session's regenerable scratch folder (build caches,
+	// fetched downloads, quick-inspection clones) — the non-synced counterpart
+	// to AssetsDir. Set by the frontend from the session folder so big or
+	// re-derivable files land outside the synced sessions tree. Empty for a
+	// one-shot `yap send`.
+	CacheDir string `json:"cache_dir,omitempty"`
 	// SessionsDir is the frontend's session-data root (its configured
 	// sessions_dir), for the `sessions` tool to list/search/read other saved
 	// sessions. Set by the frontend from the live config; empty for a
@@ -432,6 +438,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	}
 	utils.SetFrontendCwd(req.Cwd)
 	utils.SetAssetsBase(req.AssetsDir)
+	utils.SetCacheBase(req.CacheDir)
 	utils.SetSessionsRoot(req.SessionsDir)
 	syncMCPTools(ctx, cfg.MCP)
 	enabled := cfg.Sandbox.Enabled == nil || *cfg.Sandbox.Enabled

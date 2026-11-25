@@ -127,3 +127,24 @@ func AssetsBase() string {
 	}
 	return os.TempDir()
 }
+
+// cacheBase is the session's regenerable scratch dir: build caches, fetched
+// downloads, quick-inspection clones — everything big or re-derivable that
+// must NOT sync. It is the non-synced counterpart to assetsBase (the durable
+// counterpart) and lives under the XDG cache home, outside the synced sessions
+// tree. Only the sandbox consumes it (it binds the dir writable so the agent's
+// bash can use it); the write/edit allowlist deliberately excludes it, matching
+// assetsBase's exclusion of the build caches. Empty means no session cache dir
+// (a one-shot `yap send`), in which case the sandbox adds no bind.
+var cacheBase string
+
+// SetCacheBase records the per-session cache dir the frontend sent this turn.
+func SetCacheBase(dir string) { cacheBase = dir }
+
+// CacheBase returns the session cache dir, or "" when the frontend sent none.
+// Unlike AssetsBase it does NOT fall back to the temp dir: the sandbox binds
+// it writable, and binding the temp dir there would defeat the private-tmpfs
+// isolation. It is not created here — the sandbox MkdirAlls it lazily.
+func CacheBase() string {
+	return cacheBase
+}

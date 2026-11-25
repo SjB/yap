@@ -30,6 +30,16 @@ assert(fm.data_dir ~= project, "data_dir must not be the project directory")
 -- Sidecars resolve to the central directory, not beside the transcript.
 assert(paths.audit_path(buf) == fm.data_dir .. "/audit.jsonl", "audit log not centralised")
 assert(paths.assets_dir(buf) == fm.data_dir .. "/assets", "assets not centralised")
+-- The cache dir mirrors the central data_dir under the XDG cache home, so
+-- regenerable scratch stays outside the (synced) sessions tree.
+local cache_dir = paths.cache_dir(buf)
+local marker = cache_dir:find("/yap/sessions/", 1, true)
+assert(marker, "cache dir not under ~/.cache/yap/sessions: " .. tostring(cache_dir))
+assert(
+  cache_dir:sub(marker + #"/yap/sessions/") == fm.data_dir:sub(#paths.sessions_root() + 2),
+  "cache dir does not mirror data_dir: " .. tostring(cache_dir)
+)
+assert(not paths.under_sessions_root(cache_dir), "cache dir must be outside the sessions root")
 assert(vim.fn.filereadable(paths.notes_path(buf)) == 1, "portable session did not create its scratch")
 yap.scratch_toggle(buf)
 local notes = vim.api.nvim_get_current_buf()

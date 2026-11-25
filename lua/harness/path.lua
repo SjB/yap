@@ -39,6 +39,17 @@ local function config_home()
   return home() .. "/.config"
 end
 
+--- The XDG cache home: `$XDG_CACHE_HOME` when it is a non-empty absolute path
+--- (the XDG spec ignores relative paths in these variables), otherwise the
+--- standard `home()/.cache`.
+local function cache_home()
+  local xdg = vim.env.XDG_CACHE_HOME
+  if xdg and xdg ~= "" and vim.fn.isabsolutepath(xdg) == 1 then
+    return vim.fs.normalize(xdg)
+  end
+  return home() .. "/.cache"
+end
+
 -- The yap data root. These are DEFAULTS; yap.setup() may override them via
 -- `agents_dir` / `sessions_dir`. A leading `~` is resolved against the real
 -- home directory (see home()), never the current working directory, so yap's
@@ -295,6 +306,24 @@ end
 --- in the session.
 function M.assets_dir(buf)
   return M.data_dir(buf) .. "/assets"
+end
+
+--- The session's cache folder: the regenerable counterpart to assets/, kept
+--- under the XDG cache home (outside the synced sessions tree) so build
+--- caches, fetched downloads and quick-inspection clones never sync. It
+--- mirrors the session's data-dir path under ~/.cache/yap/sessions, so one
+--- cache folder maps to one session and is cleaned with it. It is NOT created
+--- here — the backend sandbox creates it lazily on first use.
+function M.cache_dir(buf)
+  local data = M.data_dir(buf)
+  local root = M.sessions_root()
+  local rel
+  if data:sub(1, #root + 1) == root .. "/" then
+    rel = data:sub(#root + 2)
+  else
+    rel = vim.fn.fnamemodify(data, ":t")
+  end
+  return cache_home() .. "/yap/sessions/" .. rel
 end
 
 return M

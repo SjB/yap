@@ -64,12 +64,15 @@ Use `subagent` to delegate a self-contained subtask that is large or independent
   local spath = buf and paths.session_path(buf)
   if spath then
     local sdir = vim.fn.fnamemodify(spath, ":h")
+    local cdir = paths.cache_dir(buf)
     about = about
       .. "\n\n## Session files\n\nThis session lives in `"
       .. sdir
-      .. "`. Write throwaway Python scripts, generated artifacts (HTML, data dumps), fetched downloads, and quick-inspection clones into its `assets/` subfolder (`"
+      .. "`. Two folders serve different purposes: durable work product goes in `assets/` (`"
       .. sdir
-      .. "/assets/`) — the same folder that holds images the conversation references — so they stay with the session, **out of the project and /tmp**, and you can find files you saved there earlier in the session."
+      .. "/assets/`) — scripts you want to reuse, generated reports and the images the conversation references — so it stays with the session, out of the project and /tmp. Regenerable scratch goes in the session cache folder (`"
+      .. cdir
+      .. "`), which is NOT synced: fetched downloads, quick-inspection clones, build trees and extracted archives. Put anything big or re-derivable in the cache folder; put only what is worth keeping in `assets/`."
   end
   return about
 end

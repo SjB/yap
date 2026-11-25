@@ -626,8 +626,9 @@ the normal tool-result scrubbing like any read-only tool.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux
 (agent/safety/sandbox.go): the filesystem is bind-mounted read-only, a small
-allowlist (the live :pwd, the session assets dir, the Go/Nix build caches,
-plus `sandbox.allow_write`) is re-mounted writable, /tmp is a private temp dir
+allowlist (the live :pwd, the session assets dir, the session cache dir, the
+Go/Nix build caches, plus `sandbox.allow_write`) is re-mounted writable, /tmp
+is a private temp dir
 that persists for the session, and the secret directories are shadowed with
 empty mounts so the sandboxed process cannot read them. A write
 outside the allowlist is refused by the kernel (EROFS); if bash output
@@ -904,7 +905,7 @@ carries the Lua→Go records (`turn`, plus `steer`, `model`, `approval_result`,
 
 - **stdin** — one JSON Lines `turn` record per turn, carrying the raw transcript
   (not a pre-flattened messages array):
-  `{"type":"turn","v":1,"provider":"...","model":"...","transcript":"...","system":"...","context":"...","tools":[...],"cwd":"...","assets_dir":"...","sessions_dir":"...","approval_seq":N}`.
+  `{"type":"turn","v":1,"provider":"...","model":"...","transcript":"...","system":"...","context":"...","tools":[...],"cwd":"...","assets_dir":"...","cache_dir":"...","sessions_dir":"...","approval_seq":N}`.
   The transcript is the raw session markdown; Go flattens marker regions,
   merges roles and drops empties server-side (R-single-reader), so persisted
   tool regions arrive as assistant transcript text only after that conversion.
@@ -916,7 +917,11 @@ carries the Lua→Go records (`turn`, plus `steer`, `model`, `approval_result`,
   tools then use the process cwd. `assets_dir` is the session's `assets/`
   folder; the backend writes transient tool files (live-tail logs, inline
   scripts, header files) there instead of the system temp dir, and the agent is
-  told to put its scratch scripts and generated artifacts there too. Explicit
+  told to put its durable work product (reusable scripts, generated reports,
+  dropped images) there. `cache_dir` is the non-synced counterpart: the
+  session's regenerable scratch (fetched downloads, quick-inspection clones,
+  build trees) under the XDG cache home, bound writable by the sandbox so big
+  or re-derivable files never enter the synced tree. Explicit
   user `![FILE: name](file:///...)` references stay in Markdown and Go converts
   them into ordered image parts when sending; binary data is never in the
   session or stdin. The other stdin records are typed injections, replies and

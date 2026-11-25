@@ -200,6 +200,10 @@ func TestSandboxTempPersists(t *testing.T) {
 }
 
 func TestBuildCacheDirs(t *testing.T) {
+	cache := t.TempDir()
+	utils.SetCacheBase(cache)
+	defer utils.SetCacheBase("")
+
 	dirs := buildCacheDirs()
 	if len(dirs) == 0 {
 		t.Skip("no home dir")
@@ -207,6 +211,19 @@ func TestBuildCacheDirs(t *testing.T) {
 	joined := strings.Join(dirs, " ")
 	if !strings.Contains(joined, "go-build") || !strings.Contains(joined, "nix") || !strings.Contains(joined, filepath.Join("go", "pkg", "mod")) {
 		t.Fatalf("buildCacheDirs missing expected caches: %v", dirs)
+	}
+	if dirs[0] != cache {
+		t.Fatalf("buildCacheDirs should lead with the session cache dir, got %q", dirs[0])
+	}
+}
+
+func TestBuildCacheDirsNoSession(t *testing.T) {
+	utils.SetCacheBase("")
+	dirs := buildCacheDirs()
+	for _, d := range dirs {
+		if d == "" {
+			t.Fatalf("buildCacheDirs must not include an empty session cache dir: %v", dirs)
+		}
 	}
 }
 

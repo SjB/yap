@@ -124,8 +124,9 @@ func sandboxSetup(projectDir string) []string {
 	for _, dir := range WritableDirs(projectDir) {
 		args = append(args, "--bind", dir, dir)
 	}
-	// Build caches (Go, Nix) are writable so `go test`/`nix` don't trip the
-	// read-only barrier and escalate to an unsandboxed re-run on every build.
+	// The session cache dir and the build caches (Go, Nix) are writable so the
+	// agent's scratch and `go test`/`nix` don't trip the read-only barrier and
+	// escalate to an unsandboxed re-run on every build.
 	for _, dir := range buildCacheDirs() {
 		if dir == "" {
 			continue
@@ -185,12 +186,14 @@ func persistentTmp() string {
 	return d
 }
 
-// buildCacheDirs returns the host cache directories Go and Nix write into
-// from inside the sandbox. They are per-user caches (not secret material), and
-// binding them writable stops `go test`/`nix` from tripping the read-only
-// barrier and escalating to an unsandboxed re-run on every build. They are
-// sandbox-only: the write/edit allowlist (IsWritablePath) deliberately does
-// not include them, since no purpose-built file tool targets a build cache.
+// buildCacheDirs returns the cache directories the sandbox binds writable:
+// the per-session cache dir (the agent's regenerable scratch — fetched
+// downloads, quick-inspection clones, build trees, kept outside the synced
+// sessions tree) plus the host Go/Nix build caches. Binding them writable
+// stops `go test`/`nix`/a download from tripping the read-only barrier and
+// escalating to an unsandboxed re-run. They are sandbox-only: the write/edit
+// allowlist (IsWritablePath) deliberately does not include them, since no
+// purpose-built file tool targets a cache.
 func buildCacheDirs() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -204,6 +207,11 @@ func buildCacheDirs() []string {
 		filepath.Join(userCache, "go-build"),    // go build cache (GOCACHE)
 		filepath.Join(userCache, "nix"),         // nix fetcher/store cache
 		filepath.Join(home, "go", "pkg", "mod"), // go module cache (GOMODCACHE)
+	}
+	// The session cache dir goes first so the agent's regenerable scratch is
+	// writable; it is "" for a one-shot `yap send` (skipped by the caller).
+	if c := utils.CacheBase(); c != "" {
+		out = append([]string{c}, out...)
 	}
 	if g := os.Getenv("GOCACHE"); g != "" {
 		out = append(out, g)
