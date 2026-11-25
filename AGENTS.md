@@ -296,7 +296,9 @@ description is regenerated after each successful turn.
 `sessions(scope)` is the session picker: `"cwd"` (the default) lists the current
 project's sessions, `"all"` every session under the root (suffixing the project when the
 list spans more than one). Both mark open rows with a live status icon and nest
-subagents under their parent only while it is open; a fork is a top-level branch. A
+subagents under their parent only while it is open; a fork is a top-level branch. Rows
+sort with sessions awaiting a reply first, then other open sessions, then by last
+activity (frontmatter `updated_at`, never file mtime). A
 blank session is listed while loaded and hidden once unloaded unless it has a prompt, a
 completed turn, a description or a renamed transcript; `kind: eval` records stay hidden
 even while loaded, but open by file path.

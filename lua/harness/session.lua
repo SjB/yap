@@ -665,14 +665,25 @@ function M.list(scope)
     end
   end
 
-  -- Open sessions first (a live session is pinned at the top), then by
-  -- recency of last activity. `loaded` maps a path to its buffer, so an open
-  -- session is one whose buffer is loaded.
+  -- Waiting sessions first (the session awaiting its next reply is the one
+  -- the user is most likely to resume), then the remaining open sessions, then
+  -- by recency of last activity. `loaded` maps a path to its buffer, so an
+  -- open session is one whose buffer is loaded; picker.state reports "waiting"
+  -- for a loaded session that completed a turn and awaits the next prompt.
+  local function rank(item)
+    local buf = loaded[item.path]
+    if not buf then
+      return 2 -- closed
+    end
+    if picker.state(buf) == "waiting" then
+      return 0 -- awaiting a reply
+    end
+    return 1 -- open, not waiting
+  end
   table.sort(items, function(a, b)
-    local a_open = loaded[a.path] ~= nil
-    local b_open = loaded[b.path] ~= nil
-    if a_open ~= b_open then
-      return a_open
+    local ra, rb = rank(a), rank(b)
+    if ra ~= rb then
+      return ra < rb
     end
     return (a.activity or 0) > (b.activity or 0)
   end)
