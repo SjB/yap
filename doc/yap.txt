@@ -470,6 +470,12 @@ The other frontmatter fields:
                           retract that tool on the next send.
   `turns`                 Completed `# @assistant` replies, so the picker can
                           show depth without opening the file.
+  `created_at`/`updated_at`
+                          Creation and last-completed-turn times (UTC). The
+                          session picker orders rows by `updated_at`
+                          (falling back to `created_at`), not by the
+                          transcript's file mtime, so opening or hiding a
+                          session never moves it in the list.
 
 `forked_from` and `subagent_parent` record the session's single parent as its
 directory (not its transcript filename), so a |:file| rename never breaks the
@@ -632,6 +638,11 @@ remain reachable through the session link in the tool result.
 Open rows carry live status icons; closed subagents do not. Subagents are
 excluded from the winbar overview. Closed rows append a relative age to their
 counts clause (`(14 turns · 2d ago)`); open rows omit it.
+
+Rows are ordered with open sessions first (a live session is pinned at the
+top), then by last activity — the frontmatter `updated_at`/`created_at`, never
+the file mtime. Merely opening or hiding a session does not change its
+position; only a completed turn does.
 
 A blank ordinary session appears while loaded. After unloading, it is hidden
 unless it has a prompt, completed turn, description, or renamed transcript.

@@ -274,7 +274,8 @@ end
 --- Rewrite the buffer's frontmatter to match the current combo, stamping
 --- the `previous` map with each combo's last-used timestamp. Called only
 --- from new()/change_model() — never during a send (R-blank-lines: sends
---- only append).
+--- only append). `updated_at` starts equal to `created_at` (a session's
+--- first activity is its creation); only a completed turn advances it.
 function M.sync(buf)
   local provider, model = config.current_combo(buf)
   local combo = provider .. "/" .. model
@@ -295,6 +296,7 @@ function M.sync(buf)
     model = model,
     previous = previous,
     created_at = created_at,
+    updated_at = (fm and fm.updated_at) or created_at,
     agent = (fm and fm.agent) or vim.b[buf].yap_agent,
     tools = (fm and fm.tools) or vim.b[buf].yap_tools,
     created_cwd = created_cwd,

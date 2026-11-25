@@ -493,18 +493,21 @@ function M.setup(opts)
       winbar.clear_desc(args.buf)
     end,
   })
-  -- Persist a session as soon as it leaves every window, so the file on disk
-  -- never trails the in-memory buffer. Neovim reloads an unmodified,
-  -- file-backed buffer from disk when it is re-entered; if that file is
-  -- stale (text typed but not yet saved), the reload silently drops the
-  -- in-memory text. Saving on hide keeps the file current, so any
-  -- reload/`:edit`/reopen is lossless. Only session buffers are saved —
-  -- the live tool tail and scratch queue have no yap_path.
+  -- Persist a session as it leaves every window when it holds unsaved text,
+  -- so the file on disk never trails the in-memory buffer. Neovim reloads an
+  -- unmodified, file-backed buffer from disk when it is re-entered; if that
+  -- file is stale (text typed but not yet saved), the reload silently drops
+  -- the in-memory text. A clean buffer is skipped — merely navigating away
+  -- must not rewrite the file and bump its mtime (which used to reorder the
+  -- session picker). Only session buffers are saved — the live tool tail and
+  -- scratch queue have no yap_path. `yap_dirty` is set by a buffer-attach
+  -- on_lines (and on FileChangedShell below), so it is more reliable than
+  -- `'modified'`, which can be false while the buffer still diverges.
   vim.api.nvim_create_autocmd("BufHidden", {
     group = adopt_group,
     callback = function(args)
       local buf = args.buf
-      if vim.b[buf].yap and vim.b[buf].yap_path then
+      if vim.b[buf].yap and vim.b[buf].yap_path and (vim.bo[buf].modified or vim.b[buf].yap_dirty) then
         session.save(buf)
       end
     end,
@@ -520,6 +523,9 @@ function M.setup(opts)
       local buf = args.buf
       if vim.api.nvim_buf_is_valid(buf) and vim.b[buf].yap then
         vim.v.fcs_choice = ""
+        -- The on-disk file diverged from the buffer; flag it so the next
+        -- hide-save re-serializes the in-memory transcript over it.
+        vim.b[buf].yap_dirty = true
       end
     end,
   })

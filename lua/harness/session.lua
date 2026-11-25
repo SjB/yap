@@ -43,11 +43,12 @@ function M.rail_prefix(rails, is_last)
   return table.concat(parts)
 end
 
---- Stamp `updated_at` and `turns` in the frontmatter immediately before the
---- buffer is written: the one place `updated_at` is set, so the field means
---- "last write". `turns` (completed `# @assistant` replies) is the picker's
---- session depth. Skipped when neither changed, or with no frontmatter.
-local function stamp_updated_at(buf)
+--- Stamp `turns` (completed `# @assistant` replies) in the frontmatter
+--- immediately before the buffer is written, so the picker's session depth
+--- stays current after a turn, compaction, or hand edit. Skipped when
+--- unchanged, or with no frontmatter. `updated_at` is deliberately not
+--- touched here: it records the last completed turn (see touch()).
+local function stamp_turns(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local e = frontmatter.block_end(lines)
   if not e then
@@ -63,11 +64,32 @@ local function stamp_updated_at(buf)
       turns = turns + 1
     end
   end
-  local updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ")
-  if fm.updated_at == updated_at and fm.turns == turns then
+  if fm.turns == turns then
     return -- unchanged: skip the rewrite so an untouched frontmatter stays clean
   end
-  fm.updated_at, fm.turns = updated_at, turns
+  fm.turns = turns
+  frontmatter.write(buf, e, fm)
+end
+
+--- Stamp `updated_at` with "now": the field means "last completed turn", not
+--- "last write". sync() initializes it to the creation time, and only a
+--- finished turn advances it here — so merely opening, hiding, or saving a
+--- session never moves it, and the picker's recency order stays stable
+--- across open/close.
+function M.touch(buf)
+  local e = frontmatter.block_end(buf)
+  if not e then
+    return
+  end
+  local fm = frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, e, false))
+  if not fm then
+    return
+  end
+  local updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ")
+  if fm.updated_at == updated_at then
+    return
+  end
+  fm.updated_at = updated_at
   frontmatter.write(buf, e, fm)
 end
 
@@ -133,7 +155,7 @@ function M.save(buf, previous_path)
       vim.b[buf].yap_data_dir = paths.new_data_dir(vim.fn.getcwd())
     end
   end
-  stamp_updated_at(buf)
+  stamp_turns(buf)
   local parent = vim.fn.fnamemodify(path, ":h")
   if paths.under_sessions_root(path) then
     paths.ensure_session_dir(parent)
@@ -153,6 +175,9 @@ function M.save(buf, previous_path)
   vim.api.nvim_buf_call(buf, function()
     vim.cmd("silent noautocmd keepjumps write!")
   end)
+  -- The buffer now matches the file, so any pending unsaved-change flag is
+  -- spent; the hide-save (BufHidden) reads it to skip clean buffers.
+  vim.b[buf].yap_dirty = false
   -- The transcript routinely contains secrets (the model echoes config and
   -- keys into the conversation); keep it 0600 like the audit log. :write
   -- preserves the mode on later saves.
@@ -504,12 +529,34 @@ local function open_session_paths()
   return loaded
 end
 
+--- UTC "YYYY-MM-DDTHH:MM:SSZ" (the frontmatter timestamp format) → epoch
+--- seconds, or nil when unparseable. Pure civil-date arithmetic (Howard
+--- Hinnant's days_from_civil), so it is immune to timezone and DST — the
+--- picker sorts and ages sessions by this value, never by file mtime.
+local function utc_epoch(s)
+  if not s or s == "" then
+    return nil
+  end
+  local y, mo, d, h, mi, se = s:match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)Z?$")
+  if not y then
+    return nil
+  end
+  y, mo, d, h, mi, se = tonumber(y), tonumber(mo), tonumber(d), tonumber(h), tonumber(mi), tonumber(se)
+  local yy = y - ((mo <= 2) and 1 or 0)
+  local era = math.floor(yy / 400)
+  local yoe = yy - era * 400
+  local doy = math.floor((153 * (mo + ((mo > 2) and -3 or 9)) + 2) / 5) + d - 1
+  local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+  local days = era * 146097 + doe - 719468
+  return days * 86400 + h * 3600 + mi * 60 + se
+end
+
 --- List saved sessions. scope = "cwd" (default) or "all" (every project
 --- under the sessions root).
---- Items: { path, mtime, text, model, previous?, turns, agents } sorted by parent
---- recency; `model`/`previous` and the turn and agent counts come from the
---- session frontmatter. Forks are top-level branches; subagents nest only
---- while their parent is open.
+--- Items: { path, activity, text, model, previous?, turns, agents }, open
+--- sessions first then most-recent activity; `model`/`previous` and the turn
+--- and agent counts come from the session frontmatter. Forks are top-level
+--- branches; subagents nest only while their parent is open.
 function M.list(scope)
   -- Candidate transcripts: { path, project }, where `project` prefixes the
   -- label only in the "all" scope so sessions from different worktrees are
@@ -572,7 +619,7 @@ function M.list(scope)
     local role = picker.agent(fm)
     local item = {
       path = path,
-      mtime = vim.fn.getftime(path),
+      activity = utc_epoch(fm and fm.updated_at) or utc_epoch(fm and fm.created_at) or vim.fn.getftime(path),
       text = M.label(path, description, entry.project),
       model = fm and fm.provider and fm.model and (fm.provider .. "/" .. fm.model) or nil,
       previous = fm and vim.tbl_count(fm.previous) > 1 and fm.previous or nil,
@@ -618,8 +665,16 @@ function M.list(scope)
     end
   end
 
+  -- Open sessions first (a live session is pinned at the top), then by
+  -- recency of last activity. `loaded` maps a path to its buffer, so an open
+  -- session is one whose buffer is loaded.
   table.sort(items, function(a, b)
-    return a.mtime > b.mtime
+    local a_open = loaded[a.path] ~= nil
+    local b_open = loaded[b.path] ~= nil
+    if a_open ~= b_open then
+      return a_open
+    end
+    return (a.activity or 0) > (b.activity or 0)
   end)
   local result, shown = {}, {}
   local function add(item, depth, ancestors, rails, is_last)
@@ -642,7 +697,7 @@ function M.list(scope)
       end
     end
     table.sort(owned, function(a, b)
-      return a.mtime > b.mtime
+      return (a.activity or 0) > (b.activity or 0)
     end)
     ancestors[item.path] = true
     for i, child in ipairs(owned) do
@@ -664,10 +719,10 @@ local function preview_item(item)
   return M.preview(vim.fn.readfile(item.path))
 end
 
---- Relative "how long ago" from a file mtime (getftime epoch seconds):
+--- Relative "how long ago" from a last-activity epoch (see utc_epoch):
 --- "2d ago", "3h5m ago", "42m ago", "10s ago". Empty when the time is
---- missing or in the future. The picker sorts by mtime, so the age reads in
---- the same recency order the rows are already in.
+--- missing or in the future. The picker sorts by the same value, so the age
+--- reads in the recency order the rows are already in.
 local function rel_age(epoch)
   if not epoch or epoch <= 0 then
     return ""
@@ -735,7 +790,7 @@ function M.pick(opts, on_choice)
       label = (item.rail or "") .. (inline and inline .. " " or "") .. label
       label = picker.prefix(icon, icon_width) .. label
       local counts = counts_label(item.turns, item.agents)
-      local age = not active and rel_age(item.mtime) or nil
+      local age = not active and rel_age(item.activity) or nil
       if counts or age then
         local clause = counts or age
         if counts and age then

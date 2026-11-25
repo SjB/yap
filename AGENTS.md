@@ -317,7 +317,8 @@ the project directory (`vim.fn.expand("~")` silently falls back to cwd in those 
 The frontmatter holds `provider`/`model` (the combo to resume with), `created_cwd` (the
 exact working directory the session was created in — the session dir slug is lossy),
 `previous` (the combos used, each stamped with its last-used timestamp),
-`created_at`/`updated_at`, `turns` (completed replies, stamped on save for the picker),
+`created_at`/`updated_at` (creation and last-completed-turn times, in UTC),
+`turns` (completed replies, stamped on save for the picker),
 and `tools` (the per-session allowlist: absent means unrestricted — every tool including
 runtime-discovered MCP tools; list names to restrict). A child session gets the tool
 names selected on each `subagent` call by the calling model; agent definitions do not
@@ -330,7 +331,9 @@ eval records, `kind` and `eval_status` (`kind: eval` marks the transcript for pi
 overview exclusion; `eval_status` records whether its output was applied).
 
 yap writes the model fields only on `:Yap` and change_model() — never during a send, so
-the append-only rule holds (R-blank-lines) — and stamps `updated_at` on every save.
+the append-only rule holds (R-blank-lines) — and stamps `updated_at` only when a turn
+completes (it means "last activity", so the picker's recency order is stable across
+open/close); `turns` is stamped on every save.
 Token/cost totals are deliberately NOT frontmatter: the since-opened counter lives in
 per-buffer memory for the winbar and resets on reopen, while the all-time total is
 re-derived from the audit log on open (and a fork restarts it).

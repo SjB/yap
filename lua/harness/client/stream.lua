@@ -473,6 +473,7 @@ local function close_stream(turn, outcome, err, code)
     state.clear_queued[buf] = nil
   end
   document.ensure_prompt_blank(buf)
+  session.touch(buf)
   session.save(buf)
   leave_undelivered_steer(turn)
   if subagent_done[buf] then

@@ -119,6 +119,17 @@ local function setup_buffer(buf)
   -- add per-redraw cost on a large session and buy nothing (R-buffer-only-state).
   vim.b[buf].yap = true
   state.sessions[buf] = true
+  -- Track unsaved text more reliably than 'modified' (which can be false while
+  -- the buffer still diverges from disk): any line change marks the buffer
+  -- dirty, save() clears it, and BufHidden uses it to skip clean buffers.
+  vim.api.nvim_buf_attach(buf, false, {
+    on_lines = function()
+      vim.b[buf].yap_dirty = true
+    end,
+    on_reload = function()
+      vim.b[buf].yap_dirty = false -- reloaded from disk: buffer now matches the file
+    end,
+  })
   -- Native :write uses the session save path, including pending :file renames.
   -- An explicit target (`:w /somewhere/else.md`) is the user moving the
   -- transcript: the session adopts the new path (data_dir tie stays put),
