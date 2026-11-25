@@ -287,7 +287,7 @@ local function check_sandbox()
   end
   local lines = {
     "bubblewrap is active: the filesystem is read-only outside the writable allowlist",
-    "writable: the project cwd, the session assets dir, the Go/Nix build caches, sandbox.allow_write",
+    "writable: the project cwd, the session assets dir, the XDG cache home and tool caches, sandbox.allow_write",
   }
   if type(sandbox.allow_write) == "table" and #sandbox.allow_write > 0 then
     lines[#lines + 1] = "allow_write: " .. table.concat(sandbox.allow_write, ", ")

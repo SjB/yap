@@ -1,8 +1,9 @@
 // The bash sandbox: a bubblewrap (bwrap) execution barrier that turns bash
 // from "unsandboxed by design" into "least-privilege by default". The whole
 // filesystem is bind-mounted read-only, a small allowlist of directories (the
-// project dir, the session assets dir, and the Go/Nix build caches) is
-// re-mounted writable, /tmp is a private temp dir that persists for the
+// project dir, the session assets dir, the session cache dir, and the
+// build-tool caches) is re-mounted writable, /tmp is a private temp dir that
+// persists for the
 // session, and the secret directories are shadowed by empty mounts so they
 // cannot be read. A write the kernel refuses (EROFS) escalates to the human
 // through the normal approval gate — the same Run/Deny the static guard rules
@@ -124,9 +125,9 @@ func sandboxSetup(projectDir string) []string {
 	for _, dir := range WritableDirs(projectDir) {
 		args = append(args, "--bind", dir, dir)
 	}
-	// The session cache dir and the build caches (Go, Nix) are writable so the
-	// agent's scratch and `go test`/`nix` don't trip the read-only barrier and
-	// escalate to an unsandboxed re-run on every build.
+	// The session cache dir, the XDG cache home, and the off-XDG tool caches
+	// are writable so the agent's scratch and `go test`/`nix`/`cargo`/`npm`
+	// don't trip the read-only barrier and escalate to an unsandboxed re-run.
 	for _, dir := range buildCacheDirs() {
 		if dir == "" {
 			continue
@@ -186,14 +187,62 @@ func persistentTmp() string {
 	return d
 }
 
+// toolCache names one cache directory that lives OUTSIDE the XDG cache home
+// and therefore needs its own writable bind. Everything under the XDG cache
+// home (Go build, Nix, uv, pip, Bazel, Yarn, ccache, ...) is covered by the
+// single cache-home bind in buildCacheDirs, so this table lists only the
+// tools that cache elsewhere. Each entry names a cache subdir, never a
+// tool-home root, so the credential files that sit beside the cache
+// (~/.cargo/credentials.toml, ~/.m2/settings.xml, ~/.gradle/gradle.properties)
+// stay read-only.
+//
+// env is the authoritative override ("" = none): when set, sub is the cache
+// subdir under it (sub empty means env names the cache dir itself). def is
+// the home-relative default used when env is unset.
+type toolCache struct {
+	env, sub, def string
+}
+
+// offXDGCaches is the table of caches that live outside the XDG cache home.
+var offXDGCaches = []toolCache{
+	{"GOMODCACHE", "", "go/pkg/mod"},
+	{"CARGO_HOME", "registry", ".cargo/registry"},
+	{"CARGO_HOME", "git", ".cargo/git"},
+	{"RUSTUP_HOME", "", ".rustup"},
+	{"npm_config_cache", "", ".npm"},
+	{"", "", ".m2/repository"},
+	{"GRADLE_USER_HOME", "caches", ".gradle/caches"},
+	{"PNPM_STORE_DIR", "", ".local/share/pnpm/store"},
+}
+
+// cachePath resolves one off-XDG cache entry to the directory to bind: the
+// env override when set (with sub appended for a tool-home var), else the
+// home-relative default.
+func (t toolCache) cachePath(home string) string {
+	if t.env != "" {
+		if v := os.Getenv(t.env); v != "" {
+			if t.sub != "" {
+				return filepath.Join(v, t.sub)
+			}
+			return v
+		}
+	}
+	if t.def == "" {
+		return ""
+	}
+	return filepath.Join(home, t.def)
+}
+
 // buildCacheDirs returns the cache directories the sandbox binds writable:
 // the per-session cache dir (the agent's regenerable scratch — fetched
 // downloads, quick-inspection clones, build trees, kept outside the synced
-// sessions tree) plus the host Go/Nix build caches. Binding them writable
-// stops `go test`/`nix`/a download from tripping the read-only barrier and
-// escalating to an unsandboxed re-run. They are sandbox-only: the write/edit
-// allowlist (IsWritablePath) deliberately does not include them, since no
-// purpose-built file tool targets a cache.
+// sessions tree), the XDG cache home (one bind that covers every cache that
+// follows the spec), and the off-XDG tool caches (Go modules, Cargo, rustup,
+// npm, Maven, Gradle, pnpm). Binding them writable stops `go test`/`nix`/a
+// download from tripping the read-only barrier and escalating to an
+// unsandboxed re-run. They are sandbox-only: the write/edit allowlist
+// (IsWritablePath) deliberately does not include them, since no purpose-built
+// file tool targets a cache.
 func buildCacheDirs() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -203,20 +252,21 @@ func buildCacheDirs() []string {
 	if userCache == "" {
 		userCache = filepath.Join(home, ".cache")
 	}
-	out := []string{
-		filepath.Join(userCache, "go-build"),    // go build cache (GOCACHE)
-		filepath.Join(userCache, "nix"),         // nix fetcher/store cache
-		filepath.Join(home, "go", "pkg", "mod"), // go module cache (GOMODCACHE)
-	}
-	// The session cache dir goes first so the agent's regenerable scratch is
+
+	out := []string{userCache}
+	// The session cache dir leads so the agent's regenerable scratch is
 	// writable; it is "" for a one-shot `yap send` (skipped by the caller).
 	if c := utils.CacheBase(); c != "" {
 		out = append([]string{c}, out...)
 	}
-	if g := os.Getenv("GOCACHE"); g != "" {
-		out = append(out, g)
+	for _, t := range offXDGCaches {
+		if p := t.cachePath(home); p != "" {
+			out = append(out, p)
+		}
 	}
-	if g := os.Getenv("GOMODCACHE"); g != "" {
+	// GOCACHE defaults inside the XDG cache home (covered above), but honor an
+	// override that points elsewhere.
+	if g := os.Getenv("GOCACHE"); g != "" {
 		out = append(out, g)
 	}
 	return out

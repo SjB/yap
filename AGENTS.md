@@ -627,7 +627,8 @@ the normal tool-result scrubbing like any read-only tool.
 bash runs inside a bubblewrap (bwrap) sandbox on Linux
 (agent/safety/sandbox.go): the filesystem is bind-mounted read-only, a small
 allowlist (the live :pwd, the session assets dir, the session cache dir, the
-Go/Nix build caches, plus `sandbox.allow_write`) is re-mounted writable, /tmp
+XDG cache home and the off-XDG tool caches, plus `sandbox.allow_write`) is
+re-mounted writable, /tmp
 is a private temp dir
 that persists for the session, and the secret directories are shadowed with
 empty mounts so the sandboxed process cannot read them. A write

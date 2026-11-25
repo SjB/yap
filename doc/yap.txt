@@ -1012,9 +1012,10 @@ re-mounted writable, `/tmp` is a private temp dir that persists for the
 session (scratch files written there survive to the next call), and the secret
 directories are shadowed with empty mounts so the sandboxed process cannot
 read them. The writable allowlist is the live |:pwd| (so it follows |:cd|),
-the session's assets dir, the Go and Nix build caches (so `go test`/`nix`
-don't trip the barrier), and any `allow_write` entries from the `sandbox`
-config block.
+the session's assets dir, the session cache dir, the XDG cache home, and the
+off-XDG tool caches (Go modules, Cargo, rustup, npm, Maven, Gradle, pnpm) — so
+`go test`/`nix`/`cargo`/`npm` don't trip the barrier — and any `allow_write`
+entries from the `sandbox` config block.
 The same allowlist also bounds the `write` and `edit` tools (see above), so
 every mutating path — bash, write, edit — shares one definition of "where the
 agent may write".

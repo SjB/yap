@@ -204,16 +204,63 @@ func TestBuildCacheDirs(t *testing.T) {
 	utils.SetCacheBase(cache)
 	defer utils.SetCacheBase("")
 
-	dirs := buildCacheDirs()
-	if len(dirs) == 0 {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
 		t.Skip("no home dir")
 	}
-	joined := strings.Join(dirs, " ")
-	if !strings.Contains(joined, "go-build") || !strings.Contains(joined, "nix") || !strings.Contains(joined, filepath.Join("go", "pkg", "mod")) {
-		t.Fatalf("buildCacheDirs missing expected caches: %v", dirs)
+	userCache, _ := os.UserCacheDir()
+	if userCache == "" {
+		userCache = filepath.Join(home, ".cache")
+	}
+
+	dirs := buildCacheDirs()
+	if len(dirs) < 2 {
+		t.Fatalf("expected the session cache dir and the XDG cache home, got %v", dirs)
 	}
 	if dirs[0] != cache {
 		t.Fatalf("buildCacheDirs should lead with the session cache dir, got %q", dirs[0])
+	}
+	if dirs[1] != userCache {
+		t.Fatalf("buildCacheDirs should bind the XDG cache home, got %q", dirs[1])
+	}
+
+	// The off-XDG defaults resolve relative to the home dir; clear the env
+	// overrides so the defaults are exercised deterministically.
+	for _, v := range []string{"GOMODCACHE", "CARGO_HOME", "RUSTUP_HOME", "npm_config_cache", "GRADLE_USER_HOME", "PNPM_STORE_DIR"} {
+		t.Setenv(v, "")
+	}
+	dirs = buildCacheDirs()
+	joined := strings.Join(dirs, "\n")
+	for _, want := range []string{
+		filepath.Join(home, "go", "pkg", "mod"),
+		filepath.Join(home, ".cargo", "registry"),
+		filepath.Join(home, ".cargo", "git"),
+		filepath.Join(home, ".rustup"),
+		filepath.Join(home, ".npm"),
+		filepath.Join(home, ".m2", "repository"),
+		filepath.Join(home, ".gradle", "caches"),
+		filepath.Join(home, ".local", "share", "pnpm", "store"),
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("buildCacheDirs missing off-XDG cache %q: %v", want, dirs)
+		}
+	}
+}
+
+// A tool-home env override binds the cache subdirs, never the home root, so
+// the credential files next to the cache stay read-only.
+func TestBuildCacheDirsEnvOverride(t *testing.T) {
+	t.Setenv("CARGO_HOME", "/srv/cargo")
+	dirs := buildCacheDirs()
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		seen[d] = true
+	}
+	if !seen[filepath.Join("/srv/cargo", "registry")] || !seen[filepath.Join("/srv/cargo", "git")] {
+		t.Fatalf("expected CARGO_HOME cache subdirs, got %v", dirs)
+	}
+	if seen["/srv/cargo"] {
+		t.Fatalf("CARGO_HOME root must not be bound (it holds credentials.toml)")
 	}
 }
 
