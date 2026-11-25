@@ -120,8 +120,45 @@ func runSearch(a *searchArgs) (string, string, error) {
 	if strings.TrimSpace(a.Pattern) == "" {
 		return "", "", fmt.Errorf("empty pattern")
 	}
-	a.Pattern = vimToPCRE(a.Pattern)
+	a.Pattern = translatePattern(a.Pattern)
 	a.Path = utils.ExpandHome(a.Path)
+
+	// rg exit 2 is an error (bad regex, bad flag, missing file). Surface rg's
+	// own message instead of the opaque "exit status 2", with the pattern so
+	// a Vim/Lua-style regex gets the PCRE hint.
+	text, err := runRG(a.ripgrepArgs(a.Pattern, false), rgOpts{
+		label:    "rg",
+		timeout:  "rg timed out",
+		notice:   "\n[truncated: narrow the search or raise max_count]",
+		combined: true,
+		hint:     fmt.Sprintf("(pattern %q — ripgrep uses PCRE2, not Vim regex)", a.Pattern),
+	})
+	if err == nil {
+		return text, "", nil
+	}
+	if !isRegexParseError(err) {
+		return "", "", err
+	}
+	// The pattern still does not parse after Vim/Lua translation — a stray
+	// bare `(` is the usual survivor. Fall back to a literal search, which
+	// never fails to parse; the prefix tells the model its regex was dropped
+	// instead of silently searching garbage.
+	text, err = runRG(a.ripgrepArgs(a.Pattern, true), rgOpts{
+		label:    "rg --fixed-strings",
+		timeout:  "rg timed out",
+		notice:   "\n[truncated: narrow the search or raise max_count]",
+		combined: true,
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return "[literal search: pattern did not parse as regex]\n" + text, "", nil
+}
+
+// ripgrepArgs builds the rg invocation for a search. fixed switches the
+// pattern from regex to a literal (--fixed-strings); it is used only by the
+// fallback above when a pattern does not parse.
+func (a *searchArgs) ripgrepArgs(pattern string, fixed bool) []string {
 	args := []string{"--line-number", "--no-heading", "--color", "never"}
 	if a.CaseInsensitive {
 		args = append(args, "--ignore-case")
@@ -134,6 +171,9 @@ func runSearch(a *searchArgs) (string, string, error) {
 	}
 	if a.Context > 0 {
 		args = append(args, "--context", fmt.Sprintf("%d", a.Context))
+	}
+	if fixed {
+		args = append(args, "--fixed-strings")
 	}
 	if a.Count {
 		args = append(args, "--count")
@@ -149,25 +189,11 @@ func runSearch(a *searchArgs) (string, string, error) {
 	if a.Glob != "" {
 		args = append(args, "--glob", a.Glob)
 	}
-	args = append(args, "--", a.Pattern)
+	args = append(args, "--", pattern)
 	if a.Path != "" {
 		args = append(args, a.Path)
 	}
-
-	// rg exit 2 is an error (bad regex, bad flag, missing file). Surface rg's
-	// own message instead of the opaque "exit status 2", with the pattern so
-	// a Vim-style regex gets the PCRE hint.
-	text, err := runRG(args, rgOpts{
-		label:    "rg",
-		timeout:  "rg timed out",
-		notice:   "\n[truncated: narrow the search or raise max_count]",
-		combined: true,
-		hint:     fmt.Sprintf("(pattern %q — ripgrep uses PCRE2, not Vim regex)", a.Pattern),
-	})
-	if err != nil {
-		return "", "", err
-	}
-	return text, "", nil
+	return args
 }
 
 // vimEscapes are the Vim "magic" backslash escapes that have no PCRE meaning.
@@ -205,6 +231,69 @@ func vimToPCRE(p string) string {
 		p = strings.ReplaceAll(p, e.from, e.to)
 	}
 	return p
+}
+
+// luaEscapes are the Lua pattern escapes a model pastes while editing Lua:
+// `%` escapes a magic character (or names a class) where PCRE uses `\`. Only
+// the escapes seen in the wild are listed.
+var luaEscapes = []struct{ from, to string }{
+	{`%%`, `%`},
+	{`%(`, `\(`},
+	{`%)`, `\)`},
+	{`%.`, `\.`},
+	{`%+`, `\+`},
+	{`%*`, `\*`},
+	{`%?`, `\?`},
+	{`%-`, `\-`},
+	{`%^`, `\^`},
+	{`%$`, `\$`},
+	{`%[`, `\[`},
+	{`%]`, `\]`},
+	{`%s`, `\s`},
+	{`%d`, `[0-9]`},
+	{`%a`, `[A-Za-z]`},
+	{`%w`, `[0-9A-Za-z_]`},
+	{`%l`, `[a-z]`},
+	{`%u`, `[A-Z]`},
+	{`%x`, `[0-9A-Fa-f]`},
+}
+
+// luaToPCRE translates the common Lua pattern escapes into PCRE. Like
+// vimToPCRE it only fires when a Lua escape is present, so a plain PCRE
+// pattern (which never contains `%(`, `%s`, …) passes through untouched.
+func luaToPCRE(p string) string {
+	hasLua := false
+	for _, e := range luaEscapes {
+		if strings.Contains(p, e.from) {
+			hasLua = true
+			break
+		}
+	}
+	if !hasLua {
+		return p
+	}
+	for _, e := range luaEscapes {
+		p = strings.ReplaceAll(p, e.from, e.to)
+	}
+	return p
+}
+
+// translatePattern rewrites a Vim- or Lua-flavored pattern into PCRE before
+// ripgrep sees it. The two dialects are mutually exclusive in practice, and
+// Lua must run first: its `%(` becomes `\(`, which vimToPCRE would otherwise
+// read back as a Vim escape and un-escape.
+func translatePattern(p string) string {
+	if q := luaToPCRE(p); q != p {
+		return q
+	}
+	return vimToPCRE(p)
+}
+
+// isRegexParseError reports whether a run failed because the pattern did not
+// parse, as opposed to a bad flag or a missing path. Only a parse error
+// warrants the fixed-strings fallback.
+func isRegexParseError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "regex parse error")
 }
 
 // truncateHead caps s at read's limits (utils.MaxLines / utils.MaxBytes)

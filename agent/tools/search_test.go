@@ -127,6 +127,23 @@ func TestVimToPCRE(t *testing.T) {
 	}
 }
 
+func TestLuaToPCRE(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"plain pattern", "plain pattern"},
+		{`append_text%(`, `append_text\(`},
+		{`%s+`, `\s+`},
+		{`%d%d%d`, `[0-9][0-9][0-9]`},
+		{`50%%`, `50%`},
+		{`foo\(bar`, `foo\(bar`}, // Vim escape, not Lua: untouched here
+		{`\d{2}`, `\d{2}`},       // no Lua escape: untouched
+	}
+	for _, c := range cases {
+		if got := luaToPCRE(c.in); got != c.want {
+			t.Fatalf("luaToPCRE(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
 func TestSearchVimEscapesTranslated(t *testing.T) {
 	if _, err := exec.LookPath("rg"); err != nil {
 		t.Skip("rg not available")
@@ -142,6 +159,45 @@ func TestSearchVimEscapesTranslated(t *testing.T) {
 	}
 	if !strings.Contains(r, "foo bar") || !strings.Contains(r, "foo baz") || strings.Contains(r, "foo qux") {
 		t.Fatalf("vim alternation not translated: %q", r)
+	}
+}
+
+func TestSearchLuaEscapesTranslated(t *testing.T) {
+	if _, err := exec.LookPath("rg"); err != nil {
+		t.Skip("rg not available")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("fn append_text()\nfn other\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Lua `%(` escapes a literal paren; it must match `append_text(`.
+	r, _, err := run(t, "search", `{"pattern":"append_text%(","path":"`+dir+`"}`)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if !strings.Contains(r, "append_text()") {
+		t.Fatalf("lua paren escape not translated: %q", r)
+	}
+}
+
+func TestSearchUnparseableFallsBackToLiteral(t *testing.T) {
+	if _, err := exec.LookPath("rg"); err != nil {
+		t.Skip("rg not available")
+	}
+	dir := t.TempDir()
+	// The line literally contains the unparseable text, so the literal
+	// fallback finds it.
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("ref: (?:stop(\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// `(?:stop(` has an unclosed group: not a valid regex. The tool must not
+	// error; it must fall back to a literal search and flag it.
+	r, _, err := run(t, "search", `{"pattern":"(?:stop(","path":"`+dir+`"}`)
+	if err != nil {
+		t.Fatalf("search should not error, got: %v", err)
+	}
+	if !strings.Contains(r, "literal search") || !strings.Contains(r, "(?:stop(") {
+		t.Fatalf("literal fallback missing: %q", r)
 	}
 }
 
