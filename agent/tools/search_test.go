@@ -111,6 +111,92 @@ func TestSearchNoMatches(t *testing.T) {
 	}
 }
 
+func TestSearchValidRustRegexNotRewritten(t *testing.T) {
+	if _, err := exec.LookPath("rg"); err != nil {
+		t.Skip("rg not available")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte("func (t *Tool) Run(args []byte) {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// `\(` and `\)` are valid Rust-regex escapes for a literal paren. The
+	// raw pattern must be used verbatim, not rewritten into an unbalanced
+	// group and silently dropped.
+	r, _, err := run(t, "search", `{"pattern":"func \\(.*\\) Run\\(","path":"`+dir+`"}`)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if !strings.Contains(r, "func (t *Tool) Run(") {
+		t.Fatalf("escaped-paren pattern did not match: %q", r)
+	}
+	if strings.Contains(r, "translated") || strings.Contains(r, "literal search") {
+		t.Fatalf("raw pattern was rewritten: %q", r)
+	}
+}
+
+// pcre2Available reports whether rg was built with --pcre2 support, so tests
+// that depend on the PCRE2 retry can skip instead of failing on a build
+// without it.
+func pcre2Available() bool {
+	if _, err := exec.LookPath("rg"); err != nil {
+		return false
+	}
+	dir, err := os.MkdirTemp("", "rgpcre2")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, "a"), []byte("x\n"), 0o644); err != nil {
+		return false
+	}
+	out, err := exec.Command("rg", "--pcre2", "--", "x", dir).CombinedOutput()
+	if err == nil {
+		return true
+	}
+	return !strings.Contains(string(out), "PCRE2 is not available")
+}
+
+func TestSearchPcre2Lookaround(t *testing.T) {
+	if !pcre2Available() {
+		t.Skip("rg built without --pcre2")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("foo bar\nfoo baz\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// `foo(?= bar)` is lookahead, which ripgrep's default Rust-regex engine
+	// rejects; the ladder must retry with --pcre2 and match only "foo bar".
+	r, _, err := run(t, "search", `{"pattern":"foo(?= bar)","path":"`+dir+`"}`)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if !strings.Contains(r, "foo bar") || strings.Contains(r, "foo baz") {
+		t.Fatalf("lookahead not matched via pcre2: %q", r)
+	}
+	if !strings.Contains(r, "[pcre2:") {
+		t.Fatalf("missing pcre2 note: %q", r)
+	}
+}
+
+func TestSearchUnparseableNoLiteralMatchErrors(t *testing.T) {
+	if _, err := exec.LookPath("rg"); err != nil {
+		t.Skip("rg not available")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("nothing here\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// An unparseable pattern with no literal match must surface the parse
+	// error rather than report a misleading empty result.
+	_, _, err := run(t, "search", `{"pattern":"(?:stop(","path":"`+dir+`"}`)
+	if err == nil {
+		t.Fatal("expected an error for an unparseable pattern with no literal match")
+	}
+	if !strings.Contains(err.Error(), "pattern did not parse") || !strings.Contains(err.Error(), "regex parse error") {
+		t.Fatalf("error should carry the parse failure: %q", err)
+	}
+}
+
 func TestVimToPCRE(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"plain pattern", "plain pattern"},
@@ -152,13 +238,17 @@ func TestSearchVimEscapesTranslated(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("foo bar\nfoo baz\nfoo qux\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Vim alternation `\|` must become PCRE `|` before ripgrep sees it.
+	// Vim alternation `\|` parses as a literal pipe in Rust regex, so the raw
+	// attempt finds nothing; the ladder must then retry the Vim reading.
 	r, _, err := run(t, "search", `{"pattern":"bar\\|baz","path":"`+dir+`"}`)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if !strings.Contains(r, "foo bar") || !strings.Contains(r, "foo baz") || strings.Contains(r, "foo qux") {
 		t.Fatalf("vim alternation not translated: %q", r)
+	}
+	if !strings.Contains(r, "[translated Vim escapes:") {
+		t.Fatalf("missing Vim-translation note: %q", r)
 	}
 }
 

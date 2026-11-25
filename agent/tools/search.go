@@ -108,7 +108,8 @@ func init() {
 	Register("search",
 		"Search files with ripgrep. Returns matching lines as path:line:content, one per line "+
 			"(files_with_matches returns paths only; count returns per-file counts). "+
-			"Pattern is a ripgrep (PCRE2) regex — not Vim regex: use `(` not `%(`, `|` not `\\|`. "+
+			"Pattern is a ripgrep regex — Rust regex by default; Vim/Lua escapes and PCRE2 "+
+			"features (lookaround, backreferences) are detected and retried automatically. "+
 			"Output is truncated to the first 2000 lines / 50KB.",
 		func(a *searchArgs) (string, string, error) { return runSearch(a) })
 	// `path` can point anywhere; a secret directory is approvable, not
@@ -116,49 +117,132 @@ func init() {
 	Gate("search", func(a *searchArgs) string { return a.Path }, safety.SecretPathRule("searches a secret path"))
 }
 
+// attempt is one candidate ripgrep invocation in the search ladder. The raw
+// pattern is always first; a later candidate runs only when every earlier one
+// failed (parse error or no match), so a valid ripgrep regex is never
+// rewritten. The eager Vim/Lua translation this replaces corrupted patterns
+// like `func \(.*\) Run\(` before ripgrep ever saw them.
+type attempt struct {
+	pattern string
+	fixed   bool // --fixed-strings: search the literal text, never a regex
+	pcre2   bool // --pcre2: features ripgrep's default engine rejects
+	label   string
+	note    string // prepended to results when a non-raw candidate wins
+}
+
+// ladder returns the ordered candidates for a.Pattern: the raw pattern, a
+// PCRE2 retry when it uses lookaround/backreferences, then a Vim and a Lua
+// reading when it carries those dialects' escapes. The failure of one
+// candidate selects the next, so nothing is guessed up front.
+func (a *searchArgs) ladder() []attempt {
+	raw := a.Pattern
+	out := []attempt{{pattern: raw, label: "rg"}}
+	if usesPCRE2(raw) {
+		out = append(out, attempt{
+			pattern: raw, pcre2: true, label: "rg --pcre2",
+			note: "[pcre2: matched via ripgrep's PCRE2 engine (lookaround/backreferences are unsupported by the default Rust regex)]",
+		})
+	}
+	if v := vimToPCRE(raw); v != raw {
+		out = append(out, attempt{
+			pattern: v, label: "rg",
+			note: fmt.Sprintf("[translated Vim escapes: %s -> %s]", raw, v),
+		})
+	}
+	if l := luaToPCRE(raw); l != raw {
+		out = append(out, attempt{
+			pattern: l, label: "rg",
+			note: fmt.Sprintf("[translated Lua escapes: %s -> %s]", raw, l),
+		})
+	}
+	return out
+}
+
+// usesPCRE2 reports whether the pattern needs features ripgrep's default
+// (Rust regex) engine rejects: lookaround/inline flags/named groups via `(?`,
+// or backreferences `\1`..`\9`. Everything else keeps the faster,
+// linear-time engine.
+func usesPCRE2(p string) bool {
+	if strings.Contains(p, "(?") {
+		return true
+	}
+	for i := 0; i+1 < len(p); i++ {
+		if p[i] == '\\' && p[i+1] >= '1' && p[i+1] <= '9' {
+			return true
+		}
+	}
+	return false
+}
+
 func runSearch(a *searchArgs) (string, string, error) {
 	if strings.TrimSpace(a.Pattern) == "" {
 		return "", "", fmt.Errorf("empty pattern")
 	}
-	a.Pattern = translatePattern(a.Pattern)
 	a.Path = utils.ExpandHome(a.Path)
 
-	// rg exit 2 is an error (bad regex, bad flag, missing file). Surface rg's
-	// own message instead of the opaque "exit status 2", with the pattern so
-	// a Vim/Lua-style regex gets the PCRE hint.
-	text, err := runRG(a.ripgrepArgs(a.Pattern, false), rgOpts{
-		label:    "rg",
-		timeout:  "rg timed out",
-		notice:   "\n[truncated: narrow the search or raise max_count]",
-		combined: true,
-		hint:     fmt.Sprintf("(pattern %q — ripgrep uses PCRE2, not Vim regex)", a.Pattern),
-	})
-	if err == nil {
+	// Run the ladder until a candidate matches. Both a "regex parse error" and
+	// a plain "no matches" advance to the next candidate: the first is the
+	// dialect signal, the second rescues ambiguous Vim/Lua escapes that parse
+	// as valid-but-different Rust regex (`\|` is a literal pipe, not
+	// alternation).
+	var parseErr error
+	for i, at := range a.ladder() {
+		text, err := runRG(a.ripgrepArgs(at), rgOpts{
+			label:    at.label,
+			timeout:  "rg timed out",
+			notice:   "\n[truncated: narrow the search or raise max_count]",
+			combined: true,
+			hint:     fmt.Sprintf("(pattern %q — ripgrep uses Rust regex, not Vim regex)", at.pattern),
+		})
+		if err != nil {
+			if i > 0 && !isRegexParseError(err) {
+				continue // a retry failed for its own reason (e.g. no --pcre2); skip it
+			}
+			if !isRegexParseError(err) {
+				return "", "", err // bad flag or missing path
+			}
+			if i == 0 {
+				parseErr = err // remembered for the literal rescue below
+			}
+			continue
+		}
+		if text == noMatches {
+			continue
+		}
+		if i > 0 {
+			text = at.note + "\n" + text
+		}
 		return text, "", nil
 	}
-	if !isRegexParseError(err) {
-		return "", "", err
+
+	// Nothing matched. A pattern that never parsed as a regex gets one last
+	// literal shot — a stray bare `(` should still find its own text — and the
+	// parse error is surfaced so the model can fix the pattern instead of
+	// mistaking a broken regex for an empty result.
+	if parseErr != nil {
+		rescue := attempt{pattern: a.Pattern, fixed: true, label: "rg --fixed-strings"}
+		text, err := runRG(a.ripgrepArgs(rescue), rgOpts{
+			label:    rescue.label,
+			timeout:  "rg timed out",
+			notice:   "\n[truncated: narrow the search or raise max_count]",
+			combined: true,
+		})
+		if err != nil {
+			return "", "", err
+		}
+		if text != noMatches {
+			return "[literal search: pattern did not parse as regex]\n" + text, "", nil
+		}
+		return "", "", fmt.Errorf("pattern did not parse and had no literal match: %w", parseErr)
 	}
-	// The pattern still does not parse after Vim/Lua translation — a stray
-	// bare `(` is the usual survivor. Fall back to a literal search, which
-	// never fails to parse; the prefix tells the model its regex was dropped
-	// instead of silently searching garbage.
-	text, err = runRG(a.ripgrepArgs(a.Pattern, true), rgOpts{
-		label:    "rg --fixed-strings",
-		timeout:  "rg timed out",
-		notice:   "\n[truncated: narrow the search or raise max_count]",
-		combined: true,
-	})
-	if err != nil {
-		return "", "", err
-	}
-	return "[literal search: pattern did not parse as regex]\n" + text, "", nil
+	return noMatches, "", nil
 }
 
-// ripgrepArgs builds the rg invocation for a search. fixed switches the
-// pattern from regex to a literal (--fixed-strings); it is used only by the
-// fallback above when a pattern does not parse.
-func (a *searchArgs) ripgrepArgs(pattern string, fixed bool) []string {
+// ripgrepArgs builds the rg invocation for one ladder attempt. fixed switches
+// the pattern to a literal (--fixed-strings) and pcre2 opts into PCRE2; the
+// two never combine because the literal rescue and the PCRE2 retry are
+// separate candidates.
+func (a *searchArgs) ripgrepArgs(at attempt) []string {
 	args := []string{"--line-number", "--no-heading", "--color", "never"}
 	if a.CaseInsensitive {
 		args = append(args, "--ignore-case")
@@ -172,7 +256,10 @@ func (a *searchArgs) ripgrepArgs(pattern string, fixed bool) []string {
 	if a.Context > 0 {
 		args = append(args, "--context", fmt.Sprintf("%d", a.Context))
 	}
-	if fixed {
+	if at.pcre2 {
+		args = append(args, "--pcre2")
+	}
+	if at.fixed {
 		args = append(args, "--fixed-strings")
 	}
 	if a.Count {
@@ -189,7 +276,7 @@ func (a *searchArgs) ripgrepArgs(pattern string, fixed bool) []string {
 	if a.Glob != "" {
 		args = append(args, "--glob", a.Glob)
 	}
-	args = append(args, "--", pattern)
+	args = append(args, "--", at.pattern)
 	if a.Path != "" {
 		args = append(args, a.Path)
 	}
@@ -213,9 +300,11 @@ var vimEscapes = []struct{ from, to string }{
 	{`\=`, `?`},
 }
 
-// vimToPCRE translates the common Vim magic escapes into PCRE equivalents. It
-// only fires when the pattern contains a Vim-specific escape, so it cannot
-// mangle a valid PCRE pattern.
+// vimToPCRE translates the common Vim magic escapes into PCRE equivalents,
+// returning the input unchanged unless a Vim-specific escape is present. It
+// must only be applied as a retry: `\(` and `\|` are also valid Rust-regex
+// escapes (literal paren, literal pipe), so an eager rewrite corrupts a
+// correct pattern.
 func vimToPCRE(p string) string {
 	hasVim := false
 	for _, e := range vimEscapes {
@@ -276,17 +365,6 @@ func luaToPCRE(p string) string {
 		p = strings.ReplaceAll(p, e.from, e.to)
 	}
 	return p
-}
-
-// translatePattern rewrites a Vim- or Lua-flavored pattern into PCRE before
-// ripgrep sees it. The two dialects are mutually exclusive in practice, and
-// Lua must run first: its `%(` becomes `\(`, which vimToPCRE would otherwise
-// read back as a Vim escape and un-escape.
-func translatePattern(p string) string {
-	if q := luaToPCRE(p); q != p {
-		return q
-	}
-	return vimToPCRE(p)
 }
 
 // isRegexParseError reports whether a run failed because the pattern did not
