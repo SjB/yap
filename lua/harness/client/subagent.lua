@@ -96,22 +96,16 @@ function M.start(parent, ev)
     reply("error: missing agent definition " .. ev.agent .. " (" .. agent_file .. ")")
     return
   end
-  local header, closing = {}, nil
-  for i = 2, #lines do
-    if lines[i] == "---" then
-      closing = i
-      break
-    end
-    local key, value = lines[i]:match("^(%w+):%s*(.-)%s*$")
-    if key then
-      header[key] = value
-    end
-  end
-  if not closing then
+  -- The definition's header is the same `key: value` block a transcript
+  -- carries, so the session frontmatter reader parses it: nil means the block
+  -- is not terminated, which is the invalid definition case.
+  local header = frontmatter.parse(lines)
+  if not header then
     reply("error: invalid agent definition " .. agent_file)
     return
   end
-  local body = table.concat(vim.list_slice(lines, closing + 1), "\n")
+  local _, body_start = frontmatter.split(lines)
+  local body = table.concat(vim.list_slice(lines, body_start), "\n")
   local provider, model = config.current_combo(parent)
   -- Pi agent definitions commonly use bare model names; Yap cannot infer their provider.
   -- Only a provider/model pair overrides the known-working parent combo, and an

@@ -547,3 +547,71 @@ func TestManagerCrossServerOwnership(t *testing.T) {
 		})
 	}
 }
+
+// A nil Tools allowlist exposes every tool and an empty one exposes none, so a
+// change between them must reconnect and re-list. Env/Headers have no such
+// distinction: nil and empty mean the same thing there.
+func TestConfigEqualToolsNilVsEmpty(t *testing.T) {
+	if configEqual(ServerConfig{Tools: nil}, ServerConfig{Tools: []string{}}) {
+		t.Fatal("nil and empty Tools compared equal")
+	}
+	if !configEqual(ServerConfig{Tools: nil}, ServerConfig{}) {
+		t.Fatal("nil Tools compared unequal")
+	}
+	if !configEqual(ServerConfig{Tools: []string{"a", "b"}}, ServerConfig{Tools: []string{"a", "b"}}) {
+		t.Fatal("identical Tools compared unequal")
+	}
+	if configEqual(ServerConfig{Tools: []string{"a"}}, ServerConfig{Tools: []string{"b"}}) {
+		t.Fatal("different Tools compared equal")
+	}
+	if !configEqual(ServerConfig{Env: nil}, ServerConfig{Env: map[string]string{}}) {
+		t.Fatal("nil and empty Env compared unequal")
+	}
+	if configEqual(ServerConfig{Env: map[string]string{"A": "1"}}, ServerConfig{Env: map[string]string{"A": "2"}}) {
+		t.Fatal("different Env values compared equal")
+	}
+}
+
+// Sync emits, in sorted server order, the loader of a lazy server followed by
+// its tools once activated, and keeps a loader whose name a server took.
+func TestManagerSyncEmitsLoaderThenTools(t *testing.T) {
+	a := &fakeClient{tools: []Tool{
+		{Name: "search", Description: "find things", InputSchema: json.RawMessage(`{"type":"object"}`)},
+		{Name: "get", Description: "get one", InputSchema: json.RawMessage(`{"type":"object"}`)},
+	}}
+	b := &fakeClient{tools: []Tool{{Name: "t", InputSchema: json.RawMessage(`{"type":"object"}`)}}}
+	m := newTestManager(fakeDial(map[string]*fakeClient{"a": a, "b": b}))
+	cfg := map[string]ServerConfig{"a": {Command: "a", Lazy: true}, "b": {Command: "b"}}
+	if _, errs := m.Sync(context.Background(), cfg); len(errs) != 0 {
+		t.Fatalf("sync: %v", errs)
+	}
+	got, errs := m.Sync(context.Background(), cfg)
+	if len(errs) != 0 {
+		t.Fatalf("resync: %v", errs)
+	}
+	var names []string
+	for _, tl := range got {
+		names = append(names, tl.Name)
+	}
+	if want := "mcp_a,mcp_b_t"; strings.Join(names, ",") != want {
+		t.Fatalf("unloaded names = %v, want %s", names, want)
+	}
+
+	if _, err := m.Activate("a"); err != nil {
+		t.Fatal(err)
+	}
+	got, errs = m.Sync(context.Background(), cfg)
+	if len(errs) != 0 {
+		t.Fatalf("sync after activate: %v", errs)
+	}
+	names = nil
+	for _, tl := range got {
+		names = append(names, tl.Name)
+	}
+	if want := "mcp_a,mcp_a_get,mcp_a_search,mcp_b_t"; strings.Join(names, ",") != want {
+		t.Fatalf("activated names = %v, want %s", names, want)
+	}
+	if !got[0].Loader || !strings.Contains(got[0].Description, "mcp_a_get") {
+		t.Fatalf("activated loader still names its tools: %+v", got[0])
+	}
+}

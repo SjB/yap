@@ -127,16 +127,7 @@ local function age(ts)
   if diff < 0 then
     diff = 0
   end
-  if diff < 60 then
-    return string.format("%ds", diff)
-  end
-  if diff < 3600 then
-    return string.format("%dm", math.floor(diff / 60))
-  end
-  if diff < 86400 then
-    return string.format("%dh%dm", math.floor(diff / 3600), math.floor(diff % 3600 / 60))
-  end
-  return string.format("%dd", math.floor(diff / 86400))
+  return util.since(diff)
 end
 
 -- ─── Rows ──────────────────────────────────────────────────────────────────

@@ -303,8 +303,7 @@ var (
 // exactly-three-char heuristic.
 func stripFences(text string) string {
 	var out []byte
-	var fence byte
-	var fenceN int
+	var fence render.FenceTracker
 	for len(text) > 0 {
 		i := strings.IndexByte(text, '\n')
 		var line, rest string
@@ -313,16 +312,9 @@ func stripFences(text string) string {
 		} else {
 			line, rest = text[:i], text[i+1:]
 		}
-		c, n, tail, ok := render.FenceLine(line)
-		if fence == 0 {
-			if ok {
-				fence, fenceN = c, n
-			} else {
-				out = append(out, line...)
-				out = append(out, '\n')
-			}
-		} else if ok && c == fence && n >= fenceN && strings.TrimSpace(tail) == "" {
-			fence = 0
+		if !fence.Step(line) {
+			out = append(out, line...)
+			out = append(out, '\n')
 		}
 		text = rest
 	}

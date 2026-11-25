@@ -3,12 +3,9 @@ package mcp
 import (
 	"encoding/json"
 	"strings"
-	"unicode/utf8"
-)
 
-// maxResultBytes caps a tool result before it enters context and the audit
-// log, matching the other content-bearing tools.
-const maxResultBytes = 50 * 1024
+	"boers.email/yap/agent/utils"
+)
 
 // Text converts a raw tool result into the string sent to the model. Text
 // blocks are joined; structured content is preferred over text when both
@@ -72,24 +69,7 @@ func (r Result) Text() string {
 		out += "\n[unsupported content: " + strings.Join(unsupported, ", ") + "]"
 	}
 
-	return capUTF8(out, maxResultBytes)
-}
-
-// capUTF8 cuts s to at most n bytes, backing off to a whole rune so a
-// multi-byte character is never split, then appends a notice. A result with
-// half a rune in it makes Neovim read the transcript back as latin1 and
-// re-encode it on :write.
-func capUTF8(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	s = s[:n]
-	for len(s) > 0 {
-		if r, size := utf8.DecodeLastRuneInString(s); r == utf8.RuneError && size == 1 {
-			s = s[:len(s)-1]
-			continue
-		}
-		break
-	}
-	return s + "\n[truncated]"
+	// utils.MaxBytes caps a tool result before it enters context and the audit
+	// log, matching the other content-bearing tools.
+	return utils.CapNotice(out, utils.MaxBytes, "\n[truncated]")
 }

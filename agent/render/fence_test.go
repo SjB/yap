@@ -98,3 +98,50 @@ func TestUnclosedFence(t *testing.T) {
 		}
 	}
 }
+
+// FenceTracker is the one state machine the document parser and the tool-call
+// detector drive: Step reports whether a line is fenced content (its opener,
+// its closer, or a body line), so a caller knows what to hide and what to
+// interpret itself.
+func TestFenceTrackerStep(t *testing.T) {
+	var f FenceTracker
+	if f.Inside() || f.Unclosed() != "" {
+		t.Fatal("the zero tracker must start outside a fence")
+	}
+
+	cases := []struct {
+		line   string
+		inside bool
+		open   bool
+	}{
+		{"plain text", false, false},
+		{"```", true, true},
+		{"content, even ```-looking ", true, true}, // still inside until a real closer
+		{"```", true, false},                       // the closer ends the block
+		{"after the block", false, false},
+		{"~~~", true, true},
+		{"```` ", true, true},   // a backtick run never closes a tilde fence
+		{"~~~~~ ", true, false}, // same char, longer run closes
+	}
+	for _, c := range cases {
+		if got := f.Step(c.line); got != c.inside {
+			t.Errorf("Step(%q) = %v, want %v", c.line, got, c.inside)
+		}
+		if f.Inside() != c.open {
+			t.Errorf("after Step(%q) Inside() = %v, want %v", c.line, f.Inside(), c.open)
+		}
+	}
+
+	// A closer with an info string does not close: the fence stays open.
+	var g FenceTracker
+	g.Step("```")
+	g.Step("```go")
+	if !g.Inside() || g.Unclosed() != "```" {
+		t.Fatalf("info string after a closer closed the fence: %q", g.Unclosed())
+	}
+	// A different char never closes a backtick fence.
+	g.Step("~~~")
+	if !g.Inside() {
+		t.Fatal("a tilde run closed a backtick fence")
+	}
+}

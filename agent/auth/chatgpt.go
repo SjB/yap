@@ -24,6 +24,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"boers.email/yap/agent/utils"
 )
 
 const (
@@ -57,14 +59,9 @@ type Creds struct {
 }
 
 // Path is the credential file: $XDG_CONFIG_HOME/yap/chatgpt.json, or
-// ~/.config/yap/chatgpt.json.
+// ~/.config/yap/chatgpt.json (see utils.ConfigDir for the XDG rule).
 func Path() string {
-	dir := os.Getenv("XDG_CONFIG_HOME")
-	if dir == "" {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".config")
-	}
-	return filepath.Join(dir, "yap", "chatgpt.json")
+	return filepath.Join(utils.ConfigDir(), "chatgpt.json")
 }
 
 // Load reads the stored credentials. A missing file is reported as "not signed

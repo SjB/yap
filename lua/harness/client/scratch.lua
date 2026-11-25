@@ -5,6 +5,7 @@
 local M = {}
 
 local state = require("harness.state")
+local util = require("harness.util")
 local document = require("harness.model.document")
 local drawer = require("harness.ui.drawer")
 local paths = require("harness.path")
@@ -57,13 +58,7 @@ local function scratch_section_lines(scratch, name)
   for i = heading + 1, finish do
     body[#body + 1] = lines[i]
   end
-  while #body > 0 and body[1]:match("^%s*$") do
-    table.remove(body, 1)
-  end
-  while #body > 0 and body[#body]:match("^%s*$") do
-    table.remove(body)
-  end
-  return body
+  return util.trim_blank(body)
 end
 
 --- Replace one scratch section's body (used by the steer event handler).

@@ -63,13 +63,18 @@ type notification struct {
 	Params  any    `json:"params,omitempty"`
 }
 
+// textDocument identifies the document a message is about. Version and Text
+// ride along in the notification that carries them; a request that omits them
+// decodes them as zero values.
+type textDocument struct {
+	URI     string `json:"uri"`
+	Version int    `json:"version"`
+	Text    string `json:"text"`
+}
+
 // didOpenParams / didChangeParams / didCloseParams carry document sync.
 type didOpenParams struct {
-	TextDocument struct {
-		URI     string `json:"uri"`
-		Version int    `json:"version"`
-		Text    string `json:"text"`
-	} `json:"textDocument"`
+	TextDocument textDocument `json:"textDocument"`
 }
 
 type changeEvent struct {
@@ -78,35 +83,44 @@ type changeEvent struct {
 }
 
 type didChangeParams struct {
-	TextDocument struct {
-		URI     string `json:"uri"`
-		Version int    `json:"version"`
-	} `json:"textDocument"`
+	TextDocument   textDocument  `json:"textDocument"`
 	ContentChanges []changeEvent `json:"contentChanges"`
 }
 
 type didCloseParams struct {
-	TextDocument struct {
-		URI string `json:"uri"`
-	} `json:"textDocument"`
+	TextDocument textDocument `json:"textDocument"`
 }
 
 type textDocumentParams struct {
-	TextDocument struct {
-		URI string `json:"uri"`
-	} `json:"textDocument"`
+	TextDocument textDocument `json:"textDocument"`
 }
 
 type completionParams struct {
-	TextDocument struct {
-		URI string `json:"uri"`
-	} `json:"textDocument"`
-	Position position `json:"position"`
+	TextDocument textDocument `json:"textDocument"`
+	Position     position     `json:"position"`
 }
 
+type messagesParams struct {
+	TextDocument textDocument `json:"textDocument"`
+	Text         string       `json:"text"`
+}
+
+// codeActionParams carries the document and the range the client selected.
 type codeActionParams struct {
 	textDocumentParams
 	Range rng `json:"range"`
+}
+
+// codeAction is a quickfix whose edit inserts one repair line. Both repairs
+// here shape the same workspace edit, so the type is not per-action.
+type codeAction struct {
+	Title string        `json:"title"`
+	Kind  string        `json:"kind"`
+	Edit  workspaceEdit `json:"edit"`
+}
+
+type workspaceEdit struct {
+	Changes map[string][]textEdit `json:"changes"`
 }
 
 // contextParams is the yap/context notification: editor-owned state the
@@ -240,6 +254,15 @@ func Serve(in io.Reader, out io.Writer) error {
 	}
 }
 
+// handle decodes req.Params into T and calls fn with the result. Params that
+// do not parse are dropped: none of these methods has a partial-param fallback.
+func handle[T any](req request, fn func(T)) {
+	var p T
+	if json.Unmarshal(req.Params, &p) == nil {
+		fn(p)
+	}
+}
+
 // dispatch routes one message. It returns true when the client asked to exit.
 func (s *Server) dispatch(req request) bool {
 	// Notifications (no id) never get a response.
@@ -249,25 +272,13 @@ func (s *Server) dispatch(req request) bool {
 			return true
 		case "initialized":
 		case "textDocument/didOpen":
-			var p didOpenParams
-			if json.Unmarshal(req.Params, &p) == nil {
-				s.didOpen(p)
-			}
+			handle(req, s.didOpen)
 		case "textDocument/didChange":
-			var p didChangeParams
-			if json.Unmarshal(req.Params, &p) == nil {
-				s.didChange(p)
-			}
+			handle(req, s.didChange)
 		case "textDocument/didClose":
-			var p didCloseParams
-			if json.Unmarshal(req.Params, &p) == nil {
-				s.didClose(p)
-			}
+			handle(req, s.didClose)
 		case "yap/context":
-			var p contextParams
-			if json.Unmarshal(req.Params, &p) == nil {
-				s.setContext(p)
-			}
+			handle(req, s.setContext)
 		}
 		return false
 	}
@@ -283,36 +294,29 @@ func (s *Server) dispatch(req request) bool {
 	case "shutdown":
 		s.respond(req.ID, nil)
 	case "textDocument/documentSymbol":
-		var p textDocumentParams
-		if json.Unmarshal(req.Params, &p) == nil {
+		handle(req, func(p textDocumentParams) {
 			s.respond(req.ID, s.symbolsFor(p.TextDocument.URI))
-		}
+		})
 	case "textDocument/codeAction":
-		var p codeActionParams
-		if json.Unmarshal(req.Params, &p) == nil {
+		handle(req, func(p codeActionParams) {
 			s.respond(req.ID, s.codeActionsFor(p))
-		}
+		})
 	case "textDocument/completion":
-		var p completionParams
-		if json.Unmarshal(req.Params, &p) == nil {
+		handle(req, func(p completionParams) {
 			s.respond(req.ID, s.completionFor(p))
-		}
+		})
 	case "yap/messages":
 		// The transcript → request conversion is Go-owned
 		// (R-single-reader), so the frontend queries it rather than
 		// re-deriving the flatten/merge rules in Lua. Not part of LSP:
 		// a Yap extension on the same channel and document store.
-		var p struct {
-			textDocumentParams
-			Text string `json:"text"`
-		}
-		if json.Unmarshal(req.Params, &p) == nil {
+		handle(req, func(p messagesParams) {
 			if p.Text != "" {
 				s.respond(req.ID, document.Messages(p.Text))
 			} else {
 				s.respond(req.ID, s.messagesFor(p.TextDocument.URI))
 			}
-		}
+		})
 	default:
 		s.respondError(req.ID, -32601, "method not found: "+req.Method)
 	}
@@ -524,34 +528,42 @@ func (s *Server) initializeResult() map[string]any {
 	}
 }
 
+// sessionDoc returns the open document behind uri when the server serves it:
+// a session transcript, or — when scratch is true — a scratch buffer, whose
+// notes.md is not a transcript but still completes @file references.
+func (s *Server) sessionDoc(uri string, scratch bool) (*docState, bool) {
+	d := s.doc(uri)
+	if d == nil {
+		return nil, false
+	}
+	if s.isSession(uri) || (scratch && d.scratch) {
+		return d, true
+	}
+	return nil, false
+}
+
 // messagesFor returns the messages a send would derive from the document.
 // Always an array: a nil slice marshals to `null`, which Lua's vim.json.decode
 // turns into vim.NIL and callers cannot iterate.
 func (s *Server) messagesFor(uri string) any {
-	if !s.isSession(uri) {
-		return []document.Message{}
-	}
-	d := s.doc(uri)
-	if d == nil {
+	d, ok := s.sessionDoc(uri, false)
+	if !ok {
 		return []document.Message{}
 	}
 	return document.Messages(d.text)
 }
 
 func (s *Server) symbolsFor(uri string) any {
-	if !s.isSession(uri) {
-		return []any{}
-	}
-	d := s.doc(uri)
-	if d == nil {
+	d, ok := s.sessionDoc(uri, false)
+	if !ok {
 		return []any{}
 	}
 	return symbolsFromDoc(d.parse())
 }
 
 func (s *Server) completionFor(p completionParams) any {
-	d := s.doc(p.TextDocument.URI)
-	if d == nil || (!s.isSession(p.TextDocument.URI) && !d.scratch) {
+	d, ok := s.sessionDoc(p.TextDocument.URI, true)
+	if !ok {
 		return map[string]any{"isIncomplete": false, "items": []any{}}
 	}
 	var items []completionItem
@@ -578,14 +590,11 @@ func (s *Server) completionFor(p completionParams) any {
 // not safe to close with a tool-region marker.
 func (s *Server) codeActionsFor(p codeActionParams) any {
 	out := []any{}
+	d, ok := s.sessionDoc(p.TextDocument.URI, false)
+	if !ok || d.streaming {
+		return out
+	}
 	uri := p.TextDocument.URI
-	if !s.isSession(uri) {
-		return out
-	}
-	d := s.doc(uri)
-	if d == nil || d.streaming {
-		return out
-	}
 	doc := d.parse()
 	if len(doc.Lines) > 0 && doc.Lines[0] == "---" && doc.Frontmatter == 0 && p.Range.Start.Line == 0 {
 		line := len(doc.Lines) - 1
@@ -598,9 +607,9 @@ func (s *Server) codeActionsFor(p codeActionParams) any {
 			insert.Character = len(doc.Lines[line])
 			text = "\n---"
 		}
-		out = append(out, map[string]any{
-			"title": "Close frontmatter", "kind": "quickfix",
-			"edit": map[string]any{"changes": map[string]any{uri: []textEdit{{Range: rng{Start: insert, End: insert}, NewText: text}}}},
+		out = append(out, codeAction{
+			Title: "Close frontmatter", Kind: "quickfix",
+			Edit: workspaceEdit{Changes: map[string][]textEdit{uri: {{Range: pointRng(insert), NewText: text}}}},
 		})
 	}
 	for _, r := range doc.Regions {
@@ -623,9 +632,9 @@ func (s *Server) codeActionsFor(p codeActionParams) any {
 			insert = position{Line: line, Character: len(doc.Lines[line])}
 			text = "\n<!-- /yap:tool -->"
 		}
-		out = append(out, map[string]any{
-			"title": "Close tool region", "kind": "quickfix",
-			"edit": map[string]any{"changes": map[string]any{uri: []textEdit{{Range: rng{Start: insert, End: insert}, NewText: text}}}},
+		out = append(out, codeAction{
+			Title: "Close tool region", Kind: "quickfix",
+			Edit: workspaceEdit{Changes: map[string][]textEdit{uri: {{Range: pointRng(insert), NewText: text}}}},
 		})
 	}
 	return out

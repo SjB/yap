@@ -60,6 +60,24 @@ func ExpandHome(p string) string {
 	return p
 }
 
+// ConfigDir returns yap's config directory: $XDG_CONFIG_HOME/yap when
+// XDG_CONFIG_HOME holds a non-empty absolute path, else ~/.config/yap. It is
+// the one place the XDG rule lives — settings.json, the chatgpt.json
+// credentials and the auth lock files all resolve through it. A relative
+// $XDG_CONFIG_HOME is ignored, matching the XDG spec and the Lua side
+// (harness.path): a bad value must never move yap's state into the project
+// directory.
+func ConfigDir() string {
+	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" && filepath.IsAbs(xdg) {
+		return filepath.Join(xdg, "yap")
+	}
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		home = os.Getenv("HOME")
+	}
+	return filepath.Join(home, ".config", "yap")
+}
+
 // ToolPath resolves a tool-supplied filesystem path the way a subprocess tool
 // does: expands a leading ~ and resolves a relative path against the frontend
 // cwd (the project), falling back to the process cwd when the frontend sent

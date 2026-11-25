@@ -1,13 +1,10 @@
 package tools
 
 import (
-	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 
 	"boers.email/yap/agent/utils"
-	"boers.email/yap/agent/wire"
 )
 
 type globArgs struct {
@@ -32,25 +29,13 @@ func runGlob(a *globArgs) (string, string, error) {
 		args = append(args, a.Path)
 	}
 
-	ctx, cancel := context.WithTimeout(wire.TurnContext(), searchTimeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "rg", args...).Output()
+	text, err := runRG(args, rgOpts{
+		label:   "rg --files",
+		timeout: "rg --files timed out",
+		notice:  "\n[truncated: narrow the glob]",
+	})
 	if err != nil {
-		if ctx.Err() != nil {
-			return "", "", fmt.Errorf("rg --files timed out")
-		}
-		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
-			return "(no matches)", "", nil // rg --files exits 1 when nothing matches
-		}
-		return "", "", fmt.Errorf("rg --files: %w", err)
-	}
-	text := strings.TrimSuffix(string(out), "\n")
-	if text == "" {
-		return "(no matches)", "", nil
-	}
-	text, truncated := truncateHead(text)
-	if truncated {
-		text += "\n[truncated: narrow the glob]"
+		return "", "", err
 	}
 	return text, "", nil
 }

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"boers.email/yap/agent/utils"
 )
 
 func TestTruncateHead(t *testing.T) {
@@ -158,11 +160,11 @@ func TestSearchSecretPathRule(t *testing.T) {
 }
 
 func TestTruncateBytesKeepsRuneBoundaryAndNotice(t *testing.T) {
-	got := truncateBytes("日abc", 2, "\n[cut]")
+	got := utils.CapNotice("日abc", 2, "\n[cut]")
 	if got != "\n[cut]" || !utf8.ValidString(got) {
 		t.Fatalf("truncation split a rune: %q", got)
 	}
-	if got := truncateBytes("日abc", 6, "\n[cut]"); got != "日abc" {
+	if got := utils.CapNotice("日abc", 6, "\n[cut]"); got != "日abc" {
 		t.Fatalf("short input changed: %q", got)
 	}
 }
@@ -171,14 +173,69 @@ func TestTruncateBytesKeepsRuneBoundaryAndNotice(t *testing.T) {
 // result makes Neovim read the transcript back as latin1 and re-encode it.
 func TestCapBytesKeepsRuneBoundary(t *testing.T) {
 	s := strings.Repeat("日", 10) // 30 bytes, 3 bytes per rune
-	got := capBytes(s, 5)
+	got := utils.Cap(s, 5)
 	if len(got) > 5 {
-		t.Fatalf("capBytes returned %d bytes, want <= 5", len(got))
+		t.Fatalf("Cap returned %d bytes, want <= 5", len(got))
 	}
 	if !utf8.ValidString(got) || got != "日" {
-		t.Fatalf("capBytes split a rune: %q", got)
+		t.Fatalf("Cap split a rune: %q", got)
 	}
-	if capBytes("abc", 5) != "abc" {
-		t.Fatal("capBytes should pass short input through")
+	if utils.Cap("abc", 5) != "abc" {
+		t.Fatal("Cap should pass short input through")
+	}
+}
+
+// runRG is the one ripgrep runner behind search, glob and the sessions tool:
+// the no-match answer, the head cap with the caller's notice, and the labeled
+// error are shared.
+func TestRunRG(t *testing.T) {
+	if _, err := exec.LookPath("rg"); err != nil {
+		t.Skip("rg not available")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("needle\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opts := rgOpts{label: "rg", timeout: "rg timed out", notice: "\n[cut]"}
+
+	// A match comes back as text, without the trailing newline.
+	got, err := runRG([]string{"--line-number", "--no-heading", "--color", "never", "--", "needle", dir}, opts)
+	if err != nil {
+		t.Fatalf("match: %v", err)
+	}
+	if !strings.HasSuffix(got, "a.txt:1:needle") {
+		t.Fatalf("match text: %q", got)
+	}
+
+	// No match: rg's exit code 1 becomes the shared answer, not an error.
+	if got, err := runRG([]string{"--", "absent-needle", dir}, opts); err != nil || got != noMatches {
+		t.Fatalf("no match: %q, %v", got, err)
+	}
+
+	// Truncated output carries the caller's own notice.
+	var many strings.Builder
+	for i := 0; i < 2100; i++ {
+		many.WriteString("hit\n")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "many.txt"), []byte(many.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err = runRG([]string{"--line-number", "--no-heading", "--color", "never", "--", "hit", dir}, opts)
+	if err != nil {
+		t.Fatalf("truncated: %v", err)
+	}
+	if !strings.HasSuffix(got, "\n[cut]") {
+		t.Fatalf("missing notice: %q", got[len(got)-40:])
+	}
+
+	// A bad pattern is an error that names the invocation; a combined run
+	// carries rg's diagnostics plus the caller's hint.
+	combined := rgOpts{label: "rg --files", timeout: "rg --files timed out", combined: true, hint: "(use ( not %()"}
+	_, err = runRG([]string{"--", "(", dir}, combined)
+	if err == nil {
+		t.Fatal("bad pattern: expected an error")
+	}
+	if msg := err.Error(); !strings.HasPrefix(msg, "rg --files: ") || !strings.HasSuffix(msg, "(use ( not %()") {
+		t.Fatalf("bad pattern message: %q", msg)
 	}
 }

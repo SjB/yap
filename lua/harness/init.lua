@@ -548,12 +548,10 @@ function M.setup(opts)
   -- heading. Ordinary markdown stays ordinary.
   local function is_yap_shaped(buf)
     local lines = vim.api.nvim_buf_get_lines(buf, 0, 200, false)
-    if lines[1] and lines[1]:match("^%-%-%-%s*$") then
+    local e = frontmatter.block_end(lines)
+    if e then
       local has_provider, has_model = false, false
-      for i = 2, #lines do
-        if lines[i]:match("^%-%-%-%s*$") then
-          return has_provider and has_model
-        end
+      for i = 2, e - 1 do
         if lines[i]:match("^provider:%s*%S") then
           has_provider = true
         end
@@ -561,6 +559,9 @@ function M.setup(opts)
           has_model = true
         end
       end
+      return has_provider and has_model
+    end
+    if frontmatter.is_fence(lines[1]) then
       return false -- unterminated frontmatter within the first 200 lines
     end
     for _, l in ipairs(lines) do

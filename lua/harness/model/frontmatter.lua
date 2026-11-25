@@ -35,6 +35,14 @@ local M = {}
 
 local config = require("harness.config")
 
+-- A frontmatter fence: `---` alone on the line (trailing blanks tolerated, as
+-- YAML allows). Every reader of the block agrees on this one spelling.
+local FENCE = "^%-%-%-%s*$"
+
+-- Frontmatter only ever sits at the top of a transcript, so a buffer read for
+-- it stops here: finding the block must never cost a whole-transcript read.
+local SCAN_LINES = 200
+
 local function is_list_key(k)
   return k == "tools"
 end
@@ -50,14 +58,14 @@ end
 --- unknown keys and comments are ignored, so a hand-edited frontmatter does not
 --- break resuming.
 function M.parse(lines)
-  if not lines or not lines[1] or not lines[1]:match("^%-%-%-%s*$") then
+  if not lines or not lines[1] or not lines[1]:match(FENCE) then
     return nil
   end
   local fm = { previous = {} }
   local list_key, map_key = nil, nil
   for i = 2, #lines do
     local line = lines[i]
-    if line:match("^%-%-%-%s*$") then
+    if line:match(FENCE) then
       return fm
     end
     local k, v = line:match("^(%S+):%s*(.-)%s*$")
@@ -172,20 +180,53 @@ function M.render(fm)
   return lines
 end
 
---- End line (0-based, exclusive) of the frontmatter, or nil when
---- the buffer has none. Only the model state lives here; token/cost totals
---- stay in the winbar.
-function M.end_line(buf)
-  local lines = vim.api.nvim_buf_get_lines(buf, 0, 200, false)
-  if not lines[1] or not lines[1]:match("^%-%-%-%s*$") then
+--- True when `line` is a frontmatter fence (`---`, trailing blanks allowed).
+--- The one spelling of the fence every reader of the block agrees on.
+---@param line string|nil
+---@return boolean
+function M.is_fence(line)
+  return line ~= nil and line:match(FENCE) ~= nil
+end
+
+--- Index of the closing fence of the leading `---` … `---` block, or nil when
+--- there is no terminated block. Accepts a buffer or a list of lines.
+---@param buf_or_lines integer|string[]
+---@return integer|nil
+function M.block_end(buf_or_lines)
+  local lines = buf_or_lines
+  if type(buf_or_lines) == "number" then
+    lines = vim.api.nvim_buf_get_lines(buf_or_lines, 0, SCAN_LINES, false)
+  end
+  if not (lines[1] and lines[1]:match(FENCE)) then
     return nil
   end
   for i = 2, #lines do
-    if lines[i]:match("^%-%-%-%s*$") then
+    if lines[i]:match(FENCE) then
       return i
     end
   end
   return nil
+end
+
+--- Split the leading frontmatter off `lines`: the block itself (fences
+--- included) and the 1-based index of the first body line. Returns nil and 1
+--- when `lines` carries no terminated block, so a caller that must tell "no
+--- frontmatter" from "unterminated frontmatter" asks block_end instead.
+---@param lines string[]
+---@return string[]|nil, integer
+function M.split(lines)
+  local e = M.block_end(lines)
+  if not e then
+    return nil, 1
+  end
+  return vim.list_slice(lines, 1, e), e + 1
+end
+
+--- End line (0-based, exclusive) of the frontmatter, or nil when
+--- the buffer has none. Only the model state lives here; token/cost totals
+--- stay in the winbar.
+function M.end_line(buf)
+  return M.block_end(buf)
 end
 
 --- Rewrite the existing block, lines 1..e, with `block`, touching only the

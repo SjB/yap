@@ -36,46 +36,45 @@ local MiniTest = require("mini.test")
 local TESTS = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
 local ROOT = vim.env.YAP_ROOT or vim.fn.fnamemodify(TESTS, ":h")
 
-local CASES = {
-  -- Sessions, transcript parsing and turn lifecycle against the streaming
-  -- mocks. One port per mock server; a case that shares a mock shares it.
-  { name = "yap_test", port = 18132, tier = "fast" },
-  { name = "yap_attachment_test", port = 18132, tier = "fast" },
-  { name = "yap_static_test", port = 18133, mock = "mock_fast.py", tier = "fast" },
-  { name = "yap_session_usage_test", port = 18133, mock = "mock_fast.py", tier = "fast" },
-  { name = "yap_session_events_test", port = 18133, mock = "mock_fast.py", tier = "fast" },
-  { name = "yap_scratch_send_test", port = 18132, mock = "mock_slow.py", tier = "slow" },
-  { name = "yap_scratch_flow_test", port = 18132, mock = "mock_slow.py", tier = "slow" },
-  { name = "yap_scratch_template_test", port = 18132, tier = "fast" },
-  { name = "yap_missing_bin_test", port = 18132, tier = "fast" },
-  { name = "yap_health_test", port = 18132, tier = "fast" },
-  { name = "yap_notify_test", port = 18133, mock = "mock_fast.py", tier = "fast" },
-  { name = "yap_block_test", port = 18132, mock = "mock_slow.py", tier = "slow" },
-  { name = "yap_toolparse_test", port = 18132, tier = "fast" },
-  { name = "yap_prompt_blank_test", port = 18132, tier = "fast" },
-  { name = "yap_close_session_test", port = 18142, mock = "mock_close.py", tier = "fast" },
-  { name = "yap_close_sole_session_test", port = 18142, mock = "mock_close.py", tier = "fast" },
-  { name = "yap_close_session_picker_test", port = 18142, mock = "mock_close.py", tier = "fast" },
-  { name = "yap_e2e_livetool", port = 18141, mock = "mock_stream.py", tier = "slow" },
-  { name = "yap_e2e_streamfold", port = 18135, mock = "mock_write.py", tier = "fast" },
-  { name = "yap_audit_test", port = 18135, mock = "mock_write.py", tier = "fast" },
-  { name = "yap_audit_rename_test", port = 18135, mock = "mock_write.py", tier = "fast" },
-  { name = "yap_saveas_test", port = 18135, mock = "mock_write.py", tier = "fast" },
-  { name = "yap_approval_inspect_test", port = 18162, mock = "mock_approval.py", tier = "fast" },
-  { name = "yap_guard_auto_accept_test", port = 18163, mock = "mock_approval_safe.py", tier = "fast" },
-  { name = "yap_approval_flow_test", port = 18132, tier = "fast" },
-  { name = "yap_guard_keys_test", port = 18132, tier = "fast" },
-  { name = "yap_guard_log_stack_test", port = 18132, tier = "fast" },
-  { name = "yap_guard_close_test", port = 18132, tier = "fast" },
-  { name = "yap_guard_clear_test", port = 18132, tier = "fast" },
-  { name = "yap_guard_cap_test", port = 18132, tier = "fast" },
-  { name = "yap_guard_focus_test", port = 18132, tier = "fast" },
-  { name = "yap_follow_test", port = 18152, mock = "mock_follow.py", tier = "slow" },
-  {
-    name = "yap_picker_test",
+-- The case list is the scripts themselves: every tests/yap_*_test.lua, sorted,
+-- so a new test script is a new case without a second place to edit. The glob
+-- pattern is deliberately yap_*_test.lua: perf.lua, fold_diagnostic.lua and
+-- fold_*_perf.lua are diagnostics, not cases, and stay out.
+--
+-- A case nobody overrides runs on the default port with no provider traffic in
+-- the fast tier — buffer semantics, folds, winbar and parsing.
+local DEFAULT_PORT = 18132
+local DEFAULT_TIER = "fast"
+
+-- Scripts that do not follow the yap_*_test.lua name, so the glob misses them.
+local EXTRA = { "yap_test", "yap_e2e_livetool", "yap_e2e_streamfold" }
+
+-- Only the cases that are not defaults are listed: a custom port, a provider
+-- mock, a provider map, or the slow tier. Sessions, transcript parsing and turn
+-- lifecycle against the streaming mocks live here. One port per mock server; a
+-- case that shares a mock shares it.
+local OVERRIDES = {
+  yap_static_test = { port = 18133, mock = "mock_fast.py" },
+  yap_session_usage_test = { port = 18133, mock = "mock_fast.py" },
+  yap_session_events_test = { port = 18133, mock = "mock_fast.py" },
+  yap_scratch_send_test = { port = 18132, mock = "mock_slow.py", tier = "slow" },
+  yap_scratch_flow_test = { port = 18132, mock = "mock_slow.py", tier = "slow" },
+  yap_notify_test = { port = 18133, mock = "mock_fast.py" },
+  yap_block_test = { port = 18132, mock = "mock_slow.py", tier = "slow" },
+  yap_close_session_test = { port = 18142, mock = "mock_close.py" },
+  yap_close_sole_session_test = { port = 18142, mock = "mock_close.py" },
+  yap_close_session_picker_test = { port = 18142, mock = "mock_close.py" },
+  yap_e2e_livetool = { port = 18141, mock = "mock_stream.py", tier = "slow" },
+  yap_e2e_streamfold = { port = 18135, mock = "mock_write.py" },
+  yap_audit_test = { port = 18135, mock = "mock_write.py" },
+  yap_audit_rename_test = { port = 18135, mock = "mock_write.py" },
+  yap_saveas_test = { port = 18135, mock = "mock_write.py" },
+  yap_approval_inspect_test = { port = 18162, mock = "mock_approval.py" },
+  yap_guard_auto_accept_test = { port = 18163, mock = "mock_approval_safe.py" },
+  yap_follow_test = { port = 18152, mock = "mock_follow.py", tier = "slow" },
+  yap_picker_test = {
     port = 18137,
     mock = "mock_models.py",
-    tier = "fast",
     -- `yap models` list order: alpha answers from the mock, zeta is a dead
     -- endpoint so the listing has to merge a reachable and an unreachable
     -- provider.
@@ -84,99 +83,44 @@ local CASES = {
       alpha = "http://127.0.0.1:18137/v1",
     },
   },
-  { name = "yap_describe_test", port = 18139, mock = "mock_describe.py", tier = "slow" },
-  { name = "yap_eval_test", port = 18180, mock = "mock_eval.py", tier = "fast" },
-  { name = "yap_steer_test", port = 18160, mock = "mock_steer.py", tier = "slow" },
-  { name = "yap_stop_focus_test", port = 18160, mock = "mock_steer.py", tier = "slow" },
-  { name = "yap_stop_draft_test", port = 18165, mock = "mock_stop_delay.py", tier = "slow" },
-  { name = "yap_double_stop_test", port = 18166, mock = "mock_double_stop.py", tier = "slow" },
-  { name = "yap_model_switch_test", port = 18170, mock = "mock_model_switch.py", tier = "slow" },
-  { name = "yap_clear_queue_test", port = 18171, mock = "mock_clear_queue.py", tier = "slow" },
-  { name = "yap_context_test", port = 18132, tier = "fast" },
-  { name = "yap_session_path_test", port = 18132, tier = "fast" },
-  { name = "yap_delete_test", port = 18132, tier = "fast" },
-  { name = "yap_fork_test", port = 18164, mock = "mock_fork.py", tier = "slow" },
-  { name = "yap_fork_shared_agents_test", port = 18132, tier = "fast" },
-  { name = "yap_picker_tree_test", port = 18132, tier = "fast" },
-
-  -- Buffer semantics, folds, winbar and parsing: no provider traffic.
-  { name = "yap_fold_contract_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_frontmatter_test", port = 18132, tier = "fast" },
-  { name = "yap_detailfold_test", port = 18132, tier = "fast" },
-  { name = "yap_symbol_badges_test", port = 18132, tier = "fast" },
-  { name = "yap_symbol_preview_test", port = 18132, tier = "fast" },
-  { name = "yap_event_badges_test", port = 18132, tier = "fast" },
-  { name = "yap_tool_duration_test", port = 18132, tier = "fast" },
-  { name = "yap_tool_outcome_test", port = 18132, tier = "fast" },
-  { name = "yap_skill_badge_test", port = 18132, tier = "fast" },
-  { name = "yap_tool_event_inside_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_peek_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_za_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_reconcile_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_interrupt_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_noflicker_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_leak_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_visual_test", port = 18132, tier = "fast" },
-  { name = "yap_fold_mouse_test", port = 18132, tier = "fast" },
-  { name = "yap_think_test", port = 18132, tier = "fast" },
-  { name = "yap_error_test", port = 18132, tier = "fast" },
-  { name = "yap_turn_positions_test", port = 18132, tier = "slow" },
-  { name = "yap_ml_test", port = 18132, tier = "fast" },
-  { name = "yap_streamfold_test", port = 18132, tier = "fast" },
-  { name = "yap_marker_test", port = 18132, tier = "fast" },
-  { name = "yap_model_test", port = 18132, tier = "fast" },
-  { name = "yap_model_cache_test", port = 18132, tier = "fast" },
-  { name = "yap_map_test", port = 18132, tier = "fast" },
-  { name = "yap_keymap_test", port = 18132, tier = "fast" },
-  { name = "yap_clear_test", port = 18132, tier = "fast" },
-  { name = "yap_default_model_test", port = 18132, tier = "fast" },
-  { name = "yap_live_open_test", port = 18132, tier = "fast" },
-  { name = "yap_panel_edit_test", port = 18132, tier = "fast" },
-  { name = "yap_leave_session_test", port = 18132, tier = "fast" },
-  { name = "yap_uidiff_test", port = 18132, tier = "fast" },
-  { name = "yap_fencefold_test", port = 18132, tier = "fast" },
-  { name = "yap_fence_conformance_test", port = 18132, tier = "fast" },
-  { name = "yap_transcript_conformance_test", port = 18132, tier = "fast" },
-  { name = "yap_structure_test", port = 18132, tier = "fast" },
-  { name = "yap_autocompact_test", port = 18132, tier = "fast" },
-  { name = "yap_parse_incremental_test", port = 18132, tier = "fast" },
-  { name = "yap_highlight_test", port = 18132, tier = "fast" },
-  { name = "yap_lsp_test", port = 18132, tier = "fast" },
-  { name = "yap_template_test", port = 18132, tier = "fast" },
-  { name = "yap_frontmatter_test", port = 18132, tier = "fast" },
-  { name = "yap_frontmatter_keys_test", port = 18132, tier = "fast" },
-  { name = "yap_portable_session_test", port = 18132, tier = "fast" },
-  { name = "yap_portable_discovery_test", port = 18132, tier = "fast" },
-  { name = "yap_tools_test", port = 18132, tier = "fast" },
-  { name = "yap_adopt_test", port = 18132, tier = "fast" },
-  { name = "yap_textobj_test", port = 18132, tier = "fast" },
-  { name = "yap_nav_test", port = 18132, tier = "fast" },
-  { name = "yap_scratch_test", port = 18132, tier = "fast" },
-  { name = "yap_session_preview_test", port = 18132, tier = "fast" },
-  { name = "yap_winbar_resize_test", port = 18132, tier = "fast" },
-  { name = "yap_winbar_fold_view_test", port = 18132, tier = "fast" },
-  { name = "yap_winbar_ctx_test", port = 18132, tier = "fast" },
-  { name = "yap_costguard_test", port = 18132, tier = "fast" },
-  { name = "yap_winbar_steer_test", port = 18132, tier = "fast" },
-  { name = "yap_redraw_test", port = 18132, tier = "fast" },
-  { name = "yap_bd_test", port = 18132, tier = "fast" },
-  { name = "yap_open_test", port = 18132, tier = "fast" },
-  { name = "yap_encoding_test", port = 18132, tier = "fast" },
-  { name = "yap_hide_save_test", port = 18132, tier = "fast" },
-  { name = "yap_fcs_test", port = 18132, tier = "fast" },
-  { name = "yap_help_test", port = 18132, tier = "fast" },
-  { name = "yap_winfixbuf_test", port = 18132, tier = "fast" },
-  { name = "yap_subagent_integration_test", port = 18132, tier = "slow" },
-  { name = "yap_view_test", port = 18132, tier = "fast" },
-  { name = "yap_tail_separator_test", port = 18132, tier = "fast" },
-  { name = "yap_tail_follow_test", port = 18132, tier = "fast" },
-  { name = "yap_tail_lifetime_test", port = 18132, tier = "fast" },
-
-  -- A multi-turn stream on an 8s budget: last, so nothing else contends for
-  -- the machine while it runs.
-  { name = "yap_compact_test", port = 18132, mock = "mock_slow.py", tier = "slow" },
+  yap_describe_test = { port = 18139, mock = "mock_describe.py", tier = "slow" },
+  yap_eval_test = { port = 18180, mock = "mock_eval.py" },
+  yap_steer_test = { port = 18160, mock = "mock_steer.py", tier = "slow" },
+  yap_stop_focus_test = { port = 18160, mock = "mock_steer.py", tier = "slow" },
+  yap_stop_draft_test = { port = 18165, mock = "mock_stop_delay.py", tier = "slow" },
+  yap_double_stop_test = { port = 18166, mock = "mock_double_stop.py", tier = "slow" },
+  yap_model_switch_test = { port = 18170, mock = "mock_model_switch.py", tier = "slow" },
+  yap_clear_queue_test = { port = 18171, mock = "mock_clear_queue.py", tier = "slow" },
+  yap_fork_test = { port = 18164, mock = "mock_fork.py", tier = "slow" },
+  yap_turn_positions_test = { tier = "slow" },
+  yap_subagent_integration_test = { tier = "slow" },
+  yap_compact_test = { port = 18132, mock = "mock_slow.py", tier = "slow" },
 }
+
+local NAMES = {}
+for _, path in ipairs(vim.fn.glob(TESTS .. "/yap_*_test.lua", true, true)) do
+  NAMES[#NAMES + 1] = vim.fn.fnamemodify(path, ":t:r")
+end
+vim.list_extend(NAMES, EXTRA)
+table.sort(NAMES)
+
+local CASES = {}
+for _, name in ipairs(NAMES) do
+  local case = { name = name, port = DEFAULT_PORT, tier = DEFAULT_TIER }
+  for key, value in pairs(OVERRIDES[name] or {}) do
+    case[key] = value
+  end
+  CASES[#CASES + 1] = case
+end
+
+-- A multi-turn stream on an 8s budget: last, so nothing else contends for the
+-- machine while it runs (the slow tier runs serially, in list order).
+for i, case in ipairs(CASES) do
+  if case.name == "yap_compact_test" then
+    table.insert(CASES, table.remove(CASES, i))
+    break
+  end
+end
 
 -- A mock's port is the server a case talks to. Two cases sharing a port with
 -- different mocks would collide: the second mock's bind fails ("Address

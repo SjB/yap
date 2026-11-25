@@ -149,29 +149,61 @@ func FenceLine(line string) (byte, int, string, bool) {
 	return c, k, tail, true
 }
 
+// FenceTracker is the one fence state machine: a fence opens on a line
+// FenceLine accepts and closes on a line with the same char, a run at least as
+// long, followed only by whitespace (an info string after a closer keeps the
+// fence open). The document parser (agent/document) and the tool-call
+// detector (agent/turn) drive it instead of rolling their own copy, so the
+// grammar cannot drift between them.
+//
+// The zero value is ready to use: no fence is open.
+type FenceTracker struct {
+	char byte // 0 when no fence is open
+	n    int  // run length of the open fence
+}
+
+// Inside reports whether a fence is open at this point.
+func (f *FenceTracker) Inside() bool { return f.char != 0 }
+
+// Step advances the machine over one line and reports whether the line is
+// fenced content: the opening fence, the closing fence, or a body line. When
+// Step returns false the line is ordinary text the caller interprets itself
+// (headings and yap: markers, a tool-call example, …).
+func (f *FenceTracker) Step(line string) bool {
+	c, k, tail, ok := FenceLine(line)
+	if f.char != 0 {
+		if ok && c == f.char && k >= f.n && strings.TrimSpace(tail) == "" {
+			f.char, f.n = 0, 0
+		}
+		return true
+	}
+	if ok {
+		f.char, f.n = c, k
+		return true
+	}
+	return false
+}
+
+// Unclosed returns the fence run left open at the end (e.g. "```"), or ""
+// when all fences balance.
+func (f *FenceTracker) Unclosed() string {
+	if f.char == 0 {
+		return ""
+	}
+	return strings.Repeat(string(f.char), f.n)
+}
+
 // unclosedFence returns the fence run left open at the end of lines
 // (e.g. "```"), or "" when all fences balance. Follows CommonMark: an
 // opener is up to 3 spaces + a run of >=3 backticks or tildes; a closer
 // is a run of the same char at least as long, followed only by
 // whitespace (an info string after a closer keeps the fence open).
 func unclosedFence(lines []string) string {
-	var char byte
-	var n int
+	var f FenceTracker
 	for _, l := range lines {
-		c, k, tail, ok := FenceLine(l)
-		if !ok {
-			continue
-		}
-		if n == 0 {
-			char, n = c, k
-		} else if c == char && k >= n && strings.TrimSpace(tail) == "" {
-			char, n = 0, 0
-		}
+		f.Step(l)
 	}
-	if n == 0 {
-		return ""
-	}
-	return strings.Repeat(string(char), n)
+	return f.Unclosed()
 }
 
 // backtickFence returns a run of backticks one longer than any run in s

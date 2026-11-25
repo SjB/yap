@@ -7,6 +7,8 @@
 
 local M = {}
 
+local util = require("harness.util")
+
 -- ─── Buffer ↔ messages ─────────────────────────────────────────────────────
 
 --- The messages this buffer would send, asked of the document server.
@@ -120,10 +122,9 @@ function M.append_lines(buf, chunk)
     return
   end
   local n = vim.api.nvim_buf_line_count(buf)
-  local keep = n
-  while keep > 1 and vim.api.nvim_buf_get_lines(buf, keep - 1, keep, false)[1] == "" do
-    keep = keep - 1
-  end
+  -- Replace the buffer's trailing blank run with one blank separator, keeping
+  -- at least the buffer's first line.
+  local keep = math.max(1, n - util.ends_blank(vim.api.nvim_buf_get_lines(buf, 0, -1, false)))
   local lines = vim.deepcopy(chunk)
   table.insert(lines, 1, "")
   local fold = require("harness.ui.fold")
@@ -193,12 +194,7 @@ function M.append_message(buf, role, lines)
   for i = heading + 1, #all do
     existing[#existing + 1] = all[i]
   end
-  while #existing > 0 and existing[#existing]:match("^%s*$") do
-    existing[#existing] = nil
-  end
-  while #existing > 0 and existing[1]:match("^%s*$") do
-    table.remove(existing, 1)
-  end
+  util.trim_blank(existing)
   out[#out + 1] = ""
   for _, l in ipairs(existing) do
     out[#out + 1] = l

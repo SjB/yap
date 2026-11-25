@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"boers.email/yap/agent/config"
 	"boers.email/yap/agent/document"
 	"boers.email/yap/agent/tools"
+	"boers.email/yap/agent/utils"
 )
 
 // ─── Shared LSP result types ───────────────────────────────────────────────
@@ -170,8 +172,8 @@ func symbolsFromDoc(doc *document.Document) []symbol {
 		out = append(out, symbol{
 			Name:           name,
 			Kind:           symObject,
-			Range:          rng{Start: position{Line: h.Line - 1}, End: position{Line: next}},
-			SelectionRange: rng{Start: position{Line: h.Line - 1}, End: position{Line: h.Line}},
+			Range:          regionRng(h.Line-1, next),
+			SelectionRange: regionRng(h.Line-1, h.Line),
 			Children:       children,
 		})
 	}
@@ -216,8 +218,8 @@ func subagentSymbol(r document.Region, h *document.ToolHeader) symbol {
 	return symbol{
 		Name:           subagentName(h),
 		Kind:           symObject,
-		Range:          rng{Start: position{Line: start - 1}, End: position{Line: end}},
-		SelectionRange: rng{Start: position{Line: start - 1}, End: position{Line: start}},
+		Range:          regionRng(start-1, end),
+		SelectionRange: regionRng(start-1, start),
 	}
 }
 
@@ -294,16 +296,16 @@ func frontmatterSymbol(lines []string, close int) symbol {
 	s := symbol{
 		Name:           "frontmatter",
 		Kind:           symStruct,
-		Range:          rng{Start: position{}, End: position{Line: close}},
-		SelectionRange: rng{Start: position{}, End: position{Line: 1}},
+		Range:          regionRng(0, close),
+		SelectionRange: regionRng(0, 1),
 	}
 	for i := 1; i < close-1 && i < len(lines); i++ {
 		if k, _ := splitLineKey(lines[i]); k != "" {
 			s.Children = append(s.Children, symbol{
 				Name:           k,
 				Kind:           symVariable,
-				Range:          rng{Start: position{Line: i}, End: position{Line: i + 1}},
-				SelectionRange: rng{Start: position{Line: i}, End: position{Line: i + 1}},
+				Range:          regionRng(i, i+1),
+				SelectionRange: regionRng(i, i+1),
 			})
 		}
 	}
@@ -395,7 +397,7 @@ func scratchCompletion(text string, line, char int, cwd string) ([]completionIte
 	}
 	if strings.HasPrefix(cur, "# @") && char >= 3 && allLetters(cur[3:]) {
 		partial := cur[3:char]
-		r := rng{Start: position{Line: line, Character: 3}, End: position{Line: line, Character: len(cur)}}
+		r := lineRng(line, 3, len(cur))
 		var items []completionItem
 		for _, role := range []string{"steer", "queue"} {
 			if strings.HasPrefix(role, partial) {
@@ -415,7 +417,7 @@ func scratchCompletion(text string, line, char int, cwd string) ([]completionIte
 
 type fieldDef struct {
 	name   string
-	kind   string // "text" | "enum" | "list" | "int" | "provider" | "model" | "agent" | "tools" | "combos"
+	kind   string // "text" | "int" | "provider" | "model" | "agent" | "tools"
 	detail string
 }
 
@@ -443,21 +445,13 @@ var roles = []string{"user", "assistant", "system"}
 func frontmatterCompletion(lines []string, line int, prefix string, wordStart, char int, ctx CompletionCtx) []completionItem {
 	if strings.Contains(prefix, ":") {
 		key, valStart := splitKeyValue(prefix)
-		provider := frontmatterProvider(lines)
-		for _, f := range fields {
-			if f.name == key {
-				return fieldValueCompletion(f, valStart, char, line, provider, ctx)
-			}
-		}
-		return nil
+		return valueCompletion(fieldValueCompleters, fieldKind(key), frontmatterProvider(lines), ctx, line, valStart, char)
 	}
 	if isListItem(prefix) {
-		key := listKeyAbove(lines, line)
-		return listValueCompletion(key, wordStart, char, line, ctx)
+		return valueCompletion(listValueCompleters, listKeyAbove(lines, line), "", ctx, line, wordStart, char)
 	}
 	if isMapEntry(prefix) {
-		key := listKeyAbove(lines, line)
-		return mapValueCompletion(key, wordStart, char, line, ctx)
+		return valueCompletion(mapValueCompleters, listKeyAbove(lines, line), "", ctx, line, wordStart, char)
 	}
 	return fieldKeyCompletion(lines, line, wordStart, char, strings.TrimSpace(prefix))
 }
@@ -526,7 +520,7 @@ func fieldKeyCompletion(lines []string, line, wordStart, char int, partial strin
 			}
 		}
 	}
-	r := rng{Start: position{Line: line, Character: wordStart}, End: position{Line: line, Character: char}}
+	r := lineRng(line, wordStart, char)
 	var out []completionItem
 	for _, f := range fields {
 		if existing[f.name] {
@@ -546,43 +540,66 @@ func fieldKeyCompletion(lines []string, line, wordStart, char int, partial strin
 	return out
 }
 
-func fieldValueCompletion(f fieldDef, startCol, char, line int, provider string, ctx CompletionCtx) []completionItem {
-	r := rng{Start: position{Line: line, Character: startCol}, End: position{Line: line, Character: char}}
-	switch f.kind {
-	case "provider":
-		return providerCompletion(r)
-	case "agent":
-		return agentCompletion(ctx.AgentsDir, r)
-	case "tools":
-		return toolCompletion(r)
-	case "model":
+// valueCompleter completes one frontmatter value; r is the range the client
+// replaces with the chosen value.
+type valueCompleter func(ctx CompletionCtx, provider string, r rng) []completionItem
+
+// fieldValueCompleters completes a top-level `key: value` line, keyed by the
+// field kind in fields.
+var fieldValueCompleters = map[string]valueCompleter{
+	"provider": func(_ CompletionCtx, _ string, r rng) []completionItem { return providerCompletion(r) },
+	"agent":    agentValue,
+	"tools":    toolsValue,
+	"model": func(ctx CompletionCtx, provider string, r rng) []completionItem {
 		return modelCompletion(provider, ctx.ModelsCache, r)
-	case "combos":
-		return combosCompletion(ctx.ModelsCache, r)
-	}
-	return nil
+	},
 }
 
-func listValueCompletion(key string, startCol, char, line int, ctx CompletionCtx) []completionItem {
-	r := rng{Start: position{Line: line, Character: startCol}, End: position{Line: line, Character: char}}
-	switch key {
-	case "tools":
-		return toolCompletion(r)
-	case "agent":
-		return agentCompletion(ctx.AgentsDir, r)
-	}
-	return nil
+// listValueCompleters completes an `- item` line with the values of the list
+// key it belongs to.
+var listValueCompleters = map[string]valueCompleter{
+	"tools": toolsValue,
+	"agent": agentValue,
 }
 
-// mapValueCompletion completes the combo key of a `combo: timestamp` entry
+// mapValueCompleters completes the combo key of a `combo: timestamp` entry
 // under a map field such as `previous:`.
-func mapValueCompletion(key string, startCol, char, line int, ctx CompletionCtx) []completionItem {
-	r := rng{Start: position{Line: line, Character: startCol}, End: position{Line: line, Character: char}}
-	switch key {
-	case "previous":
-		return combosCompletion(ctx.ModelsCache, r)
+var mapValueCompleters = map[string]valueCompleter{
+	"previous": func(ctx CompletionCtx, _ string, r rng) []completionItem { return combosCompletion(ctx.ModelsCache, r) },
+}
+
+// toolsValue and agentValue serve both a top-level `key: value` line and an
+// `- item` under the same key.
+func toolsValue(_ CompletionCtx, _ string, r rng) []completionItem {
+	return toolCompletion(r)
+}
+
+func agentValue(ctx CompletionCtx, _ string, r rng) []completionItem {
+	return agentCompletion(ctx.AgentsDir, r)
+}
+
+// valueCompletion runs the completer that table registers for key, and returns
+// nil where the context offers none. The three value contexts differ only in
+// their key space: a top-level `key: value` line, an `- item` under a list key,
+// and an indented map entry under a map key.
+func valueCompletion(table map[string]valueCompleter, key, provider string, ctx CompletionCtx, line, startCol, char int) []completionItem {
+	complete, ok := table[key]
+	if !ok {
+		return nil
 	}
-	return nil
+	r := lineRng(line, startCol, char)
+	return complete(ctx, provider, r)
+}
+
+// fieldKind returns the value kind that fields declares for the top-level
+// frontmatter key key, or "" for a key it does not know.
+func fieldKind(key string) string {
+	for _, f := range fields {
+		if f.name == key {
+			return f.kind
+		}
+	}
+	return ""
 }
 
 func fixedCompletions(values []string, kind int, r rng) []completionItem {
@@ -648,10 +665,7 @@ func roleCompletion(cur string, char, line int) ([]completionItem, bool) {
 	if char-len("# @") <= len(rest) {
 		partial = rest[:char-len("# @")]
 	}
-	r := rng{
-		Start: position{Line: line, Character: len("# @")},
-		End:   position{Line: line, Character: len("# @") + len(rest)},
-	}
+	r := lineRng(line, len("# @"), len("# @")+len(rest))
 	var out []completionItem
 	for _, role := range roles {
 		if strings.HasPrefix(role, partial) {
@@ -689,7 +703,7 @@ func fileCompletion(cwd, query string, line, start, char int) []completionItem {
 	matchBasename := query != "" && !strings.Contains(query, "/")
 	var out []completionItem
 	// Replace only what follows the @, so client filtering starts at the query.
-	r := rng{Start: position{Line: line, Character: start}, End: position{Line: line, Character: char}}
+	r := lineRng(line, start, char)
 	for _, p := range listUnder(cwd) {
 		filter := p
 		if base := path.Base(p); matchBasename && strings.HasPrefix(base, query) {
@@ -749,12 +763,7 @@ func frontmatterDiagnostics(doc *document.Document) []diagnostic {
 	}
 	var out []diagnostic
 	if strings.TrimSpace(lines[0]) == "---" && doc.Frontmatter == 0 {
-		out = append(out, diagnostic{
-			Range:    lineRange(lines, 0),
-			Severity: sevWarning,
-			Source:   "yap",
-			Message:  "frontmatter is unterminated: add a closing `---`",
-		})
+		out = append(out, warn(lineRange(lines, 0), "frontmatter is unterminated: add a closing `---`"))
 		return out
 	}
 	if doc.Frontmatter == 0 {
@@ -768,24 +777,14 @@ func frontmatterDiagnostics(doc *document.Document) []diagnostic {
 			continue
 		}
 		if prev, dup := seen[key]; dup {
-			out = append(out, diagnostic{
-				Range:    lineRange(lines, i),
-				Severity: sevWarning,
-				Source:   "yap",
-				Message:  "duplicate frontmatter key " + key + " (first at line " + strconv.Itoa(prev+1) + ")",
-			})
+			out = append(out, warn(lineRange(lines, i), "duplicate frontmatter key "+key+" (first at line "+strconv.Itoa(prev+1)+")"))
 		} else {
 			seen[key] = i
 		}
 		switch key {
 		case "turns":
 			if val != "" && !allDigits(val) {
-				out = append(out, diagnostic{
-					Range:    lineRange(lines, i),
-					Severity: sevWarning,
-					Source:   "yap",
-					Message:  "turns must be a number",
-				})
+				out = append(out, warn(lineRange(lines, i), "turns must be a number"))
 			}
 		}
 	}
@@ -796,12 +795,7 @@ func headingDiagnostics(doc *document.Document) []diagnostic {
 	var out []diagnostic
 	for _, h := range doc.Headings {
 		if h.Role != "system" && h.Role != "user" && h.Role != "assistant" {
-			out = append(out, diagnostic{
-				Range:    lineRange(doc.Lines, h.Line-1),
-				Severity: sevWarning,
-				Source:   "yap",
-				Message:  "unknown message role " + h.Role + " (expected system, user or assistant)",
-			})
+			out = append(out, warn(lineRange(doc.Lines, h.Line-1), "unknown message role "+h.Role+" (expected system, user or assistant)"))
 		}
 	}
 	return out
@@ -814,12 +808,7 @@ func toolHeaderDiagnostics(doc *document.Document) []diagnostic {
 			continue
 		}
 		if h := document.DecodeToolHeader(doc.Lines, r); h == nil || h.Name == "" {
-			out = append(out, diagnostic{
-				Range:    regionRange(doc.Lines, r),
-				Severity: sevWarning,
-				Source:   "yap",
-				Message:  "malformed yap:tool header: expected JSON with id and name",
-			})
+			out = append(out, warn(regionRange(doc.Lines, r), "malformed yap:tool header: expected JSON with id and name"))
 		}
 	}
 	return out
@@ -831,17 +820,32 @@ func unclosedRegionDiagnostics(doc *document.Document) []diagnostic {
 		if r.Finish != 0 && !r.Unclosed {
 			continue
 		}
-		out = append(out, diagnostic{
-			Range:    regionRange(doc.Lines, r),
-			Severity: sevWarning,
-			Source:   "yap",
-			Message:  "unclosed " + r.Kind + " region",
-		})
+		out = append(out, warn(regionRange(doc.Lines, r), "unclosed "+r.Kind+" region"))
 	}
 	return out
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
+
+// warn is a yap warning diagnostic over r.
+func warn(r rng, msg string) diagnostic {
+	return diagnostic{Range: r, Severity: sevWarning, Source: "yap", Message: msg}
+}
+
+// lineRng is a range on one line, from column start to column end.
+func lineRng(line, start, end int) rng {
+	return rng{Start: position{Line: line, Character: start}, End: position{Line: line, Character: end}}
+}
+
+// regionRng spans whole lines, from 0-based line from through line to.
+func regionRng(from, to int) rng {
+	return rng{Start: position{Line: from}, End: position{Line: to}}
+}
+
+// pointRng is the empty range at p, an insertion point.
+func pointRng(p position) rng {
+	return rng{Start: p, End: p}
+}
 
 func lineRange(lines []string, idx int) rng {
 	if idx < 0 || idx >= len(lines) {
@@ -945,36 +949,31 @@ func listAgentStems(agentsDir string) []string {
 // Directories carry a trailing slash so the client can complete further segments.
 func listUnder(root string) []string {
 	var out []string
-	var walk func(dir, rel string, depth int)
-	walk = func(dir, rel string, depth int) {
-		if depth > 3 || len(out) >= 500 {
-			return
-		}
-		entries, err := os.ReadDir(dir)
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return
+			return nil // an unreadable directory is skipped, never fatal
 		}
-		for _, e := range entries {
-			if len(out) >= 500 {
-				return
-			}
-			name := e.Name()
-			relp := name
-			if rel != "" {
-				relp = rel + "/" + name
-			}
-			if e.IsDir() {
-				if skipDir(name) {
-					continue
-				}
-				out = append(out, relp+"/")
-				walk(filepath.Join(dir, name), relp, depth+1)
-			} else {
-				out = append(out, relp)
-			}
+		rel, relErr := filepath.Rel(root, p)
+		if relErr != nil || rel == "." {
+			return nil
 		}
-	}
-	walk(root, "", 0)
+		if len(out) >= 500 {
+			return fs.SkipAll
+		}
+		rel = filepath.ToSlash(rel)
+		if !d.IsDir() {
+			out = append(out, rel)
+			return nil
+		}
+		if skipDir(d.Name()) {
+			return fs.SkipDir
+		}
+		out = append(out, rel+"/")
+		if strings.Count(rel, "/") >= 3 {
+			return fs.SkipDir // at the depth bound: list the directory, not its contents
+		}
+		return nil
+	})
 	return out
 }
 
@@ -987,11 +986,7 @@ func skipDir(name string) bool {
 }
 
 func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n]) + "…"
+	return utils.CapRunes(s, n, "…")
 }
 
 func isWordChar(b byte) bool {

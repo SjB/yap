@@ -2,10 +2,8 @@ package tools
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -14,7 +12,6 @@ import (
 
 	"boers.email/yap/agent/document"
 	"boers.email/yap/agent/utils"
-	"boers.email/yap/agent/wire"
 )
 
 // The `sessions` tool reads OTHER saved sessions. It is deliberately scoped to
@@ -343,25 +340,13 @@ func searchSessions(pattern string) (string, string, error) {
 		"--glob", "*.md", "--glob", "!**/assets/**", "--glob", "!notes.md",
 		"--", pattern, root,
 	}
-	ctx, cancel := context.WithTimeout(wire.TurnContext(), searchTimeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "rg", args...).Output()
+	text, err := runRG(args, rgOpts{
+		label:   "rg",
+		timeout: "rg timed out",
+		notice:  "\n[truncated: narrow the pattern]",
+	})
 	if err != nil {
-		if ctx.Err() != nil {
-			return "", "", fmt.Errorf("rg timed out")
-		}
-		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
-			return "(no matches)", "", nil
-		}
-		return "", "", fmt.Errorf("rg: %w", err)
-	}
-	text := strings.TrimSuffix(string(out), "\n")
-	if text == "" {
-		return "(no matches)", "", nil
-	}
-	text, truncated := truncateHead(text)
-	if truncated {
-		text += "\n[truncated: narrow the pattern]"
+		return "", "", err
 	}
 	return text, "", nil
 }

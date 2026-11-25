@@ -59,10 +59,9 @@ var (
 type scan struct {
 	headings    []Heading
 	regions     []Region
-	inner       [][]Heading // per-region inner headings, same index as regions
-	tool        int         // index of the open tool region, -1 when none
-	fence       byte        // 0 when not inside a fenced block
-	fenceN      int
+	inner       [][]Heading         // per-region inner headings, same index as regions
+	tool        int                 // index of the open tool region, -1 when none
+	fence       render.FenceTracker // the shared render.FenceLine state machine
 	inComment   bool
 	commentTool bool // the open comment is a multi-line tool header
 }
@@ -87,20 +86,19 @@ func Parse(text string) *Document {
 
 func (s *scan) step(n int, line string) {
 	switch {
-	case s.fence != 0:
-		c, r, tail, ok := render.FenceLine(line)
-		if ok && c == s.fence && r >= s.fenceN && strings.TrimSpace(tail) == "" {
-			s.fence = 0
-		}
+	case s.fence.Inside():
+		// A fence is open: only a matching closer ends it, and every line is
+		// consumed either way (nothing inside a fence is structural).
+		s.fence.Step(line)
 	case s.inComment:
 		s.stepComment(n, line)
 	case s.tool >= 0:
 		s.stepTool(n, line)
 	default:
-		if c, r, _, ok := render.FenceLine(line); ok {
-			s.fence = c
-			s.fenceN = r
-		} else if role, ok := render.RoleHeading(line); ok {
+		if s.fence.Step(line) {
+			return // a fence opener: nothing else on the line is structural
+		}
+		if role, ok := render.RoleHeading(line); ok {
 			s.headings = append(s.headings, Heading{role, n})
 		} else if strings.HasPrefix(line, "<!-- yap:tool") {
 			s.openTool(n, line)

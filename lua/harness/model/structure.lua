@@ -3,6 +3,9 @@
 
 local M = {}
 
+local util = require("harness.util")
+local frontmatter = require("harness.model.frontmatter")
+
 local HEAD = "^# @(%a+)%s*$"
 local TOOL_OPEN = "^<!%-%- yap:tool"
 local TOOL_CLOSE = "^<!%-%- /yap:tool"
@@ -366,19 +369,6 @@ local function restore(ctx, cp)
   end
 end
 
--- End line of the leading YAML frontmatter (`---` … `---`), or nil.
-local function frontmatter_end(lines)
-  if not (lines[1] and lines[1]:match("^%-%-%-%s*$")) then
-    return nil
-  end
-  for i = 2, #lines do
-    if lines[i]:match("^%-%-%-%s*$") then
-      return i
-    end
-  end
-  return nil
-end
-
 -- Attach each event to the assistant fold that owns it. An event inside a
 -- reply (a stop marker) belongs to that reply; an event in a user block (a
 -- cost override) belongs to the reply that follows it. `assistant` is the
@@ -409,7 +399,7 @@ end
 -- the rest of the conversation. A *closed* region keeps its inner headings as
 -- content — a model quoting `# @user` inside a tool result must not split the
 -- message (R-markers-not-sent: the result is ordinary transcript text).
-local function view(ctx, count, frontmatter)
+local function view(ctx, count, fm_end)
   -- Guard decisions and durations trail their tool's closer and belong to its
   -- fold: extend the tool's fold extent so those markers hide with the tool
   -- instead of lingering as visible prose. Recompute from scratch every call
@@ -449,7 +439,7 @@ local function view(ctx, count, frontmatter)
       headings = ctx.headings,
       regions = ctx.regions,
       count = count,
-      frontmatter = frontmatter,
+      frontmatter = fm_end,
       events = ctx.events,
       guard_decisions = ctx.guard_decisions,
       tool_durations = ctx.tool_durations,
@@ -488,7 +478,7 @@ local function view(ctx, count, frontmatter)
     headings = headings,
     regions = regions,
     count = count,
-    frontmatter = frontmatter,
+    frontmatter = fm_end,
     events = ctx.events,
     guard_decisions = ctx.guard_decisions,
     tool_durations = ctx.tool_durations,
@@ -506,7 +496,7 @@ local function parse(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   -- YAML frontmatter (`---` ... `---`) precedes the first heading. Fold it
   -- as its own unit so session options can collapse in views 1 and 2.
-  local frontmatter = frontmatter_end(lines)
+  local fm_end = frontmatter.block_end(lines)
   local ctx = new_ctx()
   local checkpoint
   for i, line in ipairs(lines) do
@@ -516,7 +506,7 @@ local function parse(buf)
     step(ctx, i, line)
   end
 
-  local p = view(ctx, #lines, frontmatter)
+  local p = view(ctx, #lines, fm_end)
   model_cache[buf] = { tick = tick, parse = p, ctx = ctx, checkpoint = checkpoint, tail_clean = true }
   return p
 end
@@ -654,7 +644,7 @@ function M.scan_lines(lines)
   for i, line in ipairs(lines) do
     step(ctx, i, line)
   end
-  return view(ctx, #lines, frontmatter_end(lines))
+  return view(ctx, #lines, frontmatter.block_end(lines))
 end
 
 --- The structural units a buffer folds and badges: the frontmatter block,
@@ -805,13 +795,7 @@ function M.role_body(lines, role, last)
   for i = target + 1, stop do
     acc[#acc + 1] = lines[i]
   end
-  while #acc > 0 and acc[1]:match("^%s*$") do
-    table.remove(acc, 1)
-  end
-  while #acc > 0 and acc[#acc]:match("^%s*$") do
-    table.remove(acc)
-  end
-  return acc
+  return util.trim_blank(acc)
 end
 
 --- Dangling regions left by an interrupted stream, as a repair recipe:
@@ -848,21 +832,17 @@ function M.last_answer(lines)
         end
         local r = scan.regions[region]
         if (r and i >= r.start and i <= (r.finish or #lines)) or lines[i]:match(M.MARKER_LINE) then
-          while #content > 0 and content[#content]:match("^%s*$") do
-            table.remove(content)
-          end
+          -- Only appends happen below, so trimming the leading blanks early
+          -- is the same as trimming them at the end; the trailing trim keeps
+          -- the next non-blank line adjacent to the content above the region.
+          util.trim_blank(content)
           skipped_region = true
         elseif not (skipped_region and lines[i]:match("^%s*$")) then
           content[#content + 1] = lines[i]
           skipped_region = false
         end
       end
-      while #content > 0 and content[1]:match("^%s*$") do
-        table.remove(content, 1)
-      end
-      while #content > 0 and content[#content]:match("^%s*$") do
-        table.remove(content)
-      end
+      util.trim_blank(content)
       if #content > 0 then
         return content
       end

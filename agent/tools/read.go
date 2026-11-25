@@ -10,12 +10,6 @@ import (
 	"boers.email/yap/agent/utils"
 )
 
-// Same limits as pi's read tool (doc: R-tool-region result policy).
-const (
-	readMaxLines = 2000
-	readMaxBytes = 50 * 1024
-)
-
 // readArgs follows the Read convention the common harnesses use (file_path +
 // offset/limit), so a model's default "read a file" call lands correctly.
 // `path` is kept as a deprecated alias for older sessions; `offset` is the
@@ -53,8 +47,8 @@ func init() {
 			}
 			text := strings.Join(lines[start:end], "\n")
 			last := end // 1-based line number of the last line in the result
-			if len(text) > readMaxBytes {
-				text = capBytes(text, readMaxBytes)
+			if len(text) > utils.MaxBytes {
+				text = utils.Cap(text, utils.MaxBytes)
 				// Recount from the capped text: the byte cap can stop inside
 				// the window, and the offset in the note must be where the
 				// returned text actually ends.
@@ -118,7 +112,7 @@ func resolveRead(a *readArgs) (path string, offset, limit int, explicit bool, er
 	if last > 0 {
 		limit = last - first + 1
 	} else {
-		limit = 0 // open-ended: read to EOF (capped at readMaxLines)
+		limit = 0 // open-ended: read to EOF (capped at utils.MaxLines)
 	}
 	return path, offset, limit, true, nil
 }
@@ -143,14 +137,14 @@ func lineWindow(total, offset, limit int, explicit bool) (start, end int, trunca
 		} else if end > total {
 			end = total
 		}
-		if end-start > readMaxLines {
-			end = start + readMaxLines
+		if end-start > utils.MaxLines {
+			end = start + utils.MaxLines
 			truncated = true
 		}
 		return start, end, truncated, nil
 	}
-	if limit <= 0 || limit > readMaxLines {
-		limit = readMaxLines
+	if limit <= 0 || limit > utils.MaxLines {
+		limit = utils.MaxLines
 	}
 	end = start + limit
 	if end > total {

@@ -2,21 +2,91 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"boers.email/yap/agent/safety"
 	"boers.email/yap/agent/utils"
 	"boers.email/yap/agent/wire"
 )
 
+// The ripgrep runner below is the one shared by search, glob and the sessions
+// tool: they differ only in the notice they append and in how their errors
+// name the invocation.
+
 // searchTimeout bounds a single ripgrep run (a huge tree or a network
 // mount should not hang the agent loop). rg is a single process, so
 // CommandContext's kill is enough — no process-group machinery needed.
 const searchTimeout = 60 * time.Second
+
+// noMatches is the result text every ripgrep-backed tool returns when there
+// is nothing to show. rg's exit code 1 means "no matches" for grep-style runs
+// and "no files matched" for --files, and empty output is the same answer.
+const noMatches = "(no matches)"
+
+// rgOpts configures runRG. The strings are per-tool because each tool names
+// its own invocation to the model, with its own advice about what to narrow.
+type rgOpts struct {
+	label   string // how errors name the invocation: "rg", "rg --files"
+	timeout string // error text when the run exceeds searchTimeout
+	notice  string // appended to the text when the output was truncated
+	// combined captures stderr as well, so rg's own diagnostics can be
+	// reported instead of an opaque exit status.
+	combined bool
+	// hint is appended to rg's own diagnostics (e.g. search's "use ( not %("
+	// note), since a bare rg message rarely tells the model what to fix.
+	hint string
+}
+
+// runRG runs ripgrep once and applies the shared result policy: a timeout is
+// reported with the caller's message, exit code 1 (and empty output) means
+// noMatches, the output is stripped of its trailing newline and head-capped
+// with truncateHead, and the truncation notice is appended when anything was
+// cut. Errors come back already labeled with the caller's invocation name.
+func runRG(args []string, o rgOpts) (string, error) {
+	// rg is a single process, so CommandContext's kill is enough — no
+	// process-group machinery needed.
+	ctx, cancel := context.WithTimeout(wire.TurnContext(), searchTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "rg", args...)
+	var out []byte
+	var err error
+	if o.combined {
+		out, err = cmd.CombinedOutput()
+	} else {
+		out, err = cmd.Output()
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", errors.New(o.timeout)
+		}
+		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
+			return noMatches, nil // rg exits 1 on "no matches"
+		}
+		if o.combined {
+			// A combined run has rg's diagnostics in out; surface them with
+			// the caller's hint instead of the opaque "exit status 2".
+			msg := strings.TrimSpace(string(out))
+			if msg == "" {
+				msg = err.Error()
+			}
+			return "", fmt.Errorf("%s: %s", o.label, strings.TrimSpace(msg+" "+o.hint))
+		}
+		return "", fmt.Errorf("%s: %w", o.label, err)
+	}
+	text := strings.TrimSuffix(string(out), "\n")
+	if text == "" {
+		return noMatches, nil
+	}
+	text, truncated := truncateHead(text)
+	if truncated {
+		text += o.notice
+	}
+	return text, nil
+}
 
 // searchMaxCount caps matches per file, so one huge file cannot flood
 // the result before the overall head-truncation applies.
@@ -84,31 +154,18 @@ func runSearch(a *searchArgs) (string, string, error) {
 		args = append(args, a.Path)
 	}
 
-	ctx, cancel := context.WithTimeout(wire.TurnContext(), searchTimeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "rg", args...).CombinedOutput()
+	// rg exit 2 is an error (bad regex, bad flag, missing file). Surface rg's
+	// own message instead of the opaque "exit status 2", with the pattern so
+	// a Vim-style regex gets the PCRE hint.
+	text, err := runRG(args, rgOpts{
+		label:    "rg",
+		timeout:  "rg timed out",
+		notice:   "\n[truncated: narrow the search or raise max_count]",
+		combined: true,
+		hint:     fmt.Sprintf("(pattern %q — ripgrep uses PCRE2, not Vim regex)", a.Pattern),
+	})
 	if err != nil {
-		if ctx.Err() != nil {
-			return "", "", fmt.Errorf("rg timed out")
-		}
-		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
-			return "(no matches)", "", nil // rg exits 1 on "no matches"
-		}
-		// rg exit 2 is an error (bad regex, bad flag, missing file). Surface
-		// rg's own message instead of the opaque "exit status 2".
-		msg := strings.TrimSpace(string(out))
-		if msg == "" {
-			msg = err.Error()
-		}
-		return "", "", fmt.Errorf("rg: %s (pattern %q — ripgrep uses PCRE2, not Vim regex)", msg, a.Pattern)
-	}
-	text := strings.TrimSuffix(string(out), "\n")
-	if text == "" {
-		return "(no matches)", "", nil
-	}
-	text, truncated := truncateHead(text)
-	if truncated {
-		text += "\n[truncated: narrow the search or raise max_count]"
+		return "", "", err
 	}
 	return text, "", nil
 }
@@ -150,50 +207,20 @@ func vimToPCRE(p string) string {
 	return p
 }
 
-// truncateHead caps s at read's limits (readMaxLines / readMaxBytes)
+// truncateHead caps s at read's limits (utils.MaxLines / utils.MaxBytes)
 // from the top — grep/file listings are ordered by file, so the head is
 // the relevant part. Reports whether anything was cut.
 func truncateHead(s string) (string, bool) {
 	truncated := false
 	lines := strings.Split(s, "\n")
-	if len(lines) > readMaxLines {
-		lines = lines[:readMaxLines]
+	if len(lines) > utils.MaxLines {
+		lines = lines[:utils.MaxLines]
 		truncated = true
 	}
 	s = strings.Join(lines, "\n")
-	if len(s) > readMaxBytes {
-		s = capBytes(s, readMaxBytes)
+	if len(s) > utils.MaxBytes {
+		s = utils.Cap(s, utils.MaxBytes)
 		truncated = true
 	}
 	return s, truncated
-}
-
-// truncateBytes caps a text result and appends its tool-specific notice only
-// when content was cut. The cap is on content, not on the notice.
-func truncateBytes(s string, n int, notice string) string {
-	if len(s) > n {
-		return capBytes(s, n) + notice
-	}
-	return s
-}
-
-// capBytes cuts s to at most n bytes, backing off to the last rune boundary
-// so a multi-byte character is never split. The result is always valid UTF-8:
-// a tool result with half a rune in it makes Neovim read the transcript back
-// as latin1 ('fileencodings' falls back there) and re-encode it on :write.
-func capBytes(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	s = s[:n]
-	// DecodeLastRuneInString reports (RuneError, 1) for a truncated trailing
-	// sequence; drop those bytes until the tail is a whole rune.
-	for len(s) > 0 {
-		if r, size := utf8.DecodeLastRuneInString(s); r == utf8.RuneError && size <= 1 {
-			s = s[:len(s)-1]
-			continue
-		}
-		break
-	}
-	return s
 }

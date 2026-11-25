@@ -14,6 +14,7 @@
 local M = {}
 
 local paths = require("harness.path")
+local util = require("harness.util")
 
 --- One check result: a check name, a vim.health status, and detail lines.
 local function item(name, status, lines)
@@ -51,16 +52,11 @@ local function settings()
   return cached_path, cached_cfg, cached_err
 end
 
---- A compact "how long ago" for cache age: 30s, 12m, 5h, 3d.
+--- A compact "how long ago" for cache age: 30s, 12m, 5h, 3d. Its rounded
+--- thresholds and whole units are the cache-age ladder util.since keeps apart
+--- from the finer picker/guard one.
 local function ago(sec)
-  if sec < 90 then
-    return math.max(sec, 0) .. "s"
-  elseif sec < 5400 then
-    return math.floor(sec / 60) .. "m"
-  elseif sec < 172800 then
-    return math.floor(sec / 3600) .. "h"
-  end
-  return math.floor(sec / 86400) .. "d"
+  return util.since(sec, { compact = true })
 end
 
 -- ─── checks ────────────────────────────────────────────────────────────────

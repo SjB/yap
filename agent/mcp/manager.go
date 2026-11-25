@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
+
+	"boers.email/yap/agent/utils"
 )
 
 const (
@@ -92,7 +95,6 @@ func (m *Manager) Sync(ctx context.Context, cfg map[string]ServerConfig) ([]Tool
 		}
 	}
 
-	var tools []Tool
 	var errs []error
 	names := make([]string, 0, len(cfg))
 	for name := range cfg {
@@ -100,9 +102,22 @@ func (m *Manager) Sync(ctx context.Context, cfg map[string]ServerConfig) ([]Tool
 	}
 	sort.Strings(names)
 
-	// Discover first, then reserve all names (including unloaded tools and
-	// loaders) in sorted server order. Every lookup uses this same ownership
+	// One pass in sorted server order: connect (which discovers the tools),
+	// reserve every public name in that same order — loader first, then the
+	// server's tools — and emit as we go. Every lookup uses this one ownership
 	// table, so a collision can never route to a different server at call time.
+	// Each server's own names are settled by the time it is emitted: a later
+	// collision loses to the name already reserved here.
+	var tools []Tool
+	m.owners = map[string]owner{}
+	reserve := func(pub, name string, loader bool) bool {
+		if prev, ok := m.owners[pub]; ok {
+			errs = append(errs, fmt.Errorf("mcp name %q from %q collides with %q", pub, name, prev.server))
+			return false
+		}
+		m.owners[pub] = owner{server: name, loader: loader}
+		return true
+	}
 	for _, name := range names {
 		s, err := m.ensureLocked(ctx, name, cfg[name])
 		if err != nil {
@@ -113,47 +128,19 @@ func (m *Manager) Sync(ctx context.Context, cfg map[string]ServerConfig) ([]Tool
 			errs = append(errs, fmt.Errorf("mcp server %q: %s", name, w))
 		}
 		s.warnings = nil
-	}
-	m.owners = map[string]owner{}
-	reserve := func(pub, name string, loader bool) {
-		if prev, ok := m.owners[pub]; ok {
-			errs = append(errs, fmt.Errorf("mcp name %q from %q collides with %q", pub, name, prev.server))
-			return
-		}
-		m.owners[pub] = owner{server: name, loader: loader}
-	}
-	for _, name := range names {
-		s := m.servers[name]
-		if s == nil {
-			continue
-		}
-		if s.cfg.Lazy && len(s.order) > 0 {
-			reserve(loaderName(name), name, true)
-		}
+		loader := s.cfg.Lazy && len(s.order) > 0 && reserve(loaderName(name), name, true)
 		for _, pub := range s.order {
 			reserve(pub, name, false)
 		}
-	}
-	for _, name := range names {
-		s := m.servers[name]
-		if s == nil {
+		owned := m.toolsLocked(name)
+		if loader {
+			// Keep the loader callable after activation: explicit loading is idempotent.
+			tools = append(tools, loaderTool(name, owned))
+		}
+		if s.cfg.Lazy && !s.active {
 			continue
 		}
-		if s.cfg.Lazy {
-			if o, ok := m.owners[loaderName(name)]; ok && o.server == name && o.loader {
-				// Keep the loader callable after activation: explicit loading is idempotent.
-				summary := *s
-				summary.order = nil
-				for _, t := range m.toolsLocked(name) {
-					summary.order = append(summary.order, t.Name)
-				}
-				tools = append(tools, loaderTool(name, &summary))
-			}
-			if !s.active {
-				continue
-			}
-		}
-		tools = append(tools, m.toolsLocked(name)...)
+		tools = append(tools, owned...)
 	}
 	return tools, errs
 }
@@ -321,21 +308,21 @@ func publicName(serverName, tool string) string {
 // in; schemas are cached on connection but only exposed after activation.
 // The names it lists are the public ones, because those are what the model
 // can actually call; a truncated public name would be unusable to it.
-func loaderTool(name string, s *server) Tool {
+func loaderTool(name string, tools []Tool) Tool {
 	var b strings.Builder
 	b.WriteString("Load the tools of the ")
 	b.WriteString(name)
 	b.WriteString(" MCP server into context. Calling a listed tool directly by name also loads them. Tools:")
 	listed := 0
-	for _, pub := range s.order {
-		entry := " " + pub + " — " + clip(s.pub[pub].desc, 60) + ";"
+	for _, t := range tools {
+		entry := " " + t.Name + " — " + clip(t.Description, 60) + ";"
 		if b.Len()+len(entry) > maxLoaderDescription {
 			break
 		}
 		b.WriteString(entry)
 		listed++
 	}
-	if rest := len(s.order) - listed; rest > 0 {
+	if rest := len(tools) - listed; rest > 0 {
 		fmt.Fprintf(&b, " and %d more not listed here.", rest)
 	}
 	return Tool{
@@ -351,11 +338,7 @@ func loaderTool(name string, s *server) Tool {
 // splitting a multi-byte character: half a rune makes a provider reject the
 // request, and makes Neovim read the transcript back as latin1.
 func clip(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n]) + "…"
+	return utils.CapRunes(strings.Join(strings.Fields(s), " "), n, "…")
 }
 
 // sanitize maps a name onto the conservative set model providers accept
@@ -396,36 +379,17 @@ func configEqual(a, b ServerConfig) bool {
 		strings.Join(a.Args, "\x00") == strings.Join(b.Args, "\x00") &&
 		a.Cwd == b.Cwd &&
 		a.URL == b.URL &&
-		equalStringMap(a.Env, b.Env) &&
-		equalStringMap(a.Headers, b.Headers) &&
+		maps.Equal(a.Env, b.Env) &&
+		maps.Equal(a.Headers, b.Headers) &&
 		equalStringSlice(a.Tools, b.Tools)
-}
-
-func equalStringMap(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
 }
 
 func equalStringSlice(a, b []string) bool {
 	// nil (expose all) and empty (expose none) are distinct for a Tools
-	// allowlist, so they must not compare equal.
+	// allowlist, so they must not compare equal; slices.Equal treats them as
+	// equal and cannot be used alone here.
 	if (a == nil) != (b == nil) {
 		return false
 	}
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
+	return slices.Equal(a, b)
 }

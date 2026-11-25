@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -826,5 +827,184 @@ func TestFileCompletionFiltersTypedPrefix(t *testing.T) {
 	}
 	if strings.Join(labels, ",") != "flake.lock,flake.nix" {
 		t.Fatalf("labels = %v, want the two flake files", labels)
+	}
+}
+
+// listUnder feeds @file completion: it must list directories with a trailing
+// slash, stop at the depth bound, skip vendored/hidden directories, not follow
+// symlinks and hold at 500 entries.
+func TestListUnderBoundsAndSkips(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel string) {
+		p := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a/deep/deeper/deepest/too-far.txt")
+	write("a-b.txt")
+	write("node_modules/pkg/index.js")
+	write(".git/config")
+	write("real/inner.txt")
+	if err := os.Symlink(filepath.Join(dir, "real"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := listUnder(dir)
+	want := []string{"a/", "a/deep/", "a/deep/deeper/", "a/deep/deeper/deepest/", "a-b.txt", "link", "real/", "real/inner.txt"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("listUnder = %v, want %v", got, want)
+	}
+	// The bound truncates the walk; it never reorders or repeats an entry.
+	for _, p := range got {
+		if strings.Contains(p, "too-far") {
+			t.Fatalf("depth bound ignored: %v", got)
+		}
+	}
+	if sort.StringsAreSorted(got) {
+		// A DFS order, not a sorted one: "a/" sorts after "a-b.txt".
+		// fileCompletion sorts the surviving matches itself, so if this ever
+		// becomes sorted, re-check whether that sort is still needed.
+		t.Fatal("listUnder unexpectedly returned a sorted list")
+	}
+}
+
+func TestListUnderCapsResults(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < 560; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%03d", i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := listUnder(dir); len(got) != 500 {
+		t.Fatalf("listUnder returned %d paths, want 500", len(got))
+	}
+}
+
+// The three frontmatter value contexts dispatch on their own key space: a
+// `- item` and a `key: value` line complete different things under the same
+// key word only where the key belongs to that space.
+func TestFrontmatterValueCompletionKeySpaces(t *testing.T) {
+	agents := t.TempDir()
+	if err := os.WriteFile(filepath.Join(agents, "scout.md"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := CompletionCtx{AgentsDir: agents}
+	labels := func(items []completionItem) []string {
+		var out []string
+		for _, it := range items {
+			out = append(out, it.Label)
+		}
+		return out
+	}
+
+	// `tools:` as a key/value line completes the tool inventory.
+	if got := labels(Completion("---\ntools: \n---\n# @user\nhi\n", 1, 7, ctx)); len(got) == 0 {
+		t.Fatal("no completions for a tools value line")
+	}
+	// `- item` under tools completes the same inventory.
+	listTools := labels(Completion("---\ntools:\n  - \n---\n# @user\nhi\n", 2, 4, ctx))
+	if len(listTools) == 0 {
+		t.Fatal("no completions for a tools list item")
+	}
+	// `- item` under agent completes the agent stems.
+	if got := labels(Completion("---\nagent:\n  - \n---\n# @user\nhi\n", 2, 4, ctx)); len(got) != 1 || got[0] != "scout" {
+		t.Fatalf("agent list item completions = %v, want [scout]", got)
+	}
+	// A list item under a key that is not a list key completes nothing.
+	if got := labels(Completion("---\nprovider:\n  - \n---\n# @user\nhi\n", 2, 4, ctx)); len(got) != 0 {
+		t.Fatalf("provider list item completions = %v, want none", got)
+	}
+	// A key whose value has no completer completes nothing.
+	if got := labels(Completion("---\ndescription: \n---\n# @user\nhi\n", 1, 13, ctx)); len(got) != 0 {
+		t.Fatalf("description value completions = %v, want none", got)
+	}
+}
+
+// Diagnostics carry the range, severity and source of the line they flag.
+func TestDiagnosticRangeAndSource(t *testing.T) {
+	text := "---\ntitle: a\ntitle: b\nturns: x\n---\n# @bad\nhi\n"
+	got := Diagnostics(text, false)
+	if len(got) != 3 {
+		t.Fatalf("got %d diagnostics, want 3: %+v", len(got), got)
+	}
+	for i, want := range []struct {
+		r   rng
+		msg string
+	}{
+		{lineRng(2, 0, len("title: b")), "duplicate frontmatter key title"},
+		{lineRng(3, 0, len("turns: x")), "turns must be a number"},
+		{lineRng(5, 0, len("# @bad")), "unknown message role bad"},
+	} {
+		d := got[i]
+		if d.Range != want.r {
+			t.Errorf("diagnostic %d range = %+v, want %+v", i, d.Range, want.r)
+		}
+		if !strings.Contains(d.Message, want.msg) {
+			t.Errorf("diagnostic %d message = %q, want it to contain %q", i, d.Message, want.msg)
+		}
+		if d.Severity != sevWarning || d.Source != "yap" {
+			t.Errorf("diagnostic %d = %+v, want severity %d from yap", i, d, sevWarning)
+		}
+	}
+}
+
+// Both code actions keep the wire shape the client decodes: a quickfix whose
+// single text edit inserts a marker line at the boundary.
+func TestCodeActionJSONShape(t *testing.T) {
+	s := New(io.Discard, InitOptions{SessionsDir: "/tmp/sessions"})
+	const uri = "file:///tmp/sessions/a/session.md"
+	s.docs[uri] = &docState{text: "---\ntitle: x\n# @assistant\n"}
+	p := codeActionParams{Range: rng{Start: position{Line: 0}, End: position{Line: 0}}}
+	p.TextDocument.URI = uri
+
+	b, err := json.Marshal(s.codeActionsFor(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actions []map[string]any
+	if err := json.Unmarshal(b, &actions); err != nil {
+		t.Fatalf("code actions are not an array of objects: %v (%s)", err, b)
+	}
+	if len(actions) != 1 {
+		t.Fatalf("got %d actions, want 1: %s", len(actions), b)
+	}
+	if actions[0]["title"] != "Close frontmatter" || actions[0]["kind"] != "quickfix" {
+		t.Fatalf("action = %v, want a Close frontmatter quickfix", actions[0])
+	}
+	edit, ok := actions[0]["edit"].(map[string]any)
+	if !ok {
+		t.Fatalf("edit is not an object: %s", b)
+	}
+	changes, ok := edit["changes"].(map[string]any)
+	if !ok {
+		t.Fatalf("edit.changes is not an object: %s", b)
+	}
+	edits, ok := changes[uri].([]any)
+	if !ok || len(edits) != 1 {
+		t.Fatalf("edit.changes[%s] = %v, want one text edit", uri, changes[uri])
+	}
+	want := textEdit{Range: pointRng(position{Line: 2}), NewText: "---\n"}
+	var got textEdit
+	raw, _ := json.Marshal(edits[0])
+	if err := json.Unmarshal(raw, &got); err != nil || got != want {
+		t.Fatalf("text edit = %s, want %+v", raw, want)
+	}
+}
+
+// Params that do not parse are dropped without a response: no request handler
+// has a partial-param fallback.
+func TestDispatchDropsMalformedParams(t *testing.T) {
+	var out bytes.Buffer
+	s := New(&out, InitOptions{})
+	req := request{ID: json.RawMessage("7"), Method: "textDocument/documentSymbol", Params: json.RawMessage("{")}
+	if s.dispatch(req) {
+		t.Fatal("dispatch asked to exit")
+	}
+	if out.Len() != 0 {
+		t.Fatalf("malformed params produced a response: %q", out.String())
 	}
 }

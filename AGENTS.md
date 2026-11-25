@@ -920,11 +920,18 @@ carries the Lua→Go records (`turn`, plus `steer`, `model`, `approval_result`,
   the non-synced counterpart: the session's regenerable scratch (fetched
   downloads, quick-inspection clones, build trees, transient tool logs, and the
   sandbox's /tmp) under the XDG cache home, bound writable by the sandbox so big
-  or re-derivable files never enter the synced tree. Explicit
-  user `![FILE: name](file:///...)` references stay in Markdown and Go converts
-  them into ordered image parts when sending; binary data is never in the
-  session or stdin. The other stdin records are typed injections, replies and
-  one control record:
+  or re-derivable files never enter the synced tree. Bash's private `/tmp`
+  is backed by `cache_dir/tmp` and persists across calls; `write`/`edit` run
+  outside bwrap, so their `/tmp` is the host's real temporary directory and
+  writes to `cache_dir` require approval. Build tools can also write to shared
+  XDG and off-XDG caches. The project remains writable by design: agents must
+  choose cache paths for disposable output rather than relying on the sandbox
+  to keep the project clean. The session cache is not currently removed by
+  session deletion.
+  Explicit user `![FILE: name](file:///...)` references stay in Markdown and
+  Go converts them into ordered image parts when sending; binary data is
+  never in the session or stdin. The other stdin records are typed injections,
+  replies and one control record:
   `{"type":"steer","text":...}` (empty text cancels a pending steer),
   `{"type":"model","provider":...,"model":...}`,
   `{"type":"approval_result","id":...,"approved":bool}`,

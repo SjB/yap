@@ -1,6 +1,6 @@
 -- Small cross-module helpers shared by the winbar and the send/backend
--- orchestration: human-readable token counts, buffer lookup, and the
--- statusline redraw every animation/stream path needs.
+-- orchestration: human-readable token counts and ages, blank-line trimming,
+-- buffer lookup, and the statusline redraw every animation/stream path needs.
 
 local M = {}
 
@@ -31,6 +31,79 @@ function M.redraw_status()
   if not ok and not tostring(err):find("Keyboard interrupt", 1, true) then
     error(err)
   end
+end
+
+--- Trim the blank (whitespace-only) lines at both ends of `lines` in place
+--- and return it. The single implementation of "the message body without the
+--- blank lines around it": a body's leading/trailing padding is presentation,
+--- never content, so every body reader trims the same way.
+--- Also returns the 1-based range that survived (0, 0 when everything was
+--- blank), so a caller holding line numbers — a text object selecting a range
+--- — maps the trim back without rescanning.
+---@param lines string[]
+---@return string[], integer, integer
+function M.trim_blank(lines)
+  local first, last = 1, #lines
+  while first <= last and lines[first]:match("^%s*$") do
+    first = first + 1
+  end
+  while last >= first and lines[last]:match("^%s*$") do
+    last = last - 1
+  end
+  local n = last - first + 1
+  if first > 1 or n ~= #lines then
+    -- Shift down in place: callers keep their reference, and removing the
+    -- leading run this way is O(n) rather than one table.remove(x, 1) per line.
+    for i = 1, n do
+      lines[i] = lines[first + i - 1]
+    end
+    for i = #lines, n + 1, -1 do
+      lines[i] = nil
+    end
+  end
+  if n == 0 then
+    return lines, 0, 0
+  end
+  return lines, first, last
+end
+
+--- How many empty lines `lines` ends with. Strictly empty, not whitespace-only
+--- like trim_blank: the append paths separate chunks with a real blank line,
+--- and a line of spaces at the end is content the user typed.
+function M.ends_blank(lines)
+  local n = #lines
+  local i = n
+  while i > 0 and lines[i] == "" do
+    i = i - 1
+  end
+  return n - i
+end
+
+--- Human elapsed time from a second count: "42s", "3m", "2h5m", "5d".
+--- `opts.compact` switches to the cache-age ladder :checkhealth reports —
+--- rounded thresholds (90s/90m/2d) and whole units only ("5h", "3d") — so a
+--- cache file's age does not churn between "1h30m" and "2h".
+function M.since(sec, opts)
+  if opts and opts.compact then
+    if sec < 90 then
+      return math.max(sec, 0) .. "s"
+    elseif sec < 5400 then
+      return math.floor(sec / 60) .. "m"
+    elseif sec < 172800 then
+      return math.floor(sec / 3600) .. "h"
+    end
+    return math.floor(sec / 86400) .. "d"
+  end
+  if sec < 60 then
+    return string.format("%ds", sec)
+  end
+  if sec < 3600 then
+    return string.format("%dm", math.floor(sec / 60))
+  end
+  if sec < 86400 then
+    return string.format("%dh%dm", math.floor(sec / 3600), math.floor(sec % 3600 / 60))
+  end
+  return string.format("%dd", math.floor(sec / 86400))
 end
 
 --- Find a buffer by name, or create one (unlisted) with that name.

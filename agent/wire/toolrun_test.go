@@ -42,17 +42,17 @@ func TestReadToolTail(t *testing.T) {
 	if !truncated {
 		t.Fatal("expected byte truncation")
 	}
-	if len(got) > toolMaxBytes {
-		t.Fatalf("tail is %d bytes, exceeds %d", len(got), toolMaxBytes)
+	if len(got) > utils.MaxBytes {
+		t.Fatalf("tail is %d bytes, exceeds %d", len(got), utils.MaxBytes)
 	}
 	if !strings.HasSuffix(content.String(), got) {
 		t.Fatal("tail is not a suffix of the file")
 	}
 
-	// Line truncation: more than toolMaxLines lines keeps the last
-	// toolMaxLines even when the file is under the byte cap.
+	// Line truncation: more than utils.MaxLines lines keeps the last
+	// utils.MaxLines even when the file is under the byte cap.
 	var many strings.Builder
-	for i := 0; i < toolMaxLines+500; i++ {
+	for i := 0; i < utils.MaxLines+500; i++ {
 		many.WriteString("x\n")
 	}
 	lines := filepath.Join(dir, "lines.log")
@@ -63,8 +63,8 @@ func TestReadToolTail(t *testing.T) {
 	if !truncated {
 		t.Fatal("expected line truncation")
 	}
-	if n := strings.Count(got, "\n"); n > toolMaxLines {
-		t.Fatalf("tail has %d lines, want <= %d", n, toolMaxLines)
+	if n := strings.Count(got, "\n"); n > utils.MaxLines {
+		t.Fatalf("tail has %d lines, want <= %d", n, utils.MaxLines)
 	}
 }
 

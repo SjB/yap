@@ -15,6 +15,7 @@
 
 local M = {}
 
+local util = require("harness.util")
 local fold = require("harness.ui.fold")
 
 -- ─── Range finders ─────────────────────────────────────────────────────────
@@ -86,17 +87,13 @@ local function inner_message()
   if not heading then
     return "\27"
   end
-  local first, last = heading + 1, nxt - 1
-  while first <= last and vim.fn.getline(first):match("^%s*$") do
-    first = first + 1
-  end
-  while last >= first and vim.fn.getline(last):match("^%s*$") do
-    last = last - 1
-  end
-  if last < first then
+  -- `im` covers the body, not the blank separators that pad it; trim_blank
+  -- reports which of these lines survived, so the range maps back to rows.
+  local body, first, last = util.trim_blank(vim.fn.getline(heading + 1, nxt - 1))
+  if #body == 0 then
     return "\27"
   end
-  return char_range(first, last)
+  return char_range(heading + first, heading + last)
 end
 
 local function around_message()

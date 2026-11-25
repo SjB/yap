@@ -87,7 +87,7 @@ func TestReadTruncation(t *testing.T) {
 func TestReadByteCapReportsRealLastLine(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "wide.txt")
 	line := strings.Repeat("x", 200)
-	lines := make([]string, 400) // 400 x 201 bytes > readMaxBytes
+	lines := make([]string, 400) // 400 x 201 bytes > utils.MaxBytes
 	for i := range lines {
 		lines[i] = line
 	}

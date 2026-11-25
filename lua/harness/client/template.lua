@@ -2,6 +2,8 @@
 
 local M = {}
 local document = require("harness.model.document")
+local util = require("harness.util")
+local frontmatter = require("harness.model.frontmatter")
 local HEAD = require("harness.model.structure").HEAD
 
 local function config()
@@ -40,32 +42,34 @@ local function read_file(path)
   return text
 end
 
+--- The leading frontmatter of a skill/agent file as its key-bearing lines and
+--- the index of its first body line. An unterminated block still yields its
+--- keys (with the whole file as body), so a hand-edited file keeps its intro
+--- line; a file without frontmatter yields no key lines.
+local function header_parts(lines)
+  local block, body_start = frontmatter.split(lines)
+  if block then
+    return block, body_start
+  end
+  if frontmatter.is_fence(lines[1]) then
+    return lines, 1
+  end
+  return {}, 1
+end
+
 --- Split optional YAML frontmatter (`---` ... `---`) off a skill file and
 --- return its `description:` key (feeds the intro list) plus the body lines.
 local function skill_parts(text)
   local description
   local lines = vim.split(text, "\n", { plain = true })
-  if lines[1] and lines[1]:match("^%-%-%-%s*$") then
-    local close
-    for i = 2, #lines do
-      if lines[i]:match("^%-%-%-%s*$") then
-        close = i
-        break
-      end
-      local d = lines[i]:match("^description:%s*(.*)%s*$")
-      if d then
-        description = d
-      end
-    end
-    if close then
-      local rest = {}
-      for i = close + 1, #lines do
-        rest[#rest + 1] = lines[i]
-      end
-      lines = rest
+  local keys, body_start = header_parts(lines)
+  for i = 2, #keys do
+    local d = lines[i]:match("^description:%s*(.*)%s*$")
+    if d then
+      description = d
     end
   end
-  return description, lines
+  return description, vim.list_slice(lines, body_start)
 end
 
 --- Split an agent definition's frontmatter and return its `name` and
@@ -74,30 +78,16 @@ end
 local function agent_parts(text, fallback)
   local name, description = fallback, nil
   local lines = vim.split(text, "\n", { plain = true })
-  if lines[1] and lines[1]:match("^%-%-%-%s*$") then
-    for i = 2, #lines do
-      if lines[i]:match("^%-%-%-%s*$") then
-        break
-      end
-      local key, value = lines[i]:match("^(%w+):%s*(.-)%s*$")
-      if key == "name" and value ~= "" then
-        name = value
-      elseif key == "description" and value ~= "" then
-        description = value
-      end
+  local keys = header_parts(lines)
+  for i = 2, #keys do
+    local key, value = lines[i]:match("^(%w+):%s*(.-)%s*$")
+    if key == "name" and value ~= "" then
+      name = value
+    elseif key == "description" and value ~= "" then
+      description = value
     end
   end
   return name, description
-end
-
-local function trim_blank(lines)
-  while #lines > 0 and lines[1]:match("^%s*$") do
-    table.remove(lines, 1)
-  end
-  while #lines > 0 and lines[#lines]:match("^%s*$") do
-    table.remove(lines)
-  end
-  return lines
 end
 
 --- All insertable entries: templates first, then skills (both resolvable by
@@ -146,10 +136,8 @@ end
 --- and typing over a placeholder replaces it (Neovim's snippet machinery).
 function M.append_snippet(buf, body)
   local n = vim.api.nvim_buf_line_count(buf)
-  local keep = n
-  while keep > 1 and vim.api.nvim_buf_get_lines(buf, keep - 1, keep, false)[1] == "" do
-    keep = keep - 1
-  end
+  -- The snippet replaces the buffer's trailing blank run with one blank line.
+  local keep = math.max(1, n - util.ends_blank(vim.api.nvim_buf_get_lines(buf, 0, -1, false)))
   vim.api.nvim_buf_set_lines(buf, keep, n, false, { "" })
   vim.api.nvim_win_set_cursor(0, { keep + 1, 0 })
   vim.snippet.expand("\n" .. body)
@@ -200,12 +188,9 @@ local function merge_into_system(buf, lines)
       break
     end
   end
-  local body_end = next_head - 1
-  while body_end > sys and blines[body_end]:match("^%s*$") do
-    body_end = body_end - 1
-  end
+  local body = vim.list_slice(blines, sys + 1, next_head - 1)
   local ins = {}
-  if body_end > sys then
+  if #util.trim_blank(body) > 0 then
     ins[#ins + 1] = ""
   end
   vim.list_extend(ins, lines)
@@ -282,7 +267,7 @@ function M.insert(name, opts)
     else
       lines = vim.split(text, "\n", { plain = true })
     end
-    lines = trim_blank(lines)
+    lines = util.trim_blank(lines)
     if running(buf) then
       -- Mid-turn a template or skill steers the running turn instead of
       -- editing the streaming buffer; raw cursor inserts still refuse.
@@ -297,7 +282,7 @@ function M.insert(name, opts)
         for i = 2, #lines do
           body[#body + 1] = lines[i]
         end
-        lines = trim_blank(body)
+        lines = util.trim_blank(body)
       end
       require("harness").steer(buf, table.concat(lines, "\n"))
       return

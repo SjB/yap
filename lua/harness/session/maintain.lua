@@ -7,6 +7,7 @@
 local M = {}
 
 local state = require("harness.state")
+local util = require("harness.util")
 local structure = require("harness.model.structure")
 local event = require("harness.model.event")
 local document = require("harness.model.document")
@@ -177,9 +178,9 @@ function M.delete(buf)
   elseif first then
     se = first.line - 1
   end
-  while se > 0 and lines[se]:match("^%s*$") do
-    se = se - 1
-  end
+  -- Trim the blank tail of the kept prefix: one blank line separates it from
+  -- the summary that follows.
+  se = #util.trim_blank(vim.list_slice(lines, 1, se))
   -- Delete the superseded history as one range edit, leaving a single blank
   -- line between the system message and the summary (R-blank-lines). A range
   -- delete (rather than rebuilding the whole buffer through a `kept` table)

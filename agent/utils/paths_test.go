@@ -28,6 +28,31 @@ func TestExpandHome(t *testing.T) {
 	}
 }
 
+func TestConfigDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	// An absolute $XDG_CONFIG_HOME wins and gets yap's own subdirectory.
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	if got, want := ConfigDir(), filepath.Join(xdg, "yap"); got != want {
+		t.Fatalf("absolute XDG: got %q want %q", got, want)
+	}
+
+	// A relative one is ignored (the XDG spec and the Lua side both refuse
+	// it), so a bad value cannot move yap's state into the project dir.
+	t.Setenv("XDG_CONFIG_HOME", "relative/path")
+	if got, want := ConfigDir(), filepath.Join(home, ".config", "yap"); got != want {
+		t.Fatalf("relative XDG: got %q want %q", got, want)
+	}
+
+	// Unset falls back to ~/.config/yap too.
+	t.Setenv("XDG_CONFIG_HOME", "")
+	if got, want := ConfigDir(), filepath.Join(home, ".config", "yap"); got != want {
+		t.Fatalf("unset XDG: got %q want %q", got, want)
+	}
+}
+
 func TestScratchBase(t *testing.T) {
 	// No session cache dir: scratch falls back to the system temp dir.
 	SetCacheBase("")

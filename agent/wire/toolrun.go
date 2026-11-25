@@ -19,8 +19,6 @@ import (
 const (
 	// ToolDefaultTimeout is the default execution limit for process-backed tools.
 	ToolDefaultTimeout = 120 * time.Second
-	toolMaxLines       = 2000
-	toolMaxBytes       = 50 * 1024
 )
 
 // progressInterval is how often a streamed tool emits a progress frame while
@@ -296,7 +294,9 @@ func (w *plainOutputWriter) flush() {
 	}
 }
 
-// readToolTail keeps the last lines/bytes of command output.
+// readToolTail keeps the last lines/bytes of command output (the shared
+// utils.MaxLines / utils.MaxBytes caps, applied from the tail rather than the
+// head).
 func readToolTail(path string, size int64) (string, bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -304,8 +304,8 @@ func readToolTail(path string, size int64) (string, bool) {
 	}
 	defer f.Close() //nolint:errcheck // read-only: close on return
 	truncated := false
-	if size > toolMaxBytes {
-		if _, err := f.Seek(size-toolMaxBytes, io.SeekStart); err == nil {
+	if size > utils.MaxBytes {
+		if _, err := f.Seek(size-utils.MaxBytes, io.SeekStart); err == nil {
 			truncated = true
 		}
 	}
@@ -316,8 +316,8 @@ func readToolTail(path string, size int64) (string, bool) {
 			s = s[i+1:] // drop the partial first line
 		}
 	}
-	if lines := strings.Split(s, "\n"); len(lines) > toolMaxLines {
-		s = strings.Join(lines[len(lines)-toolMaxLines:], "\n")
+	if lines := strings.Split(s, "\n"); len(lines) > utils.MaxLines {
+		s = strings.Join(lines[len(lines)-utils.MaxLines:], "\n")
 		truncated = true
 	}
 	return s, truncated

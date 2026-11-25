@@ -14,6 +14,7 @@ import (
 
 	"boers.email/yap/agent/auth"
 	"boers.email/yap/agent/mcp"
+	"boers.email/yap/agent/utils"
 )
 
 // ─── Config (~/.config/yap/settings.json) ──────────────────────────────────
@@ -81,17 +82,9 @@ type Config struct {
 }
 
 func configPath() string {
-	// A relative $XDG_CONFIG_HOME is ignored, matching the XDG spec and the
-	// Lua side (harness.path): a bad value must never move yap's config into
-	// the project directory.
-	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" && filepath.IsAbs(xdg) {
-		return filepath.Join(xdg, "yap", "settings.json")
-	}
-	home, _ := os.UserHomeDir()
-	if home == "" {
-		home = os.Getenv("HOME")
-	}
-	return filepath.Join(home, ".config", "yap", "settings.json")
+	// The directory (with its relative-$XDG_CONFIG_HOME rule) comes from
+	// utils.ConfigDir, the one place that rule lives.
+	return filepath.Join(utils.ConfigDir(), "settings.json")
 }
 
 // configHelp is the first-run advice attached to a missing or empty settings

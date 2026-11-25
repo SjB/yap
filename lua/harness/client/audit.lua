@@ -148,7 +148,7 @@ local function append_lines(t, lines)
   -- a high-output tool's live tail quadratic and let redraw fall behind.
   local count = vim.api.nvim_buf_line_count(buf)
   local start_row
-  if count == 1 and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "" then
+  if count == 1 and util.ends_blank(vim.api.nvim_buf_get_lines(buf, 0, 1, false)) == 1 then
     vim.api.nvim_buf_set_lines(buf, 0, 1, false, lines) -- replace the fresh empty line
     start_row = 0
   else
@@ -205,7 +205,7 @@ function M.tool_start(buf, command)
   -- Freshness is decided by line count plus the first line only; a
   -- single-line read keeps the check O(1) regardless of tail size.
   local has_prior = vim.api.nvim_buf_line_count(t.bufnr) > 1
-    or vim.api.nvim_buf_get_lines(t.bufnr, 0, 1, false)[1] ~= ""
+    or util.ends_blank(vim.api.nvim_buf_get_lines(t.bufnr, 0, 1, false)) == 0
   local lines = {}
   if has_prior then
     lines[#lines + 1] = ""

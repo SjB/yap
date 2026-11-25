@@ -11,18 +11,16 @@ import (
 	"time"
 
 	"boers.email/yap/agent/safety"
+	"boers.email/yap/agent/utils"
 	"boers.email/yap/agent/wire"
 
 	readability "codeberg.org/readeck/go-readability/v2"
 	htmltomarkdown "github.com/JohannesKaufmann/html-to-markdown/v2"
 )
 
-// fetchMaxBytes caps the text sent to the model; fetchMaxHTMLBytes bounds
-// how much HTML we download to run readability extraction over.
-const (
-	fetchMaxBytes     = 50 * 1024
-	fetchMaxHTMLBytes = 5 * 1024 * 1024
-)
+// fetchMaxHTMLBytes bounds how much HTML we download to run readability
+// extraction over; the text sent to the model is capped at utils.MaxBytes.
+const fetchMaxHTMLBytes = 5 * 1024 * 1024
 
 type fetchArgs struct {
 	URL string `json:"url" jsonschema:"description=http(s) URL to fetch"`
@@ -139,5 +137,5 @@ func extractMarkdown(body []byte, pageURL *url.URL) (string, error) {
 }
 
 func capText(s string) string {
-	return truncateBytes(s, fetchMaxBytes, "\n[truncated at 50KB]")
+	return utils.CapNotice(s, utils.MaxBytes, "\n[truncated at 50KB]")
 }

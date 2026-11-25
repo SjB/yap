@@ -19,6 +19,7 @@ local M = {}
 local frontmatter = require("harness.model.frontmatter")
 local event = require("harness.model.event")
 local structure = require("harness.model.structure")
+local util = require("harness.util")
 local paths = require("harness.path")
 local picker = require("harness.ui.picker")
 
@@ -48,16 +49,7 @@ end
 --- session depth. Skipped when neither changed, or with no frontmatter.
 local function stamp_updated_at(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  if not lines[1] or not lines[1]:match("^%-%-%-%s*$") then
-    return
-  end
-  local e
-  for i = 2, #lines do
-    if lines[i]:match("^%-%-%-%s*$") then
-      e = i
-      break
-    end
-  end
+  local e = frontmatter.block_end(lines)
   if not e then
     return
   end
@@ -226,38 +218,30 @@ function M.fork(buf, name, running)
     end
   end
   local fm = frontmatter.parse(lines)
-  if fm then
-    local ending
-    for i = 2, #lines do
-      if lines[i]:match("^%-%-%-%s*$") then
-        ending = i
-        break
+  local ending = fm and frontmatter.block_end(lines)
+  if fm and ending then
+    local created = os.date("!%Y-%m-%dT%H:%M:%SZ")
+    local turns = 0
+    for i = ending + 1, #lines do
+      if lines[i] == "# @assistant" then
+        turns = turns + 1
       end
     end
-    if ending then
-      local created = os.date("!%Y-%m-%dT%H:%M:%SZ")
-      local turns = 0
-      for i = ending + 1, #lines do
-        if lines[i] == "# @assistant" then
-          turns = turns + 1
-        end
-      end
-      local fork_fm = vim.tbl_extend("force", fm, {
-        created_at = created,
-        updated_at = created,
-        turns = turns,
-        forked_from = vim.fn.fnamemodify(vim.b[buf].yap_path, ":h"),
-      })
-      fork_fm.subagent_parent = nil
-      -- A fork always lands under the sessions root, where sidecars live beside
-      -- the transcript. Record its own directory as data_dir — never inherit
-      -- the source's central one, or the fork's audit events would land in the
-      -- source's log.
-      fork_fm.data_dir = vim.fn.fnamemodify(path, ":h")
-      local block = frontmatter.render(fork_fm)
-      vim.list_extend(block, vim.list_slice(lines, ending + 1))
-      lines = block
-    end
+    local fork_fm = vim.tbl_extend("force", fm, {
+      created_at = created,
+      updated_at = created,
+      turns = turns,
+      forked_from = vim.fn.fnamemodify(vim.b[buf].yap_path, ":h"),
+    })
+    fork_fm.subagent_parent = nil
+    -- A fork always lands under the sessions root, where sidecars live beside
+    -- the transcript. Record its own directory as data_dir — never inherit
+    -- the source's central one, or the fork's audit events would land in the
+    -- source's log.
+    fork_fm.data_dir = vim.fn.fnamemodify(path, ":h")
+    local block = frontmatter.render(fork_fm)
+    vim.list_extend(block, vim.list_slice(lines, ending + 1))
+    lines = block
   end
   -- A self-contained session carries its dropped photos with it: copy the
   -- source's assets folder and re-point the `file://` references at the copy.
@@ -692,17 +676,7 @@ local function rel_age(epoch)
   if diff < 0 then
     return ""
   end
-  local unit
-  if diff < 60 then
-    unit = string.format("%ds", diff)
-  elseif diff < 3600 then
-    unit = string.format("%dm", math.floor(diff / 60))
-  elseif diff < 86400 then
-    unit = string.format("%dh%dm", math.floor(diff / 3600), math.floor(diff % 3600 / 60))
-  else
-    unit = string.format("%dd", math.floor(diff / 86400))
-  end
-  return unit .. " ago"
+  return util.since(diff) .. " ago"
 end
 
 --- "3 turns & 2 subagents" for a picker row: completed replies plus the agent
