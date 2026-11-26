@@ -69,12 +69,13 @@ assert(yap.winbar(buf):find(yap.config.icons.error, 1, true), "winbar missing th
 assert(not has_msg("partial answer"), "failed answer leaked into the request")
 assert(document.messages(buf)[#document.messages(buf)].content == "original request")
 
--- 2. Graceful stop keeps the partial as conversation history and opens a
---    fresh prompt.
+-- 2. A stop past the ten-second window keeps the partial as conversation
+--    history and opens a fresh prompt.
 local reused = backend
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "second request" })
 assert(yap.send(buf))
 assert(backend == reused, "second turn did not reuse the backend")
+state.running[buf].started_at = vim.uv.now() - 11000 -- simulate a turn running past ten seconds
 local win = vim.api.nvim_get_current_win()
 vim.api.nvim_win_set_cursor(win, { vim.api.nvim_buf_line_count(buf), 0 })
 local follow_windows = document.follow_windows
@@ -106,7 +107,23 @@ assert(picker.state(buf) == "stopped", "picker did not report the cancelled turn
 assert(yap.winbar(buf):find(yap.config.icons.stopped, 1, true), "winbar missing the stopped icon")
 assert(has_msg("second partial"), "graceful stop did not keep the partial as history")
 
--- 3. Hard stop removes the partial and returns to the prompt that started it.
+-- 2b. Cancelled within ten seconds, even a graceful stop removes the partial
+--     and returns to the sent prompt: a few seconds of output is not worth
+--     keeping.
+vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "second early request" })
+assert(yap.send(buf))
+frame({ type = "text", text = "second early partial" })
+yap.stop(buf)
+finish({ type = "turn_complete", ok = false, cancelled = true })
+t = th.lines(buf)
+assert(not t:find("second early partial", 1, true), "early stop kept the partial:\n" .. t)
+assert(t:find("second early request", 1, true), "early stop did not restore the prompt:\n" .. t)
+assert(t:find("Turn cancelled", 1, true), "early stop did not record the cancel marker:\n" .. t)
+assert(last_line() == "", "early stop did not leave a writable trailing line:\n" .. t)
+assert(state.stopped[buf] and not state.errors[buf], "early stop did not settle to stopped")
+
+-- 3. An early hard stop removes the partial and returns to the prompt that
+--    started it (cancelled within ten seconds of the send).
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "third request" })
 assert(yap.send(buf))
 frame({ type = "text", text = "third partial" })
@@ -118,9 +135,44 @@ end, "hard stop did not finish", 3000, 10)
 t = th.lines(buf)
 assert(not t:find("third partial", 1, true), "hard stop kept the partial reply:\n" .. t)
 assert(t:find("third request", 1, true), "hard stop did not restore the prompt:\n" .. t)
-assert(t:find("Turn force-stopped", 1, true), "hard stop did not record the force-stop marker:\n" .. t)
+local early_stops = {}
+for marker in t:gmatch("<!%-%- yap:event (.-) %-%->") do
+  local ev = vim.json.decode(marker)
+  if ev.type == "turn_stopped" then
+    early_stops[#early_stops + 1] = ev
+  end
+end
+assert(
+  early_stops[#early_stops] and early_stops[#early_stops].outcome == "discarded",
+  "hard stop did not record a cancelled marker:\n" .. t
+)
 assert(last_line() == "", "hard stop did not leave a writable trailing line:\n" .. t)
 assert(state.stopped[buf] and not state.errors[buf], "hard stop did not settle to stopped")
+
+-- 3b. A late hard stop keeps the partial (only an early cancellation removes
+--     the results) and still records the force-stop marker.
+vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "third late request" })
+assert(yap.send(buf))
+frame({ type = "text", text = "third late partial" })
+state.running[buf].started_at = vim.uv.now() - 11000 -- simulate a turn running past ten seconds
+yap.stop(buf) -- first press: graceful unwind
+backend.exit(15) -- the second press kills the backend
+th.wait_until(function()
+  return not yap.is_running(buf)
+end, "late hard stop did not finish", 3000, 10)
+t = th.lines(buf)
+assert(t:find("third late partial", 1, true), "late hard stop dropped the partial reply:\n" .. t)
+assert(t:match("# @user\n$"), "late hard stop did not open a fresh prompt:\n" .. t)
+assert(last_line() == "", "late hard stop did not leave a blank line after # @user:\n" .. t)
+local stops = {}
+for marker in t:gmatch("<!%-%- yap:event (.-) %-%->") do
+  local ev = vim.json.decode(marker)
+  if ev.type == "turn_stopped" then
+    stops[#stops + 1] = ev
+  end
+end
+assert(stops[#stops] and stops[#stops].outcome == "killed", "late hard stop did not record a killed marker:\n" .. t)
+assert(state.stopped[buf] and not state.errors[buf], "late hard stop did not settle to stopped")
 
 -- 4. Success opens the next prompt.
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "fourth request" })

@@ -23,6 +23,9 @@ end
 
 local buf, stop = start("graceful")
 local process = state.servers[buf]
+-- Past the ten-second window a stop keeps the partial; simulate a turn that
+-- has been running that long.
+state.running[buf].started_at = vim.uv.now() - 11000
 stop()
 assert(state.servers[buf] == process and yap.is_running(buf), "first stop killed the backend")
 local bar = yap.winbar(buf)
@@ -43,6 +46,8 @@ assert(state.servers[buf] == process and state.stopped[buf], "graceful stop lost
 vim.cmd("stopinsert")
 
 local hard, hard_stop = start("hard")
+-- Cancelled right away: the attempt is abandoned, so the partial is removed
+-- and the sent prompt restored.
 hard_stop()
 assert(yap.is_running(hard), "first press did not leave the tool running")
 hard_stop()
@@ -52,12 +57,13 @@ end, "second stop waited for bash", 1500, 10)
 assert(not state.servers[hard] and not state.errors[hard], "hard stop left backend or error")
 local hard_transcript = th.lines(hard)
 assert(not hard_transcript:find("\n10\ntoo-late", 1, true), "hard stop let the counting tool complete")
+assert(not hard_transcript:find("# @assistant", 1, true), "early hard stop kept the partial reply")
 local hard_marker = assert(hard_transcript:match("<!%-%- yap:event (.-) %-%->"), "hard stop left no marker")
 local hard_event = vim.json.decode(hard_marker)
-assert(hard_event.type == "turn_stopped" and hard_event.outcome == "killed", "wrong hard marker: " .. hard_marker)
+assert(hard_event.type == "turn_stopped" and hard_event.outcome == "discarded", "wrong hard marker: " .. hard_marker)
 assert(require("harness.model.document").trailing_role(hard) == "user", "no writable prompt")
 -- A hard stop restores the original message, so the cursor returns to it for
--- editing rather than landing on the force-stopped marker appended below it.
+-- editing rather than landing on the stop marker appended below it.
 local hard_cursor = vim.api.nvim_win_get_cursor(0)[1]
 assert(
   vim.api.nvim_buf_get_lines(hard, hard_cursor - 1, hard_cursor, false)[1] == "hard",
@@ -71,4 +77,20 @@ th.wait_until(function()
   return not yap.is_running(hard)
 end, "restart did not complete", 5000, 10)
 assert(state.servers[hard] ~= process, "reused dead backend")
+
+-- A hard quit after the window keeps the context: the kill ends the wait, it
+-- does not decide what to keep.
+local late, late_stop = start("hard")
+state.running[late].started_at = vim.uv.now() - 11000
+late_stop()
+late_stop()
+th.wait_until(function()
+  return not yap.is_running(late)
+end, "late hard stop waited for bash", 1500, 10)
+local late_transcript = th.lines(late)
+assert(late_transcript:find("# @assistant", 1, true), "late hard stop dropped the reply")
+assert(late_transcript:match("# @user\n$"), "late hard stop did not open a fresh prompt")
+local late_marker = assert(late_transcript:match("<!%-%- yap:event (.-) %-%->"), "late hard stop left no marker")
+local late_event = vim.json.decode(late_marker)
+assert(late_event.type == "turn_stopped" and late_event.outcome == "killed", "wrong late hard marker: " .. late_marker)
 print("OK graceful and hard Ctrl-C")

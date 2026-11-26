@@ -383,9 +383,10 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
   <C-c>                 Finish the current response and tool calls, then stop
                         before another model step. While it unwinds, the
                         winbar shows a stop icon beside the spinner; press
-                        again to terminate its backend and running tools.
-                        A graceful stop keeps the partial answer and opens a
-                        fresh prompt; a hard stop returns to the sent prompt.
+                        again to terminate its backend and running tools,
+                        which keeps the partial answer too. Within the first
+                        ten seconds of the turn, either press instead
+                        removes the partial and returns to the sent prompt.
                         A failed turn keeps the partial reply and an error
                         marker as a record, excludes both from the next
                         request, and opens a fresh prompt.
@@ -510,10 +511,10 @@ accepted for that send; those changes share one grouped `session_prelude`
 marker instead of one per change. Mid-turn model switches keep their own
 `yap:model` marker. A fork records its source in the child, and an effective
 |:YapClear| records how many results it replaced. Stopping a turn records the
-stop in the reply; a hard stop records it after the restored prompt. A bash
-call that runs longer than ten seconds records its duration, and a bash call
-that exits nonzero or times out records its outcome, both inside the tool
-region.
+stop in the reply; a stop within the first ten seconds of the send records it
+after the restored prompt, where the partial was removed. A bash call that runs
+longer than ten seconds records its duration, and a bash call that exits
+nonzero or times out records its outcome, both inside the tool region.
 
 A fold's leading badge lives in the sign column, the highest by precedence: an
 abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
@@ -811,11 +812,12 @@ which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
 
 The winbar keeps the session's state and work needing your attention visible. Its
 left icon shows idle, awaiting your reply, stopped, stopping, error, or a
-finished subagent. A graceful stop keeps the partial answer; a hard stop
-restores the sent prompt. A failed turn keeps its partial reply and error
-marker, and excludes both from the next request. Stopped and error remain
-visible until the next send. While a turn streams, the icon animates; an
-inactive window uses a static running icon instead.
+finished subagent. A stop keeps the partial answer, except within the first ten
+seconds of the send, when it removes the partial and restores the sent prompt. A
+failed turn keeps its partial reply and error marker, and excludes both from the
+next request. Stopped and error remain visible until the next send. While a turn
+streams, the icon animates; an inactive window uses a static running icon
+instead.
 
 A running tool appears with its name and elapsed time after two seconds. The
 icons beside the state show a pending `# @steer`, queued `# @queue`, or queued

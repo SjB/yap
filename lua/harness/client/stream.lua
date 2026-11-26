@@ -46,10 +46,17 @@ local subagent_done = state.subagent_done
 local pending_approvals = state.pending_approvals
 local turn_start_ns = vim.api.nvim_create_namespace("yap_turn_start")
 
+-- Cancelling this early abandons the attempt: a few seconds of output is
+-- rarely worth keeping and the sent prompt is the useful place to resume.
+-- A later cancellation keeps the partial, whether the backend unwound
+-- gracefully or was killed, so quitting a stuck tool does not throw away the
+-- conversation around it.
+local STOP_DISCARD_MS = 10000
+
 --- Place the cursor where the user resumes after a cancelled turn: on the
---- fresh prompt's input line for a graceful stop, or on the restored original
---- message for a hard stop (the force-stopped marker below it is a record,
---- not an input line).
+--- fresh prompt's input line when the partial was kept, or on the restored
+--- original message when the attempt was discarded (the stop marker below it
+--- is a record, not an input line).
 local function focus_stopped_prompt(turn)
   local buf, win = turn.buf, turn.stop_win
   if
@@ -447,11 +454,12 @@ end
 
 --- The terminal dispositions are mutually exclusive and each persists until
 --- the next send: awaiting (success), stopped (cancel), errors (failure).
---- A graceful stop (the backend finished the current step and its tool batch)
---- keeps its partial answer; a hard stop (the process was killed mid-stream)
---- removes it and returns to the prompt that started the turn. A failure keeps
---- the partial and the error marker as a visible record but excludes them from
---- the next request (the error region poisons the assistant block it follows).
+--- A cancellation keeps its partial answer, whether the backend unwound
+--- gracefully or was killed; only a turn cancelled within STOP_DISCARD_MS of
+--- the send removes the partial and returns to the prompt that started it. A
+--- failure keeps the partial and the error marker as a visible record but
+--- excludes them from the next request (the error region poisons the
+--- assistant block it follows).
 local function close_stream(turn, outcome, err, code)
   local buf, anchor = turn.buf, turn.anchor
   awaiting[buf] = nil
@@ -460,19 +468,24 @@ local function close_stream(turn, outcome, err, code)
     vim.api.nvim_buf_del_extmark(buf, turn_start_ns, anchor)
     document.append_lines(buf, { "# @user", "" })
     awaiting[buf] = true
-  elseif outcome == "stopped" then
+  elseif outcome == "stopped" or outcome == "killed" then
+    local force = outcome == "killed"
     vim.api.nvim_buf_del_extmark(buf, turn_start_ns, anchor)
     document.append_lines(buf, {
-      event.line("turn_stopped", "Turn stopped", { outcome = "stopped" }),
+      event.line(
+        "turn_stopped",
+        force and "Turn force-stopped" or "Turn stopped",
+        { outcome = force and "killed" or "stopped" }
+      ),
       "",
       "# @user",
       "",
     })
     stopped[buf] = true
-  elseif outcome == "killed" then
+  elseif outcome == "discarded" then
     turn.restored_line = restore_prompt(buf, anchor)
     stopped[buf] = true
-    document.append_lines(buf, { event.line("turn_stopped", "Turn force-stopped", { outcome = "killed" }) })
+    document.append_lines(buf, { event.line("turn_stopped", "Turn cancelled", { outcome = "discarded" }) })
   else -- "error"
     if assistant_block_empty(buf, anchor) then
       restore_prompt(buf, anchor)
@@ -550,10 +563,24 @@ local function append(turn, data)
   end
 end
 
+--- Whether the turn was cancelled within STOP_DISCARD_MS of the send. The
+--- moment that counts is the first <C-c> (the user's decision to cancel), not
+--- when the backend finally exits; a hard quit only ends the wait. Unloading
+--- the buffer is not a cancellation: that stop keeps whatever streamed.
+local function cancelled_early(turn)
+  return turn.started_at ~= nil
+    and turn.stop_requested_at ~= nil
+    and not turn.leaving
+    and turn.stop_requested_at - turn.started_at < STOP_DISCARD_MS
+end
+
 local function disposition(turn, result)
   if result.cancelled then
-    -- A cancelled frame ends at a clean boundary. Process exit can truncate
-    -- anywhere, so discard the partial and restore the sent prompt instead.
+    if cancelled_early(turn) then
+      return "discarded"
+    end
+    -- Later on the partial is work worth keeping; the stop only ends the
+    -- turn. A killed backend is recorded apart from a graceful unwind.
     return result.graceful and "stopped" or "killed"
   end
   if not result.ok then
@@ -896,6 +923,7 @@ function M.send(buf, override)
     expected_follow = {},
     paused_follow = {},
     pending = "",
+    started_at = vim.uv.now(),
   }
   -- New assistant output adopts the current view: in view 1 it stays
   -- folded; in views 2/3 it is visible as it arrives.
@@ -994,6 +1022,11 @@ function M.stop(buf, opts)
   if opts and opts.focus and turn then
     turn.stop_win = vim.api.nvim_get_current_win()
   end
+  -- Closing the session is not a cancellation: the ten-second rule does not
+  -- apply, so the saved transcript keeps whatever streamed.
+  if opts and opts.leaving and turn then
+    turn.leaving = true
+  end
   local children = subagent_children[buf]
   if children then
     for _, child in pairs(children) do
@@ -1018,6 +1051,7 @@ function M.stop(buf, opts)
       return
     end
     turn.stop_requested = true
+    turn.stop_requested_at = vim.uv.now()
     stopped[buf] = true
     -- Ask the backend to finish the current model step and its tool batch,
     -- then stop before starting another step. The turn context remains live,

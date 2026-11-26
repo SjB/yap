@@ -537,7 +537,7 @@ function M.setup(opts)
       if vim.b[buf].yap then
         vim.b[buf].yap_resume_pending = true
         subagent.close_children(buf)
-        M.stop(buf)
+        M.stop(buf, { leaving = true })
       end
     end,
   })

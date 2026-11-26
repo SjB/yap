@@ -3,6 +3,7 @@
 -- focus from a different buffer.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ bin = vim.env.YAP_TEST_BIN or th.BIN, model_groups = th.MOCK })
+local state = require("harness.state")
 
 local function start()
   local buf = yap.new({ provider = "mock", model = "m1" })
@@ -11,6 +12,9 @@ local function start()
   assert(vim.wait(10000, function()
     return yap.is_running(buf)
   end, 20))
+  -- Past the ten-second window a stop keeps the partial and focuses the fresh
+  -- prompt; simulate a turn running that long.
+  state.running[buf].started_at = vim.uv.now() - 11000
   vim.wait(400) -- wait until the mock's slow tool is in flight
   return buf
 end
