@@ -361,7 +361,7 @@ local function restore_prompt(buf, anchor)
   fold.before_change(buf)
   vim.api.nvim_buf_set_lines(buf, first, -1, false, {})
   fold.after_append(buf)
-  -- 1-based line of the restored prompt's last line, so a hard stop can
+  -- 1-based line of the restored prompt's last line, so a discarded turn can
   -- return the cursor to the original message for editing.
   return first
 end
@@ -1000,7 +1000,8 @@ function M.send(buf, override)
     return false
   end
   -- Insert the exact prelude sent above before any scheduled stream callback
-  -- can run. It precedes the assistant anchor, so hard stop keeps the events.
+  -- can run. It precedes the assistant anchor, so discarding a turn keeps the
+  -- events.
   if #markers > 0 then
     local fold = require("harness.ui.fold")
     local mark = heading - 1

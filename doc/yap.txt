@@ -512,8 +512,8 @@ marker instead of one per change. Mid-turn model switches keep their own
 `yap:model` marker. A fork records its source in the child, and an effective
 |:YapClear| records how many results it replaced. Stopping a turn records the
 stop in the reply; a stop within the first ten seconds of the send records it
-after the restored prompt, where the partial was removed. A bash call that runs
-longer than ten seconds records its duration, and a bash call that exits
+after the restored prompt, where the partial was removed. A bash call that
+runs longer than ten seconds records its duration, and a bash call that exits
 nonzero or times out records its outcome, both inside the tool region.
 
 A fold's leading badge lives in the sign column, the highest by precedence: an
