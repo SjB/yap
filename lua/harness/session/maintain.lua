@@ -137,6 +137,7 @@ function M.compact_buf(buf, instructions)
     vim.notify("yap: turn running; stop it before compacting", vim.log.levels.WARN)
     return
   end
+  state.compact_postpone[buf] = nil -- a pending postpone is moot once we compact
   template.append_as_message(buf, compact_prompt_lines(instructions))
   vim.b[buf].yap_compact_pending = true
   require("harness").send(buf)

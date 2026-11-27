@@ -53,9 +53,14 @@ M.defaults = {
   -- (no separate flash model), then offers to delete the superseded history.
   -- The summary is a normal # @assistant turn; deletion stays an explicit,
   -- undoable choice.
+  -- `postpone_tokens` (default 0) adds a "Postpone" choice before compaction
+  -- fires: wait until the conversation has grown that many more tokens instead
+  -- of compacting immediately. 0 keeps auto-compaction fully automatic, so
+  -- the postponement is opt-in and never a required prompt.
   auto_compact = {
     enabled = true,
     budget_tokens = 24000,
+    postpone_tokens = 0,
   },
   -- UI glyphs for the winbar and session picker (see doc/yap.txt
   -- |yap-winbar|). Defaults are Nerd Font v3 glyphs; the plain-unicode

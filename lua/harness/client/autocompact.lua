@@ -9,6 +9,7 @@ local M = {}
 
 local state = require("harness.state")
 local structure = require("harness.model.structure")
+local util = require("harness.util")
 local maintain = require("harness.session.maintain")
 
 -- Rough, deterministic size estimate: ~4 bytes per token. It drives a budget
@@ -37,8 +38,10 @@ end
 --- has outgrown the budget, schedule the :YapCompact recipe on this buffer
 --- (append the summary prompt and send). `was_compact` is true when the turn
 --- that just finished was itself a compaction summary, so it must not
---- re-trigger. The recipe is deferred to the next event-loop tick so the
---- turn's own completion bookkeeping finishes first.
+--- re-trigger. When `postpone_tokens` is set, the recipe first offers to
+--- postpone (compact now is the default on dismiss) instead of firing at
+--- once. The recipe is deferred to the next event-loop tick so the turn's own
+--- completion bookkeeping finishes first.
 function M.after_turn(buf, was_compact)
   local cfg = require("harness").config.auto_compact or {}
   if not cfg.enabled then
@@ -50,13 +53,36 @@ function M.after_turn(buf, was_compact)
   if not vim.api.nvim_buf_is_valid(buf) or state.running[buf] then
     return
   end
-  if M.tail_tokens(buf) < (cfg.budget_tokens or 0) then
+  local tail = M.tail_tokens(buf)
+  local budget = cfg.budget_tokens or 0
+  local postpone_until = state.compact_postpone[buf] or 0
+  if tail < math.max(budget, postpone_until) then
     return
   end
-  vim.schedule(function()
-    if vim.api.nvim_buf_is_valid(buf) and not state.running[buf] then
-      maintain.compact_buf(buf)
+  local function compact_now()
+    state.compact_postpone[buf] = nil
+    vim.schedule(function()
+      if vim.api.nvim_buf_is_valid(buf) and not state.running[buf] then
+        maintain.compact_buf(buf)
+      end
+    end)
+  end
+  local step = cfg.postpone_tokens or 0
+  if step <= 0 then
+    compact_now()
+    return
+  end
+  vim.ui.select({ "Compact now", "Postpone (" .. util.fmt_tokens(step) .. " more)" }, {
+    prompt = "yap: context near limit — compact now, or postpone?",
+  }, function(choice)
+    if not vim.api.nvim_buf_is_valid(buf) or state.running[buf] then
+      return
     end
+    if choice and choice:sub(1, 8) == "Postpone" then
+      state.compact_postpone[buf] = tail + step
+      return
+    end
+    compact_now()
   end)
 end
 

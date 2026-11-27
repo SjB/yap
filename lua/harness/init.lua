@@ -474,6 +474,7 @@ function M.setup(opts)
       state.steer[args.buf] = nil
       state.model_switch[args.buf] = nil
       state.clear_queued[args.buf] = nil
+      state.compact_postpone[args.buf] = nil
       pending_approvals[args.buf] = nil
       state.last_tool_call[args.buf] = nil
       state.tool_call_counts[args.buf] = nil

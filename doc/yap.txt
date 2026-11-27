@@ -127,13 +127,24 @@ sends it through the session's own model, then offers to delete the superseded
 history — the same visible, undoable flow as running `:YapCompact` by hand:
 >lua
 
-  auto_compact = { enabled = true, budget_tokens = 24000 },  -- default
+  auto_compact = {
+    enabled = true,
+    budget_tokens = 24000,  -- default
+    postpone_tokens = 0,     -- default: 0 = no "Postpone" offer
+  },
 <
 
 Set `enabled = false` to turn it off. The summary is a normal `# @assistant`
 turn (no separate `flash` model, so no history leaves the session's provider),
 and the superseded history is only removed when you confirm the deletion. See
 |yap-auto-compact|.
+
+`postpone_tokens` is an opt-in pause before auto-compaction fires. When it is a
+positive number and the conversation outgrows `budget_tokens`, the turn
+completion first offers "Compact now" or "Postpone"; choosing "Postpone" waits
+until the conversation has grown that many more tokens before compacting
+(dismissing the offer is the same as "Compact now"). 0 keeps auto-compaction
+fully automatic, so nothing is required of you by default.
 
 `keymaps` maps each action in |yap-keymaps| to its key; set one to `""` to
 disable it. `templates_dir`/`skills_dir` configure
@@ -298,8 +309,13 @@ Automatic compaction is the |:YapCompact| recipe run for you: after a turn
 whose conversation (below the system block) outgrows `budget_tokens`, the
 harness appends the summary prompt and sends it, then offers to delete the
 superseded history. The summary is a normal `# @assistant` turn; deleting the
-history is an ordinary, undoable buffer edit. See `auto_compact` in
-|yap-models| above.
+history is an ordinary, undoable buffer edit.
+
+With `postpone_tokens` set to a positive number, the turn completion offers
+"Compact now" or "Postpone" first; "Postpone" defers compaction until the
+conversation has grown that many more tokens, and dismissing the offer is the
+same as "Compact now". With the default 0 there is no prompt, and compaction
+fires automatically. See `auto_compact` in |yap-models| above.
 *:YapEval*
 :YapEval [instruction]
                         Open an interactive eval session in a split about
