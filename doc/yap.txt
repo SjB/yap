@@ -124,7 +124,8 @@ caching can only lower the bill; use the audit log for accounting.
 stays inside the context window. When the conversation below the system block
 outgrows `budget_tokens`, the turn completion appends the summary prompt and
 sends it through the session's own model, then offers to delete the superseded
-history — the same visible, undoable flow as running `:YapCompact` by hand:
+history or keep it behind a cut marker — the same visible, undoable flow as
+running `:YapCompact` by hand:
 >lua
 
   auto_compact = {
@@ -135,9 +136,10 @@ history — the same visible, undoable flow as running `:YapCompact` by hand:
 <
 
 Set `enabled = false` to turn it off. The summary is a normal `# @assistant`
-turn (no separate `flash` model, so no history leaves the session's provider),
-and the superseded history is only removed when you confirm the deletion. See
-|yap-auto-compact|.
+turn (no separate `flash` model, so no history leaves the session's provider).
+Deleting removes the superseded history from the buffer; keeping it marks a cut
+point instead, so the old history stays in the buffer but is dropped from the
+next request. See |yap-auto-compact|.
 
 `postpone_tokens` is an opt-in pause before auto-compaction fires. When it is a
 positive number and the conversation outgrows `budget_tokens`, the turn
@@ -303,19 +305,27 @@ success: visible edits, the winbar and pickers confirm ordinary actions.
 :YapCompact [instructions]
                         Insert the built-in compact prompt, append any custom
                         instructions, send, and — once the summary has
-                        streamed in — offer to delete the superseded history.
+                        streamed in — offer to delete the superseded history
+                        or keep it behind a cut marker.
 AUTO-COMPACTION                                            *yap-auto-compact*
 Automatic compaction is the |:YapCompact| recipe run for you: after a turn
 whose conversation (below the system block) outgrows `budget_tokens`, the
 harness appends the summary prompt and sends it, then offers to delete the
-superseded history. The summary is a normal `# @assistant` turn; deleting the
-history is an ordinary, undoable buffer edit.
+superseded history or keep it. The summary is a normal `# @assistant` turn;
+deletion is an ordinary, undoable buffer edit.
 
 With `postpone_tokens` set to a positive number, the turn completion offers
 "Compact now" or "Postpone" first; "Postpone" defers compaction until the
 conversation has grown that many more tokens, and dismissing the offer is the
 same as "Compact now". With the default 0 there is no prompt, and compaction
-fires automatically. See `auto_compact` in |yap-models| above.
+fires automatically.
+
+Choosing "Keep history" inserts a `yap:compact` cut marker above the summary
+(badged in the sign column). The marker drops everything above it from the
+next request while the buffer keeps the full conversation, so the request
+stays bounded without discarding the old text — the send-time cut is the only
+part that is not a visible buffer edit. See `auto_compact` in |yap-models|
+above.
 *:YapEval*
 :YapEval [instruction]
                         Open an interactive eval session in a split about

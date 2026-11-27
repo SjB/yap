@@ -38,6 +38,23 @@ func TestMessagesContract(t *testing.T) {
 	}
 }
 
+func TestCompactCutDropsHistory(t *testing.T) {
+	// A compaction cut marker drops the history above it from the request,
+	// keeps the system message(s), and leaves the summary below the marker as
+	// a normal assistant turn. The "Summarize." user prompt is above the cut,
+	// so it is dropped too.
+	text := "# @system\nsys\n# @user\nold\n# @assistant\nanswer\n# @user\nSummarize.\n<!-- yap:compact\n-->\n# @assistant\nThe summary.\n# @user\nnew\n"
+	got := Messages(text)
+	want := []Message{
+		{Role: "system", Content: "sys"},
+		{Role: "assistant", Content: "The summary."},
+		{Role: "user", Content: "new"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v want %#v", got, want)
+	}
+}
+
 func TestDecodeToolHeader(t *testing.T) {
 	// Single-line header.
 	lines := []string{

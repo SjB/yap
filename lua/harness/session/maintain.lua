@@ -144,15 +144,45 @@ function M.compact_buf(buf, instructions)
 end
 
 --- Offer to drop the history the summary superseded (asked once the
---- summary has finished streaming; the summary is never touched).
+--- summary has finished streaming; the summary is never touched). Deleting
+--- removes the history; keeping inserts a `yap:compact` cut marker above the
+--- summary so the request stays bounded while the buffer keeps the old text.
 function M.offer(buf)
   vim.ui.select({ "Delete history", "Keep history" }, {
-    prompt = "yap: compact — delete the superseded history? (the summary stays)",
+    prompt = "yap: compact — delete the superseded history, or keep it and mark a cut point?",
   }, function(choice)
     if choice == "Delete history" then
       M.delete(buf)
+    elseif choice == "Keep history" then
+      M.cut(buf)
     end
   end)
+end
+
+--- Insert a `yap:compact` cut marker immediately above the summary (the last
+--- # @assistant message). The marker drops the history above it from the next
+--- request while the buffer keeps the full conversation; the summary below it
+--- is a normal assistant turn, so nothing is lost. This is the "keep history"
+--- counterpart to delete: the request is still bounded, only the buffer keeps
+--- the old text.
+function M.cut(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return
+  end
+  local headings = structure.parse(buf).headings
+  local ai
+  for i = #headings, 1, -1 do
+    if headings[i].role == "assistant" then
+      ai = headings[i].line
+      break
+    end
+  end
+  if not ai then
+    vim.notify("yap: no summary to cut above", vim.log.levels.WARN)
+    return
+  end
+  vim.api.nvim_buf_set_lines(buf, ai - 1, ai - 1, false, { "<!-- yap:compact", "-->" })
+  session.save(buf)
 end
 
 --- Delete every message between the system message and the final summary

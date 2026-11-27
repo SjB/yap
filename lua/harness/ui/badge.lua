@@ -29,6 +29,8 @@ local RANK = {
   -- A skill read is informational: any abnormal outcome or guard decision
   -- (a denied read, an error) outranks it.
   skill = 8,
+  -- A compaction cut marker is informational, below every tool outcome.
+  compact = 9,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -259,6 +261,8 @@ local function resolve(p, kind, start, finish, buf)
     if skill then
       cands[#cands + 1] = skill
     end
+  elseif kind == "region:compact" then
+    cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
   end
   return pick_badge(cands)
 end
@@ -282,6 +286,7 @@ local function glyphs()
       cleared = "󰃢", -- nf-md-broom
       forked = "󰓁", -- nf-md-source-fork
       skill = "󱓷", -- nf-md-book-open-variant
+      compact = "󰁄", -- nf-md-arrow_collapse_all
     }
   end
   return {
@@ -297,6 +302,7 @@ local function glyphs()
     cleared = "⌫",
     forked = "⑂",
     skill = "§",
+    compact = "⤢",
   }
 end
 

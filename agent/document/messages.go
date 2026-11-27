@@ -178,6 +178,21 @@ func messagesFrom(doc *Document) []Message {
 					}
 					acc = append(acc, lines[k-1])
 				}
+			} else if r.Kind == "compact" {
+				// A compaction cut marker drops the conversation above it from
+				// the request: only the system message(s) survive. The summary
+				// is a normal # @assistant turn below the marker, so nothing is
+				// injected here — the scan continues below and picks the
+				// summary up like any other message.
+				acc = nil
+				kept := out[:0]
+				for _, m := range out {
+					if m.Role == "system" {
+						kept = append(kept, m)
+					}
+				}
+				out = kept
+				role = ""
 			} else if r.Kind == "error" && role == "assistant" {
 				// An error marker poisons the assistant block it follows: the
 				// partial before it is a failed attempt, never a real answer,

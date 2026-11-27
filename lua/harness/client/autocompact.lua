@@ -16,19 +16,28 @@ local maintain = require("harness.session.maintain")
 -- trigger, not billing, so precision is not load-bearing.
 local BYTES_PER_TOKEN = 4
 
---- Estimate the token count of the conversation below the system block — the
---- part a compaction can shrink. The system block itself is excluded because
---- deleting history never removes it.
+--- Estimate the token count of the conversation below the last cut marker
+--- (or below the system block when there is none) — the part a compaction can
+--- shrink. The system block itself is excluded because deleting history never
+--- removes it, and a cut marker resets the budget: the summary below it stays
+--- in the request, so it counts.
 function M.tail_tokens(buf)
   if not vim.api.nvim_buf_is_valid(buf) then
     return 0
   end
   local p = structure.parse(buf)
-  local cut = 0
-  if p.headings[1] and p.headings[1].role == "system" then
-    cut = p.headings[2] and (p.headings[2].line - 1) or p.count
-  else
-    cut = p.frontmatter or 0
+  local cut = 0 -- 0-based index of the first tail line
+  for _, r in ipairs(p.regions) do
+    if r.kind == "compact" then
+      cut = math.max(cut, r.finish or r.start)
+    end
+  end
+  if cut == 0 then
+    if p.headings[1] and p.headings[1].role == "system" then
+      cut = p.headings[2] and (p.headings[2].line - 1) or p.count
+    else
+      cut = p.frontmatter or 0
+    end
   end
   local lines = vim.api.nvim_buf_get_lines(buf, cut, -1, false)
   return math.floor(#table.concat(lines, "\n") / BYTES_PER_TOKEN)

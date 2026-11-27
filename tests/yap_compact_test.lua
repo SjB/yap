@@ -1,6 +1,7 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")
+local structure = require("harness.model.structure")
 
 local tmp = vim.fn.tempname()
 vim.fn.mkdir(tmp, "p")
@@ -94,6 +95,59 @@ do
   assert(vim.deep_equal(roles, { "system", "assistant" }), "parse roles: " .. vim.inspect(roles))
 end
 
+-- ── cut marker: keep history, drop it from the request ──────────────────
+do
+  local buf = yap.new({ provider = "mock", model = "m1" })
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local ui
+  for i, l in ipairs(lines) do
+    if l:match("^# @user%s*$") then
+      ui = i
+      break
+    end
+  end
+  vim.api.nvim_buf_set_lines(buf, ui - 1, -1, false, {
+    "# @user",
+    "",
+    "original question",
+    "",
+    "# @assistant",
+    "",
+    "original answer",
+    "",
+    "# @user",
+    "",
+    "Summarize everything.",
+    "",
+    "# @assistant",
+    "",
+    "The summary.",
+    "",
+    "# @user",
+    "",
+  })
+  require("harness.session.maintain").cut(buf)
+  local text = th.lines(buf)
+  assert(text:match("original question"), "cut marker deleted the kept history: " .. text)
+  assert(text:match("The summary%."), "summary lost: " .. text)
+  local compact
+  for _, r in ipairs(structure.parse(buf).regions) do
+    if r.kind == "compact" then
+      compact = r
+    end
+  end
+  assert(compact, "no compact region after cut")
+  -- The marker sits above the summary: the flattening drops the history and
+  -- the "Summarize everything." prompt, keeping only the summary + tail.
+  local msgs = document.messages(buf)
+  local roles = {}
+  for _, m in ipairs(msgs) do
+    roles[#roles + 1] = m.role
+  end
+  assert(vim.deep_equal(roles, { "system", "assistant" }), "parse roles: " .. vim.inspect(roles))
+  assert(msgs[2].content == "The summary.", "surviving assistant is not the summary: " .. msgs[2].content)
+end
+
 -- ── :YapCompact end-to-end: insert, send, offer, delete ────────────────
 do
   local buf = yap.new({ provider = "mock", model = "m1" })
@@ -132,6 +186,46 @@ do
   assert(text:match("The slow answer arrives in parts%."), "summary lost: " .. text)
   assert(text:match("# @system"), "system lost: " .. text)
   assert(text:match("# @user"), "trailing user prompt lost: " .. text)
+end
+
+-- ── :YapCompact end-to-end: keep history marks a cut point ──────────────
+do
+  local buf = yap.new({ provider = "mock", model = "m1" })
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local ui
+  for i, l in ipairs(lines) do
+    if l:match("^# @user%s*$") then
+      ui = i
+      break
+    end
+  end
+  vim.api.nvim_buf_set_lines(buf, ui - 1, -1, false, {
+    "# @user",
+    "",
+    "original question",
+    "",
+    "# @assistant",
+    "",
+    "original answer",
+    "",
+  })
+
+  local offered
+  vim.ui.select = function(items, opts, cb)
+    offered = { items = items, prompt = opts.prompt }
+    cb(items[2]) -- "Keep history"
+  end
+
+  yap.compact()
+  th.wait_until(function()
+    local t = th.lines(buf)
+    return t:match("The slow answer arrives in parts%.") ~= nil and t:find("<!-- yap:compact", 1, true) ~= nil
+  end, "compact keep flow did not complete", 8000, 100)
+  assert(offered and offered.items[2] == "Keep history", "keep offer not shown")
+  local text = th.lines(buf)
+  assert(text:match("original question"), "keep history still removed the history: " .. text)
+  assert(text:match("The slow answer arrives in parts%."), "summary lost: " .. text)
+  assert(text:find("<!-- yap:compact", 1, true), "cut marker not inserted: " .. text)
 end
 
 -- ── compact always adds the Tree-sitter/frontmatter-safe output constraint ──

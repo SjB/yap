@@ -154,5 +154,23 @@
     "content": "hi"
    }
   ]
+ },
+ {
+  "name": "compact-cut-drops-history",
+  "text": "# @system\nsys\n# @user\nold\n# @assistant\nanswer\n# @user\nSummarize.\n<!-- yap:compact\n-->\n# @assistant\nThe summary.\n# @user\nnew\n",
+  "messages": [
+   {
+    "role": "system",
+    "content": "sys"
+   },
+   {
+    "role": "assistant",
+    "content": "The summary."
+   },
+   {
+    "role": "user",
+    "content": "new"
+   }
+  ]
  }
 ]
