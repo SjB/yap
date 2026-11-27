@@ -408,6 +408,15 @@ local function render_winbar(buf, win)
       end
     end
 
+    -- Auto-accept is a process-global guard mode, not a per-session fact, so
+    -- it rides the active window's dashboard island (like the rollup) and
+    -- never yields in the width ladder: a footgun switched on must not
+    -- silently vanish when splits get narrow. The "Needs" warn color matches
+    -- the other attention signals in the island.
+    if not inactive and state.auto_accept then
+      chips[#chips + 1] = { icons.auto_accept, "Needs" }
+    end
+
     if #chips > 0 then
       local island = { seg(icons.cap_l, "IslandCap"), seg(" ", nil, true) }
       for i, chip in ipairs(chips) do

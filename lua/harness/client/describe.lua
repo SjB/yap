@@ -109,14 +109,14 @@ Return only the title.]]
 The input is the user's requests in order. The first request anchors the session's main goal; later requests may refine or extend it. Summarize the overall work, not just the final request or workflow.
 
 Rules:
-- 2-6 words, a specific noun phrase, not a sentence, no trailing period
+- 2-7 words, a specific noun phrase, not a sentence, no trailing period
 - No "session", "conversation", "the user", "about"
-- Prefer "Subject – change" so titles stay distinct across sessions in the same project
+- Keep titles distinct across sessions in the same project
 - No colon in the title — it breaks the YAML frontmatter
 - Routine commit/close instructions are housekeeping, not the session goal; if every request is housekeeping, return no title
 - Never title from code, logs, or command output; do not use Markdown fences
 - No ** or ```, keep it flat text
-- Example: "Fold lag – cache per changedtick"
+- Example: "Auto-compact summary timeout"
 
 Return only the title.]]
     local requests = {}
