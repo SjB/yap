@@ -823,8 +823,9 @@ instead.
 
 A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). The icons
-beside the state show a pending `# @steer`, queued `# @queue`, or queued
-`:YapClear`. The session's own id (its auto-generated directory name, e.g.
+beside the state show auto-accept (a warn-colored `󱌺` while the guard
+board's `a` mode is on, |yap-guard-board|), a pending `# @steer`, queued
+`# @queue`, or queued `:YapClear`. The session's own id (its auto-generated directory name, e.g.
 `23-004`, the token that identifies it in `:ls`) is the first chip of the
 overview island, divided from the state counts by the same `│` the counts use
 among themselves, so a `:bd <id>` (or `:b <id>`) always has the number in view;
@@ -832,10 +833,6 @@ it keeps the island at the narrowest widths, after the counts, when only the
 id remains. The overview island then summarizes every
 other yap session by state: streaming, awaiting you, stopped, errored, or
 idle. Subagents are excluded; their activity appears in the parent instead.
-While auto-accept is on (the guard board's `a`, |yap-guard-board|), a
-warn-colored head (`󱌺`) follows the counts and outlives them at the narrowest
-widths, so the mode you switched on stays visible; like the rollup it shows
-only in the active window.
 Fold views remain available through <leader>1..3 and do not occupy the winbar.
 
 The active window shows the session title (a renamed transcript's filename,

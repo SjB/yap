@@ -302,11 +302,14 @@ local function render_winbar(buf, win)
       -- (its own buffer carries the entry, but the parent is what is blocked).
       state_icons[#state_icons + 1] = seg(icons.approval, "Approval")
     elseif not inactive and busy then
-      -- A queued message, a pending clear, a pending steer and a pending
-      -- model switch advertise themselves immediately left of the running
-      -- beacon, so all stay visible in the gutter while streaming (the
-      -- queue and clear run at turn completion, then the model switch and
-      -- steer are applied at the next boundary).
+      -- Auto-accept and any pending action (a queued message, a pending
+      -- clear, steer or model switch) advertise themselves immediately left
+      -- of the running beacon, so all stay visible in the gutter while
+      -- streaming. The queue and clear run at turn completion, then the
+      -- model switch and steer are applied at the next boundary.
+      if state.auto_accept then
+        state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
+      end
       if queued(buf) then
         state_icons[#state_icons + 1] = seg(icons.queue, "Needs")
       end
@@ -340,6 +343,12 @@ local function render_winbar(buf, win)
       end
       state_icons[#state_icons + 1] = seg(icons.running, "Busy")
     elseif not busy then
+      -- Auto-accept is a process-global mode, so the active window carries
+      -- it left of its state icon while idle; an inactive window keeps only
+      -- its own per-session state icon.
+      if not inactive and state.auto_accept then
+        state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
+      end
       if errors[buf] then
         state_icons[#state_icons + 1] = seg(icons.error, "Error")
       elseif stopped[buf] then
@@ -405,15 +414,6 @@ local function render_winbar(buf, win)
           chips[#chips + 1] = { chip[1] .. chip[2], chip[3] }
         end
       end
-    end
-
-    -- Auto-accept is a process-global guard mode, not a per-session fact, so
-    -- it rides the active window's dashboard island (like the rollup) and
-    -- never yields in the width ladder: a footgun switched on must not
-    -- silently vanish when splits get narrow. The "Needs" warn color matches
-    -- the other attention signals in the island.
-    if not inactive and state.auto_accept then
-      chips[#chips + 1] = { icons.auto_accept, "Needs" }
     end
 
     if #chips > 0 then
