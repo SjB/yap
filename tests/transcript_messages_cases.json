@@ -154,37 +154,5 @@
     "content": "hi"
    }
   ]
- },
- {
-  "name": "compact-summary-replaces-history",
-  "text": "# @system\nYou are a helpful assistant.\n# @user\nfirst question\n# @assistant\nfirst answer\n<!-- yap:compact\nSummary of everything above.\n-->\n# @user\nsecond question\n",
-  "messages": [
-   {
-    "role": "system",
-    "content": "You are a helpful assistant."
-   },
-   {
-    "role": "assistant",
-    "content": "Summary of everything above."
-   },
-   {
-    "role": "user",
-    "content": "second question"
-   }
-  ]
- },
- {
-  "name": "compact-empty-truncates",
-  "text": "# @system\nYou are a helpful assistant.\n# @user\nfirst question\n# @assistant\nfirst answer\n<!-- yap:compact\n-->\n# @user\nsecond question\n",
-  "messages": [
-   {
-    "role": "system",
-    "content": "You are a helpful assistant."
-   },
-   {
-    "role": "user",
-    "content": "second question"
-   }
-  ]
  }
 ]

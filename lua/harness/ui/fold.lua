@@ -652,25 +652,6 @@ function M.text(start, finish)
     local region = first:match("^<!%-%-.*yap:(%a+)")
     if region then
       identity = "▸ yap: " .. region
-      if region == "compact" then
-        -- The anchor is self-documenting when folded: show the summary's
-        -- opening line, like a message fold shows its first content line.
-        -- `finish` is the `-->` closer, so stop one line before it.
-        local preview = ""
-        for lnum = start + 1, finish - 1 do
-          local s = view.collapse(vim.fn.getline(lnum))
-          if s ~= "" then
-            preview = s
-            break
-          end
-        end
-        if #preview > 40 then
-          preview = view.clip(preview, 41)
-        end
-        if preview ~= "" then
-          identity = identity .. " │ " .. preview
-        end
-      end
     else
       local role = first:match(HEAD) or "?"
       local preview = ""

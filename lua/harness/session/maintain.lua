@@ -122,7 +122,13 @@ end
 --- # @assistant turn; the deletion is an ordinary (undoable) buffer edit,
 --- never a hidden archive (see |yap-compact|).
 function M.compact(instructions)
-  local buf = vim.api.nvim_get_current_buf()
+  M.compact_buf(vim.api.nvim_get_current_buf(), instructions)
+end
+
+--- The same recipe on a specific buffer, shared by :YapCompact and
+--- auto-compaction (which acts on the buffer that just finished a turn,
+--- not necessarily the current one).
+function M.compact_buf(buf, instructions)
   if not vim.b[buf].yap then
     vim.notify("yap: not a yap buffer", vim.log.levels.WARN)
     return
@@ -133,7 +139,7 @@ function M.compact(instructions)
   end
   template.append_as_message(buf, compact_prompt_lines(instructions))
   vim.b[buf].yap_compact_pending = true
-  require("harness").send()
+  require("harness").send(buf)
 end
 
 --- Offer to drop the history the summary superseded (asked once the

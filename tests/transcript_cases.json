@@ -90,10 +90,10 @@
     "frontmatter": 0
   },
   {
-    "name": "compact-region",
-    "text": "# @user\nbefore\n<!-- yap:compact\nsummary\n-->\n# @user\nafter\n",
+    "name": "generic-marker-region",
+    "text": "# @user\nbefore\n<!-- yap:note\nsummary\n-->\n# @user\nafter\n",
     "headings": [{ "role": "user", "line": 1 }, { "role": "user", "line": 6 }],
-    "regions": [{ "kind": "compact", "start": 3, "finish": 5 }],
+    "regions": [{ "kind": "note", "start": 3, "finish": 5 }],
     "frontmatter": 0
   }
 ]

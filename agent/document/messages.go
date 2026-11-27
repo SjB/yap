@@ -178,24 +178,6 @@ func messagesFrom(doc *Document) []Message {
 					}
 					acc = append(acc, lines[k-1])
 				}
-			} else if r.Kind == "compact" {
-				// A compaction anchor replaces the conversation above it with
-				// the summary in its body, so the request stays bounded as the
-				// buffer grows. The system message(s) are kept; the user and
-				// assistant history above the anchor is dropped. An empty body
-				// truncates without a summary.
-				acc = nil
-				kept := out[:0]
-				for _, m := range out {
-					if m.Role == "system" {
-						kept = append(kept, m)
-					}
-				}
-				out = kept
-				if summary := compactSummary(lines, r); summary != "" {
-					out = append(out, Message{Role: "assistant", Content: summary})
-				}
-				role = "assistant"
 			} else if r.Kind == "error" && role == "assistant" {
 				// An error marker poisons the assistant block it follows: the
 				// partial before it is a failed attempt, never a real answer,
@@ -248,24 +230,4 @@ func flattenArgs(raw json.RawMessage) string {
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(v)
 	return strings.TrimSuffix(buf.String(), "\n")
-}
-
-// compactSummary extracts the summary prose from a yap:compact region body
-// (the lines between the opener and its bare `-->` closer). The summary is
-// generated as plain prose, so marker lines are normally absent; any are
-// skipped rather than leaking into the request.
-func compactSummary(lines []string, r Region) string {
-	first := r.Start + 1
-	last := r.Finish - 1
-	if last < first {
-		last = first - 1
-	}
-	var acc []string
-	for k := first; k <= last && k <= len(lines); k++ {
-		if render.IsMarkerLine(lines[k-1]) {
-			continue
-		}
-		acc = append(acc, lines[k-1])
-	}
-	return strings.TrimSpace(strings.Join(acc, "\n"))
 }

@@ -29,7 +29,6 @@ local M = {
   tool_call_counts = {}, -- session buf -> { [tool call id] = occurrences }
   settled_approvals = {}, -- resolved guard rows (granted/denied/timeout) recorded this Neovim process
   auto_accept = false, -- approve incoming approval requests (guard board toggle)
-  compacting = {}, -- buf -> true (an auto-compaction summary is in flight)
 }
 
 function M.is_running(buf)

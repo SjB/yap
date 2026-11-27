@@ -46,15 +46,15 @@ M.defaults = {
     enabled = true,
     max_usd = 2.0,
   },
-  -- Auto-compaction: bound the per-send request size without deleting history
-  -- from the session file. A `yap:compact` anchor marks where the buffer's
-  -- conversation is summarized into the anchor's body at send time; when the
-  -- conversation below the last anchor outgrows `budget_tokens`, the next
-  -- turn completion folds it. `mode = "summary"` summarizes with the `flash`
-  -- model group; `mode = "truncate"` drops the history from the request with
-  -- no summary and no model call; `mode = "off"` disables it.
+  -- Auto-compaction: keep a long session inside the context window by running
+  -- the visible :YapCompact recipe automatically. When the conversation below
+  -- the system block outgrows `budget_tokens`, the next turn completion
+  -- appends the summary prompt and sends it through the session's own model
+  -- (no separate flash model), then offers to delete the superseded history.
+  -- The summary is a normal # @assistant turn; deletion stays an explicit,
+  -- undoable choice.
   auto_compact = {
-    mode = "summary",
+    enabled = true,
     budget_tokens = 24000,
   },
   -- UI glyphs for the winbar and session picker (see doc/yap.txt
