@@ -26,7 +26,7 @@ const (
 var progressInterval = 250 * time.Millisecond
 
 // progressTracker counts the bytes and lines a streamed tool has emitted,
-// for the throttled progress frames the winbar shows ("bash 12s · 48KB").
+// for the throttled progress frames the closed tool fold shows ("bash 12s · 48KB").
 type progressTracker struct {
 	bytes atomic.Int64
 	lines atomic.Int64
@@ -117,9 +117,9 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 		_, _ = io.Copy(writer, pr)
 		_ = pr.Close()
 	}()
-	// Emit a throttled progress frame while the tool runs, so the winbar shows
-	// real output throughput instead of only wall-clock time. A timer drives it
-	// (not the output) so a quiet command still reports elapsed time.
+	// Emit a throttled progress frame while the tool runs, so the closed tool
+	// fold shows real output throughput instead of only wall-clock time. A timer
+	// drives it (not the output) so a quiet command still reports elapsed time.
 	start := time.Now()
 	stop := make(chan struct{})
 	go func() {

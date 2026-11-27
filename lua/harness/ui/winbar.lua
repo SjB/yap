@@ -13,7 +13,6 @@ local session = require("harness.session")
 local paths = require("harness.path")
 
 local running = state.running
-local live = state.live
 -- Last backend error per buffer; shown in the winbar until the next send.
 local errors = state.errors
 local stopped = state.stopped
@@ -261,7 +260,7 @@ local function render_winbar(buf, win)
   local busy = running and running[buf]
 
   -- State stays visible; the timer, rollup and id yield in crowded splits.
-  local function left_segments(show_tool, show_rollup, show_id)
+  local function left_segments(show_rollup, show_id)
     local left = {}
     local has_item = false
     local function add_item(item, sep)
@@ -428,17 +427,6 @@ local function render_winbar(buf, win)
       island[#island + 1] = seg(" ", nil, true)
       island[#island + 1] = seg(icons.cap_r, "IslandCap")
       add_item(island)
-    end
-
-    -- The running command hangs off the rollup as the session's current
-    -- activity: [▶1│!1] · bash 10s. It appears only once a tool has run for
-    -- 2s, and never in an inactive window.
-    if show_tool and not inactive and busy and not stopped[buf] then
-      local l = live and live[buf]
-      if l and l.ms and l.ms >= 2000 then
-        local label = l.name .. " " .. math.floor(l.ms / 1000) .. "s"
-        add_item({ seg(label, "BusyText") }, " · ")
-      end
     end
 
     if has_item then
@@ -670,10 +658,10 @@ local function render_winbar(buf, win)
     { mode = "none", cache = false },
   }
 
-  local show_tool, show_rollup, show_id = true, true, true
+  local show_rollup, show_id = true, true
   local show_model, show_context = true, true
   local title_max, variant = 40, 1
-  local left = left_segments(show_tool, show_rollup, show_id)
+  local left = left_segments(show_rollup, show_id)
   local left_width = width_of(left)
   while true do
     local step = VARIANTS[variant] or { mode = "none", cache = false }
@@ -689,17 +677,13 @@ local function render_winbar(buf, win)
     end
     if VARIANTS[variant + 1] then
       variant = variant + 1
-    elseif show_tool then
-      show_tool = false
-      left = left_segments(show_tool, show_rollup, show_id)
-      left_width = width_of(left)
     elseif show_rollup then
       show_rollup = false
-      left = left_segments(show_tool, show_rollup, show_id)
+      left = left_segments(show_rollup, show_id)
       left_width = width_of(left)
     elseif show_id then
       show_id = false
-      left = left_segments(show_tool, show_rollup, show_id)
+      left = left_segments(show_rollup, show_id)
       left_width = width_of(left)
     elseif show_context then
       show_context = false
@@ -770,8 +754,9 @@ local function define_winbar_hl()
   for name, link in pairs(links) do
     view.link("Yap" .. name, link)
   end
-  -- The busy beacon and its tool text share one live-updated color, so the
-  -- animated face and "bash 12s" tint in lockstep; the tick re-tints both.
+  -- The busy beacon and the running tool's fold line share one live-updated
+  -- color, so the animated face and the fold's elapsed time tint in lockstep;
+  -- the tick re-tints both.
   local busy = spinner.color()
   vim.api.nvim_set_hl(0, "YapBusySpin", { default = true, fg = busy })
   vim.api.nvim_set_hl(0, "YapBusyText", { default = true, fg = busy, italic = true })

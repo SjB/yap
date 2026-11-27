@@ -684,7 +684,8 @@ local function handle_frame(turn, frame, stderr)
     audit.tool_output(buf, frame.log, frame.delta)
     relay_subagent(buf, "output", nil, frame.delta)
   elseif frame.type == "progress" then
-    -- Throughput for the running tool, shown by the winbar beacon.
+    -- Throughput for the running tool, shown by the closed tool fold's elapsed
+    -- readout (and the beacon's slowed beat).
     local logs = state.live_logs[buf]
     local l = logs and logs[frame.log]
     if l then

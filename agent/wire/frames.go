@@ -91,8 +91,8 @@ func EmitToolOutput(log, delta string) {
 }
 
 // EmitProgress writes one `progress` frame: throttled throughput for a
-// running streamed tool, so the winbar shows real output progress instead of
-// only wall-clock time. `ms` is elapsed since the tool started.
+// running streamed tool, so the closed tool fold shows real output progress
+// instead of only wall-clock time. `ms` is elapsed since the tool started.
 func EmitProgress(log, tool string, bytes, lines, ms int64) {
 	frameMu.Lock()
 	defer frameMu.Unlock()

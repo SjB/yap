@@ -1,13 +1,15 @@
 -- E2E: a running tool is visible WITHOUT streaming into the session buffer:
--- the header lands immediately, the winbar shows the tool name, and the
--- live output stays in the tool's log file (rendered by live()), never
--- in the buffer. The result lands once, at completion. stop()
+-- the header lands immediately, the closed tool fold shows the elapsed time,
+-- and the live output stays in the tool's log file (rendered by live()),
+-- never in the buffer. The result lands once, at completion. stop()
 -- mid-run leaves the buffer parseable (dangling tool region repaired on
 -- process exit). auto_open_live opens the tail viewer by itself.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")
 local state = require("harness.state")
+local fold = require("harness.ui.fold")
+local structure = require("harness.model.structure")
 yap.setup({ bin = th.BIN, model_groups = th.MOCK })
 
 -- The persistent tail viewer buffer of a session buffer (`Yap Tail: <session>`).
@@ -27,21 +29,59 @@ local function set_prompt(b, text)
   end
 end
 
+-- Render a fold label to plain text and extract a chunk's highlight group
+-- (the colored chunks concatenate in order).
+local function flat(label)
+  if type(label) == "string" then
+    return label
+  end
+  local out = {}
+  for _, c in ipairs(label) do
+    out[#out + 1] = c[1]
+  end
+  return table.concat(out)
+end
+local function chunk_hl(label, text)
+  if type(label) ~= "table" then
+    return nil
+  end
+  for _, c in ipairs(label) do
+    if c[1]:find(text, 1, true) then
+      return c[2]
+    end
+  end
+end
+
+-- The running tool's closed fold label. The streaming fold reaches the last
+-- line, so it is the one that also carries the live elapsed readout.
+local function running_tool_fold_text(b)
+  vim.api.nvim_set_current_buf(b)
+  for _, u in ipairs(structure.units(structure.parse(b))) do
+    if u.kind == "region:tool" then
+      return fold.text(u.start, u.finish)
+    end
+  end
+end
+
 local buf = yap.new()
 set_prompt(buf, "run the streaming command")
 
 -- send() goes through vim.system + schedule_wrap: poll until done.
 yap.send()
 
--- Mid-run: the tool header lands immediately; the winbar shows only the
--- spinner until the tool has run 2s, then its name joins it. No output
--- has streamed into the buffer (the mock sleeps ~2.2s between l2 and l3,
--- so l1 must be absent until completion).
+-- Mid-run: the tool header lands immediately; its closed fold shows the
+-- elapsed time only once the tool has run 2s. No output has streamed into
+-- the buffer (the mock sleeps ~2.2s between l2 and l3, so l1 must be absent
+-- until completion).
 th.wait_until(function()
   local t = th.lines(buf)
   return t:match("<!%-%- yap:tool") ~= nil
 end, "tool header not visible mid-run", 10000, 10)
-assert(not yap.winbar():match("bash"), "winbar shows the tool name before 2s: " .. yap.winbar())
+-- The tool header landed; its closed fold names the tool but (before the
+-- 2s threshold) carries no elapsed readout.
+local before_label = running_tool_fold_text(buf)
+assert(flat(before_label):match("^▸ tool: bash"), "fold did not name the running tool: " .. vim.inspect(before_label))
+assert(not flat(before_label):match(" · %d"), "fold shows elapsed before 2s: " .. vim.inspect(before_label))
 local sparkle_frames = require("harness.ui.spinner").spinner_frames
 local has_colored_icon = false
 for _, frame in ipairs(sparkle_frames) do
@@ -58,10 +98,10 @@ local text_hl = vim.api.nvim_get_hl(0, { name = "YapBusyText", link = false })
 assert(text_hl.italic, "activity text should stay italic")
 assert(text_hl.fg == spin_hl.fg, "activity text should tint with the beacon color")
 local mid_ok = vim.wait(10000, function()
-  local bar = yap.winbar()
-  return bar:find("bash", 1, true) ~= nil and bar:find("%#YapBusyText#", 1, true) ~= nil
+  local label = running_tool_fold_text(buf)
+  return flat(label):match(" · %d+s") ~= nil and chunk_hl(label, " · ") == "YapBusyText"
 end, 10)
-assert(mid_ok, "winbar did not show readable, separately highlighted tool text after 2s: " .. yap.winbar())
+assert(mid_ok, "fold did not show highlighted elapsed tool text after 2s: " .. vim.inspect(running_tool_fold_text(buf)))
 local mid_text = th.lines(buf)
 assert(not mid_text:match("\nl1\n"), "output streamed into the buffer (should stay in the log)")
 assert(not mid_text:match("stream done"), "turn completed before mid-run check could run")
@@ -99,8 +139,10 @@ assert(
   tool_start and tool_end and resumed and tool_start < tool_end and tool_end < resumed,
   "buffer order must be tool call -> result -> resumed assistant text: " .. text
 )
--- winbar back to idle
-assert(not yap.winbar():match("bash"), "winbar still shows the tool after completion")
+-- The live readout settles: the tool fold no longer tints its elapsed time
+-- with the animated busy color once the turn completes.
+local settled = running_tool_fold_text(buf)
+assert(chunk_hl(settled, " · ") ~= "YapBusyText", "fold still tints elapsed busy after completion: " .. vim.inspect(settled))
 
 -- the tail view holds the FULL output (tool_end drains before the temp log
 -- of an untruncated run is deleted), with the command as a `$` header

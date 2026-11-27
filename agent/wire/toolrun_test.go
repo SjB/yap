@@ -109,7 +109,7 @@ func TestRunStreamedUsesScratchBase(t *testing.T) {
 
 // TestRunStreamedEmitsProgress checks that a streamed tool emits throttled
 // progress frames carrying the running tool's byte/line throughput and
-// elapsed time — the data the winbar shows instead of inferring time.
+// elapsed time — the data the closed tool fold shows instead of inferring time.
 func TestRunStreamedEmitsProgress(t *testing.T) {
 	var frames bytes.Buffer
 	old := SetFrameWriter(&frames)

@@ -779,7 +779,9 @@ thinking and error comment regions fold likewise. The YAML frontmatter folds
 to a single `▸ options` line. A fold's status badge lives in the sign column
 (see |yap-tool-region|), not in the fold text. A settled fold shows no line
 count; only a block that is still streaming in (its fold reaches the last
-buffer line) shows one, as a live progress readout.
+buffer line) shows one, as a live progress readout. A running tool's fold
+also shows its elapsed time in the busy beacon's animated color once it has
+run for two seconds, replaced by a muted duration when it settles.
 
 Three views, bound to <leader>1..3:
 
@@ -819,14 +821,15 @@ next request. Stopped and error remain visible until the next send. While a turn
 streams, the icon animates; an inactive window uses a static running icon
 instead.
 
-A running tool appears with its name and elapsed time after two seconds. The
-icons beside the state show a pending `# @steer`, queued `# @queue`, or queued
+A running tool's elapsed time appears in its closed fold, in the busy
+beacon's animated color, after two seconds (see |yap-folding|). The icons
+beside the state show a pending `# @steer`, queued `# @queue`, or queued
 `:YapClear`. The session's own id (its auto-generated directory name, e.g.
 `23-004`, the token that identifies it in `:ls`) is the first chip of the
 overview island, divided from the state counts by the same `│` the counts use
 among themselves, so a `:bd <id>` (or `:b <id>`) always has the number in view;
-it keeps the island at the narrowest widths, after the tool timer and the
-counts, when only the id remains. The overview island then summarizes every
+it keeps the island at the narrowest widths, after the counts, when only the
+id remains. The overview island then summarizes every
 other yap session by state: streaming, awaiting you, stopped, errored, or
 idle. Subagents are excluded; their activity appears in the parent instead.
 While auto-accept is on (the guard board's `a`, |yap-guard-board|), a

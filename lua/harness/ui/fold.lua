@@ -7,6 +7,7 @@
 local M = {}
 
 local structure = require("harness.model.structure")
+local live_state = require("harness.state")
 local view = require("harness.ui.view")
 local badge = require("harness.ui.badge")
 local HEAD = structure.HEAD
@@ -612,12 +613,17 @@ function M.text(start, finish)
 
   local identity
   local dur
+  local live
   local diff
   local date
   -- The line count is a live progress readout: it appears only while the
   -- block is still streaming in (its fold reaches the last line), then the
-  -- settled fold drops it.
-  local lines = finish == vim.api.nvim_buf_line_count(buf) and (" (%d lines)"):format(finish - start + 1) or nil
+  -- settled fold drops it. A running tool's fold shares that shape, so it is
+  -- also where the live elapsed time lives: read from the backend's progress
+  -- frames and drawn in the busy color, replaced by the duration marker once
+  -- the tool ends.
+  local streaming = finish == vim.api.nvim_buf_line_count(buf)
+  local lines = streaming and (" (%d lines)"):format(finish - start + 1) or nil
 
   if first:match("^%-%-%-%s*$") then
     identity = "▸ options"
@@ -636,6 +642,12 @@ function M.text(start, finish)
     diff = diff_chunks(p, start)
     local _, tool_date = badge.guard_candidates(p, start)
     date = tool_date
+    if streaming then
+      local l = live_state.live[buf]
+      if l and l.ms and l.ms >= 2000 then
+        live = l.ms
+      end
+    end
   else
     local region = first:match("^<!%-%-.*yap:(%a+)")
     if region then
@@ -679,7 +691,9 @@ function M.text(start, finish)
   end
 
   local out = { { identity, "Folded" } }
-  if dur then
+  if live then
+    out[#out + 1] = { " · " .. format_duration(live), "YapBusyText" }
+  elseif dur then
     out[#out + 1] = { " · " .. format_duration(dur), "Comment" }
   end
   if diff then
