@@ -7,6 +7,8 @@
 --   model: kimi-k3
 --   provider: moonshot
 --   created_cwd: ~/code/project
+--   data_dir: ~/.config/yap/sessions/.../26-002
+--   cache_dir: ~/.cache/yap/sessions/.../26-002
 --   agent: reviewer
 --   tools:
 --     - read
@@ -34,6 +36,7 @@
 local M = {}
 
 local config = require("harness.config")
+local paths = require("harness.path")
 
 -- A frontmatter fence: `---` alone on the line (trailing blanks tolerated, as
 -- YAML allows). Every reader of the block agrees on this one spelling.
@@ -79,6 +82,8 @@ function M.parse(lines)
         fm.created_cwd = v
       elseif k == "data_dir" then
         fm.data_dir = v
+      elseif k == "cache_dir" then
+        fm.cache_dir = v
       elseif k == "created_at" then
         fm.created_at = v
       elseif k == "updated_at" then
@@ -132,6 +137,9 @@ function M.render(fm)
   end
   if fm.data_dir and fm.data_dir ~= "" then
     lines[#lines + 1] = "data_dir: " .. fm.data_dir
+  end
+  if fm.cache_dir and fm.cache_dir ~= "" then
+    lines[#lines + 1] = "cache_dir: " .. fm.cache_dir
   end
   if fm.agent then
     lines[#lines + 1] = "agent: " .. fm.agent
@@ -291,6 +299,7 @@ function M.sync(buf)
   -- The exact cwd is recorded once, when the session is created; later
   -- rewrites preserve it (the session dir slug alone is lossy).
   local created_cwd = (fm and fm.created_cwd) or vim.b[buf].yap_project_cwd
+  local data_dir = (fm and fm.data_dir) or vim.b[buf].yap_data_dir
   local merged = vim.tbl_extend("force", fm or {}, {
     provider = provider,
     model = model,
@@ -300,7 +309,8 @@ function M.sync(buf)
     agent = (fm and fm.agent) or vim.b[buf].yap_agent,
     tools = (fm and fm.tools) or vim.b[buf].yap_tools,
     created_cwd = created_cwd,
-    data_dir = (fm and fm.data_dir) or vim.b[buf].yap_data_dir,
+    data_dir = data_dir,
+    cache_dir = data_dir and paths.cache_dir_for(data_dir) or nil,
   })
   if e then
     M.write(buf, e, merged)

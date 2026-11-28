@@ -485,6 +485,11 @@ The other frontmatter fields:
 
   `provider`/`model`      The combo to resume with.
   `created_cwd`           The exact directory the session was created in.
+  `data_dir`              The sidecar directory: the audit log, notes and
+                          assets live here (see |yap-session-files|).
+  `cache_dir`             The regenerable scratch folder that mirrors
+                          `data_dir` under the XDG cache home (outside the
+                          synced sessions tree).
   `previous`              The combos used, each with its last-used timestamp,
                           most recent last.
   `tools`                 The per-session tool allowlist. Remove a line to

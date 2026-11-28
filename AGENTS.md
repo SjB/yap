@@ -329,7 +329,9 @@ grant tools, and the child still uses the normal approval guard and sandbox.
 
 It also holds `description` — the generated summary in session views, refreshed after
 each successful turn and never a title (renaming the transcript is the only permanent
-title) — plus `agent`, `data_dir`, `forked_from`, `subagent_parent`, and, for one-shot
+title) — plus `agent`, `data_dir` (the sidecar directory, and the `cache_dir` that
+mirrors it under the XDG cache home for regenerable scratch), `forked_from`,
+`subagent_parent`, and, for one-shot
 eval records, `kind` and `eval_status` (`kind: eval` marks the transcript for picker and
 overview exclusion; `eval_status` records whether its output was applied).
 

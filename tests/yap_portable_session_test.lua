@@ -21,6 +21,7 @@ assert(not paths.under_sessions_root(portable), "test path must be outside the s
 
 local fm = frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, 30, false))
 assert(fm and fm.data_dir, "portable session frontmatter missing data_dir")
+assert(fm.cache_dir == paths.cache_dir(buf), "portable session frontmatter cache_dir does not mirror data_dir")
 assert(paths.under_sessions_root(fm.data_dir), "data_dir not centralised: " .. tostring(fm.data_dir))
 assert(fm.data_dir ~= project, "data_dir must not be the project directory")
 

@@ -264,6 +264,7 @@ function M.fork(buf, name, running)
     -- the source's central one, or the fork's audit events would land in the
     -- source's log.
     fork_fm.data_dir = vim.fn.fnamemodify(path, ":h")
+    fork_fm.cache_dir = paths.cache_dir_for(fork_fm.data_dir)
     local block = frontmatter.render(fork_fm)
     vim.list_extend(block, vim.list_slice(lines, ending + 1))
     lines = block

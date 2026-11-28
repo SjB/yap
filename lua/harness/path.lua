@@ -307,15 +307,11 @@ function M.assets_dir(buf)
   return M.data_dir(buf) .. "/assets"
 end
 
---- The session's cache folder: the regenerable counterpart to assets/, kept
---- under the XDG cache home (outside the synced sessions tree) so disposable
---- downloads, clones, build trees, transient tool logs and the sandbox's /tmp
---- writes never sync. It mirrors the session's data-dir path under
---- ~/.cache/yap/sessions, so one cache folder maps to one session. It is NOT
---- created here; the backend creates it lazily on first use. Deleting the
---- session does not currently delete this cache folder.
-function M.cache_dir(buf)
-  local data = M.data_dir(buf)
+--- Mirror a data directory under the XDG cache home: the cache folder that
+--- maps to that data dir, so one cache folder maps to one session (see
+--- cache_dir). A data dir outside the sessions root keeps only its basename,
+--- so an arbitrary hand-edited data_dir still maps to a stable cache folder.
+function M.cache_dir_for(data)
   local root = M.sessions_root()
   local rel
   if data:sub(1, #root + 1) == root .. "/" then
@@ -324,6 +320,17 @@ function M.cache_dir(buf)
     rel = vim.fn.fnamemodify(data, ":t")
   end
   return cache_home() .. "/yap/sessions/" .. rel
+end
+
+--- The session's cache folder: the regenerable counterpart to assets/, kept
+--- under the XDG cache home (outside the synced sessions tree) so disposable
+--- downloads, clones, build trees, transient tool logs and the sandbox's /tmp
+--- writes never sync. It mirrors the session's data-dir path under
+--- ~/.cache/yap/sessions, so one cache folder maps to one session. It is NOT
+--- created here; the backend creates it lazily on first use. Deleting the
+--- session does not currently delete this cache folder.
+function M.cache_dir(buf)
+  return M.cache_dir_for(M.data_dir(buf))
 end
 
 return M

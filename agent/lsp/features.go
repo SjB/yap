@@ -430,6 +430,7 @@ var fields = []fieldDef{
 	{"provider", "provider", "provider name"},
 	{"created_cwd", "text", "creation working directory"},
 	{"data_dir", "text", "session data directory"},
+	{"cache_dir", "text", "session cache directory"},
 	{"agent", "agent", "subagent definition"},
 	{"turns", "int", "completed replies"},
 	{"created_at", "text", "creation timestamp"},

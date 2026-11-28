@@ -1,5 +1,6 @@
 [
   "agent",
+  "cache_dir",
   "created_at",
   "created_cwd",
   "data_dir",

@@ -167,6 +167,20 @@ local links = frontmatter.parse(frontmatter.render({
   subagent_parent = "/tmp/parent",
 }))
 assert(links.forked_from == "/tmp/source" and links.subagent_parent == "/tmp/parent", "links not roundtripped")
+local dirs = frontmatter.parse(frontmatter.render({
+  provider = "zeta",
+  model = "m1",
+  previous = {},
+  created_at = created,
+  turns = 0,
+  created_cwd = "/tmp/project",
+  data_dir = "/tmp/data",
+  cache_dir = "/tmp/cache",
+}))
+assert(
+  dirs.data_dir == "/tmp/data" and dirs.cache_dir == "/tmp/cache",
+  "data_dir/cache_dir not roundtripped: " .. vim.inspect(dirs)
+)
 local tools_block = frontmatter.render({
   provider = "zeta",
   model = "m1",
