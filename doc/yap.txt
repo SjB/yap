@@ -120,33 +120,27 @@ the prompt. Subagents are never blocked, and models absent from the price
 catalog are never estimated. The estimate intentionally errs high because
 caching can only lower the bill; use the audit log for accounting.
 
-`auto_compact` runs the |:YapCompact| recipe automatically so a long session
-stays inside the context window. When the conversation below the system block
-outgrows `budget_tokens`, the turn completion appends the summary prompt and
-sends it through the session's own model, then offers to delete the superseded
-history or keep it behind a cut marker — the same visible, undoable flow as
-running `:YapCompact` by hand:
+`auto_clear` keeps a long session inside the context window by clearing old
+tool-result bodies after a turn that leaves the conversation over budget. It
+runs the same rewrite as |:YapClear| — no model call, no prompt — so the full
+output stays in the audit log and the buffer keeps a one-line pointer:
 >lua
 
-  auto_compact = {
+  auto_clear = {
     enabled = true,
-    budget_tokens = 24000,  -- default
-    postpone_tokens = 0,     -- default: 0 = no "Postpone" offer
+    budget_ratio = 0.75,   -- default: clear once context passes 75% of the window
+    budget_tokens = 24000, -- default: fallback for models with no known window
+    keep = 2,              -- default: most-recent tool results left verbatim
   },
 <
 
-Set `enabled = false` to turn it off. The summary is a normal `# @assistant`
-turn (no separate `flash` model, so no history leaves the session's provider).
-Deleting removes the superseded history from the buffer; keeping it marks a cut
-point instead, so the old history stays in the buffer but is dropped from the
-next request. See |yap-auto-compact|.
-
-`postpone_tokens` is an opt-in pause before auto-compaction fires. When it is a
-positive number and the conversation outgrows `budget_tokens`, the turn
-completion first offers "Compact now" or "Postpone"; choosing "Postpone" waits
-until the conversation has grown that many more tokens before compacting
-(dismissing the offer is the same as "Compact now"). 0 keeps auto-compaction
-fully automatic, so nothing is required of you by default.
+Set `enabled = false` to turn it off. The trigger is the provider-reported
+context of the just-finished turn: when the model's window is known,
+`budget_ratio` is a fraction of it; when it is not (a model absent from the
+price catalog), `budget_tokens` is an absolute prompt size. Clearing runs
+silently in the background — it never interrupts a turn and never spends
+tokens on a summary. See |yap-auto-clear|. `:YapCompact` remains the manual,
+summary-based option (|yap-compact|).
 
 `keymaps` maps each action in |yap-keymaps| to its key; set one to `""` to
 disable it. `templates_dir`/`skills_dir` configure
@@ -301,31 +295,31 @@ success: visible edits, the winbar and pickers confirm ordinary actions.
                         While a turn is running, :YapClear queues the clear
                         to run when that turn completes (a broom icon shows
                         in the winbar); a second :YapClear cancels it.
+                        `auto_clear` runs the same rewrite automatically in
+                        the background (|yap-auto-clear|).
 *:YapCompact* *yap-compact*
 :YapCompact [instructions]
                         Insert the built-in compact prompt, append any custom
                         instructions, send, and — once the summary has
                         streamed in — offer to delete the superseded history
-                        or keep it behind a cut marker.
-AUTO-COMPACTION                                            *yap-auto-compact*
-Automatic compaction is the |:YapCompact| recipe run for you: after a turn
-whose conversation (below the system block) outgrows `budget_tokens`, the
-harness appends the summary prompt and sends it, then offers to delete the
-superseded history or keep it. The summary is a normal `# @assistant` turn;
-deletion is an ordinary, undoable buffer edit.
+                        or keep it behind a cut marker. Purely manual.
+AUTO-CLEAR                                                    *yap-auto-clear*
+Automatic clearing is the |:YapClear| rewrite run for you in the background:
+after a turn whose provider-reported context outgrows the budget (see
+`auto_clear` in |yap-models|), the harness replaces the bodies of all but the
+last `keep` tool results with a one-line audit-log pointer. There is no model
+call and no prompt, and the full output stays in the audit log, so the model
+can read it back if it needs it. Clearing is silent and undoable; the buffer
+records a "Cleared N tool results" event and the sign column badges each
+cleared tool fold. It never interrupts a turn, and it is the automatic
+counterpart to the manual |:YapCompact|.
 
-With `postpone_tokens` set to a positive number, the turn completion offers
-"Compact now" or "Postpone" first; "Postpone" defers compaction until the
-conversation has grown that many more tokens, and dismissing the offer is the
-same as "Compact now". With the default 0 there is no prompt, and compaction
-fires automatically.
-
-Choosing "Keep history" inserts a `yap:compact` cut marker above the summary
-(badged in the sign column). The marker drops everything above it from the
-next request while the buffer keeps the full conversation, so the request
+A `:YapCompact` still lets you summarize rather than clear: after the summary
+streams in, "Keep history" inserts a `yap:compact` cut marker above the
+summary (badged in the sign column). The marker drops everything above it from
+the next request while the buffer keeps the full conversation, so the request
 stays bounded without discarding the old text — the send-time cut is the only
-part that is not a visible buffer edit. See `auto_compact` in |yap-models|
-above.
+part that is not a visible buffer edit.
 *:YapEval*
 :YapEval [instruction]
                         Open an interactive eval session in a split about

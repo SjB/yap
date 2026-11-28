@@ -171,20 +171,33 @@ turn, independent of `agents_file` and never written into the session file.
 
 #### R-compaction-anchor — A `yap:compact` region bounds the request, never the file
 
-A `yap:compact` marker region is the cut point between the conversation history and the
-live tail: the buffer and session file keep everything above it, only the request
-shrinks. At send time `document.Messages` drops the user/assistant history above the
-anchor (system messages survive) and emits the anchor's body as one assistant summary,
-so the request is `[system, summary, tail]`; an empty body truncates instead. The region
-is display-only — a gutter badge and a fold, never buffer text (R-markers-not-sent) —
-and Go-owned on send (R-single-reader).
+A `yap:compact` marker region is the cut point between superseded history and the live
+tail: the buffer and session file keep everything, only the request shrinks. At send time
+`document.Messages` drops the user/assistant history above the marker (system messages
+survive) and keeps scanning below it — the summary that follows is an ordinary
+`# @assistant` turn, never the marker's body. The region is display-only — a gutter badge
+and a fold, never buffer text (R-markers-not-sent) — and Go-owned on send
+(R-single-reader).
 
-A fresh anchor lands silently at turn completion when the conversation below the last
-anchor (or below the system block, which an anchor never shrinks) outgrows
-`auto_compact.budget_tokens`. `mode = "summary"` fills the body with a `flash` summary,
-`"truncate"` leaves it empty and costs no model call, `"off"` disables the trigger. The
-anchor changes the flattened prefix, so the next turn starts cold and later turns reuse
-the anchor + tail prefix (R-prompt-cache): that keeps a long session's request bounded.
+The marker is inserted only by `:YapCompact`'s "Keep history" choice, never
+automatically: a manual compact summarizes the history, and keeping it marks a cut point
+so the old text stays readable while the next request stays bounded. The marker changes
+the flattened prefix, so the next turn starts cold and later turns reuse the marker +
+tail prefix (R-prompt-cache). Automatic context management is `:YapClear`-based, not
+summary-based (R-auto-clear).
+
+#### R-auto-clear — Automatic context management clears tool output, never summarizes
+
+The automatic budget mechanism is `auto_clear`, and it only ever runs `:YapClear`: after
+a turn whose provider-reported context (`context_prompt`) outgrew the budget
+(`budget_ratio` of the catalog `context_window`, or `budget_tokens` when the window is
+unknown), the next event-loop tick replaces old tool-result bodies with an audit-log
+pointer. There is no model call and no prompt, so the trigger can never interrupt a turn
+or spend tokens summarising, and `:YapCompact` stays manual for the summary path. Tool
+result bodies are the largest, cheapest shrink in a tool-heavy session, and a clear
+invalidates native history (R-prompt-cache) exactly like a manual `:YapClear` — the next
+turn starts cold only when a clear actually ran, then every later turn reuses the much
+shorter history.
 
 #### R-prompt-cache — Request construction must account for cross-turn cache reuse
 

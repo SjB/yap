@@ -46,21 +46,19 @@ M.defaults = {
     enabled = true,
     max_usd = 2.0,
   },
-  -- Auto-compaction: keep a long session inside the context window by running
-  -- the visible :YapCompact recipe automatically. When the conversation below
-  -- the system block outgrows `budget_tokens`, the next turn completion
-  -- appends the summary prompt and sends it through the session's own model
-  -- (no separate flash model), then offers to delete the superseded history.
-  -- The summary is a normal # @assistant turn; deletion stays an explicit,
-  -- undoable choice.
-  -- `postpone_tokens` (default 0) adds a "Postpone" choice before compaction
-  -- fires: wait until the conversation has grown that many more tokens instead
-  -- of compacting immediately. 0 keeps auto-compaction fully automatic, so
-  -- the postponement is opt-in and never a required prompt.
-  auto_compact = {
+  -- Auto-clear: keep a long session inside the context window by clearing old
+  -- tool-result bodies after a turn that leaves the conversation over budget.
+  -- There is no model call and no prompt: the full output stays in the audit
+  -- log (see |yap-audit|) and the buffer keeps a one-line pointer. The trigger
+  -- is the just-finished turn's provider-reported context: `budget_ratio` is a
+  -- fraction of the catalog context window (when it is known); `budget_tokens`
+  -- is the absolute fallback for models absent from the catalog. `keep` is how
+  -- many most-recent tool results stay verbatim. :YapCompact stays manual.
+  auto_clear = {
     enabled = true,
+    budget_ratio = 0.75,
     budget_tokens = 24000,
-    postpone_tokens = 0,
+    keep = 2,
   },
   -- UI glyphs for the winbar and session picker (see doc/yap.txt
   -- |yap-winbar|). Defaults are Nerd Font v3 glyphs; the plain-unicode

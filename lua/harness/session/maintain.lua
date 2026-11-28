@@ -116,18 +116,17 @@ local function compact_prompt_lines(instructions)
   return lines
 end
 
---- :YapCompact — compaction as the visible, editable recipe, automated:
---- insert the compact prompt, send it, then offer to delete the superseded
---- history once the summary has streamed in. The summary stays a visible
---- # @assistant turn; the deletion is an ordinary (undoable) buffer edit,
---- never a hidden archive (see |yap-compact|).
+--- :YapCompact — compaction as the visible, editable recipe: insert the
+--- compact prompt, send it, then offer to delete the superseded history once
+--- the summary has streamed in. The summary stays a visible # @assistant turn;
+--- the deletion is an ordinary (undoable) buffer edit, never a hidden archive
+--- (see |yap-compact|).
 function M.compact(instructions)
   M.compact_buf(vim.api.nvim_get_current_buf(), instructions)
 end
 
---- The same recipe on a specific buffer, shared by :YapCompact and
---- auto-compaction (which acts on the buffer that just finished a turn,
---- not necessarily the current one).
+--- The recipe on a specific buffer, shared by the :YapCompact command and its
+--- tests (which act on a buffer that is not necessarily the current one).
 function M.compact_buf(buf, instructions)
   if not vim.b[buf].yap then
     vim.notify("yap: not a yap buffer", vim.log.levels.WARN)
@@ -137,7 +136,6 @@ function M.compact_buf(buf, instructions)
     vim.notify("yap: turn running; stop it before compacting", vim.log.levels.WARN)
     return
   end
-  state.compact_postpone[buf] = nil -- a pending postpone is moot once we compact
   template.append_as_message(buf, compact_prompt_lines(instructions))
   vim.b[buf].yap_compact_pending = true
   require("harness").send(buf)

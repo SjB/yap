@@ -654,8 +654,8 @@ local function complete(turn, result)
   end
   describe.refresh(buf, "answer")
   -- Bound the request for the next send: when the conversation outgrows the
-  -- budget, run the visible :YapCompact recipe automatically.
-  require("harness.client.autocompact").after_turn(buf, compact)
+  -- budget, clear old tool-result bodies in the background (no model call).
+  require("harness.client.autoclear").after_turn(buf)
   -- Emit after the fresh user prompt and any queued clear are saved.
   vim.api.nvim_exec_autocmds("User", {
     pattern = "YapTurnDone",
