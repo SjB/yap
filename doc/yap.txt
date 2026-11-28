@@ -302,7 +302,10 @@ success: visible edits, the winbar and pickers confirm ordinary actions.
                         Insert the built-in compact prompt, append any custom
                         instructions, send, and — once the summary has
                         streamed in — offer to delete the superseded history
-                        or keep it behind a cut marker. Purely manual.
+                        or keep it behind a cut marker. During a turn, this
+                        queues compaction and shows the queue icon. Run it
+                        again to cancel. A queued scratch reply goes first;
+                        stopping the turn or an error drops the compaction.
 AUTO-CLEAR                                                    *yap-auto-clear*
 Automatic clearing is the |:YapClear| rewrite run for you in the background:
 after a turn whose provider-reported context outgrows the budget (see

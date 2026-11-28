@@ -498,6 +498,7 @@ local function close_stream(turn, outcome, err, code)
   model_switch[buf] = nil
   if outcome ~= "ok" then
     state.clear_queued[buf] = nil
+    state.compact_queued[buf] = nil
   end
   document.ensure_prompt_blank(buf)
   session.touch(buf)
@@ -667,6 +668,32 @@ local function complete(turn, result)
   end
   close_if_requested(turn)
   scratchmod.finish_queue(buf, not errors[buf])
+  if state.compact_queued[buf] ~= nil then
+    -- Give an already queued follow-up first use of the pipe. If it starts a
+    -- turn, keep compaction queued for that turn's completion.
+    vim.schedule(function()
+      if not vim.api.nvim_buf_is_loaded(buf) or running[buf] then
+        return
+      end
+      local instructions = state.compact_queued[buf]
+      state.compact_queued[buf] = nil
+      if instructions == nil then
+        return
+      end
+      local structure = require("harness.model.structure")
+      local headings = structure.parse(buf).headings
+      local prompt = headings[#headings]
+      if prompt and prompt.role == "user" then
+        local draft = table.concat(vim.api.nvim_buf_get_lines(buf, prompt.line, -1, false), "\n")
+        if structure.strip_markers(draft):match("%S") then
+          vim.notify("yap: queued compact cancelled to preserve the unsent draft", vim.log.levels.INFO)
+          util.redraw_status()
+          return
+        end
+      end
+      maintain.compact_buf(buf, instructions)
+    end)
+  end
   util.redraw_status()
 end
 
@@ -1035,6 +1062,7 @@ function M.stop(buf, opts)
       M.stop(child)
     end
   end
+  state.compact_queued[buf] = nil
   scratchmod.finish_queue(buf, false) -- also retract a scheduled follow-up
   local proc = turn and turn.process
   if proc then

@@ -188,7 +188,7 @@ do
   assert(text:match("# @user"), "trailing user prompt lost: " .. text)
 end
 
--- ── :YapCompact end-to-end: keep history marks a cut point ──────────────
+-- ── Queued :YapCompact end-to-end: keep history marks a cut point ─────────
 do
   local buf = yap.new({ provider = "mock", model = "m1" })
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
@@ -216,16 +216,29 @@ do
     cb(items[2]) -- "Keep history"
   end
 
-  yap.compact()
+  vim.cmd("runtime plugin/yap.lua")
+  vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "finish this first" })
+  assert(yap.send(buf), "initial turn did not start")
+  vim.cmd("YapCompact Discard this instruction")
+  assert(yap.winbar(buf):find(yap.config.icons.queue, 1, true), "queued compact not shown")
+  vim.cmd("YapCompact")
+  assert(not yap.winbar(buf):find(yap.config.icons.queue, 1, true), "cancelled compact still shown")
+  vim.cmd("YapCompact Preserve decisions")
+  assert(not th.lines(buf):find("Preserve decisions", 1, true), "compact edited a running turn")
+
   th.wait_until(function()
-    local t = th.lines(buf)
-    return t:match("The slow answer arrives in parts%.") ~= nil and t:find("<!-- yap:compact", 1, true) ~= nil
-  end, "compact keep flow did not complete", 8000, 100)
+    return th.lines(buf):find("<!-- yap:compact", 1, true) ~= nil
+  end, "queued compact keep flow did not complete", 15000, 100)
   assert(offered and offered.items[2] == "Keep history", "keep offer not shown")
   local text = th.lines(buf)
   assert(text:match("original question"), "keep history still removed the history: " .. text)
   assert(text:match("The slow answer arrives in parts%."), "summary lost: " .. text)
   assert(text:find("<!-- yap:compact", 1, true), "cut marker not inserted: " .. text)
+  local answer = assert(text:find("The slow answer arrives in parts.", 1, true))
+  local instructions = assert(text:find("Additional instructions: Preserve decisions", 1, true))
+  assert(answer < instructions, "compact ran before the original answer")
+  assert(not text:find("Discard this instruction", 1, true), "cancelled instructions were sent")
+  assert(not yap.winbar(buf):find(yap.config.icons.queue, 1, true), "completed compact still shown as queued")
 end
 
 -- ── compact always adds the Tree-sitter/frontmatter-safe output constraint ──

@@ -18,7 +18,10 @@ for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
   end
 end
 assert(stop_map, "missing Ctrl-C mapping")
+yap.compact("Do not send this compact")
+assert(state.compact_queued[buf], "compaction did not queue")
 stop_map()
+assert(state.compact_queued[buf] == nil, "stopping did not cancel queued compaction")
 assert(yap.is_running(buf), "first press interrupted the provider stream")
 th.wait_until(function()
   return not yap.is_running(buf)
@@ -38,4 +41,5 @@ th.wait_until(function()
 end, "follow-up turn did not finish", 10000, 20)
 all = th.lines(buf)
 assert(all:find("Testing123 adjusted", 1, true), "follow-up prompt was lost")
+assert(not all:find("Do not send this compact", 1, true), "cancelled compaction ran on follow-up")
 print("OK early stop finishes response")

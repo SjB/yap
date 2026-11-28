@@ -310,7 +310,7 @@ local function render_winbar(buf, win)
       if state.auto_accept then
         state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
       end
-      if queued(buf) then
+      if queued(buf) or state.compact_queued[buf] ~= nil then
         state_icons[#state_icons + 1] = seg(icons.queue, "Needs")
       end
       if clear_queued[buf] then
@@ -327,9 +327,9 @@ local function render_winbar(buf, win)
     elseif inactive and busy then
       -- A generating session drops its animated beacon when inactive, but a
       -- static running glyph keeps the window from looking dead, and any
-      -- queued message, pending clear, steer or model switch still
+      -- queued message or maintenance, steer or model switch still
       -- advertises itself left of it.
-      if queued(buf) then
+      if queued(buf) or state.compact_queued[buf] ~= nil then
         state_icons[#state_icons + 1] = seg(icons.queue, "Needs")
       end
       if clear_queued[buf] then
@@ -353,7 +353,7 @@ local function render_winbar(buf, win)
         state_icons[#state_icons + 1] = seg(icons.error, "Error")
       elseif stopped[buf] then
         state_icons[#state_icons + 1] = seg(icons.stopped, "Needs")
-      elseif queued(buf) then
+      elseif queued(buf) or state.compact_queued[buf] ~= nil then
         state_icons[#state_icons + 1] = seg(icons.queue, "Needs")
       elseif steer[buf] then
         state_icons[#state_icons + 1] = seg(icons.steer, "Needs")

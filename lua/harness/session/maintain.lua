@@ -125,15 +125,26 @@ function M.compact(instructions)
   M.compact_buf(vim.api.nvim_get_current_buf(), instructions)
 end
 
---- The recipe on a specific buffer, shared by the :YapCompact command and its
---- tests (which act on a buffer that is not necessarily the current one).
+--- Run or queue compaction on the requested session buffer.
 function M.compact_buf(buf, instructions)
   if not vim.b[buf].yap then
     vim.notify("yap: not a yap buffer", vim.log.levels.WARN)
     return
   end
+  if state.compact_queued[buf] ~= nil then
+    state.compact_queued[buf] = nil
+    vim.notify("yap: queued compact cancelled", vim.log.levels.INFO)
+    util.redraw_status()
+    return
+  end
   if running[buf] then
-    vim.notify("yap: turn running; stop it before compacting", vim.log.levels.WARN)
+    if vim.b[buf].yap_compact_pending then
+      vim.notify("yap: compaction already running", vim.log.levels.WARN)
+      return
+    end
+    state.compact_queued[buf] = instructions or ""
+    vim.notify("yap: compact queued for after the turn", vim.log.levels.INFO)
+    util.redraw_status()
     return
   end
   template.append_as_message(buf, compact_prompt_lines(instructions))
