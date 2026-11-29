@@ -536,13 +536,20 @@ marker instead of one per change. Mid-turn model switches keep their own
 stop in the reply; a stop within the first ten seconds of the send records it
 after the restored prompt, where the partial was removed. A bash call that
 runs longer than ten seconds records its duration, and a bash call that exits
-nonzero or times out records its outcome, both inside the tool region.
+nonzero or times out records its outcome, both inside the tool region. Every
+bash call also records its parsed program trail — the distinct command names
+it runs and whether any is reached through sudo/doas — with the header, before
+the result, so the sign column can show which program runs (and flag the
+escalation) while the tool still runs.
 
 A fold's leading badge lives in the sign column, the highest by precedence: an
 abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
-refusal (`[Denied]`), which wins over the muted context badges (`[Approved]`,
-`[Auto-approved]`, `[Cleared]`). A fork badges the frontmatter fold. Message
-headings (`# @user`, `# @assistant`) carry no badge. Each badge is two cells
+refusal (`[Denied]`), which wins over a privileged escalation (`[sudo]`), which
+wins over the muted context badges (`[Approved]`, `[Auto-approved]`,
+`[Cleared]`), which win over the informational markers — a skill-file read, a
+subagent delegation, and a bash call's program icon (a curated allowlist of
+command glyphs, else a generic terminal). A fork badges the frontmatter fold.
+Message headings (`# @user`, `# @assistant`) carry no badge. Each badge is two cells
 — one glyph plus a mnemonic suffix (the denial count, `a` for an
 auto-approval) when it fits — and appears beside the heading whether the fold
 is open or closed. An exit badge's glyph says what the code means — the plain

@@ -23,14 +23,21 @@ local RANK = {
   timeout = 2,
   exit = 3,
   denied = 4,
-  approved = 5,
-  cleared = 6,
-  forked = 7,
+  -- A privileged (sudo/doas) command outranks the plain approval check: the
+  -- escalation is the more informative fact and implies the guard fired.
+  privileged = 5,
+  approved = 6,
+  cleared = 7,
+  forked = 8,
   -- A skill read is informational: any abnormal outcome or guard decision
   -- (a denied read, an error) outranks it.
-  skill = 8,
+  skill = 9,
+  -- A subagent delegation and a bash program icon are informational too, so
+  -- they sit below every outcome, guard and privilege marker above.
+  subagent = 10,
+  program = 11,
   -- A compaction cut marker is informational, below every tool outcome.
-  compact = 9,
+  compact = 12,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -142,6 +149,20 @@ local function cleared_candidate(p, tool_start)
   return nil
 end
 
+--- A bash call's parsed program trail, keyed by tool start: the distinct
+--- command names it ran (wrappers stripped) and whether any was reached
+--- through sudo/doas. Emitted with the header, so it is available while the
+--- tool still runs.
+local function bash_program(p, tool_start)
+  local list = p.tool_programs
+  local i = lower_bound(list, "tool_start", tool_start)
+  local d = list[i]
+  if d and d.tool_start == tool_start then
+    return d
+  end
+  return nil
+end
+
 -- A fork is a session-level fact, so it badges the frontmatter block.
 local function frontmatter_candidates(p)
   for _, d in ipairs(p.events) do
@@ -233,6 +254,20 @@ local function skill_candidate(p, buf, start)
   return nil
 end
 
+--- A `subagent` tool call delegates a child session, worth its own marker.
+--- Like the skill badge, detection keys off the tool header's name only.
+local function subagent_candidate(p, buf, start)
+  local r = tool_region(p, start)
+  if not r then
+    return nil
+  end
+  local h = tool_header(buf, r)
+  if not h or h.name ~= "subagent" then
+    return nil
+  end
+  return badge("subagent", "[subagent] ", "YapBadgeComment", RANK.subagent)
+end
+
 --- The winning badge for a unit span, given its structural kind (the unit
 --- list from structure.units). A unit that qualifies for several badges shows
 --- only the highest-precedence one.
@@ -257,9 +292,22 @@ local function resolve(p, kind, start, finish, buf)
     if cleared then
       cands[#cands + 1] = cleared
     end
+    local prog = bash_program(p, start)
+    if prog then
+      if prog.priv then
+        cands[#cands + 1] = badge("privileged", "[sudo] ", "YapBadgeWarn", RANK.privileged)
+      end
+      if type(prog.progs) == "table" and #prog.progs > 0 then
+        cands[#cands + 1] = { kind = "program", label = "[program] ", hl = "YapBadgeComment", rank = RANK.program, progs = prog.progs }
+      end
+    end
     local skill = skill_candidate(p, buf, start)
     if skill then
       cands[#cands + 1] = skill
+    end
+    local subagent = subagent_candidate(p, buf, start)
+    if subagent then
+      cands[#cands + 1] = subagent
     end
   elseif kind == "region:compact" then
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
@@ -285,6 +333,9 @@ local function glyphs()
       auto_approved = "󰄬", -- nf-md-check
       cleared = "󰃢", -- nf-md-broom
       forked = "󰓁", -- nf-md-source-fork
+      privileged = "󰆥", -- nf-md-crown
+      subagent = "󱙺", -- nf-md-robot-outline
+      program = "󰆍", -- nf-md-console
       skill = "󱓷", -- nf-md-book-open-variant
       compact = "󰁄", -- nf-md-arrow_collapse_all
     }
@@ -301,14 +352,117 @@ local function glyphs()
     auto_approved = "✓",
     cleared = "⌫",
     forked = "⑂",
+    privileged = "#",
+    subagent = "@",
+    program = "$",
     skill = "§",
     compact = "⤢",
   }
 end
 
+-- Program glyphs for bash commands: the sign-column icon for a known command
+-- name (and its common aliases), falling back to the generic `program` glyph.
+-- The Nerd Font branch uses verified nf-md-* codepoints; the plain branch
+-- uses two-letter tags. Detection is exact-name, so aliases are listed
+-- explicitly: the allowlist is a curated handful, not a lexicon.
+local PROGRAM_GLYPHS = {
+  nerd = {
+    git = "󰊢", -- nf-md-git
+    gh = "󰊤", -- nf-md-github
+    hub = "󰊤",
+    nix = "󱄅", -- nf-md-nix
+    ["nixos-rebuild"] = "󱄅",
+    ["nix-shell"] = "󱄅",
+    ["nix-build"] = "󱄅",
+    ["nix-env"] = "󱄅",
+    docker = "󰡨", -- nf-md-docker
+    podman = "󰡨",
+    make = "󰣪", -- nf-md-hammer
+    cmake = "󰣪",
+    ninja = "󰣪",
+    curl = "󰇚", -- nf-md-download
+    wget = "󰇚",
+    ssh = "󰢩", -- nf-md-console_network
+    scp = "󰢩",
+    sftp = "󰢩",
+    mosh = "󰢩",
+    rsync = "󰢩",
+    python = "󰌠", -- nf-md-language_python
+    python3 = "󰌠",
+    pip = "󰌠",
+    pip3 = "󰌠",
+    node = "󰎙", -- nf-md-nodejs
+    npm = "󰎙",
+    pnpm = "󰎙",
+    yarn = "󰎙",
+    bun = "󰎙",
+    npx = "󰎙",
+    go = "󰟓", -- nf-md-language_go
+    cargo = "󱘗", -- nf-md-language_rust
+    rustc = "󱘗",
+    kubectl = "󱃾", -- nf-md-kubernetes
+    k3s = "󱃾",
+    helm = "󱃾",
+    terraform = "󱁢", -- nf-md-terraform
+    tofu = "󱁢",
+    ls = "󰉖", -- nf-md-folder_outline
+    eza = "󰉖",
+    cat = "󰈙", -- nf-md-file_document
+    head = "󰈙",
+    tail = "󰈙",
+    less = "󰈙",
+    bat = "󰈙",
+    rg = "󰱼", -- nf-md-file_search
+    grep = "󰱼",
+    ripgrep = "󰱼",
+    bash = "󱆃", -- nf-md-bash
+    sh = "󱆃",
+    zsh = "󱆃",
+    fish = "󱆃",
+    systemctl = "󰒓", -- nf-md-cog
+    journalctl = "󰒓",
+  },
+  plain = {
+    git = "gi", gh = "gh", hub = "gh",
+    nix = "nx", ["nixos-rebuild"] = "nx", ["nix-shell"] = "nx", ["nix-build"] = "nx", ["nix-env"] = "nx",
+    docker = "dk", podman = "dk",
+    make = "mk", cmake = "mk", ninja = "mk",
+    curl = "cu", wget = "cu",
+    ssh = "ss", scp = "ss", sftp = "ss", mosh = "ss", rsync = "ss",
+    python = "py", python3 = "py", pip = "py", pip3 = "py",
+    node = "js", npm = "js", pnpm = "js", yarn = "js", bun = "js", npx = "js",
+    go = "go", cargo = "rs", rustc = "rs",
+    kubectl = "k8", k3s = "k8", helm = "k8",
+    terraform = "tf", tofu = "tf",
+    ls = "ls", eza = "ls",
+    cat = "ct", head = "ct", tail = "ct", less = "ct", bat = "ct",
+    rg = "rg", grep = "rg", ripgrep = "rg",
+    bash = "sh", sh = "sh", zsh = "sh", fish = "sh",
+    systemctl = "sy", journalctl = "sy",
+  },
+}
+
+--- The sign text for a program badge: the first allowlisted command's glyph,
+--- else the generic terminal glyph. A trail like `cd && git` resolves to the
+--- git glyph, never `cd`.
+local function program_sign(b)
+  local nerd = require("harness").config.nerd_font
+  local progs = PROGRAM_GLYPHS[nerd and "nerd" or "plain"]
+  for _, name in ipairs(b.progs or {}) do
+    local glyph = progs[name]
+    if glyph then
+      return glyph
+    end
+  end
+  return glyphs().program
+end
+
 -- The two-cell sign for a badge: the glyph plus, where it still fits and
 -- carries meaning, one mnemonic cell.
 local function sign_text(b)
+  if b.kind == "program" then
+    return program_sign(b)
+  end
   local base = glyphs()[b.kind == "exit" and ("exit_" .. exit_kind(b.n)) or b.kind]
   if not base then
     return nil

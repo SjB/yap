@@ -100,9 +100,11 @@ the literal text and the line-start-anchored parser never matches.
 #### R-session-events — Record meaningful boundaries without changing the request
 
 Dated `yap:event` lines are display-only. A tool's guard decisions, duration and outcome
-sit inside the tool region, between the result and the closer, so they fold with it;
-each keys to the tool's start line. Auto-approval is recorded per decision, not per mode
-toggle.
+sit inside the tool region, between the result and the closer, so they fold with it; a
+bash call's program trail (the command names it runs, and whether any is reached through
+sudo/doas) sits with the header, before the result, so the badge is live while the tool
+runs. Each keys to the tool's start line. Auto-approval is recorded per decision, not per
+mode toggle.
 
 A reopened session records its first send. Between-turn model and cwd changes compare
 against the previous dispatch, including a model switch that took effect mid-turn.
@@ -647,15 +649,18 @@ recreated, and cursor/scroll restoration is distinct from the explicit follow-ta
 behavior.
 
 A fold's leading badge lives in the sign column, chosen by precedence: an abnormal
-outcome (Error, Timed out, exit code) beats a guard refusal (Denied), which beats the
-muted context badges (Approved, Auto-approved, Cleared), which beat an informational
-skill-file read (Skill); message headings carry none. An exit badge's glyph says what
-the code means (`1` error, `127` not found, `126` not executable, `128+`/`-1` killed by
-signal, alert otherwise) and never shows the number. A badge also marks a fork fold, a
-tool's latest guard decision time, a long bash call's duration, and an edit/write's
-added/removed counts (+3/-2); it rides the anchor extmark so it shows open or closed,
-follows the colorscheme, and `nerd_font = false` swaps the glyphs for plain Unicode. A
-settled fold omits its line count; only a block still streaming in shows one.
+outcome (Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
+privileged escalation (Sudo), which beats the muted context badges (Approved,
+Auto-approved, Cleared), which beat the informational markers — a skill-file read, a
+subagent delegation, and a bash call's program icon (a curated allowlist of command
+glyphs, else a generic terminal); message headings carry none. An exit badge's glyph
+says what the code means (`1` error, `127` not found, `126` not executable,
+`128+`/`-1` killed by signal, alert otherwise) and never shows the number. A badge also
+marks a fork fold, a tool's latest guard decision time, a long bash call's duration, and
+an edit/write's added/removed counts (+3/-2); it rides the anchor extmark so it shows
+open or closed, follows the colorscheme, and `nerd_font = false` swaps the glyphs for
+plain Unicode. A settled fold omits its line count; only a block still streaming in
+shows one.
 
 #### R-async-stream — Streaming appends at the end of the buffer, fully async
 

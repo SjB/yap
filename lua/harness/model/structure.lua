@@ -59,6 +59,9 @@ end
 --              finish is nil while a region is still open (streaming).
 --   events   = { {line, kind, outcome?, ts?, assistant?}, … } (in order)
 --   guard_decisions = { {line, tool_start, outcome, ts}, … } (in order)
+--   tool_durations  = { {line, tool_start, ms}, … } (in order)
+--   tool_outcomes   = { {line, tool_start, outcome, code?}, … } (in order)
+--   tool_programs   = { {line, tool_start, progs, priv}, … } (in order)
 --
 -- The scanner keeps its mutable state (open fence/comment/tool region) in a
 -- `ctx` table so a pure tail append can resume from a checkpoint instead of
@@ -75,6 +78,7 @@ local function new_ctx()
     guard_decisions = {},
     tool_durations = {},
     tool_outcomes = {},
+    tool_programs = {},
     guard_tool = nil, -- start of the just-closed tool, before any other content
     region = nil, -- "tool" while a yap:tool region is open, else nil
     fence = nil, -- { char, n } while inside a fenced code block
@@ -146,6 +150,15 @@ local function step(ctx, i, line)
           tool_start = tool_start,
           outcome = ev.outcome,
           code = type(ev.code) == "number" and ev.code or nil,
+        }
+      elseif ev.type == "tool_program" then
+        -- A bash call's parsed program trail (distinct command names, plus
+        -- whether any was reached through sudo/doas) keys to its tool.
+        ctx.tool_programs[#ctx.tool_programs + 1] = {
+          line = i,
+          tool_start = tool_start,
+          progs = type(ev.progs) == "table" and ev.progs or nil,
+          priv = ev.priv == true,
         }
       elseif ev.type == "session_prelude" then
         -- One grouped marker carries the send's prelude changes (resumed,
@@ -297,6 +310,7 @@ local function snapshot(ctx)
     guard_decisions_n = #ctx.guard_decisions,
     tool_durations_n = #ctx.tool_durations,
     tool_outcomes_n = #ctx.tool_outcomes,
+    tool_programs_n = #ctx.tool_programs,
     guard_tool = ctx.guard_tool,
     region = ctx.region,
     fence = ctx.fence and { char = ctx.fence.char, n = ctx.fence.n } or nil,
@@ -333,6 +347,9 @@ local function restore(ctx, cp)
   end
   for i = #ctx.tool_outcomes, cp.tool_outcomes_n + 1, -1 do
     ctx.tool_outcomes[i] = nil
+  end
+  for i = #ctx.tool_programs, cp.tool_programs_n + 1, -1 do
+    ctx.tool_programs[i] = nil
   end
   ctx.guard_tool = cp.guard_tool
   ctx.region = cp.region
@@ -424,6 +441,7 @@ local function view(ctx, count, fm_end)
   extend_tool_folds(ctx.guard_decisions)
   extend_tool_folds(ctx.tool_durations)
   extend_tool_folds(ctx.tool_outcomes)
+  extend_tool_folds(ctx.tool_programs)
   attach_assistant(ctx)
   local open
   for i = #ctx.regions, 1, -1 do
@@ -444,6 +462,7 @@ local function view(ctx, count, fm_end)
       guard_decisions = ctx.guard_decisions,
       tool_durations = ctx.tool_durations,
       tool_outcomes = ctx.tool_outcomes,
+      tool_programs = ctx.tool_programs,
     }
   end
   local cut = inner[1].line
@@ -483,6 +502,7 @@ local function view(ctx, count, fm_end)
     guard_decisions = ctx.guard_decisions,
     tool_durations = ctx.tool_durations,
     tool_outcomes = ctx.tool_outcomes,
+    tool_programs = ctx.tool_programs,
   }
 end
 
@@ -734,11 +754,14 @@ function M.tool_regions(buf)
       local h = decode_header(lines, r)
       local body_start = (r.header_finish or r.start) + 1
       local body_finish = (r.ui_start and r.ui_start - 1) or (finish - 1)
-      -- Tool events (guard decisions, duration, outcome) sit between the
-      -- result and the closer; they are display-only, not result text, so a
-      -- clear keeps them.
+      -- Tool events (guard decisions, duration, outcome, a bash program
+      -- trail) are display-only, not result text, so a clear keeps them —
+      -- whether they sit before the closer or right after the header.
       while body_finish >= body_start and lines[body_finish]:match("^<!%-%- yap:event") do
         body_finish = body_finish - 1
+      end
+      while body_start <= body_finish and lines[body_start]:match("^<!%-%- yap:event") do
+        body_start = body_start + 1
       end
       out[#out + 1] = {
         start = r.start,

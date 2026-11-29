@@ -346,6 +346,32 @@ const maxToolIterations = 300
 // so tests can lower it without sleeping ten seconds.
 var toolDurationThreshold = 10 * time.Second
 
+// bashPrograms returns the distinct command names a bash call will run —
+// wrappers stripped by safety.ParseShell, so `sudo -n git` arrives as "git" —
+// plus whether any command is reached through sudo/doas. Empty when the
+// command does not parse; capped so a pathological one-liner cannot bloat the
+// event.
+func bashPrograms(command string) (progs []string, priv bool) {
+	cmds, ok := safety.ParseShell(command)
+	if !ok {
+		return nil, false
+	}
+	seen := make(map[string]bool, len(cmds))
+	for _, c := range cmds {
+		if c.Priv {
+			priv = true
+		}
+		if c.Name != "" && !seen[c.Name] {
+			seen[c.Name] = true
+			progs = append(progs, c.Name)
+		}
+	}
+	if len(progs) > 8 {
+		progs = progs[:8]
+	}
+	return progs, priv
+}
+
 // retryMaxAttempts bounds transient server-error retries (on top of the
 // initial request) when the failed step emitted nothing.
 const retryMaxAttempts = 2
@@ -826,6 +852,26 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			// before the tool_call event (and any tool_output that follows).
 			pad()
 			render.EmitToolHeader(out, call)
+			// A bash call's parsed program trail — the command names it will
+			// run (wrappers stripped) and whether any is reached through
+			// sudo/doas — badges the tool fold's sign column while it runs.
+			// Flushed with the header so the glyph is live before the result.
+			if call.Name == "bash" {
+				var a struct {
+					Command string `json:"command"`
+				}
+				if json.Unmarshal(call.Input, &a) == nil && strings.TrimSpace(a.Command) != "" {
+					if progs, priv := bashPrograms(a.Command); len(progs) > 0 || priv {
+						fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(map[string]any{
+							"type":  "tool_program",
+							"name":  "bash",
+							"progs": progs,
+							"priv":  priv,
+						}, ""))
+						out.Flush()
+					}
+				}
+			}
 			// Audit trail (event frame): the full call before
 			// it runs, the full result after. The Lua side appends these
 			// to the session's audit log, which is what makes slimmed
