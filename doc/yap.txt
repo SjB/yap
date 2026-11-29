@@ -819,8 +819,10 @@ previous turn's output was sent fresh. See |yap-audit|.
 
 `# @role` headings are folds; a closed fold shows the role and the first
 content line. A whole yap:tool region folds to one `▸ tool: <name>` line;
-thinking and error comment regions fold likewise. The YAML frontmatter folds
-to a single `▸ options` line. A fold's status badge lives in the sign column
+thinking and error comment regions fold likewise. A send prelude marker
+(session resumed, a model or cwd change, a cost override) folds to one line
+carrying that summary. The YAML frontmatter folds to a single `▸ options`
+line. A fold's status badge lives in the sign column
 (see |yap-tool-region|), not in the fold text. A settled fold shows no line
 count; only a block that is still streaming in (its fold reaches the last
 buffer line) shows one, as a live progress readout. A running tool's fold

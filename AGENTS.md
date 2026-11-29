@@ -110,10 +110,10 @@ against the previous dispatch, including a model switch that took effect mid-tur
 Selecting a model or viewing a saved transcript adds no event; only a dispatch
 authorized by a cost override carries that override. Those changes are grouped into one
 `session_prelude` marker (one line, one timestamp); the fork marker belongs to the
-child; a clear marker counts results actually replaced. A `session_prelude` marker sits
-in a two-blank-line run (one extra blank above and below) so it stands apart from the
-text it annotates and is easy to skip while editing; message boundaries still keep a
-single blank line.
+child; a clear marker counts results actually replaced. The prelude marker folds as its
+own display region in the collapsed views (levels 1 and 2), so it is out of the way
+unless the reader opens everything (level 3); its fold label carries the recorded
+summary.
 
 #### R-single-reader — One structural parser per runtime
 

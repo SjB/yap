@@ -55,7 +55,7 @@ end
 -- but emits fold ranges instead of per-line level strings.
 --
 --   headings = { {role="system"|"user"|"assistant", line}, … }  (in order)
---   regions  = { {kind="tool"|"thinking"|"error"|…, start, finish}, … }
+--   regions  = { {kind="tool"|"thinking"|"error"|"prelude"|…, start, finish}, … }
 --              finish is nil while a region is still open (streaming).
 --   events   = { {line, kind, outcome?, ts?, assistant?}, … } (in order)
 --   guard_decisions = { {line, tool_start, outcome, ts}, … } (in order)
@@ -181,8 +181,11 @@ local function step(ctx, i, line)
         -- One grouped marker carries the send's prelude changes (resumed,
         -- model, cwd, cost) so a send does not scatter a marker per change.
         -- Expand it back into the individual events the badge resolver and
-        -- attach_assistant read.
+        -- attach_assistant read. The marker itself is also a display region,
+        -- so the collapsed views (levels 1 and 2) fold it away while level 3
+        -- (everything open) still shows it.
         ctx.guard_tool = nil
+        ctx.regions[#ctx.regions + 1] = { kind = "prelude", start = i, finish = i }
         if ev.resumed then
           ctx.events[#ctx.events + 1] = { line = i, kind = "session_resumed", ts = ts }
         end

@@ -231,7 +231,7 @@ local function intended(all, level)
   local list, finish = {}, 0
   for _, b in ipairs(all) do
     local include = level ~= 3 and (b.kind == "message:system" or b.kind == "message:frontmatter")
-      or level == 1 and b.kind == "message:assistant"
+      or level == 1 and (b.kind == "message:assistant" or b.kind == "region:prelude")
       or level == 2 and b.kind:sub(1, 7) == "region:"
     -- System material may itself contain regions. Never install overlapping
     -- folds: the enclosing system range already hides that material.
@@ -711,7 +711,19 @@ function M.text(start, finish)
   else
     local region = first:match("^<!%-%-.*yap:(%a+)")
     if region then
-      identity = "▸ yap: " .. region
+      if region == "event" then
+        -- The send prelude folds as its own unit: label it with the summary
+        -- it records rather than the generic "yap: event".
+        local json = first:match("^<!%-%- yap:event (.-) %-%->%s*$")
+        local ok, ev = pcall(vim.json.decode, json)
+        if ok and type(ev) == "table" and ev.type == "session_prelude" and ev.text then
+          identity = "▸ " .. view.clip(ev.text, 61)
+        else
+          identity = "▸ yap: event"
+        end
+      else
+        identity = "▸ yap: " .. region
+      end
     else
       local role = first:match(HEAD) or "?"
       preview = ""

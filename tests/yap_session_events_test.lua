@@ -85,14 +85,15 @@ assert(prelude.resumed == true, vim.inspect(prelude))
 assert(prelude.model.from == "mock/m1" and prelude.model.to == "mock/m3", vim.inspect(prelude.model))
 assert(prelude.cwd.from == first_cwd and prelude.cwd.to == cwd, vim.inspect(prelude.cwd))
 assert(prelude.cost.combo == "mock/m3" and prelude.cost.estimate_usd == 1.25, vim.inspect(prelude.cost))
-assert(vim.api.nvim_buf_get_lines(buf, prelude.line + 2, prelude.line + 3, false)[1] == "# @assistant")
+assert(vim.api.nvim_buf_get_lines(buf, prelude.line + 1, prelude.line + 2, false)[1] == "# @assistant")
 for _, message in ipairs(assert(document.messages(buf))) do
   assert(not message.content:find("yap:event", 1, true), "event leaked into conversation")
 end
 
 -- The grouped marker expands back into individual events for the badge
 -- resolver: resume and cost override attach to the reply that follows.
-local parsed = require("harness.model.structure").parse(buf)
+local structure = require("harness.model.structure")
+local parsed = structure.parse(buf)
 local by_kind = {}
 for _, d in ipairs(parsed.events) do
   by_kind[d.kind] = by_kind[d.kind] or {}
@@ -101,6 +102,28 @@ end
 assert(#by_kind.session_resumed == 1 and by_kind.session_resumed[1].assistant, "resume not expanded")
 assert(#by_kind.cost_override == 1 and by_kind.cost_override[1].assistant, "cost override not expanded")
 assert(#by_kind.model_change == 1 and #by_kind.cwd_change == 1, "model/cwd not expanded")
+
+-- The prelude is a foldable display region: closed in the collapsed views
+-- (1 and 2), open in view 3, and labelled with the recorded summary rather
+-- than the generic "yap: event".
+local fold = require("harness.ui.fold")
+local preludes = {}
+for _, u in ipairs(structure.units(parsed)) do
+  if u.kind == "region:prelude" then
+    preludes[#preludes + 1] = u
+  end
+end
+assert(#preludes == 1, "prelude is not its own region: " .. vim.inspect(structure.units(parsed)))
+assert(preludes[1].start == prelude.line and preludes[1].finish == prelude.line, "prelude region span")
+assert(vim.fn.foldclosed(prelude.line) == prelude.line, "prelude not folded at view 2")
+local label = vim.fn.foldtextresult(prelude.line)
+assert(label:find("session resumed", 1, true), "prelude label: " .. label)
+assert(not label:find("yap: event", 1, true), "prelude label is generic: " .. label)
+fold.set_view_level(3)
+assert(vim.fn.foldclosed(prelude.line) == -1, "prelude folded at view 3")
+fold.set_view_level(1)
+assert(vim.fn.foldclosed(prelude.line) == prelude.line, "prelude not folded at view 1")
+fold.set_view_level(2)
 
 prompt(buf, "third prompt")
 yap.send(buf)
