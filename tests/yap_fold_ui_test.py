@@ -137,6 +137,79 @@ vim.api.nvim_set_current_buf(other)
 append('<!-- yap:tool {"id":"c","name":"bash"} -->\nHIDDEN_C\n<!-- /yap:tool -->\n')
 vim.api.nvim_set_current_buf(buf)
 ''', hidden=('CLOSED_B', 'HIDDEN_C'), visible=('OPEN_A_GROWTH',))
+    # A click on a tall closed fold brings its header to the first usable row,
+    # so the expansion reads downwards from the top of the tool call instead of
+    # opening past the reader.
+    ui.check(r'''
+fresh()
+vim.o.mouse = 'a'
+append(('intro\n'):rep(12) .. '<!-- yap:tool {"name":"bash"} -->\nFIRST_RESULT\n'
+  .. ('more output\n'):rep(80) .. '<!-- /yap:tool -->\nAFTER_TOOL')
+local tail = vim.api.nvim_buf_line_count(buf)
+tool_start = vim.fn.foldclosed(tail - 1)
+vim.api.nvim_win_set_cursor(0, {tail, 0})
+''', hidden=('FIRST_RESULT',), visible=('tool: bash', 'AFTER_TOOL'))
+    row = next(i for i, line in enumerate(ui.frames[-1].splitlines()) if 'tool: bash' in line)
+    assert row > 1, 'the tall fold should not already sit on the top row'
+    ui.call('nvim_input_mouse', ['left', 'press', '', 0, row, 15])
+    ui.call('nvim_input_mouse', ['left', 'release', '', 0, row, 15])
+    ui.check('', hidden=('AFTER_TOOL',), visible=('FIRST_RESULT',))
+    assert '<!-- yap:tool' in ui.frames[-1].splitlines()[0], 'the tall fold did not move to the top row'
+    assert 'FIRST_RESULT' in ui.frames[-1].splitlines()[1], 'the header is not followed by its output'
+    assert ui.lua('return vim.api.nvim_win_get_cursor(0)[1] == tool_start'), 'cursor not on the fold header'
+
+    # A short fold low in the window already fits below its header: opening it
+    # must not move the window at all.
+    ui.check(r'''
+fresh()
+append(('intro\n'):rep(26) .. '<!-- yap:tool {"name":"bash"} -->\nSHORT_RESULT\n<!-- /yap:tool -->\n'
+  .. ('tail\n'):rep(2))
+short_start = vim.fn.foldclosed(vim.fn.search('<!-- yap:tool', 'nw'))
+vim.api.nvim_win_set_cursor(0, {short_start, 0})
+saved_view = vim.fn.winsaveview()
+''', hidden=('SHORT_RESULT',), visible=('tool: bash',))
+    row = next(i for i, line in enumerate(ui.frames[-1].splitlines()) if 'tool: bash' in line)
+    ui.call('nvim_input_mouse', ['left', 'press', '', 0, row, 15])
+    ui.call('nvim_input_mouse', ['left', 'release', '', 0, row, 15])
+    ui.check('', visible=('SHORT_RESULT',))
+    assert '<!-- yap:tool' in ui.frames[-1].splitlines()[row], 'a fitting fold should not scroll'
+    assert 'SHORT_RESULT' in ui.frames[-1].splitlines()[row + 1], 'the output is not below its header'
+    assert ui.lua('return vim.fn.winsaveview().topline == saved_view.topline'), 'a fitting fold scrolled the window'
+
+    # ]t lands on the first usable row, then opens the region underneath it.
+    ui.check(r'''
+fresh()
+append(('intro\n'):rep(10) .. '<!-- yap:tool {"name":"bash"} -->\n'
+  .. ('output\n'):rep(40) .. '<!-- /yap:tool -->\n')
+local tool = require('harness.ui.fold')
+tool.set_view_level(2)
+vim.api.nvim_win_set_cursor(0, {1, 0})
+assert(tool.next_tool() ~= 0)
+tool.open(vim.api.nvim_win_get_cursor(0)[1], 'header')
+''', visible=('output',))
+    assert '<!-- yap:tool' in ui.frames[-1].splitlines()[0], ']t did not anchor the region at the top row'
+
+    # A view change must not leave the cursor inside a fold it just closed.
+    ui.check(r'''
+fresh()
+append(('BODYTEXT\n'):rep(40))
+vim.api.nvim_win_set_cursor(0, {30, 0})
+fold.set_view_level(1)
+''')
+    assert ui.lua('return vim.fn.line(".") == 1'), 'the cursor stayed inside the closed message fold'
+    assert ui.lua('return vim.fn.foldclosed(1) == 1'), 'the message fold did not close'
+    ui.check('', visible=('@assistant',))
+
+    # A programmatic reveal keeps the reader's place (skill merge into the
+    # folded system block) instead of moving the cursor to the header.
+    ui.check(r'''
+fresh()
+append('<!-- yap:tool {"name":"bash"} -->\nREADER_STAYS\n<!-- /yap:tool -->\nAFTER')
+vim.api.nvim_win_set_cursor(0, {vim.api.nvim_buf_line_count(0), 0})
+fold.open(3)
+''', visible=('READER_STAYS',))
+    assert ui.lua('return vim.fn.line(".") == vim.api.nvim_buf_line_count(0)'), 'a programmatic open moved the cursor'
+
     # View 1 is also closed from its first frame and supports native opening.
     ui.check('fresh(1); append("summary\\nVIEW_ONE_HIDDEN")', hidden=('VIEW_ONE_HIDDEN',))
     ui.check('vim.api.nvim_win_set_cursor(0,{1,0}); vim.cmd("normal zo")', visible=('VIEW_ONE_HIDDEN',))
@@ -185,6 +258,6 @@ assert(read.text == '󰗎' and read.hl == 'YapBadgeError')
     ui.check('fold.set_view_level(1)', hidden=('GUARDED_RESULT', '2025-09-29', '󰄬', '󰻌', '󰗎'),
              visible=('▸ @assistant',))
     ui.check('fold.set_view_level(3)', hidden=(), visible=('GUARDED_RESULT', '󰄬a', '󰗎'))
-    print("OK fold_ui: closed arrivals/growth never painted open; open growth, hidden return, and guard badges verified")
+    print("OK fold_ui: streaming folds, mouse opening, hidden return, and guard badges verified")
 finally:
     ui.close()

@@ -35,38 +35,70 @@ assert(
 )
 
 local real_getmousepos = vim.fn.getmousepos
-local function click(line)
+local function aim_at(line)
   vim.fn.getmousepos = function()
     return { winid = win, line = line, column = 1, screenrow = 0, screencol = 0 }
   end
-  return fold.mouse_left()
+end
+local function click(line)
+  aim_at(line)
+  vim.api.nvim_feedkeys(vim.keycode("<LeftMouse>"), "mtx", false)
 end
 
 -- A click on open content defers to native handling and changes nothing.
-assert(click(4) == "<LeftMouse>", "non-fold click should defer to native")
+aim_at(4)
+assert(fold.mouse_left() == "<LeftMouse>", "non-fold click should defer to native")
 assert(vim.fn.foldclosed(think) == think and vim.fn.foldclosed(tool) == tool, "non-fold click changed folds")
 
 -- A click on a closed fold opens just that fold and consumes the click.
-assert(click(think) == "", "fold click should open, not defer")
+click(think)
+assert(vim.api.nvim_win_get_cursor(win)[1] == think, "click did not move the cursor to the fold header")
+assert(
+  vim.api.nvim_win_get_cursor(win)[2] == 0,
+  "a closed fold is one visual row, so the cursor lands in column 0"
+)
 assert(vim.fn.foldclosed(think) == -1, "click did not open the thinking fold")
 assert(vim.fn.foldclosed(tool) == tool, "click opened an unrelated fold")
+
+-- A second click on the header now falls through to native handling instead of
+-- closing what the first click opened.
+aim_at(think)
+assert(fold.mouse_left() == "<LeftMouse>", "a click on the reopened header should defer")
+assert(vim.fn.foldclosed(think) == -1, "the second click closed the fold")
 
 -- The open is a persistent pin, like <Tab>: an append re-applies and keeps it.
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "# @user", "", "next", "" })
 fold.after_append(buf, { "# @user", "" })
 assert(vim.fn.foldclosed(think) == -1, "append lost the click-opened pin")
 
--- The other fold opens independently. The mouse path must NOT reconcile:
--- reconcile runs `:normal zE`, which is forbidden inside an expr map (E523),
--- so the click must open from the already-reconciled projection.
+-- The other fold opens independently from the already-reconciled projection.
 local real_reconcile = fold.reconcile
 fold.reconcile = function()
   error("mouse open must not reconcile")
 end
-assert(click(tool) == "", "second fold click should open")
+click(tool)
 assert(vim.fn.foldclosed(tool) == -1, "click did not open the tool fold")
 fold.reconcile = real_reconcile
-assert(click(4) == "<LeftMouse>", "open-content click should defer")
+aim_at(4)
+assert(fold.mouse_left() == "<LeftMouse>", "open-content click should defer")
+
+-- A click in another split takes focus there, like a native click, and a buffer
+-- without session folds (the guard board) opens through the same path.
+vim.cmd("split")
+local other_win = vim.api.nvim_get_current_win()
+local other_buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_set_current_buf(other_buf)
+vim.api.nvim_buf_set_lines(other_buf, 0, -1, false, { "head", "one", "two", "three", "tail" })
+vim.wo.foldmethod = "manual"
+vim.wo.foldminlines = 0
+vim.cmd("2,4fold")
+vim.cmd("wincmd p")
+assert(vim.api.nvim_get_current_win() ~= other_win, "split setup lost the session window")
+fold.open_clicked_fold(other_win, 3)
+assert(vim.api.nvim_get_current_win() == other_win, "the click did not focus the clicked split")
+assert(vim.fn.foldclosed(2) == -1, "the click did not open the fold in the clicked split")
+assert(vim.api.nvim_win_get_cursor(other_win)[1] == 2, "the click did not land on the fold header")
+vim.cmd("close")
 
 vim.fn.getmousepos = real_getmousepos
 print("OK fold_mouse")

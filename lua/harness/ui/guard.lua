@@ -534,8 +534,9 @@ local function install_keymaps(buf)
   vim.keymap.set("n", "za", toggle_row, { buffer = buf, silent = true, desc = "yap: expand/collapse guard row" })
   vim.keymap.set("n", "<Tab>", toggle_row, { buffer = buf, silent = true, desc = "yap: expand/collapse guard row" })
   -- A click on a closed row opens it; open content keeps native mouse
-  -- behavior (matches the session buffer).
-  vim.keymap.set("n", "<LeftMouse>", view.mouse_fold, {
+  -- behavior (matches the session buffer, including the window focus and the
+  -- header placement).
+  vim.keymap.set("n", "<LeftMouse>", require("harness.ui.fold").mouse_left, {
     buffer = buf,
     expr = true,
     silent = true,

@@ -343,6 +343,15 @@ local function apply(buf, win, w, list)
     end
     w.rebuild, w.reset, w.restore = false, false, false
     vim.fn.winrestview(saved)
+    -- A rebuild can fold away the line the cursor was on: a view reset, or a
+    -- region that just closed around it. Leave the cursor on the fold header
+    -- instead of stranded inside a closed range, where it stays invisible
+    -- until the next motion snaps it somewhere.
+    local lnum = vim.api.nvim_win_get_cursor(win)[1]
+    local start = vim.fn.foldclosed(lnum)
+    if start ~= -1 and start ~= lnum then
+      vim.api.nvim_win_set_cursor(win, { start, 0 })
+    end
   end)
 end
 
@@ -386,11 +395,49 @@ function M.set_view_level(level)
   badge.sync(buf)
 end
 
+--- Screen row (1-based) of `lnum`, 0 when it is not displayed.
+local function screen_row(win, lnum)
+  return vim.fn.screenpos(win, lnum, 1).row
+end
+
+--- Open or close one fold and leave the reader where the change expects them.
+--- `cursor` is nil for a programmatic reveal (the reader's place is kept),
+--- "header" for <Tab> and the region jumps, and "click" for a mouse click.
+--- Either of the latter lands the cursor on the header: a close would
+--- otherwise leave it on a line the fold now hides, and an open would hand it
+--- back to a line the expansion pushed away.
+local function anchor(start, finish, open, cursor)
+  local win = vim.api.nvim_get_current_win()
+  local saved = vim.fn.winsaveview()
+  if cursor then
+    -- A closed fold is one visual row, so a click has no meaningful column to
+    -- land on; <Tab> keeps the column it was on, clamped to the header.
+    saved.lnum = start
+    saved.col = cursor == "click" and 0
+      or math.min(saved.col, math.max(#vim.fn.getline(start) - 1, 0))
+    saved.coladd, saved.curswant = 0, saved.col
+  end
+  cmd(("%dfold%s"):format(start, open and "open" or "close"))
+  vim.fn.winrestview(saved)
+  if not cursor then
+    return
+  end
+  -- Keep the window when the whole body fits below the header. When it does
+  -- not, the header takes the first usable row so a tall region reads
+  -- downwards from its top instead of expanding past the reader.
+  if open then
+    if screen_row(win, start) == 0 or vim.fn.line("w$") < finish then
+      cmd("normal! zt")
+    end
+  elseif screen_row(win, start) == 0 then
+    -- The revealed body had scrolled the header away; come back to it.
+    cmd("normal! zt")
+  end
+end
+
 --- Apply an open/close choice to the fold containing `lnum`, using the
---- already-reconciled projection. Runs no `:normal` (only `:foldopen`/
---- `:foldclose`), so it is safe inside an expr map — the mouse handler relies
---- on this. Returns true when a matching fold was changed.
-local function choose(lnum, action)
+--- already-reconciled projection. Returns true when a matching fold was changed.
+local function choose(lnum, action, cursor)
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local s = sessions[buf]
   local w = s and s.windows[win]
@@ -401,55 +448,64 @@ local function choose(lnum, action)
     if lnum >= b.start and lnum <= b.finish then
       local open = action == "open" or action == "toggle" and vim.fn.foldclosed(b.start) ~= -1
       w.intent[b.id] = open
-      local saved = vim.fn.winsaveview()
-      cmd(("%dfold%s"):format(b.start, open and "open" or "close"))
-      vim.fn.winrestview(saved)
+      anchor(b.start, b.finish, open, cursor)
       return true
     end
   end
   return false
 end
 
-local function act(lnum, action)
+local function act(lnum, action, cursor)
   local buf = vim.api.nvim_get_current_buf()
   M.reconcile(buf)
-  choose(lnum, action)
+  choose(lnum, action, cursor)
 end
 
-function M.open(lnum)
-  act(lnum, "open")
+--- Reveal a region. With no `cursor` the reader keeps their place (a skill
+--- merge into the folded system block); "header" brings the header into view and
+--- puts the cursor on it, which is what the region jumps use.
+function M.open(lnum, cursor)
+  act(lnum, "open", cursor)
 end
 function M.toggle(lnum)
-  act(lnum, "toggle")
+  act(lnum, "toggle", "header")
 end
 
---- `<LeftMouse>` expr-map handler: open the fold under a click, or fall
---- through to Neovim's native click. Returning "<LeftMouse>" lets Neovim
---- perform its own press (cursor placement, window focus, drag-select) on
---- open lines; returning "" consumes the click after opening a closed fold
---- in place. The open path must not run `:normal` (forbidden inside an expr
---- map), so it relies on the buffer already being reconciled — which it is
---- between stream flushes and the scheduled edit reconcile — and applies the
---- open directly from the reconciled projection. Clicks in a background split
---- open the fold there without stealing focus (no WinEnter), matching the
---- winbar switch's window handling.
+--- `<LeftMouse>` follow-through. Like a native click the clicked window takes
+--- focus, then the fold opens with its header anchored. Read-only projections
+--- (the guard board) own their folds outside the session projection, so they
+--- fall back to a plain `:foldopen`.
+function M.open_clicked_fold(win, line)
+  if not vim.api.nvim_win_is_valid(win) then
+    return
+  end
+  vim.api.nvim_set_current_win(win)
+  local start = vim.fn.foldclosed(line)
+  if start == -1 then
+    return -- the fold changed between the press and this command
+  end
+  if not choose(start, "open", "click") then
+    anchor(start, vim.fn.foldclosedend(start), true, "click")
+  end
+end
+
+--- `<LeftMouse>` expr map: a click on a closed fold opens it, like <Tab>; a
+--- click on open content stays native (focus, cursor, drag-select). The open is
+--- deferred to <Cmd> because Neovim restores the old cursor after evaluating an
+--- expr map, which would leave the header the expansion just anchored behind.
 function M.mouse_left()
   local pos = vim.fn.getmousepos()
   local win = pos.winid
   if win == 0 or not vim.api.nvim_win_is_valid(win) or pos.line <= 0 then
     return "<LeftMouse>"
   end
-  local folded = vim.api.nvim_win_call(win, function()
-    return vim.fn.foldclosed(pos.line) ~= -1
+  local start = vim.api.nvim_win_call(win, function()
+    return vim.fn.foldclosed(pos.line)
   end)
-  if not folded then
+  if start == -1 then
     return "<LeftMouse>"
   end
-  vim.api.nvim_win_call(win, function()
-    choose(pos.line, "open")
-    vim.api.nvim_win_set_cursor(win, { pos.line, 0 })
-  end)
-  return ""
+  return ("<Cmd>lua require('harness.ui.fold').open_clicked_fold(%d, %d)<CR>"):format(win, start)
 end
 
 -- Capture before an edit: Neovim may remove a one-line manual fold when
@@ -603,7 +659,9 @@ end
 -- Evaluated by Vim for every visible closed fold on every screen draw. The
 -- leading status badge lives in the sign column (harness.ui.badge), so
 -- foldtext carries only identity and the live readings: duration, diff size,
--- line count, and the latest guard decision time.
+-- line count, the latest guard decision time, and a finished answer's turn
+-- reading (context fill, model, cost) — the three facts the winbar overwrites
+-- on the next turn.
 function M.text(start, finish)
   start = start or vim.v.foldstart
   finish = finish or vim.v.foldend
@@ -616,6 +674,8 @@ function M.text(start, finish)
   local live
   local diff
   local date
+  local preview
+  local reading
   -- The line count is a live progress readout: it appears only while the
   -- block is still streaming in (its fold reaches the last line), then the
   -- settled fold drops it. A running tool's fold shares that shape, so it is
@@ -654,7 +714,7 @@ function M.text(start, finish)
       identity = "▸ yap: " .. region
     else
       local role = first:match(HEAD) or "?"
-      local preview = ""
+      preview = ""
       for lnum = start + 1, finish do
         local s = view.collapse(vim.fn.getline(lnum))
         if s ~= "" then
@@ -667,11 +727,37 @@ function M.text(start, finish)
       elseif preview == "" then
         preview = "(empty)"
       end
-      identity = ("▸ @%s │ %s"):format(role, preview)
+      identity = ("▸ @%s"):format(role)
+      if role == "assistant" then
+        -- The reading the turn left at the end of this block. A reply that
+        -- predates the marker, or a turn with no window or price, has none.
+        reading = badge.reading(p, start, finish)
+      end
+      if not reading then
+        -- Nothing to report between identity and preview: keep them one part,
+        -- so a plain fold still returns a single string.
+        identity = identity .. " │ " .. preview
+        preview = nil
+      end
     end
   end
 
   local out = { { identity, "Folded" } }
+  if reading then
+    if reading.pct then
+      out[#out + 1] = { " · ", "Comment" }
+      out[#out + 1] = { reading.pct .. "%", badge.reading_hl(reading.pct) }
+    end
+    if reading.model then
+      out[#out + 1] = { " · " .. reading.model, "Comment" }
+    end
+    if reading.cost then
+      out[#out + 1] = { " · " .. reading.cost, "Comment" }
+    end
+  end
+  if preview then
+    out[#out + 1] = { " │ " .. preview, "Folded" }
+  end
   if live then
     out[#out + 1] = { " · " .. format_duration(live), "YapBusyText" }
   elseif dur then
@@ -704,6 +790,27 @@ end
 
 -- ─── Message navigation ────────────────────────────────────────────────────
 
+--- Bring `lnum` to the first usable row (scrolloff aware), scrolling only
+--- downwards: a jump that already landed near the top is left alone. `:normal
+--- zt` would do exactly this, but the region jumps double as x/o motions, where
+--- running a :normal aborts the pending operator; walking topline up over
+--- closed folds touches no operator state.
+local function pin_top(lnum)
+  local win = vim.api.nvim_get_current_win()
+  local scrolloff = vim.api.nvim_get_option_value("scrolloff", { win = win })
+  local rows = screen_row(win, lnum) - 1 - scrolloff
+  local line = lnum
+  while rows > 0 and line > 1 do
+    local prev = line - 1
+    local closed = vim.fn.foldclosed(prev)
+    line = closed == -1 and prev or closed
+    rows = rows - 1
+  end
+  if line < lnum then
+    vim.fn.winrestview({ topline = line })
+  end
+end
+
 -- Message navigation uses the structural heading list (the same parse
 -- folding projects), not vim.fn.search: a `# @user` line inside a fenced
 -- tool result is literal content, not a message boundary, and a raw regex
@@ -731,6 +838,7 @@ local function message_jump(role, backwards)
   end
   if target then
     vim.api.nvim_win_set_cursor(0, { target, 0 })
+    pin_top(target)
     return target
   end
   return 0
@@ -791,6 +899,7 @@ local function jump_region(kinds, backwards)
   end
   if target then
     vim.api.nvim_win_set_cursor(0, { target, 0 })
+    pin_top(target)
     return target
   end
   return 0
@@ -869,7 +978,7 @@ function M.setup_buffer(buf, keys)
   local region_jump = function(fn)
     return function()
       if fn() ~= 0 then
-        M.open(vim.api.nvim_win_get_cursor(0)[1])
+        M.open(vim.api.nvim_win_get_cursor(0)[1], "header")
       end
     end
   end

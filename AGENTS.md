@@ -638,8 +638,12 @@ assistant messages (including the newest), view 2 folds system and regions, view
 removes folds. Explicit view keys reset this window only; native commands and Tab share
 state. New folds follow defaults, not neighbours; growing folds retain the user's
 choice, and a newly split window inherits the last *selected* view, not always 2. A
-mouse click on a closed fold opens it (same state as Tab); clicks on open content stay
-native.
+mouse click on a closed fold opens it (same state as Tab), focuses the clicked split
+like a native click, and puts the cursor on the header in column 0. Clicks on open
+content stay native. Opening moves the window only when the body does not fit below the
+header; then the header goes to the first usable row. Closing puts the cursor on the
+header, and the jump keys (`]t`, `]m`, ...) anchor their target at the top the same way.
+Placement is one contract (`anchor` in `ui/fold.lua`) shared by click, Tab and the jumps.
 
 Identity survives position changes and undo through extmarks; streaming updates text and
 fold ranges synchronously before yielding, buffering incomplete marker prefixes until

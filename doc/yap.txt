@@ -826,10 +826,19 @@ choices only.
 
 <Tab> toggles the region under the cursor. ]t/[t, ]c/[c and ]e/[e jump to and
 open a region without closing earlier ones. Clicking a closed fold opens it
-(the same choice as <Tab>); native za/zo/zc, zA/zO/zC and zR/zM/zr/zm share
-the same state. ]m/]u/]a only navigate. Message navigation and the message
-text objects follow the same structural parse as folding, so a `# @user` line
-inside a fenced tool result is literal content, never a message boundary.
+(the same choice as <Tab>) and focuses the clicked split first, like a native
+click. Native za/zo/zc, zA/zO/zC and zR/zM/zr/zm share the same fold state.
+]m/]u/]a only navigate. Message navigation and text objects use the same
+parser as folding, so a `# @user` line inside a fenced tool result is literal
+content, never a message boundary.
+
+Opening a region moves the window only when it has to. A body that fits below
+its header leaves the window exactly where it is; a taller one brings the
+header to the top, so a long tool call reads downwards from its first line
+instead of opening past the reader. Closing lands the cursor on the header,
+never on a line the fold now hides, and the jump keys anchor their target the
+same way. These moves keep the cursor column; a click puts it in column 0,
+because a closed fold is one visual row.
 
 ==============================================================================
 9. WINBAR & SUPERVISION                                      *yap-winbar*
