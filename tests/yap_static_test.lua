@@ -67,7 +67,22 @@ end
 -- 3. spacing invariants without any normalize pass
 local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 local joined = table.concat(lines, "\n")
-assert(not joined:match("\n\n\n"), "triple newline: " .. joined:sub(-80))
+-- Blank runs are one line, except around display-only event markers, which
+-- get two on each side so they are easy to skip while editing (R-blank-lines).
+local i = 0
+while true do
+  local b = joined:find("\n\n\n", i + 1, true)
+  if not b then
+    break
+  end
+  local prev = joined:sub(1, b - 1):match("[^\n]*$")
+  local nextl = joined:match("[^\n]*", b + 3)
+  assert(
+    prev:match("<!%-%- yap:event") or nextl:match("<!%-%- yap:event"),
+    "triple newline: " .. joined:sub(-80)
+  )
+  i = b
+end
 assert(
   joined:match("arrives in parts%.\n\n<!%-%- yap:event [^\n]-%-%->\n\n# @user\n$"),
   "bad turn ending: " .. joined:sub(-120)

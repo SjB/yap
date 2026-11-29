@@ -898,7 +898,7 @@ local function send_markers(buf, combo, cwd, override, ts)
   if #summary == 0 then
     return {}
   end
-  return { event.prelude(parts, ts, table.concat(summary, "; ")), "" }
+  return { "", event.prelude(parts, ts, table.concat(summary, "; ")), "", "" }
 end
 
 function M.send(buf, override)

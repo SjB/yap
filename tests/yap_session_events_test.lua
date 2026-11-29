@@ -85,7 +85,7 @@ assert(prelude.resumed == true, vim.inspect(prelude))
 assert(prelude.model.from == "mock/m1" and prelude.model.to == "mock/m3", vim.inspect(prelude.model))
 assert(prelude.cwd.from == first_cwd and prelude.cwd.to == cwd, vim.inspect(prelude.cwd))
 assert(prelude.cost.combo == "mock/m3" and prelude.cost.estimate_usd == 1.25, vim.inspect(prelude.cost))
-assert(vim.api.nvim_buf_get_lines(buf, prelude.line + 1, prelude.line + 2, false)[1] == "# @assistant")
+assert(vim.api.nvim_buf_get_lines(buf, prelude.line + 2, prelude.line + 3, false)[1] == "# @assistant")
 for _, message in ipairs(assert(document.messages(buf))) do
   assert(not message.content:find("yap:event", 1, true), "event leaked into conversation")
 end
