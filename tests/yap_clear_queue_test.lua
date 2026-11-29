@@ -27,9 +27,8 @@ assert(not yap.winbar(buf):find(icons.clear, 1, true), "queued clear icon linger
 local t = th.lines(buf)
 assert(not t:find("tool%-done", 1, true), "tool output was not cleared after the queued clear:\n" .. t)
 assert(t:find("[output cleared", 1, true), "no placeholder after the queued clear:\n" .. t)
-local json = assert(t:match("<!%-%- yap:event (.-) %-%->"), "clear marker missing")
-local event = vim.json.decode(json)
-assert(event.type == "tool_output_cleared" and event.count == 1 and event.ts:match("Z$"))
+local event = assert(th.event(t, "tool_output_cleared"), "clear marker missing")
+assert(event.count == 1 and event.ts:match("Z$"))
 yap.clear(buf, 0)
 assert(t == th.lines(buf), "no-op clear left a trace")
 

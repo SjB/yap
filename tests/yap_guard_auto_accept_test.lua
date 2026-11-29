@@ -71,9 +71,15 @@ th.wait_until(function()
 end, "turn did not complete after auto-accept")
 assert(state.pending_approvals[chat] == nil, "auto-accept left the approval parked")
 local transcript = th.lines(chat)
-local json = assert(transcript:match("<!%-%- yap:event (.-) %-%->%s*<!%-%- /yap:tool %-%->"))
-local decision = vim.json.decode(json)
-assert(decision.type == "guard_decision" and decision.outcome == "auto-approved" and decision.ts:match("Z$"))
+-- The tool region carries more than one event (`tool_program` lands after the
+-- call finishes), so pick the decision by type instead of by position.
+local decision
+for _, ev in ipairs(th.events(transcript)) do
+  if ev.type == "guard_decision" then
+    decision = ev
+  end
+end
+assert(decision and decision.outcome == "auto-approved" and decision.ts:match("Z$"))
 
 -- The winbar still shows the mode is on after the live turn.
 guard.toggle()

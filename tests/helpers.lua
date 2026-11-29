@@ -95,6 +95,30 @@ function M.wait_until(pred, msg, timeout, interval)
   end
 end
 
+--- The decoded `yap:event` markers in `text`, in order. A marker is one
+--- display-only HTML comment line: `<!-- yap:event {…} -->`.
+function M.events(text)
+  local out = {}
+  for json in text:gmatch("<!%-%- yap:event (%b{}) %-%->") do
+    local ok, marker = pcall(vim.json.decode, json)
+    if ok then
+      out[#out + 1] = marker
+    end
+  end
+  return out
+end
+
+--- The first marker of `kind`, or nil. Several features write into one tool
+--- region (a program badge, a guard decision, a stop), so a caller picks its
+--- marker by type rather than by position in the transcript.
+function M.event(text, kind)
+  for _, marker in ipairs(M.events(text)) do
+    if marker.type == kind then
+      return marker
+    end
+  end
+end
+
 M.rtp()
 
 return M
