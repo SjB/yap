@@ -657,9 +657,11 @@ behavior.
 A fold's leading badge lives in the sign column, chosen by precedence: an abnormal
 outcome (Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
 privileged escalation (Sudo), which beats the muted context badges (Approved,
-Auto-approved, Cleared), which beat the informational markers — a skill-file read, a
-subagent delegation, and a bash call's program icon (a curated allowlist of command
-glyphs, else a generic terminal); message headings carry none. An exit badge's glyph
+Auto-approved, Cleared), which beat the informational markers. Search, glob, fetch,
+models, and sessions carry tool identity icons. Edit and write keep their diff counts
+without identity icons, and reads get an identity icon only for skill files. A
+subagent delegation and a bash call's program (a curated allowlist of command
+glyphs, else a generic terminal) also have icons. An exit badge's glyph
 says what the code means (`1` error, `127` not found, `126` not executable,
 `128+`/`-1` killed by signal, alert otherwise) and never shows the number. A badge also
 marks a fork fold, a tool's latest guard decision time, a long bash call's duration, and

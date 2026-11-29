@@ -38,8 +38,8 @@ local RANK = {
   subagent = 10,
   mcp = 11,
   program = 12,
-  -- A close_session request is informational, below every outcome and guard.
-  close_session = 13,
+  -- Named tool icons are informational, below every outcome and guard.
+  tool_identity = 13,
   -- A compaction cut marker is informational, below every tool outcome.
   compact = 14,
   -- The send prelude (session resumed, a model or cwd change, a cost
@@ -349,19 +349,22 @@ local function subagent_candidate(p, buf, start)
   return badge("subagent", "[subagent] ", "YapBadgeComment", RANK.subagent)
 end
 
---- A `close_session` tool call asks the frontend to close the buffer after
---- the turn, worth its own marker. Like the other tool markers, detection
---- keys off the tool header's name only.
-local function close_session_candidate(p, buf, start)
+local TOOL_LABELS = {
+  close_session = "Close",
+  search = "search",
+  glob = "glob",
+  fetch = "fetch",
+  models = "models",
+  sessions = "sessions",
+}
+
+local function tool_identity_candidate(p, buf, start)
   local r = tool_region(p, start)
-  if not r then
-    return nil
+  local h = r and tool_header(buf, r)
+  local label = h and TOOL_LABELS[h.name]
+  if label then
+    return badge(h.name, "[" .. label .. "] ", "YapBadgeComment", RANK.tool_identity)
   end
-  local h = tool_header(buf, r)
-  if not h or h.name ~= "close_session" then
-    return nil
-  end
-  return badge("close_session", "[Close] ", "YapBadgeComment", RANK.close_session)
 end
 
 --- The winning badge for a unit span, given its structural kind (the unit
@@ -409,9 +412,9 @@ local function resolve(p, kind, start, finish, buf)
     if mcp then
       cands[#cands + 1] = mcp
     end
-    local close = close_session_candidate(p, buf, start)
-    if close then
-      cands[#cands + 1] = close
+    local identity = tool_identity_candidate(p, buf, start)
+    if identity then
+      cands[#cands + 1] = identity
     end
   elseif kind == "region:compact" then
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
@@ -474,6 +477,11 @@ local function glyphs()
       forked_note = "󰓁", -- nf-md-source-fork
       reading_note = "󰊚", -- nf-md-gauge
       close_session = "󰍃", -- nf-md-logout
+      search = "󰍉", -- nf-md-magnify
+      glob = "󰱽", -- nf-md-file-search-outline
+      fetch = "󰇚", -- nf-md-download
+      models = "󰘚", -- nf-md-chip
+      sessions = "󰥔", -- nf-md-clock
     }
   end
   return {
@@ -500,6 +508,11 @@ local function glyphs()
     forked_note = "⑂",
     reading_note = "%",
     close_session = "⏻",
+    search = "?",
+    glob = "*",
+    fetch = "↓",
+    models = "M",
+    sessions = "≡",
   }
 end
 

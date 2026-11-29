@@ -565,7 +565,9 @@ wins over the muted context badges (`[Approved]`, `[Auto-approved]`,
 MCP tool call, a subagent delegation, a close_session request, a bash call's
 program icon (a curated allowlist of command glyphs, else a generic terminal),
 and a user-gap note (a send prelude, a finished-turn reading, cleared output,
-a stopped/cancelled turn, a fork record).
+a stopped/cancelled turn, a fork record). The gutter also identifies `search`
+(magnifier), `glob` (file search), `fetch` (download), `models` (chip), and
+`sessions` (clock). Ordinary reads, edits, and writes have no identity icon.
 Each user-gap note carries its own muted gutter glyph — an information mark
 for the prelude, a gauge for a finished-turn reading, a broom for cleared
 output, a stop for a cancelled turn, a fork for a fork record; a close_session
