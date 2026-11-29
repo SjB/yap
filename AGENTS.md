@@ -99,12 +99,11 @@ the literal text and the line-start-anchored parser never matches.
 
 #### R-session-events — Record meaningful boundaries without changing the request
 
-Dated `yap:event` lines are display-only. A tool's guard decisions, duration and outcome
-sit inside the tool region, between the result and the closer, so they fold with it; a
-bash call's program trail (the command names it runs, and whether any is reached through
-sudo/doas) sits with the header, before the result, so the badge is live while the tool
-runs. Each keys to the tool's start line. Auto-approval is recorded per decision, not per
-mode toggle.
+Dated `yap:event` lines are display-only. A tool's guard decisions, duration, outcome and
+a bash call's program trail (the command names it runs, and whether any is reached
+through sudo/doas) sit inside the tool region, between the result and the closer, so they
+fold with it and badge the sign column once the tool has finished. Each keys to the
+tool's start line. Auto-approval is recorded per decision, not per mode toggle.
 
 A reopened session records its first send. Between-turn model and cwd changes compare
 against the previous dispatch, including a model switch that took effect mid-turn.

@@ -755,13 +755,10 @@ function M.tool_regions(buf)
       local body_start = (r.header_finish or r.start) + 1
       local body_finish = (r.ui_start and r.ui_start - 1) or (finish - 1)
       -- Tool events (guard decisions, duration, outcome, a bash program
-      -- trail) are display-only, not result text, so a clear keeps them —
-      -- whether they sit before the closer or right after the header.
+      -- trail) sit between the result and the closer; they are display-only,
+      -- not result text, so a clear keeps them.
       while body_finish >= body_start and lines[body_finish]:match("^<!%-%- yap:event") do
         body_finish = body_finish - 1
-      end
-      while body_start <= body_finish and lines[body_start]:match("^<!%-%- yap:event") do
-        body_start = body_start + 1
       end
       out[#out + 1] = {
         start = r.start,

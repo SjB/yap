@@ -852,26 +852,6 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			// before the tool_call event (and any tool_output that follows).
 			pad()
 			render.EmitToolHeader(out, call)
-			// A bash call's parsed program trail — the command names it will
-			// run (wrappers stripped) and whether any is reached through
-			// sudo/doas — badges the tool fold's sign column while it runs.
-			// Flushed with the header so the glyph is live before the result.
-			if call.Name == "bash" {
-				var a struct {
-					Command string `json:"command"`
-				}
-				if json.Unmarshal(call.Input, &a) == nil && strings.TrimSpace(a.Command) != "" {
-					if progs, priv := bashPrograms(a.Command); len(progs) > 0 || priv {
-						fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(map[string]any{
-							"type":  "tool_program",
-							"name":  "bash",
-							"progs": progs,
-							"priv":  priv,
-						}, ""))
-						out.Flush()
-					}
-				}
-			}
 			// Audit trail (event frame): the full call before
 			// it runs, the full result after. The Lua side appends these
 			// to the session's audit log, which is what makes slimmed
@@ -915,6 +895,27 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 				}
 				if !guarded {
 					events = append(events, value.outcome)
+				}
+			}
+			// A bash call's parsed program trail — the command names it will
+			// run (wrappers stripped) and whether any is reached through
+			// sudo/doas — badges the tool fold's sign column. Emitted with the
+			// other events after the result, so the glyph appears only once the
+			// tool has finished and no event line sits under the header while
+			// it streams.
+			if call.Name == "bash" {
+				var a struct {
+					Command string `json:"command"`
+				}
+				if json.Unmarshal(call.Input, &a) == nil && strings.TrimSpace(a.Command) != "" {
+					if progs, priv := bashPrograms(a.Command); len(progs) > 0 || priv {
+						events = append(events, map[string]any{
+							"type":  "tool_program",
+							"name":  "bash",
+							"progs": progs,
+							"priv":  priv,
+						})
+					}
 				}
 			}
 			// Emit the events between the result and the closer so they fold

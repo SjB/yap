@@ -35,8 +35,8 @@ func TestBashPrograms(t *testing.T) {
 }
 
 // TestToolProgramMarker verifies the tool_program event lands inside the tool
-// region — after the header, before the closer — so the badge resolves while
-// the tool still runs, and that it never leaks into the flattened messages.
+// region — between the result and the closer, with the other display-only
+// events — and that it never leaks into the flattened messages.
 func TestToolProgramMarker(t *testing.T) {
 	s := runBashSend(t, "printf hi")
 	marker := `"type":"tool_program"`

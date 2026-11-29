@@ -538,9 +538,9 @@ after the restored prompt, where the partial was removed. A bash call that
 runs longer than ten seconds records its duration, and a bash call that exits
 nonzero or times out records its outcome, both inside the tool region. Every
 bash call also records its parsed program trail — the distinct command names
-it runs and whether any is reached through sudo/doas — with the header, before
-the result, so the sign column can show which program runs (and flag the
-escalation) while the tool still runs.
+it runs and whether any is reached through sudo/doas — with the other events,
+between the result and the closer, so the sign column can show which program
+ran (and flag the escalation) once the tool has finished.
 
 A fold's leading badge lives in the sign column, the highest by precedence: an
 abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard

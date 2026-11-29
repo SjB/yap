@@ -13,16 +13,16 @@ local nerd = require("harness").config.nerd_font
 assert(nerd == true, "test assumes the nerd-font default")
 
 -- Build a one-tool-region buffer: the tool_program event sits inside the
--- region (right after the header, as the backend emits it), and optional
--- trailer lines (guard decision, outcome) follow the closer.
+-- region (between the result and the closer, as the backend emits it), and
+-- optional trailer lines (guard decision, outcome) follow the closer.
 local function bash_sign(command, progs, priv, trailer)
   local lines = {
     ('<!-- yap:tool {"id":"b","name":"bash","arguments":{"command":"%s"}} -->'):format(command),
+    "result",
     ('<!-- yap:event {"type":"tool_program","name":"bash","progs":%s,"priv":%s} -->'):format(
       vim.json.encode(progs),
       tostring(priv)
     ),
-    "result",
     "<!-- /yap:tool -->",
   }
   if trailer then
@@ -78,14 +78,14 @@ assert(sign(buf, p).text == "󰅙", "errored program must show the error glyph")
 buf, p = bash_sign("git push", { "git" }, false, { '<!-- yap:event {"type":"guard_decision","outcome":"approved"} -->', "" })
 assert(sign(buf, p).text == "󰄬", "approved program must show the approval check")
 
--- A :YapClear replaces only the result body: the leading tool_program event is
--- display-only, so a cleared bash fold keeps its program icon instead of
+-- A :YapClear replaces only the result body: the trailing tool_program event
+-- is display-only, so a cleared bash fold keeps its program icon instead of
 -- wiping it with the result.
 local clear_buf = bash_sign("git status", { "git" }, false)
 local clear_regions = structure.tool_regions(clear_buf)
 assert(#clear_regions == 1, "one tool region")
 assert(
-  clear_regions[1].body_start == 3 and clear_regions[1].body_finish == 3,
+  clear_regions[1].body_start == 2 and clear_regions[1].body_finish == 2,
   "clear body must exclude the program event: " .. vim.inspect(clear_regions[1])
 )
 

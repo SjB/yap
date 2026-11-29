@@ -133,11 +133,12 @@ func TestSendToolLoop(t *testing.T) {
 	}
 	// content-bearing results are fenced so they render as code, not
 	// markdown: the bash output's `~~~lua` must stay literal text inside
-	// the fence, with the region closer directly after the fence close
+	// the fence, which closes before the display-only event and the region
+	// closer
 	if !strings.Contains(s, "\n```\nsecond\n~~~lua") {
 		t.Fatalf("bash result not fenced:\n%s", s)
 	}
-	if !strings.Contains(s, "\n```\n<!-- /yap:tool -->") {
+	if !strings.Contains(s, "\n```\n<!-- yap:event") {
 		t.Fatalf("fence not balanced:\n%s", s)
 	}
 	// <style> neutralized with a backslash (raw-HTML results poison
