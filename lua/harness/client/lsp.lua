@@ -176,11 +176,12 @@ local function attached_client(buf)
 end
 
 --- Ask the backend for the document-symbol outline in server order (newest
---- message first, frontmatter block last). Returns a flat list of
---- { name = string, line = number, finish = number } (1-based; finish is the
---- symbol's last line) or nil when no client is attached.
+--- message first). Returns a flat list of
+--- { name = string, line = number, finish = number, detail = string }
+--- (1-based; finish is the symbol's last line) or nil when no client is
+--- attached.
 ---@param buf integer
----@return {name:string, line:integer, finish:integer}[]|nil
+---@return {name:string, line:integer, finish:integer, detail:string}[]|nil
 function M.symbols(buf)
   local client = attached_client(buf)
   if not client then
@@ -194,8 +195,8 @@ function M.symbols(buf)
   end
   local out = {}
   local count = vim.api.nvim_buf_line_count(buf)
-  -- The frontmatter symbol carries each key as a child; flatten children so
-  -- the picker lists the individual frontmatter items, not one bare block.
+  -- Subagent tool calls are children of their message; flatten them so the
+  -- picker lists each call as its own row, not a nested tree.
   local function add(sym)
     local range = sym.range
     local start = range and range.start
@@ -207,7 +208,7 @@ function M.symbols(buf)
         finish = start.line + 1
       end
       finish = math.min(math.max(finish, start.line + 1), count)
-      out[#out + 1] = { name = sym.name, line = start.line + 1, finish = finish }
+      out[#out + 1] = { name = sym.name, line = start.line + 1, finish = finish, detail = sym.detail }
     end
     for _, child in ipairs(sym.children or {}) do
       add(child)

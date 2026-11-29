@@ -411,8 +411,8 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
   <leader>m             Change model (picker, see change_model()).
   <leader>g             Open/close the guard board (see guard()).
   <leader>t             Watch the live tool tail (see live()).
-  <leader>s             Pick a document symbol: messages newest-first, then the
-                        frontmatter block at the bottom (see symbols()).
+  <leader>s             Pick a document symbol: messages newest-first (see
+                        symbols()).
 
   <leader>j             Toggle the scratch buffer (see |yap-scratch|).
   <C-Enter> (n, i)      Pick a template (see insert()). A template is inserted
@@ -1212,9 +1212,11 @@ symbols, completion, structural diagnostics, and repairs while you edit. The
 Go document parser (`agent/document`) backs the standard LSP features:
 
   Document symbols  An outline of the conversation: one symbol per message
-                    (newest first), then the frontmatter block at the bottom
-                    with each key as its own entry. Subagent tool calls nest
-                    under the message that invoked them as children named
+                    (newest first). Each symbol carries its turn index
+                    (`turn 7 of 12`) and, when the turn did something, an
+                    `errored` or `tools` flag. The frontmatter block is not
+                    part of the outline. Subagent tool calls nest under the
+                    message that invoked them as children named
                     "agent · task". Other tool calls, thinking and machine
                     regions are not symbols; empty messages are dropped, and a
                     turn that only ran tools and then failed names itself by

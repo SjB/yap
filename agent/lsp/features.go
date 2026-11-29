@@ -21,6 +21,7 @@ import (
 
 type symbol struct {
 	Name           string   `json:"name"`
+	Detail         string   `json:"detail,omitempty"`
 	Kind           int      `json:"kind"`
 	Range          rng      `json:"range"`
 	SelectionRange rng      `json:"selectionRange"`
@@ -51,9 +52,7 @@ type diagnostic struct {
 
 // LSP SymbolKind / CompletionItemKind constants used here.
 const (
-	symStruct   = 23
-	symVariable = 13
-	symObject   = 19
+	symObject = 19
 
 	complModule   = 9
 	complKeyword  = 14
@@ -127,11 +126,13 @@ func utf16ColToByte(s string, col int) int {
 // ─── Document symbols ──────────────────────────────────────────────────────
 
 // Symbols returns the document-symbol outline of a session transcript:
-// one symbol per message, newest first, then the frontmatter block at the
-// bottom. Tool calls, thinking and other machine regions are display-only
-// and never appear in the outline, except subagent tool calls, which nest
-// under their enclosing message as children; empty messages are dropped, and
-// a turn that only ran tools and then failed names itself by its error.
+// one symbol per message, newest first, each annotated with its turn index
+// and whether the turn errored or ran tools. The frontmatter block is not
+// part of the outline. Tool calls, thinking and other machine regions are
+// display-only and never appear in the outline, except subagent tool calls,
+// which nest under their enclosing message as children; empty messages are
+// dropped, and a turn that only ran tools and then failed names itself by its
+// error.
 func Symbols(text string) []symbol {
 	return symbolsFromDoc(document.Parse(text))
 }
@@ -148,6 +149,8 @@ func symbolsFromDoc(doc *document.Document) []symbol {
 	hidden := machineLines(lines, doc.Regions)
 	errored := errorLines(lines, doc.Regions)
 	subagents := subagentCalls(doc)
+	erroredMsg, toolMsg := messageStates(doc)
+	total := len(doc.Headings)
 
 	var out []symbol
 	// Messages newest first: the most recent conversation sits at the top of
@@ -171,14 +174,12 @@ func symbolsFromDoc(doc *document.Document) []symbol {
 		}
 		out = append(out, symbol{
 			Name:           name,
+			Detail:         turnDetail(i+1, total, erroredMsg[i], toolMsg[i]),
 			Kind:           symObject,
 			Range:          regionRng(h.Line-1, next),
 			SelectionRange: regionRng(h.Line-1, h.Line),
 			Children:       children,
 		})
-	}
-	if doc.Frontmatter > 0 {
-		out = append(out, frontmatterSymbol(lines, doc.Frontmatter))
 	}
 	return out
 }
@@ -245,6 +246,47 @@ func subagentName(h *document.ToolHeader) string {
 	}
 }
 
+// messageStates returns, per heading, whether the message errored or ran
+// tools, so the outline can annotate at a glance what a turn did.
+func messageStates(doc *document.Document) (errored, ranTools []bool) {
+	errored = make([]bool, len(doc.Headings))
+	ranTools = make([]bool, len(doc.Headings))
+	hi := 0
+	for _, r := range doc.Regions {
+		for hi < len(doc.Headings) && doc.Headings[hi].Line <= r.Start {
+			hi++
+		}
+		idx := hi - 1
+		if idx < 0 || idx >= len(doc.Headings) {
+			continue
+		}
+		switch r.Kind {
+		case "error":
+			errored[idx] = true
+		case "tool":
+			ranTools[idx] = true
+		}
+	}
+	return errored, ranTools
+}
+
+// turnDetail is the outline's one-line annotation for a message: its position
+// in the conversation plus the flags that say what the turn did.
+func turnDetail(turn, total int, errored, ranTools bool) string {
+	d := "turn " + strconv.Itoa(turn) + " of " + strconv.Itoa(total)
+	var flags []string
+	if errored {
+		flags = append(flags, "errored")
+	}
+	if ranTools {
+		flags = append(flags, "tools")
+	}
+	if len(flags) > 0 {
+		d += " · " + strings.Join(flags, ", ")
+	}
+	return d
+}
+
 // machineLines marks every line inside a machine region (tool, thinking,
 // error, …). Those bodies are display-only: excluded from the symbol outline
 // and from the preview name a message symbol derives from its first visible
@@ -290,26 +332,6 @@ func errorLines(lines []string, regions []document.Region) []bool {
 		}
 	}
 	return errored
-}
-
-func frontmatterSymbol(lines []string, close int) symbol {
-	s := symbol{
-		Name:           "frontmatter",
-		Kind:           symStruct,
-		Range:          regionRng(0, close),
-		SelectionRange: regionRng(0, 1),
-	}
-	for i := 1; i < close-1 && i < len(lines); i++ {
-		if k, _ := splitLineKey(lines[i]); k != "" {
-			s.Children = append(s.Children, symbol{
-				Name:           k,
-				Kind:           symVariable,
-				Range:          regionRng(i, i+1),
-				SelectionRange: regionRng(i, i+1),
-			})
-		}
-	}
-	return s
 }
 
 // messageName derives a message symbol's display name from its first visible

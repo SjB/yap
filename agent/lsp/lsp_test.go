@@ -43,13 +43,16 @@ func TestApplyChange(t *testing.T) {
 func TestSymbols(t *testing.T) {
 	text := "---\ntitle: x\n---\n# @user\nInvestigate the parser\n# @assistant\n<!-- yap:thinking\nsecret reasoning\n-->\n<!-- yap:tool {\"id\":\"t1\",\"name\":\"read\",\"arguments\":{}} -->\nresult\n<!-- /yap:tool -->\nvisible answer\n"
 	syms := Symbols(text)
-	if len(syms) != 3 { // frontmatter + user + assistant
-		t.Fatalf("got %d top-level symbols, want 3: %+v", len(syms), syms)
+	if len(syms) != 2 { // user + assistant; frontmatter is not a symbol
+		t.Fatalf("got %d top-level symbols, want 2: %+v", len(syms), syms)
 	}
-	// Newest first, frontmatter last.
+	// Newest first.
 	asst := syms[0]
 	if asst.Name != "assistant: visible answer" {
 		t.Fatalf("symbol 0 = %q, want the first visible prose, skipping thinking and tool bodies", asst.Name)
+	}
+	if asst.Detail != "turn 2 of 2 · tools" {
+		t.Fatalf("assistant detail = %q, want turn index plus the tool flag", asst.Detail)
 	}
 	if len(asst.Children) != 0 {
 		t.Fatalf("assistant children = %+v, want none (tool calls are not symbols)", asst.Children)
@@ -57,8 +60,8 @@ func TestSymbols(t *testing.T) {
 	if syms[1].Name != "user: Investigate the parser" {
 		t.Fatalf("symbol 1 = %q", syms[1].Name)
 	}
-	if syms[2].Name != "frontmatter" {
-		t.Fatalf("symbol 2 = %q, want frontmatter", syms[2].Name)
+	if syms[1].Detail != "turn 1 of 2" {
+		t.Fatalf("user detail = %q, want the bare turn index", syms[1].Detail)
 	}
 }
 
@@ -72,6 +75,9 @@ func TestSymbolsEmptyAndError(t *testing.T) {
 	if syms[0].Name != "assistant: failed on purpose" {
 		t.Fatalf("symbol 0 = %q, want the error naming a no-visible-prose turn", syms[0].Name)
 	}
+	if syms[0].Detail != "turn 2 of 3 · errored" {
+		t.Fatalf("errored assistant detail = %q, want the errored flag", syms[0].Detail)
+	}
 	if syms[1].Name != "user: ask" {
 		t.Fatalf("symbol 1 = %q", syms[1].Name)
 	}
@@ -80,12 +86,15 @@ func TestSymbolsEmptyAndError(t *testing.T) {
 func TestSymbolsSubagents(t *testing.T) {
 	text := "---\ntitle: x\n---\n# @user\nlook into it\n# @assistant\n<!-- yap:tool {\"id\":\"s1\",\"name\":\"subagent\",\"arguments\":{\"agent\":\"scout\",\"task\":\"survey the code\",\"tools\":[\"read\"]}} -->\nchild answer\n<!-- /yap:tool -->\nsummary\n"
 	syms := Symbols(text)
-	if len(syms) != 3 { // frontmatter + user + assistant
-		t.Fatalf("got %d top-level symbols, want 3: %+v", len(syms), syms)
+	if len(syms) != 2 { // user + assistant; frontmatter is not a symbol
+		t.Fatalf("got %d top-level symbols, want 2: %+v", len(syms), syms)
 	}
 	asst := syms[0]
 	if asst.Name != "assistant: summary" {
 		t.Fatalf("assistant = %q, want its first visible prose, skipping the subagent body", asst.Name)
+	}
+	if asst.Detail != "turn 2 of 2 · tools" {
+		t.Fatalf("assistant detail = %q, want the tool flag for the subagent call", asst.Detail)
 	}
 	if len(asst.Children) != 1 {
 		t.Fatalf("assistant children = %+v, want one subagent", asst.Children)

@@ -66,9 +66,6 @@ lsp.symbols = function()
     { name = "assistant: first answer line", line = 14, finish = 23 },
     { name = "user: first question", line = 10, finish = 13 },
     { name = "system: be terse", line = 6, finish = 9 },
-    { name = "frontmatter", line = 1, finish = 4 },
-    { name = "provider", line = 2, finish = 2 },
-    { name = "model", line = 3, finish = 3 },
     { name = "scout · scan the tree", line = 38, finish = 40 },
   }
 end
@@ -83,7 +80,7 @@ vim.ui.select = orig_select
 
 -- The picker's items are exactly what they were: name, line and the range the
 -- preview reads, nothing else.
-assert(#captured.items == 10, "item count changed: " .. #captured.items)
+assert(#captured.items == 7, "item count changed: " .. #captured.items)
 assert(captured.items[1].name == "assistant: command failed: boom", "first item is not the newest message")
 assert(captured.items[1].line == 36, "item line wrong: " .. tostring(captured.items[1].line))
 assert(captured.opts.prompt == "yap symbols", "prompt changed")
@@ -138,13 +135,9 @@ local sub = preview(item_at(38))
 assert(same(sub, 34, 42), "subagent excerpt wrong: " .. vim.inspect(sub.lines))
 assert(sub.lines[5] ~= nil and sub.lines[5]:find("yap:tool", 1, true), "subagent call must be in view")
 
--- A plain message previews from its heading's prose, and a single-line symbol
--- keeps its context.
+-- A plain message previews from its heading's prose.
 local question = preview(item_at(10))
 assert(same(question, 8, 16), "user excerpt wrong: " .. vim.inspect(question.lines))
-local key = preview(item_at(2))
-assert(key.header == ("lines 1-6 of %d"):format(count), "frontmatter key header wrong: " .. key.header)
-assert(same(key, 1, 6), "frontmatter key excerpt wrong")
 
 -- The window clamps at both ends of the buffer instead of erroring.
 local head = preview({ line = 1, finish = 1 })

@@ -161,12 +161,11 @@ local function symbol_preview(buf, item)
   return { buf = pbuf, pos = { 1, 0 } }
 end
 
---- Document-symbol picker: one symbol per message (newest first), then the
---- frontmatter block last, in the server's order. Subagent tool calls are
---- children of their message and are flattened into the list. Generic
---- document_symbol pickers (e.g. mini.extra) re-sort by line number, which
---- would put the frontmatter back on top, so yap presents the outline itself
---- through |vim.ui.select|.
+--- Document-symbol picker: one symbol per message, newest first, in the
+--- server's order. Subagent tool calls are children of their message and are
+--- flattened into the list. Generic document_symbol pickers (e.g. mini.extra)
+--- re-sort by line number, which loses the newest-first order, so yap
+--- presents the outline itself through |vim.ui.select|.
 function M.symbols(buf)
   buf = buf or vim.api.nvim_get_current_buf()
   local syms = lsp.symbols(buf)
@@ -180,11 +179,15 @@ function M.symbols(buf)
       name = sym.name,
       line = sym.line,
       finish = sym.finish,
+      detail = sym.detail,
     }
   end
   vim.ui.select(items, {
     prompt = "yap symbols",
     format_item = function(item)
+      if item.detail and item.detail ~= "" then
+        return item.name .. "  (" .. item.detail .. ")"
+      end
       return item.name
     end,
     preview_item = function(item)
