@@ -412,9 +412,6 @@ local PROGRAM_GLYPHS = {
     tail = "󰈙",
     less = "󰈙",
     bat = "󰈙",
-    rg = "󰱼", -- nf-md-file_search
-    grep = "󰱼",
-    ripgrep = "󰱼",
     bash = "󱆃", -- nf-md-bash
     sh = "󱆃",
     zsh = "󱆃",
@@ -436,7 +433,6 @@ local PROGRAM_GLYPHS = {
     terraform = "tf", tofu = "tf",
     ls = "ls", eza = "ls",
     cat = "ct", head = "ct", tail = "ct", less = "ct", bat = "ct",
-    rg = "rg", grep = "rg", ripgrep = "rg",
     bash = "sh", sh = "sh", zsh = "sh", fish = "sh",
     systemctl = "sy", journalctl = "sy",
   },
