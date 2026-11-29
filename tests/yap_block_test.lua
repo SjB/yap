@@ -17,7 +17,7 @@ for i = 2, #lines do
   end
 end
 -- While the first session streams, a second buffer's winbar rolls up how
--- many OTHER sessions are running (the current buffer's own `󰐰` has no digit).
+-- many open sessions are running (the current buffer's own `󰐰` has no digit).
 local buf2 = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(buf2, 0, -1, false, { "# @user", "", "Second" })
 local function left_text(buf)
@@ -28,7 +28,7 @@ local function left_text(buf)
 end
 local rollup_left = left_text(buf2)
 -- The overview island opens with the session's own id (its `:ls` token),
--- divided from the other sessions' counts by the same │.
+-- divided from the session counts by the same │.
 local function own_id(b)
   local path = vim.b[b].yap_path or vim.api.nvim_buf_get_name(b)
   return vim.fn.fnamemodify(path, ":h:t")
@@ -38,7 +38,7 @@ local function island(id, chips)
   return icons.cap_l .. " " .. body .. " " .. icons.cap_r
 end
 assert(
-  rollup_left == icons.idle .. " " .. island(own_id(buf2), icons.running .. "1") .. " ",
+  rollup_left == icons.idle .. " " .. island(own_id(buf2), icons.running .. "1 │ " .. icons.idle .. "1") .. " ",
   "rollup spacing is inconsistent: " .. rollup_left
 )
 local state = require("harness.state")
@@ -46,11 +46,11 @@ state.running[buf2] = {}
 local with_both = left_text(buf)
 state.running[buf2] = nil
 assert(
-  with_both:find(island(own_id(buf), icons.running .. "1"), 1, true),
+  with_both:find(island(own_id(buf), icons.running .. "2"), 1, true),
   "rollup missing after local spinner: " .. with_both
 )
 assert(not with_both:find("   ", 1, true), "left sections should have two-column gaps: " .. with_both)
-assert(not left_text(buf):find(icons.running .. "%d"), "running rollup counts the current buffer: " .. left_text(buf))
+assert(left_text(buf):find(icons.running .. "1", 1, true), "current session missing from the rollup: " .. left_text(buf))
 vim.api.nvim_buf_set_lines(buf2, 0, 0, false, {
   "---",
   "provider: mock",
@@ -66,7 +66,7 @@ local titled_plain = (titled_bar:match("^(.-)%%="):gsub("%%#.-#", ""):gsub("%%%*
 -- The state icon and rollup keep their glue at the far left; the
 -- description now lives inside the centered fused island, not the left rail.
 assert(
-  titled_plain:find(icons.idle .. " " .. island(own_id(buf2), icons.running .. "1"), 1, true) == 1,
+  titled_plain:find(icons.idle .. " " .. island(own_id(buf2), icons.running .. "1 │ " .. icons.idle .. "1"), 1, true) == 1,
   "rollup cluster should stay glued to the state icon: " .. titled_plain
 )
 assert(not titled_plain:find("second session", 1, true), "description leaked into the left cluster: " .. titled_plain)

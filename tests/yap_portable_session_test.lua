@@ -182,9 +182,9 @@ end
 assert(seen_portable, "portable session missing from the session picker")
 assert(seen_dir, ":Yap <dir> session missing from the session picker")
 
--- The dirsess rollup counts the reopened portable session as one idle other.
+-- The rollup counts both idle sessions, including the reopened portable one.
 local bar = yap.winbar(dirsess)
-assert(bar:match(yap.config.icons.idle .. "1"), "rollup missing portable session: " .. bar)
+assert(bar:match(yap.config.icons.idle .. "2"), "rollup missing portable session: " .. bar)
 
 -- 5b. `:Yap <bare filename>` resolves against the cwd and gains the `.md`
 -- suffix (spaces included); `:Yap ~<path>` expands against $HOME. Both stay

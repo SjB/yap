@@ -54,8 +54,7 @@ it again. Transcript edits affect subsequent turns; steering is how you
 change the instructions for a turn already in progress.
 
 The winbar keeps the current task, model, spend, and context usage in view.
-It also summarizes other sessions by state, so you can work in one buffer
-while noticing which agents are running or waiting for attention. Subagent
+It also counts open sessions by state, including the one in view. Subagent
 activity appears in the parent's winbar and live tool tail.
 
 ## Tools and context

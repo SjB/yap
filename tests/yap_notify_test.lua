@@ -1,7 +1,6 @@
 -- Turn-done notification: User YapTurnDone fires once per completed
 -- send with the turn payload; the default handler toasts only for a
--- buffer the user isn't looking at. The winbar shows no idle/waiting
--- glyph — only errors get one.
+-- buffer the user isn't looking at. The winbar counts open sessions by state.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local state = require("harness.state")
@@ -29,7 +28,7 @@ assert(icons.waiting == "󰫁", "default waiting icon changed")
 
 -- A fresh chat is idle: its state icon is the idle glyph.
 local buf = yap.new()
-assert(yap.winbar(buf):find(icons.idle, 1, true), "fresh chat should show idle: " .. yap.winbar(buf))
+assert(yap.winbar(buf):find(icons.idle .. "1", 1, true), "single idle session missing from the rollup")
 
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "# @user", "", "hi" })
 yap.send()
@@ -44,13 +43,12 @@ assert(type(turn) == "table" and turn.model == "m1", "turn payload missing: " ..
 vim.wait(300)
 assert(#notified == 0, "notified while the buffer is current: " .. vim.inspect(notified))
 
--- The completed buffer shows its waiting state icon; the awaiting state
--- also drives the OTHER-buffer rollup island.
+-- The completed buffer shows its waiting state in its own rollup.
 local bar = yap.winbar(buf)
-assert(bar:find(icons.waiting, 1, true), "winbar should show waiting: " .. bar)
+assert(bar:find(icons.waiting .. "1", 1, true), "current waiting session missing from the rollup: " .. bar)
+assert(yap.overview() == icons.waiting .. "1", "global overview missed the current waiting session")
 
--- The global rollup: any other yap buffer's winbar counts how many
--- sessions await the user's reply (the herdr-style overview).
+-- Switching buffers preserves the waiting count.
 local buf2 = yap.new()
 local bar2 = yap.winbar(buf2)
 assert(bar2:match(icons.waiting .. "1"), "rollup chip missing on the other buffer: " .. bar2)
@@ -60,8 +58,7 @@ local island_at = assert(bar2:find(icons.waiting .. "1", 1, true), "island missi
 local model_at = assert(bar2:find(" m1 ", 1, true), "model missing: " .. bar2)
 assert(not bar2:find("mock/", 1, true), "model island should show the identifier only: " .. bar2)
 assert(island_at < model_at, "island should precede model: " .. bar2)
-assert(not yap.winbar(buf):match(icons.waiting .. "%d"), "rollup counts the current buffer: " .. yap.winbar(buf))
-assert(yap.overview(buf2) == icons.waiting .. "1", "overview() wrong: " .. tostring(yap.overview(buf2)))
+assert(yap.overview() == icons.waiting .. "1", "global waiting count changed after switching buffers")
 
 -- A waiting subagent is not an independent item in the rollup; its parent
 -- remains the only session counted as needing a reply. A subagent is marked

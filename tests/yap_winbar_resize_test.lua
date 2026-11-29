@@ -129,11 +129,11 @@ vim.b[buf].yap_usage, vim.b[buf].yap_session_usage = saved_usage, saved_total
 
 -- Narrower: the token reading and the since-open cost yield before the
 -- model, leaving the all-time cost.
-wb = winbar_at(42)
-assert(wb:find(" m1 ", 1, true), "42-col winbar dropped the model island: " .. wb)
-assert(not wb:match("1%.1k"), "42-col winbar kept token counts: " .. wb)
-assert(not wb:find("$0.00342", 1, true), "42-col winbar kept the since-open cost: " .. wb)
-assert(wb:find("$0.51", 1, true), "42-col winbar missing the all-time cost: " .. wb)
+wb = winbar_at(46)
+assert(wb:find(" m1 ", 1, true), "46-col winbar dropped the model island: " .. wb)
+assert(not wb:match("1%.1k"), "46-col winbar kept token counts: " .. wb)
+assert(not wb:find("$0.00342", 1, true), "46-col winbar kept the since-open cost: " .. wb)
+assert(wb:find("$0.51", 1, true), "46-col winbar missing the all-time cost: " .. wb)
 
 -- Very narrow: the ledger yields, the model stays.
 wb = winbar_at(12)
@@ -144,7 +144,7 @@ assert(wb:find(" m1 ", 1, true), "tiny winbar dropped the model island: " .. wb)
 -- information, so only the all-time chip remains.
 vim.b[buf].yap_usage = { prompt = 1000, completion = 42, cost = 0.51 }
 vim.b[buf].yap_session_usage = { prompt = 999, completion = 43, cost = 0.51 }
-for _, cols in ipairs({ 80, 42 }) do
+for _, cols in ipairs({ 80, 46 }) do
   wb = winbar_at(cols)
   assert(not wb:find(icons.since, 1, true), "equal spend kept since-open chip: " .. wb)
   assert(wb:find(icons.total, 1, true), "equal spend lost session chip: " .. wb)
@@ -214,11 +214,11 @@ for mask = 0, 15 do
     false,
     titled and { "---", "description: Session title", "---", "" } or { "" }
   )
-  local other_running = state.running[other] and 1 or 0
+  local running_n = (state.running[target] and 1 or 0) + (state.running[other] and 1 or 0)
   local waiting_n = state.awaiting[waiting] and 1 or 0
-  local idle_n = (state.running[other] and 0 or 1) + (state.awaiting[waiting] and 0 or 1)
+  local idle_n = 3 - running_n - waiting_n
   local expected = { state.running[target] and "@" or icons.idle }
-  expected[#expected + 1] = expected_rollup(other_running, waiting_n, 0, 0, idle_n)
+  expected[#expected + 1] = expected_rollup(running_n, waiting_n, 0, 0, idle_n)
   local actual = rendered_left()
   for _, g in ipairs(spinner_frames) do
     actual = actual:gsub(vim.pesc(g), "@")
@@ -334,13 +334,11 @@ assert(
   inactive_left:find("%#YapIdle#" .. icons.idle, 1, true) == 1,
   "inactive idle session should keep its idle icon leftmost: " .. inactive_bar
 )
--- The rollup island is the ACTIVE session's dashboard of other sessions,
--- not this window's own signal, so an inactive window must not show it. The
--- session's own id chip (its `:ls` token) does appear: it is this window's
--- signal, not the rollup's dashboard of other sessions.
+-- Only the active window shows the rollup. An inactive window keeps its
+-- own id chip (its `:ls` token).
 assert(
-  not inactive_left:find(icons.idle .. "2", 1, true),
-  "inactive session should hide the other-session rollup island: " .. inactive_left
+  not inactive_left:find(icons.idle .. "%d"),
+  "inactive session should hide the rollup: " .. inactive_left
 )
 state.awaiting[target] = true
 assert(
@@ -576,8 +574,7 @@ do
 end
 -- The session's own id shares the overview island with the state counts: the
 -- id is the first chip, divided from them by the same │ the counts use among
--- themselves. Without other sessions the island keeps the caps for the id
--- alone.
+-- themselves. A lone session still contributes its own state.
 do
   local id_buf = vim.api.nvim_create_buf(false, true)
   local id_other = vim.api.nvim_create_buf(false, true)
@@ -592,11 +589,14 @@ do
   state.awaiting[id_other] = true
   local rendered =
     vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
-  local want = icons.cap_l .. " 24-010 │ " .. icons.waiting .. "1 " .. icons.cap_r
+  local want = icons.cap_l .. " 24-010 │ " .. icons.waiting .. "1 │ " .. icons.idle .. "1 " .. icons.cap_r
   assert(rendered:find(want, 1, true), "id should open the overview island: " .. rendered)
   vim.api.nvim_buf_delete(id_other, { force = true })
   local solo = vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
-  assert(solo:find(icons.cap_l .. " 24-010 " .. icons.cap_r, 1, true), "id island lost its caps: " .. solo)
+  assert(
+    solo:find(icons.cap_l .. " 24-010 │ " .. icons.idle .. "1 " .. icons.cap_r, 1, true),
+    "lone session missing from its own rollup: " .. solo
+  )
   vim.api.nvim_buf_delete(id_buf, { force = true })
 end
 print("OK winbar_resize")

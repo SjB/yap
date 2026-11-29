@@ -82,17 +82,15 @@ local function subagent_approval_pending(buf)
   return false
 end
 
--- Other yap sessions (every buffer in `state.sessions` except the current
--- one, with subagents folded into their parent) classified into the five
--- picker states. Iterating a tiny module map, not a full buffer scan, keeps
--- the winbar cheap on every redraw; stale entries are skipped via the
--- validity check.
-local function other_session_counts(buf)
+-- Open yap sessions (with subagents folded into their parent) classified
+-- by state. Iterating a tiny module map, not a full buffer scan, keeps the
+-- winbar cheap on every redraw; stale entries are skipped via the validity
+-- check.
+local function session_counts()
   local counts = { running = 0, waiting = 0, stopped = 0, error = 0, idle = 0, approval = 0 }
   for b in pairs(sessions) do
     if
-      b ~= buf
-      and vim.api.nvim_buf_is_valid(b)
+      vim.api.nvim_buf_is_valid(b)
       and vim.b[b].yap
       and not (vim.b[b].yap_subagent_parent or picker.agent(nil, b))
       and vim.b[b].yap_kind ~= "eval"
@@ -256,7 +254,7 @@ local function render_winbar(buf, win)
     return n
   end
 
-  local rollup_counts = not inactive and other_session_counts(buf) or nil
+  local rollup_counts = not inactive and session_counts() or nil
   local busy = running and running[buf]
 
   -- State stays visible; the timer, rollup and id yield in crowded splits.
@@ -395,10 +393,9 @@ local function render_winbar(buf, win)
       chips[#chips + 1] = { id, "Idle" }
     end
 
-    -- The rollup totals every OTHER session by state. It is the active
-    -- session's dashboard, not this window's own signal, so an inactive
-    -- window hides it entirely: a background session advertises only its own
-    -- leftmost state icon and its id.
+    -- The rollup totals open sessions by state, including this one. It is
+    -- the active session's dashboard, so an inactive window hides it: a
+    -- background session advertises only its own leftmost state icon and id.
     if show_rollup and rollup_counts then
       local counts = rollup_counts
       local order = {
@@ -731,12 +728,11 @@ function M.clear_desc(buf)
 end
 
 --- The herdr-style rollup for a statusline/tabline: `<waiting icon>N` when
---- N OTHER yap buffers await the user's reply, "" otherwise. The winbar
+--- N open yap sessions await the user's reply, "" otherwise. The winbar
 --- shows the same chip, so this is the reusable segment for global
 --- visibility.
-function M.overview(buf)
-  buf = buf or vim.api.nvim_get_current_buf()
-  local n = other_session_counts(buf).waiting
+function M.overview()
+  local n = session_counts().waiting
   return n > 0 and (require("harness").config.icons.waiting .. n) or ""
 end
 

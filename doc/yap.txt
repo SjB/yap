@@ -859,9 +859,10 @@ board's `a` mode is on, |yap-guard-board|), a pending `# @steer`, queued
 overview island, divided from the state counts by the same `│` the counts use
 among themselves, so a `:bd <id>` (or `:b <id>`) always has the number in view;
 it keeps the island at the narrowest widths, after the counts, when only the
-id remains. The overview island then summarizes every
-other yap session by state: streaming, awaiting you, stopped, errored, or
-idle. Subagents are excluded; their activity appears in the parent instead.
+id remains. The overview island counts open Yap sessions, including the one
+in view, by state: approval, streaming, awaiting you, stopped, errored, or
+idle. Subagents and eval sessions are excluded; subagent activity appears in
+the parent instead.
 Fold views remain available through <leader>1..3 and do not occupy the winbar.
 
 The active window shows the session title (a renamed transcript's filename,
@@ -898,8 +899,8 @@ the last cost figure; once spend is gone it stays beside context. The tool
 timer and rollup yield before context. The model name drops before the title
 shortens. An inactive session label shortens and then disappears.
 
-For a global segment independent of yap buffers, use
-`%!v:lua.require('harness').overview()` in a statusline or tabline.
+For the count of open sessions awaiting a reply, including the current
+session, use `%!v:lua.require('harness').overview()` in a statusline or tabline.
 
 ==============================================================================
 10. TEMPLATES & SKILLS                                      *yap-templates*

@@ -695,8 +695,9 @@ already notifies, R-error-surface), and suppressed when `close_requested` is set
 Delegated child results and failures are reported to the running parent, not toasted
 separately.
 
-A completed turn drives the `󻋁N` rollup counting the OTHER awaiting buffers: an
-imperative UI hint like `errors`/`yap_usage`, not conversation state
+The icon-only winbar rollup counts open sessions by state, including the one in
+view, so switching buffers does not change its totals. A completed turn updates
+the waiting count: an imperative UI hint like `errors`/`yap_usage`, not conversation state
 (R-buffer-only-state), and reopened sessions seed it from their content. Why: a "working
 → blocked → idle" notification is a completion *event*, so an autocmd is the
 Neovim-native hook (noice/nf-notify, chaining a next send).
