@@ -554,9 +554,9 @@ end
 
 --- List saved sessions. scope = "cwd" (default) or "all" (every project
 --- under the sessions root).
---- Items: { path, activity, text, model, previous?, turns, agents }, open
---- sessions first then most-recent activity; `model`/`previous` and the turn
---- and agent counts come from the session frontmatter. Forks are top-level
+--- Items: { path, activity, text, model, previous?, agents }, open
+--- sessions first then most-recent activity; `model`/`previous` and the agent
+--- count come from the session frontmatter. Forks are top-level
 --- branches; subagents nest only while their parent is open.
 function M.list(scope)
   -- Candidate transcripts: { path, project }, where `project` prefixes the
@@ -624,7 +624,6 @@ function M.list(scope)
       text = M.label(path, description, entry.project),
       model = fm and fm.provider and fm.model and (fm.provider .. "/" .. fm.model) or nil,
       previous = fm and vim.tbl_count(fm.previous) > 1 and fm.previous or nil,
-      turns = fm and fm.turns,
     }
     if fm and fm.kind == "eval" then
       -- One-shot evals are files, not entries in the conversation picker.
@@ -746,18 +745,13 @@ local function rel_age(epoch)
   return util.since(diff) .. " ago"
 end
 
---- "3 turns & 2 subagents" for a picker row: completed replies plus the agent
---- sessions this conversation spawned. A zero count is omitted, and the whole
---- clause disappears when both are zero.
-local function counts_label(turns, agents)
-  local parts = {}
-  if (turns or 0) > 0 then
-    parts[#parts + 1] = turns .. (turns == 1 and " turn" or " turns")
-  end
+--- "3 subagents" for a picker row: the agent sessions this conversation
+--- spawned. Nested under an open parent they are already visible in the list,
+--- but the count still names them for closed parents. Omitted when zero.
+local function subagents_label(agents)
   if (agents or 0) > 0 then
-    parts[#parts + 1] = agents .. (agents == 1 and " subagent" or " subagents")
+    return agents .. (agents == 1 and " subagent" or " subagents")
   end
-  return #parts > 0 and table.concat(parts, " & ") or nil
 end
 
 --- Pick a session; on_choice(path) is called with the selected file.
@@ -801,16 +795,16 @@ function M.pick(opts, on_choice)
       end
       label = (item.rail or "") .. (inline and inline .. " " or "") .. label
       label = picker.prefix(icon, icon_width) .. label
-      local counts = counts_label(item.turns, item.agents)
+      local subagents = subagents_label(item.agents)
       local age = not active and rel_age(item.activity) or nil
       local running_for = opts.running and opts.running(item.path) or nil
-      if counts or age or running_for then
+      if subagents or age or running_for then
         local clauses = {}
         if running_for then
           clauses[#clauses + 1] = util.since(running_for) .. " running"
         end
-        if counts then
-          clauses[#clauses + 1] = counts
+        if subagents then
+          clauses[#clauses + 1] = subagents
         end
         if age then
           clauses[#clauses + 1] = age
