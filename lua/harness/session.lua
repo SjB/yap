@@ -803,12 +803,19 @@ function M.pick(opts, on_choice)
       label = picker.prefix(icon, icon_width) .. label
       local counts = counts_label(item.turns, item.agents)
       local age = not active and rel_age(item.activity) or nil
-      if counts or age then
-        local clause = counts or age
-        if counts and age then
-          clause = counts .. " · " .. age
+      local running_for = opts.running and opts.running(item.path) or nil
+      if counts or age or running_for then
+        local clauses = {}
+        if running_for then
+          clauses[#clauses + 1] = util.since(running_for) .. " running"
         end
-        label = label .. "  (" .. clause .. ")"
+        if counts then
+          clauses[#clauses + 1] = counts
+        end
+        if age then
+          clauses[#clauses + 1] = age
+        end
+        label = label .. "  (" .. table.concat(clauses, " · ") .. ")"
       end
       if multiple_projects and item.depth == 0 then
         label = label .. "  " .. project

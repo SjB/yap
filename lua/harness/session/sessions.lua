@@ -167,12 +167,30 @@ local function saved_session_status(path)
   end
 end
 
+--- Elapsed seconds of the in-progress turn for a saved session, or nil when
+--- its buffer is closed or not running. Mirrors saved_session_status's
+--- open-buffer lookup so the two stay in lockstep.
+local function saved_session_running_sec(path)
+  local normalized = vim.fs.normalize(path)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap then
+      local name = vim.b[buf].yap_path or vim.api.nvim_buf_get_name(buf)
+      if name ~= "" and vim.fs.normalize(name) == normalized then
+        local turn = state.running[buf]
+        if turn and turn.started_at then
+          return math.max(0, math.floor((vim.uv.now() - turn.started_at) / 1000))
+        end
+      end
+    end
+  end
+end
+
 --- Pick a session and open it. scope: "cwd" (default) or "all" (every
 --- project under the sessions root). Lists saved sessions, annotates open
 --- rows with a live status icon, and nests subagents while their parent is
 --- open (forks are top-level branches).
 function M.sessions(scope)
-  session.pick({ scope = scope, status = saved_session_status }, function(path)
+  session.pick({ scope = scope, status = saved_session_status, running = saved_session_running_sec }, function(path)
     buffers.open(path)
   end)
 end
