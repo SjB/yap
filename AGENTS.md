@@ -191,8 +191,8 @@ summary-based (R-auto-clear).
 
 The automatic budget mechanism is `auto_clear`, and it only ever runs `:YapClear`: after
 a turn whose provider-reported context (`context_prompt`) outgrew the budget
-(`budget_ratio` of the catalog `context_window`, or `budget_tokens` when the window is
-unknown), the next event-loop tick replaces old tool-result bodies with an audit-log
+(`budget_tokens` capped at `budget_ratio` of the catalog `context_window`, when known),
+the next event-loop tick replaces old tool-result bodies with an audit-log
 pointer. There is no model call and no prompt, so the trigger can never interrupt a turn
 or spend tokens summarising, and `:YapCompact` stays manual for the summary path. Tool
 result bodies are the largest, cheapest shrink in a tool-heavy session, and a clear

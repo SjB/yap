@@ -14,10 +14,8 @@ yap.setup({
   skills_dir = tmp .. "/skills",
 })
 
--- A session buffer with a system block, one user turn and one assistant turn
--- holding three tool regions (two old, one to keep), ending on the trailing
--- user prompt. Mirrors yap_clear_test so the cleared bodies are unambiguous.
-local function session_with_tools()
+-- The fixture starts with three tool results; add more to test retention.
+local function session_with_tools(extra)
   local buf = yap.new()
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
     "# @system",
@@ -62,39 +60,63 @@ local function session_with_tools()
     "# @user",
     "",
   })
+  for i = 1, extra or 0 do
+    local insert_at = vim.api.nvim_buf_line_count(buf) - 2
+    vim.api.nvim_buf_set_lines(buf, insert_at, insert_at, false, {
+      ('<!-- yap:tool {"id":"extra%d","name":"read","arguments":{}} -->'):format(i),
+      ("extra result %d"):format(i),
+      "<!-- /yap:tool -->",
+      "",
+    })
+  end
   return buf
 end
 
--- ── over budget (window known) clears old tool bodies, never sends ────────
+-- The default cap triggers on large windows, preserving eight results.
 do
-  yap.config.auto_clear = { enabled = true, budget_ratio = 0.5, budget_tokens = 1, keep = 1 }
-  local buf = session_with_tools()
-  state.last_turn[buf] = { context_prompt = 900, context_window = 1000 }
+  local buf = session_with_tools(6)
+  state.last_turn[buf] = { context_prompt = 64000, context_window = 1000000 }
+  local before = th.lines(buf)
+  autoclear.after_turn(buf)
+  vim.wait(50)
+  assert(th.lines(buf) == before, "auto-clear ran at the budget")
+  state.last_turn[buf].context_prompt = 64001
   local sent = false
   local original_send = yap.send
-  yap.send = function() sent = true end
+  yap.send = function()
+    sent = true
+  end
   autoclear.after_turn(buf)
   th.wait_until(function()
     local text = th.lines(buf)
-    return select(2, text:gsub("%[output cleared", "")) == 2
+    return text:find("[output cleared", 1, true) ~= nil
   end, "auto-clear did not clear", 2000, 10)
   yap.send = original_send
   assert(not sent, "auto-clear sent a turn")
   local text = th.lines(buf)
-  assert(not text:match("file1"), "old bash body not cleared")
-  assert(not text:match("Successfully wrote"), "old write body not cleared")
-  assert(text:match("\n/tmp\n"), "last region should be kept: " .. text)
+  assert(select(2, text:gsub("%[output cleared", "")) == 1, "expected exactly one cleared result")
+  assert(not text:match("file1"), "oldest body not cleared")
+  assert(text:match("Successfully wrote"), "second-oldest body was not kept")
+  assert(text:match("\n/tmp\n"), "third-oldest body was not kept")
+  for i = 1, 6 do
+    assert(text:find(("extra result %d\n"):format(i), 1, true), "recent result was not kept")
+  end
   vim.api.nvim_buf_delete(buf, { force = true })
 end
 
--- ── under budget leaves the buffer alone ───────────────────────────────────
+-- Small windows use the lower ratio threshold.
 do
-  yap.config.auto_clear = { enabled = true, budget_ratio = 0.5, budget_tokens = 1, keep = 1 }
+  yap.config.auto_clear = { enabled = true, budget_ratio = 0.75, budget_tokens = 64000, keep = 1 }
   local buf = session_with_tools()
-  state.last_turn[buf] = { context_prompt = 400, context_window = 1000 }
+  state.last_turn[buf] = { context_prompt = 749, context_window = 1000 }
   autoclear.after_turn(buf)
   vim.wait(50)
   assert(not th.lines(buf):match("%[output cleared"), "under-budget after_turn cleared")
+  state.last_turn[buf].context_prompt = 751
+  autoclear.after_turn(buf)
+  th.wait_until(function()
+    return th.lines(buf):match("%[output cleared") ~= nil
+  end, "small-window threshold did not clear", 2000, 10)
   vim.api.nvim_buf_delete(buf, { force = true })
 end
 

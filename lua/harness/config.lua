@@ -46,19 +46,16 @@ M.defaults = {
     enabled = true,
     max_usd = 2.0,
   },
-  -- Auto-clear: keep a long session inside the context window by clearing old
-  -- tool-result bodies after a turn that leaves the conversation over budget.
-  -- There is no model call and no prompt: the full output stays in the audit
-  -- log (see |yap-audit|) and the buffer keeps a one-line pointer. The trigger
-  -- is the just-finished turn's provider-reported context: `budget_ratio` is a
-  -- fraction of the catalog context window (when it is known); `budget_tokens`
-  -- is the absolute fallback for models absent from the catalog. `keep` is how
-  -- many most-recent tool results stay verbatim. :YapCompact stays manual.
+  -- Auto-clear: reduce repeated input by clearing old tool-result bodies
+  -- after a turn whose prompt exceeds the smaller of `budget_tokens` and
+  -- `budget_ratio` of the catalog context window (when known). There is no
+  -- model call and no prompt. The buffer keeps an audit-log pointer and
+  -- leaves the latest `keep` results intact. :YapCompact stays manual.
   auto_clear = {
     enabled = true,
     budget_ratio = 0.75,
-    budget_tokens = 24000,
-    keep = 2,
+    budget_tokens = 64000,
+    keep = 8,
   },
   -- UI glyphs for the winbar and session picker (see doc/yap.txt
   -- |yap-winbar|). Defaults are Nerd Font v3 glyphs; the plain-unicode

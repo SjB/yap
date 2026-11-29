@@ -120,27 +120,28 @@ the prompt. Subagents are never blocked, and models absent from the price
 catalog are never estimated. The estimate intentionally errs high because
 caching can only lower the bill; use the audit log for accounting.
 
-`auto_clear` keeps a long session inside the context window by clearing old
-tool-result bodies after a turn that leaves the conversation over budget. It
-runs the same rewrite as |:YapClear| — no model call, no prompt — so the full
-output stays in the audit log and the buffer keeps a one-line pointer:
+`auto_clear` reduces repeated input by clearing old tool-result bodies after
+an over-budget turn. It runs the same rewrite as |:YapClear| without a model
+call or popup. The buffer keeps a one-line pointer to the result in the audit
+log:
 >lua
 
   auto_clear = {
     enabled = true,
-    budget_ratio = 0.75,   -- default: clear once context passes 75% of the window
-    budget_tokens = 24000, -- default: fallback for models with no known window
-    keep = 2,              -- default: most-recent tool results left verbatim
+    budget_ratio = 0.75,   -- lower the threshold on small context windows
+    budget_tokens = 64000, -- absolute threshold, even on large windows
+    keep = 8,              -- keep the latest eight tool results intact
   },
 <
 
-Set `enabled = false` to turn it off. The trigger is the provider-reported
-context of the just-finished turn: when the model's window is known,
-`budget_ratio` is a fraction of it; when it is not (a model absent from the
-price catalog), `budget_tokens` is an absolute prompt size. Clearing runs
-silently in the background — it never interrupts a turn and never spends
-tokens on a summary. See |yap-auto-clear|. `:YapCompact` remains the manual,
-summary-based option (|yap-compact|).
+Set `enabled = false` to turn it off. Auto-clear compares the last turn's
+reported prompt size against the smaller of `budget_tokens` and
+`budget_ratio` of the model's catalog window. Without a known window, it uses
+`budget_tokens` alone. A large window no longer delays clearing, but only old
+tool-result bodies can be cleared. Clearing runs silently without a summary
+request. A clear can reduce cache reuse on the next send, so fewer input
+tokens do not always mean a cheaper turn. See |yap-auto-clear|.
+`:YapCompact` remains the manual, summary-based option (|yap-compact|).
 
 `keymaps` maps each action in |yap-keymaps| to its key; set one to `""` to
 disable it. `templates_dir`/`skills_dir` configure
