@@ -447,7 +447,7 @@ View 2 is the default; the system prompt stays folded in views 1 and 2
 
 Right-click opens the |popup-menu| (with `'mousemodel'` `popup` or
 `popup_setpos`). Over a Yap buffer it carries the session verbs — Send, Stop,
-Change Model, Scratch, Guard Board, Live Tool Output and Symbols — at the top;
+Scratch, Guard Board and Live Tool Output — at the top;
 elsewhere those entries are hidden, so a right-click in an ordinary buffer is
 unchanged. In Visual mode the menu offers "Explain selection" in any buffer,
 running |:YapEval| on the selection.

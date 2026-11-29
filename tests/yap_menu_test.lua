@@ -4,7 +4,7 @@ local menu = require("harness.ui.menu")
 
 -- The session verbs are flat normal-mode items, hidden by default. menu_info
 -- keys by display name (no accelerator, plain spaces).
-local want = { "Send", "Stop", "Change Model", "Scratch", "Guard Board", "Live Tool Output", "Symbols" }
+local want = { "Send", "Stop", "Scratch", "Guard Board", "Live Tool Output" }
 for _, name in ipairs(want) do
   local info = vim.fn.menu_info("PopUp." .. name)
   assert(info and info.modes == "n", "missing or wrong-mode verb: " .. name)
@@ -48,9 +48,6 @@ end
 yap.stop = function()
   calls.stop = true
 end
-yap.change_model = function()
-  calls.change_model = true
-end
 yap.scratch_toggle = function()
   calls.scratch = true
 end
@@ -60,28 +57,21 @@ end
 yap.live = function()
   calls.live = true
 end
-yap.symbols = function()
-  calls.symbols = true
-end
 
 menu.send()
 menu.stop()
-menu.change_model()
 menu.scratch()
 menu.guard_board()
 menu.live()
-menu.symbols()
 assert(vim.tbl_count(calls) == 0, "an action dispatched outside a session: " .. vim.inspect(calls))
 
 vim.api.nvim_set_current_buf(buf)
 menu.send()
 menu.stop()
-menu.change_model()
 menu.scratch()
 menu.guard_board()
 menu.live()
-menu.symbols()
-for _, key in ipairs({ "send", "stop", "change_model", "scratch", "guard", "live", "symbols" }) do
+for _, key in ipairs({ "send", "stop", "scratch", "guard", "live" }) do
   assert(calls[key], "action did not dispatch in a session: " .. key)
 end
 

@@ -17,11 +17,9 @@ local M = {}
 local VERBS = {
   { pri = "1.10", path = [[PopUp.&Send]], fn = "send" },
   { pri = "1.20", path = [[PopUp.Sto&p]], fn = "stop" },
-  { pri = "1.30", path = [[PopUp.Change\ &Model]], fn = "change_model" },
-  { pri = "1.40", path = [[PopUp.S&cratch]], fn = "scratch" },
-  { pri = "1.50", path = [[PopUp.&Guard\ Board]], fn = "guard_board" },
-  { pri = "1.60", path = [[PopUp.&Live\ Tool\ Output]], fn = "live" },
-  { pri = "1.70", path = [[PopUp.S&ymbols]], fn = "symbols" },
+  { pri = "1.30", path = [[PopUp.S&cratch]], fn = "scratch" },
+  { pri = "1.40", path = [[PopUp.&Guard\ Board]], fn = "guard_board" },
+  { pri = "1.50", path = [[PopUp.&Live\ Tool\ Output]], fn = "live" },
 }
 
 local function session_buf()
@@ -52,11 +50,6 @@ function M.stop()
     require("harness").stop(buf, { focus = true })
   end)
 end
-function M.change_model()
-  run_session(function()
-    require("harness").change_model()
-  end)
-end
 function M.scratch()
   run_session(function(buf)
     require("harness").scratch_toggle(buf)
@@ -72,12 +65,6 @@ function M.live()
     require("harness").live(buf)
   end)
 end
-function M.symbols()
-  run_session(function(buf)
-    require("harness").symbols(buf)
-  end)
-end
-
 --- Enable or disable every session verb in one batch of Ex commands.
 local function set_verbs(enabled)
   local op = enabled and "enable" or "disable"
