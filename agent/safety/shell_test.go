@@ -135,6 +135,92 @@ func TestParseShellUnparseable(t *testing.T) {
 	}
 }
 
+func TestParseShellRedirects(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	cmds, ok := ParseShell(`cat > /tmp/out 2>/dev/null < ~/.ssh/id`)
+	if !ok || len(cmds) != 1 {
+		t.Fatalf("parsed %d commands (ok=%v), want 1", len(cmds), ok)
+	}
+	got := cmds[0].Redirs
+	want := []Redirect{
+		{Op: ">", Target: "/tmp/out", Write: true},
+		{Op: ">", Fd: "2", Target: "/dev/null", Write: true},
+		{Op: "<", Target: home + "/.ssh/id", Write: false},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("redirs=%+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i].Op != want[i].Op || got[i].Fd != want[i].Fd || got[i].Target != want[i].Target || got[i].Write != want[i].Write {
+			t.Errorf("redir %d: got %+v want %+v", i, got[i], want[i])
+		}
+	}
+
+	// A statement that is only a redirection is its own (empty-named) command.
+	cmds, _ = ParseShell(`> /tmp/x`)
+	if len(cmds) != 1 || cmds[0].Name != "" || len(cmds[0].Redirs) != 1 || cmds[0].Redirs[0].Target != "/tmp/x" {
+		t.Fatalf("bare redirect: %+v", cmds)
+	}
+}
+
+func TestParseShellHeredoc(t *testing.T) {
+	// Here-documents and here-strings are inline content, not a file target.
+	cmds, ok := ParseShell("cat <<'EOF'\nhello\nEOF\ncat <<< \"hi\"")
+	if !ok || len(cmds) != 2 {
+		t.Fatalf("parsed %d commands (ok=%v), want 2", len(cmds), ok)
+	}
+	if r := cmds[0].Redirs; len(r) != 1 || r[0].Op != "<<" || r[0].Target != "" {
+		t.Errorf("here-doc redir: %+v", r)
+	}
+	if r := cmds[1].Redirs; len(r) != 1 || r[0].Op != "<<<" || r[0].Target != "" {
+		t.Errorf("here-string redir: %+v", r)
+	}
+}
+
+func TestParseShellResolved(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	t.Setenv("YAP_TEST_DIR", "/some/secret/dir")
+	cmds, ok := ParseShell(`cat $YAP_TEST_DIR/file $HOME/.aws ~/.ssh/id $(echo x) $YAP_TEST_UNSET_VAR/file`)
+	if !ok {
+		t.Fatal("parse failed")
+	}
+	// The substitution's inner `echo` is visited first, then the cat itself.
+	var c ShellCmd
+	for _, got := range cmds {
+		if got.Name == "cat" {
+			c = got
+		}
+	}
+	if c.Name != "cat" {
+		t.Fatalf("no cat command in %+v", cmds)
+	}
+	got := c.Resolved
+	want := []string{`/some/secret/dir/file`, home + `/.aws`, home + `/.ssh/id`, `$(…)`, `$…/file`}
+	if len(got) != len(want) {
+		t.Fatalf("resolved=%q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("resolved[%d]=%q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestCanonicalShell(t *testing.T) {
+	if got := CanonicalShell(`sudo -n   ssh host`); got != "sudo -n ssh host" {
+		t.Errorf("CanonicalShell normalizes spacing: %q", got)
+	}
+	// A heredoc is re-printed canonically, not pasted through verbatim.
+	src := "cat > /tmp/x <<'EOF'\nhello\nEOF"
+	if got := CanonicalShell(src); got == src {
+		t.Errorf("CanonicalShell did not rewrite heredoc: %q", got)
+	}
+	// Unparseable input is returned unchanged, like bash would refuse it.
+	if got := CanonicalShell(`echo 'unterminated`); got != `echo 'unterminated` {
+		t.Errorf("CanonicalShell unparseable: %q", got)
+	}
+}
+
 func TestShellRuleMatching(t *testing.T) {
 	rules := []Rule{
 		ShellAny("runs ssh", func(c ShellCmd) bool { return c.Name == "ssh" }),

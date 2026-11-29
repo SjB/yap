@@ -212,6 +212,8 @@ func TestGuardRules(t *testing.T) {
 		{"printenv", "pipes the environment out"},
 		{"systemctl reboot", "system power control"},
 		{"cat ~/.ssh/id_ed25519", "reads a secret file"},
+		{"cat < ~/.ssh/id_ed25519", "reads a secret file"},
+		{"grep -r x < ~/.aws/credentials", "reads a secret file"},
 		// curl write flags gate only when the target is outside the writable
 		// allowlist: `-o ./file` into the project (or /tmp) must not prompt.
 		{"curl -o ./out.json https://example.com", ""},
@@ -282,6 +284,18 @@ func TestGuardRules(t *testing.T) {
 	}
 	if reason := Match("read", json.RawMessage(`{}`)); reason != "" {
 		t.Fatalf("read: reason=%q", reason)
+	}
+}
+
+func TestBashResolvedSecretPath(t *testing.T) {
+	// A secret path reached through an environment variable is seen for what
+	// it is: ~/.config/sops is a secret location, and $YAP_TEST_SECRET points
+	// there.
+	home, _ := os.UserHomeDir()
+	t.Setenv("YAP_TEST_SECRET", filepath.Join(home, ".config", "sops"))
+	raw, _ := json.Marshal(map[string]string{"command": "cat $YAP_TEST_SECRET/age.yaml"})
+	if reason := Match("bash", raw); reason != "reads a secret file" {
+		t.Fatalf("resolved secret path: reason=%q", reason)
 	}
 }
 

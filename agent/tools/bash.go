@@ -289,22 +289,24 @@ func curlWritesOutside(c safety.ShellCmd) bool {
 		var target string
 		switch {
 		case strings.HasPrefix(a, "--"):
-			name, val, hasEq := strings.Cut(a, "=")
+			name, _, hasEq := strings.Cut(a, "=")
 			if isCurlWriteFlag(name) {
 				if hasEq {
-					target = val
+					_, target, _ = strings.Cut(c.ResolvedAt(i), "=")
 				} else if i+1 < len(c.Args) {
-					target = c.Args[i+1]
+					target = c.ResolvedAt(i + 1)
 					i++
 				}
 			}
 		case len(a) == 2 && curlWriteShort(c.Name, a[1]):
 			if i+1 < len(c.Args) {
-				target = c.Args[i+1]
+				target = c.ResolvedAt(i + 1)
 				i++
 			}
 		case len(a) > 2 && a[0] == '-' && a[1] != '-' && curlWriteShort(c.Name, a[1]):
-			target = a[2:] // glued -oFILE
+			if r := c.ResolvedAt(i); len(r) > 2 {
+				target = r[2:] // glued -oFILE
+			}
 		}
 		if target == "" || target == "-" || target == "/dev/null" {
 			continue // stdout/stderr, the discard sink, or no value given
@@ -500,7 +502,7 @@ func runSandboxed(command, projectDir string, buildCmd func() *exec.Cmd, timeout
 	if !safety.SandboxViolated(text, exit) {
 		return text, nil
 	}
-	approved, aerr := wire.RequestApproval(command, "bash", "bash hit read-only filesystem; rerun unsandboxed")
+	approved, aerr := wire.RequestApproval(safety.CanonicalShell(command), "bash", "bash hit read-only filesystem; rerun unsandboxed")
 	if outcome != nil {
 		*outcome = nil
 	} // Approval failures already have guard badges.

@@ -193,13 +193,20 @@ func revealsSecretKey(c ShellCmd) bool {
 }
 
 // readsSecretFile reports whether a content-printing command names a path
-// under a secret directory.
+// under a secret directory — as an argument or as a read redirection
+// (`cat < ~/.ssh/id_ed25519`). It reads the resolved view, so an environment
+// variable that points into a secret location is seen as that location.
 func readsSecretFile(c ShellCmd) bool {
 	if !secretReaders[c.Name] {
 		return false
 	}
-	for _, a := range c.Args {
+	for _, a := range c.Resolved {
 		if IsSecretPath(a) {
+			return true
+		}
+	}
+	for _, r := range c.Redirs {
+		if !r.Write && IsSecretPath(r.Target) {
 			return true
 		}
 	}

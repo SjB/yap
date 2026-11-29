@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"mvdan.cc/sh/v3/expand"
 	"mvdan.cc/sh/v3/syntax"
 )
 
@@ -43,6 +44,40 @@ type ShellCmd struct {
 	Subst bool
 	// Priv reports that the command was reached through sudo/doas.
 	Priv bool
+	// Redirs are the redirections attached to the command (`cmd > out < in`),
+	// in the order they appear. A target is the resolved form (see Resolved):
+	// quoted text unquoted, `~` and environment variables expanded, anything
+	// unresolvable left opaque. Here-documents and here-strings carry no
+	// target — their content is inline, not a file the command opens.
+	Redirs []Redirect
+	// Resolved is Args with environment variables expanded against the process
+	// environment. It is deliberately a second view: flag and subcommand rules
+	// read Args, whose opaque placeholders can never read as a real flag,
+	// while path rules read Resolved, where `$XDG_CONFIG_HOME` has become a
+	// real directory. A word that cannot be resolved (a substitution, an unset
+	// variable, a glob) keeps its Args placeholder.
+	Resolved []string
+}
+
+// Redirect is one redirection attached to a command, in the shape a rule
+// reasons about. It keeps the safety package free of the syntax types a rule
+// would otherwise import.
+type Redirect struct {
+	// Op is the operator spelled as the shell writes it: ">", ">>", ">|", "<",
+	// "<>", ">&", "<&", "<<", "<<-", "<<<", "&>", "&>>".
+	Op string
+	// Target is the redirection word in its resolved form (like Resolved):
+	// quoted text unquoted, `~` and environment variables expanded, the rest
+	// opaque. Empty for a here-document or here-string, whose content is
+	// inline rather than a file the command opens.
+	Target string
+	// Fd is the descriptor being redirected ("2>" names "2"); empty for the
+	// command's default descriptor.
+	Fd string
+	// Write reports whether the redirection opens its target for writing
+	// (">", ">>", ">|", "&>", "&>>", ">&"). Read redirections ("<", "<&") are
+	// false.
+	Write bool
 }
 
 // Has reports whether one of the command's arguments is exactly one of names.
@@ -54,6 +89,16 @@ func (c ShellCmd) Has(names ...string) bool {
 // with the arguments after it.
 func (c ShellCmd) Sub() (string, []string) {
 	return Sub(c.Args)
+}
+
+// ResolvedAt returns the resolved form of Args[i] (see Resolved), or "" when
+// i is out of range. Path rules read a word through this view, so an argument
+// that named an environment variable reaches them as a real path.
+func (c ShellCmd) ResolvedAt(i int) string {
+	if i < 0 || i >= len(c.Resolved) {
+		return ""
+	}
+	return c.Resolved[i]
 }
 
 // HasArg reports whether args contains one of words, exactly. Rules ask about
@@ -122,6 +167,23 @@ func ParseShell(src string) (cmds []ShellCmd, ok bool) {
 	return cmds, true
 }
 
+// CanonicalShell renders a bash command line through the parser's printer, so
+// an approval prompt or audit record shows one stable spelling regardless of
+// how the model pasted it (a multi-line heredoc, odd quoting, extra
+// whitespace). A line that does not parse is returned unchanged — bash would
+// refuse to run it too. The canonical form is display only, never executed.
+func CanonicalShell(src string) string {
+	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(src), "")
+	if err != nil {
+		return src
+	}
+	var b strings.Builder
+	if err := syntax.NewPrinter().Print(&b, file); err != nil {
+		return src
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
 // shellCtx carries what the walk cannot get from the node: the home directory
 // words expand against, and whether we are inside a pipe or a substitution.
 type shellCtx struct {
@@ -132,9 +194,11 @@ type shellCtx struct {
 
 func walkStmts(stmts []*syntax.Stmt, ctx shellCtx, out *[]ShellCmd) {
 	for _, st := range stmts {
+		before := len(*out)
 		if st.Cmd != nil {
 			walkCmd(st.Cmd, ctx, out)
 		}
+		attachRedirs(st.Redirs, before, ctx, out)
 	}
 }
 
@@ -205,11 +269,88 @@ func callCmd(c *syntax.CallExpr, ctx shellCtx, out *[]ShellCmd) (ShellCmd, bool)
 		return ShellCmd{}, false
 	}
 	words := make([]string, 0, len(c.Args))
+	resolved := make([]string, 0, len(c.Args))
 	for _, w := range c.Args {
-		words = append(words, renderWord(w, ctx.home))
+		r := renderWord(w, ctx.home)
+		words = append(words, r)
+		resolved = append(resolved, resolveWord(w, r))
 	}
-	name, args, priv := unwrap(filepath.Base(words[0]), words[1:])
-	return ShellCmd{Name: name, Args: args, Pipe: ctx.pipe, Subst: ctx.subst, Priv: priv}, true
+	name, args, priv, off := unwrap(filepath.Base(words[0]), words[1:])
+	// args == words[1+off:]; its resolved counterpart is resolved[1+off:].
+	return ShellCmd{Name: name, Args: args, Resolved: resolved[1+off:], Pipe: ctx.pipe, Subst: ctx.subst, Priv: priv}, true
+}
+
+// attachRedirs attaches a statement's redirections to the command they apply
+// to. A redirect trails its command (`cmd > out < in`), so it belongs to the
+// last simple command the statement produced; a statement that is only
+// redirections (`> file`) is itself the command that creates or truncates the
+// file, represented by an empty name so write rules can still see it.
+func attachRedirs(redirs []*syntax.Redirect, before int, ctx shellCtx, out *[]ShellCmd) {
+	if len(redirs) == 0 {
+		return
+	}
+	rendered := make([]Redirect, 0, len(redirs))
+	for _, r := range redirs {
+		rendered = append(rendered, renderRedirect(r, ctx.home))
+	}
+	if len(*out) == before {
+		*out = append(*out, ShellCmd{Redirs: rendered})
+		return
+	}
+	last := &(*out)[len(*out)-1]
+	last.Redirs = append(last.Redirs, rendered...)
+}
+
+// renderRedirect turns a syntax redirection into the safety Redirect a rule
+// reads, resolving the target the way Args are resolved (see resolveWord).
+// Here-documents and here-strings are inline content, not a file, so their
+// target stays empty.
+func renderRedirect(r *syntax.Redirect, home string) Redirect {
+	op, write := redirectOp(r.Op)
+	out := Redirect{Op: op, Write: write}
+	if r.N != nil {
+		out.Fd = r.N.Value
+	}
+	switch r.Op {
+	case syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc:
+		return out
+	}
+	if r.Word != nil {
+		out.Target = resolveWord(r.Word, renderWord(r.Word, home))
+	}
+	return out
+}
+
+// redirectOp maps a redirection operator to its spelled form and whether it
+// opens a target for writing. Descriptor duplications (>&, <&) are write or
+// read only when their target is a file; a rule decides that from the target
+// (a bare digit is a descriptor, not a file).
+func redirectOp(op syntax.RedirOperator) (string, bool) {
+	switch op {
+	case syntax.RdrOut, syntax.RdrClob:
+		return ">", true
+	case syntax.AppOut:
+		return ">>", true
+	case syntax.RdrAll, syntax.RdrAllClob:
+		return "&>", true
+	case syntax.AppAll, syntax.AppAllClob:
+		return "&>>", true
+	case syntax.DplOut:
+		return ">&", true
+	case syntax.RdrIn:
+		return "<", false
+	case syntax.DplIn:
+		return "<&", false
+	case syntax.RdrInOut:
+		return "<>", true
+	case syntax.Hdoc:
+		return "<<", false
+	case syntax.DashHdoc:
+		return "<<-", false
+	case syntax.WordHdoc:
+		return "<<<", false
+	}
+	return op.String(), false
 }
 
 // shellWrappers are the commands that exist only to launch the next command in
@@ -222,21 +363,25 @@ var shellWrappers = map[string]bool{
 	"builtin": true, "stdbuf": true,
 }
 
-// unwrap strips wrappers and reports whether the command was elevated. A
-// wrapper with no inner command (`env` alone) is returned as itself.
-func unwrap(name string, args []string) (string, []string, bool) {
+// unwrap strips wrappers and reports whether the command was elevated, plus
+// how many leading words the wrappers consumed (so the caller can align the
+// resolved word view with the stripped arguments). A wrapper with no inner
+// command (`env` alone) is returned as itself.
+func unwrap(name string, args []string) (string, []string, bool, int) {
 	priv := false
+	off := 0
 	for shellWrappers[name] {
 		if name == "sudo" || name == "sudoedit" || name == "doas" {
 			priv = true
 		}
 		i := commandArg(args)
 		if i < 0 {
-			return name, args, priv
+			return name, args, priv, off
 		}
+		off += i + 1
 		name, args = filepath.Base(args[i]), args[i+1:]
 	}
-	return name, args, priv
+	return name, args, priv, off
 }
 
 // wrapperValueFlags are wrapper options that take a separate value, so the
@@ -333,6 +478,20 @@ func expandHomeLit(v, home string) string {
 		return home + v[1:]
 	}
 	return v
+}
+
+// resolveWord is the resolved view of one word: environment variables expand
+// against the process environment, so a path rule sees where $XDG_CONFIG_HOME
+// points instead of an opaque placeholder. A word that cannot be fully
+// resolved — a command or process substitution, an unset variable — keeps its
+// opaque rendering, so it can never read as a real path.
+func resolveWord(w *syntax.Word, opaque string) string {
+	cfg := &expand.Config{Env: expand.FuncEnviron(os.Getenv), NoUnset: true}
+	got, err := expand.Literal(cfg, w)
+	if err != nil {
+		return opaque
+	}
+	return got
 }
 
 // walkWord recurses into the substitutions inside a word.
