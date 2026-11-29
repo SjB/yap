@@ -461,6 +461,10 @@ function M.setup(opts)
     end, { silent = true, desc = "yap: guard board" })
   end
 
+  -- The right-click popup menu is global too (menus have no buffer scope);
+  -- its session verbs enable themselves only over a yap session buffer.
+  require("harness.ui.menu").setup()
+
   -- Direct file/explorer opens adopt the same file-backed session.
   local adopt_group = vim.api.nvim_create_augroup("YapAdopt", { clear = true })
   vim.api.nvim_create_autocmd("BufWipeout", {
