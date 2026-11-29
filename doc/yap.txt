@@ -555,8 +555,9 @@ abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
 refusal (`[Denied]`), which wins over a privileged escalation (`[sudo]`), which
 wins over the muted context badges (`[Approved]`, `[Auto-approved]`,
 `[Cleared]`), which win over the informational markers — a skill-file read, an
-MCP tool call, a subagent delegation, and a bash call's program icon (a
-curated allowlist of command glyphs, else a generic terminal). An MCP call is
+MCP tool call, a subagent delegation, a bash call's program icon (a curated
+allowlist of command glyphs, else a generic terminal), and a send prelude note
+(session resumed, a model or cwd change, a cost override). An MCP call is
 any tool registered under the backend's reserved `mcp_` prefix — either
 `mcp_<server>_<tool>` or a lazy server's `mcp_<server>` loader, which pulls
 that server's definitions into context — so a new server needs no badge

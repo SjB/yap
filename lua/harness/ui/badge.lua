@@ -40,10 +40,13 @@ local RANK = {
   program = 12,
   -- A compaction cut marker is informational, below every tool outcome.
   compact = 13,
+  -- The send prelude (session resumed, a model or cwd change, a cost
+  -- override) is a display-only note, so it never competes with the above.
+  prelude = 14,
   -- A finished answer's turn reading. It never competes with the above: the
   -- only unit kind that resolves it is a message heading, which carries no
   -- tool, guard or frontmatter state.
-  reading = 14,
+  reading = 15,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -382,6 +385,8 @@ local function resolve(p, kind, start, finish, buf)
     end
   elseif kind == "region:compact" then
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
+  elseif kind == "region:prelude" then
+    cands[#cands + 1] = badge("prelude", "[Context] ", "YapBadgeComment", RANK.prelude)
   elseif kind == "message:assistant" then
     -- A finished answer shows how full the model's window was when it ended,
     -- which is the one reading the winbar cannot keep: the next turn
@@ -425,6 +430,7 @@ local function glyphs()
       program = "󰆍", -- nf-md-console
       skill = "󱓷", -- nf-md-book-open-variant
       compact = "󰁄", -- nf-md-arrow_collapse_all
+      prelude = "󰋽", -- nf-md-information-outline
     }
   end
   return {
@@ -445,6 +451,7 @@ local function glyphs()
     program = "$",
     skill = "§",
     compact = "⤢",
+    prelude = "ⓘ",
   }
 end
 
@@ -658,7 +665,11 @@ function M.sign(buf, start, finish)
   elseif first:match(TOOL_OPEN) then
     kind = "region:tool"
   elseif first:match("^<!%-%-.*yap:(%a+)") then
-    kind = "region:" .. (first:match("yap:(%a+)") or "comment")
+    if first:match('"type":%s*"session_prelude"') then
+      kind = "region:prelude"
+    else
+      kind = "region:" .. (first:match("yap:(%a+)") or "comment")
+    end
   else
     kind = "message:" .. (first:match(HEAD) or "?")
   end

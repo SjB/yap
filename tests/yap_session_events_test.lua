@@ -125,6 +125,17 @@ fold.set_view_level(1)
 assert(vim.fn.foldclosed(prelude.line) == prelude.line, "prelude not folded at view 1")
 fold.set_view_level(2)
 
+-- The prelude also badges the sign column, muted like the other informational
+-- badges, so the collapsed line carries both a gutter mark and its summary.
+local badge = require("harness.ui.badge")
+local sgn = badge.sign(buf, prelude.line, prelude.line)
+assert(sgn and sgn.text == "󰋽" and sgn.hl == "YapBadgeComment", vim.inspect(sgn))
+-- Plain mode swaps the mark for its fallback glyph.
+yap.config.nerd_font = false
+local plain_sgn = badge.sign(buf, prelude.line, prelude.line)
+assert(plain_sgn and plain_sgn.text == "ⓘ" and plain_sgn.hl == "YapBadgeComment", vim.inspect(plain_sgn))
+yap.config.nerd_font = true
+
 prompt(buf, "third prompt")
 yap.send(buf)
 wait_turn(buf)
