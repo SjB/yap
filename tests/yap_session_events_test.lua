@@ -11,10 +11,22 @@ local function markers(buf)
       local marker = vim.json.decode(json)
       assert(marker.ts:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%dZ$"), line)
       marker.line = i
-      assert(not out[marker.type], "duplicate " .. marker.type)
+      -- The turn reading is one marker per finished turn; every other event
+      -- belongs to a single place in the transcript.
+      if marker.type ~= "turn_reading" then
+        assert(not out[marker.type], "duplicate " .. marker.type)
+      end
       out[marker.type] = marker
     end
   end
+  return out
+end
+
+-- Markers that a refocus, an open or a declined cost warning must not add.
+-- The per-turn reading is left out: it is history, not a side effect.
+local function traces(buf)
+  local out = markers(buf)
+  out.turn_reading = nil
   return out
 end
 
@@ -40,13 +52,13 @@ prompt(buf, "first prompt")
 yap.send(buf)
 wait_turn(buf)
 yap.open(path)
-assert(not next(markers(buf)), "refocusing a loaded session left a trace")
+assert(not next(traces(buf)), "refocusing a loaded session left a trace")
 
 vim.cmd("enew")
 vim.api.nvim_buf_delete(buf, { force = true })
 yap.open(path)
 buf = vim.api.nvim_get_current_buf()
-assert(not next(markers(buf)), "opening a saved session left a trace")
+assert(not next(traces(buf)), "opening a saved session left a trace")
 yap.change_model("mock/m2")
 yap.change_model("mock/m3")
 local cwd = vim.fn.tempname()
@@ -59,7 +71,7 @@ vim.ui.select = function(_, _, answer)
   answer("Cancel")
 end
 costguard.ask(buf, "mock/m3", 100, 1.25)
-assert(not next(markers(buf)) and not yap.is_running(buf), "declining a cost warning left a trace")
+assert(not next(traces(buf)) and not yap.is_running(buf), "declining a cost warning left a trace")
 vim.ui.select = function(_, _, answer)
   answer("Send anyway")
 end

@@ -42,7 +42,15 @@ local pre = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 yap.send()
 th.wait_until(function()
   local l = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  return l[#l - 1] == "# @user" and (l[#l - 3] or ""):match("slow answer")
+  if l[#l - 1] ~= "# @user" then
+    return false
+  end
+  -- The turn reading marker sits between the answer and the next heading.
+  local i = #l - 2
+  while i > 0 and (l[i] == "" or l[i]:match("^<!%-%- yap:event")) do
+    i = i - 1
+  end
+  return (l[i] or ""):match("slow answer") ~= nil
 end, "turn did not complete cleanly", 8000, 100)
 vim.wait(300)
 -- 1. a send preserves manual fold state: the user's open of asst1 is kept
@@ -60,7 +68,10 @@ end
 local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 local joined = table.concat(lines, "\n")
 assert(not joined:match("\n\n\n"), "triple newline: " .. joined:sub(-80))
-assert(joined:match("arrives in parts%.\n\n# @user\n$"), "bad turn ending: " .. joined:sub(-50))
+assert(
+  joined:match("arrives in parts%.\n\n<!%-%- yap:event [^\n]-%-%->\n\n# @user\n$"),
+  "bad turn ending: " .. joined:sub(-120)
+)
 -- 4. buffer starts at the first heading; usage lives in buffer state
 assert(lines[1] == "# @system", "buffer should start with a heading: " .. lines[1])
 assert(not joined:match("yap:usage"), "usage marker left behind")
