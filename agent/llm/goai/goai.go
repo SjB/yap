@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	sdk "github.com/zendev-sh/goai"
 	"github.com/zendev-sh/goai/provider"
@@ -60,20 +61,44 @@ func isNetworkError(err error) bool {
 	return errors.As(err, &netErr)
 }
 
-// IsRetryable reports whether the turn loop should retry a transient server
-// failure. Quota/rate-limit 429s and offline/network outages fail fast.
-func IsRetryable(err error) bool {
-	if err == nil {
+// outOfCredit reports a quota/billing failure dressed as a 429. Providers use
+// one status for two unrelated conditions: too many requests, which waiting
+// fixes, and exhausted credit, which it does not. Only the ResponseBody
+// distinguishes them reliably (OpenAI's message text does not carry the
+// `insufficient_quota` code), so match the body too.
+func outOfCredit(err error) bool {
+	var apiErr *sdk.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests {
 		return false
 	}
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+	haystack := strings.ToLower(apiErr.Message + " " + apiErr.ResponseBody)
+	for _, needle := range []string{
+		"insufficient_quota",
+		"exceeded your current quota",
+		"credit balance is too low",
+		"out of credit",
+	} {
+		if strings.Contains(haystack, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+// transient reports whether another attempt could plausibly succeed, which is
+// what the `retryable` hint on the wire means: the adapter already retried this
+// class of failure (retryAttempts) and gave up, so a manual resend is worth a
+// try. It mirrors the SDK's own predicate — an API error the SDK flagged as
+// retryable, or a transport failure — minus the conditions no delay fixes.
+func transient(err error) bool {
+	if err == nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return false
 	}
 	var apiErr *sdk.APIError
 	if errors.As(err, &apiErr) {
-		return apiErr.StatusCode >= http.StatusInternalServerError && apiErr.StatusCode != http.StatusNotImplemented && apiErr.IsRetryable
+		return apiErr.IsRetryable && !outOfCredit(err)
 	}
-	return false
+	return isNetworkError(err)
 }
 
 // Classify maps a provider error onto Yap's wire error codes (utils.Code*)
@@ -88,13 +113,18 @@ func Classify(err error) (int, map[string]any) {
 	var apiErr *sdk.APIError
 	if errors.As(err, &apiErr) {
 		data := map[string]any{"status": apiErr.StatusCode}
-		if IsRetryable(err) {
+		if transient(err) {
 			data["retryable"] = true
 		}
 		switch apiErr.StatusCode {
 		case http.StatusUnauthorized, http.StatusForbidden:
 			return wire.CodeAuth, data
 		case http.StatusTooManyRequests:
+			// Exhausted credit arrives as a 429 but is not a rate limit: the
+			// fix is a payment, not a pause, so it gets its own code.
+			if outOfCredit(err) {
+				return wire.CodeOutOfCredit, data
+			}
 			return wire.CodeRateLimited, data
 		default:
 			// A retryable server-side failure (5xx) is a provider error, not
@@ -113,6 +143,68 @@ func Classify(err error) (int, map[string]any) {
 		return wire.CodeNetwork, nil
 	}
 	return wire.CodeInternal, nil
+}
+
+// retryAttempts bounds retries of a request that failed before any chunk of a
+// response was consumed. The SDK applies them (WithMaxRetries) around the call
+// that opens the stream and nothing else, which is what makes retrying safe
+// here: the document never saw a byte of a discarded attempt, so an interrupted
+// reply is never replayed or doubled. Backoff is the SDK's too (2s/4s/8s,
+// jittered, honouring Retry-After) — Yap keeps no second schedule, because two
+// would multiply into twelve attempts.
+var retryAttempts = 3 // var, so tests can shorten the budget
+
+// retryObserver records each retry as an event, so a six-second pause between
+// the prompt and the first token is explicable afterwards (audit log) and while
+// it happens (winbar). The SDK calls it before sleeping, so the reported delay
+// is the one about to elapse.
+func retryObserver(attempt int, err error, delay time.Duration) {
+	ev := map[string]any{
+		"type":     "retry",
+		"attempt":  attempt + 1,
+		"of":       retryAttempts,
+		"delay_ms": delay.Milliseconds(),
+		"error":    err.Error(),
+	}
+	var apiErr *sdk.APIError
+	if errors.As(err, &apiErr) {
+		ev["status"] = apiErr.StatusCode
+	}
+	wire.EmitEvent(ev)
+}
+
+// failFastModel narrows the SDK's retry predicate where its status-code
+// heuristic is too broad. A 429 carries both rate limiting (wait, then retry)
+// and exhausted credit (no wait helps); retrying the second spends every
+// backoff to reach the error the user needed immediately. Wrapping the SDK's
+// retry unit is enough; the embedded model keeps every other method, and
+// Capabilities is forwarded explicitly because an embedded interface only
+// promotes its own method set.
+type failFastModel struct{ provider.LanguageModel }
+
+func (m failFastModel) Capabilities() provider.ModelCapabilities {
+	return provider.ModelCapabilitiesOf(m.LanguageModel)
+}
+
+func (m failFastModel) DoStream(ctx context.Context, params provider.GenerateParams) (*provider.StreamResult, error) {
+	res, err := m.LanguageModel.DoStream(ctx, params)
+	return res, failFast(err)
+}
+
+// failFast clears the retryable flag on an error the SDK must not retry. A copy
+// is returned rather than mutating the provider's error, which may be shared.
+func failFast(err error) error {
+	var apiErr *sdk.APIError
+	if err == nil || !errors.As(err, &apiErr) || !outOfCredit(err) {
+		return err
+	}
+	return &sdk.APIError{
+		Message:         apiErr.Message,
+		StatusCode:      apiErr.StatusCode,
+		IsRetryable:     false,
+		ResponseBody:    apiErr.ResponseBody,
+		ResponseHeaders: apiErr.ResponseHeaders,
+	}
 }
 
 type providerImpl struct {
@@ -187,7 +279,7 @@ func (p *providerImpl) Model(modelID string) llm.LanguageModel {
 		opts = append(opts, compat.WithBaseURL(p.baseURL))
 		m = compat.Chat(modelID, opts...)
 	}
-	return &modelImpl{model: m, name: p.name, authOptions: p.authOptions}
+	return &modelImpl{model: failFastModel{m}, name: p.name, authOptions: p.authOptions}
 }
 
 type modelImpl struct {
@@ -223,9 +315,12 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 		sdk.WithMessages(rest...),
 		sdk.WithTools(toSDKTools(params.Tools)...),
 		sdk.WithMaxSteps(1),
-		// Keep retries in one place (the turn loop) so request counts and
-		// backoff stay predictable.
-		sdk.WithMaxRetries(0),
+		// Retries live here, one layer only: the SDK retries the request that
+		// opens the stream, before any chunk is consumed, so a retried attempt
+		// cannot duplicate text the document already has. The agent loop never
+		// retries a step, and a failure after the first chunk is final.
+		sdk.WithMaxRetries(retryAttempts),
+		sdk.WithRetryObserver(retryObserver),
 	}
 	if len(system) > 0 {
 		opts = append(opts, sdk.WithSystem(strings.Join(system, "\n\n")))

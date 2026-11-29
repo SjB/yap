@@ -372,24 +372,6 @@ func bashPrograms(command string) (progs []string, priv bool) {
 	return progs, priv
 }
 
-// retryMaxAttempts bounds transient server-error retries (on top of the
-// initial request) when the failed step emitted nothing.
-const retryMaxAttempts = 2
-
-// retryBaseDelay is the backoff before the first retry; each attempt doubles
-// it. A var so tests can shorten it.
-var retryBaseDelay = 2 * time.Second
-
-// retryDelay returns the sleep before retry attempt n (0-indexed): 2s, 4s,
-// capped at 30s.
-func retryDelay(attempt int) time.Duration {
-	d := retryBaseDelay << attempt
-	if d > 30*time.Second {
-		d = 30 * time.Second
-	}
-	return d
-}
-
 // trailingNL counts the newline characters at the end of s.
 func trailingNL(s string) int {
 	n := 0
@@ -716,27 +698,12 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		t, err := streamStep(ctx, modelImpl, messages, out, wrote, req.Tools)
 		if err != nil {
-			// Retry bounded transient server failures only while the failed
-			// step emitted nothing: a mid-stream failure after text has
-			// streamed cannot be retried without corrupting the document.
-			for attempt := 0; err != nil && goai.IsRetryable(err) && (t == nil || !t.outWrote) && attempt < retryMaxAttempts; attempt++ {
-				delay := retryDelay(attempt)
-				wire.EmitEvent(map[string]any{
-					"type":     "retry",
-					"attempt":  attempt + 1,
-					"delay_ms": delay.Milliseconds(),
-					"error":    err.Error(),
-				})
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				case <-time.After(delay):
-				}
-				t, err = streamStep(ctx, modelImpl, messages, out, wrote, req.Tools)
-			}
-			if err != nil {
-				return err
-			}
+			// No retry here: the adapter retries the request that opens the
+			// stream (llm/goai), before any chunk is consumed. Past this point
+			// text may already be in the buffer, so a retry would duplicate or
+			// reorder it. R-error-surface records the partial reply and the
+			// marker that keeps both out of the next request.
+			return err
 		}
 		totPrompt += t.prompt
 		totCompletion += t.completion

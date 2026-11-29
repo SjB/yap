@@ -144,6 +144,9 @@ const (
 	// retryable 404): retryable, but distinct from a transport error so the
 	// frontend can name it "provider error".
 	CodeProviderServer = -32005
+	// CodeOutOfCredit is a 429 that no wait fixes: the account is out of quota
+	// or credit. Separate from CodeRateLimited because the remedy differs.
+	CodeOutOfCredit = -32006
 )
 
 // CodedError carries an error code for a request/params problem, so the

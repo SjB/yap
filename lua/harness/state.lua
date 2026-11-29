@@ -17,6 +17,7 @@ local M = {
   awaiting = {}, -- buf -> true (turn complete, awaiting user reply)
   steer = {}, -- buf -> pending steering text (sent mid-turn, not yet delivered)
   model_switch = {}, -- buf -> true (a mid-turn model switch is pending delivery)
+  retrying = {}, -- buf -> { attempt, of } (the adapter is backing off before a retry)
   clear_queued = {}, -- buf -> keep count (a :YapClear queued to run after the turn)
   compact_queued = {}, -- buf -> instructions (a :YapCompact queued to run after the turn)
   subagent_children = {}, -- parent buf -> { request id -> child buf } (running subagents)

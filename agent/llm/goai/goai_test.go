@@ -2,10 +2,12 @@ package goai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -207,7 +209,7 @@ func TestClassify(t *testing.T) {
 	}
 }
 
-func TestIsRetryable(t *testing.T) {
+func TestTransient(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
@@ -215,43 +217,245 @@ func TestIsRetryable(t *testing.T) {
 	}{
 		{"nil", nil, false},
 		{"retryable 503", &sdk.APIError{StatusCode: http.StatusServiceUnavailable, IsRetryable: true}, true},
-		{"retryable 502", &sdk.APIError{StatusCode: http.StatusBadGateway, IsRetryable: true}, true},
 		{"retryable 500", &sdk.APIError{StatusCode: http.StatusInternalServerError, IsRetryable: true}, true},
-		{"non-retryable 501", &sdk.APIError{StatusCode: http.StatusNotImplemented, IsRetryable: true}, false},
 		{"non-retryable 503", &sdk.APIError{StatusCode: http.StatusServiceUnavailable, IsRetryable: false}, false},
-		{"retryable 429", &sdk.APIError{StatusCode: http.StatusTooManyRequests, IsRetryable: true}, false},
-		{"network timeout", &net.DNSError{IsTimeout: true}, false},
+		{"rate limit", &sdk.APIError{StatusCode: http.StatusTooManyRequests, IsRetryable: true}, true},
+		{
+			"out of credit",
+			&sdk.APIError{StatusCode: http.StatusTooManyRequests, IsRetryable: true, ResponseBody: `{"error":{"code":"insufficient_quota"}}`},
+			false,
+		},
+		{"network refused", &net.OpError{Op: "dial", Err: errors.New("connection refused")}, true},
 		{"context canceled", context.Canceled, false},
 		{"context deadline", context.DeadlineExceeded, false},
+		{"plain error", errors.New("boom"), false},
 	}
 	for _, c := range cases {
-		if got := IsRetryable(c.err); got != c.want {
-			t.Errorf("%s: IsRetryable()=%v, want %v", c.name, got, c.want)
+		if got := transient(c.err); got != c.want {
+			t.Errorf("%s: transient()=%v, want %v", c.name, got, c.want)
 		}
 	}
 }
 
-type alwaysRetryableErrorModel struct{ calls int }
+// retryHeaders keeps a retry test instant without stubbing the backoff: the SDK
+// honours retry-after-ms verbatim, so the test walks the real header path.
+var retryHeaders = map[string]string{"retry-after-ms": "5"}
 
-func (m *alwaysRetryableErrorModel) ModelID() string { return "fake" }
-func (m *alwaysRetryableErrorModel) DoGenerate(context.Context, provider.GenerateParams) (*provider.GenerateResult, error) {
-	return nil, fmt.Errorf("not used")
+func unavailable() error {
+	return &sdk.APIError{
+		StatusCode:      http.StatusServiceUnavailable,
+		IsRetryable:     true,
+		Message:         "upstream unavailable",
+		ResponseHeaders: retryHeaders,
+	}
 }
-func (m *alwaysRetryableErrorModel) DoStream(context.Context, provider.GenerateParams) (*provider.StreamResult, error) {
+
+func quotaExceeded() error {
+	return &sdk.APIError{
+		StatusCode:      http.StatusTooManyRequests,
+		IsRetryable:     true,
+		Message:         "You exceeded your current quota, please check your plan and billing details.",
+		ResponseBody:    `{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}`,
+		ResponseHeaders: retryHeaders,
+	}
+}
+
+// scriptedModel fails with the scripted errors, then streams "done".
+type scriptedModel struct {
+	calls  int
+	errs   []error
+	onCall func(int)
+}
+
+func (m *scriptedModel) ModelID() string { return "fake" }
+
+func (m *scriptedModel) DoGenerate(context.Context, provider.GenerateParams) (*provider.GenerateResult, error) {
+	return nil, errors.New("not used")
+}
+
+func (m *scriptedModel) DoStream(_ context.Context, _ provider.GenerateParams) (*provider.StreamResult, error) {
 	m.calls++
-	return nil, &sdk.APIError{StatusCode: http.StatusServiceUnavailable, IsRetryable: true, Message: "upstream unavailable"}
+	if m.onCall != nil {
+		m.onCall(m.calls)
+	}
+	if m.calls <= len(m.errs) {
+		return nil, m.errs[m.calls-1]
+	}
+	ch := make(chan provider.StreamChunk, 2)
+	ch <- provider.StreamChunk{Type: provider.ChunkText, Text: "done"}
+	ch <- provider.StreamChunk{Type: provider.ChunkFinish, FinishReason: provider.FinishStop}
+	close(ch)
+	return &provider.StreamResult{Stream: ch}, nil
 }
 
-func TestDoStreamDisablesSDKRetries(t *testing.T) {
-	fake := &alwaysRetryableErrorModel{}
-	m := &modelImpl{model: fake, name: "compat"}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_, err := m.DoStream(ctx, llm.Params{Messages: []llm.Message{{Role: llm.RoleUser, Content: []llm.Part{{Type: llm.PartText, Text: "go"}}}}})
+// captureFrames records every wire frame emitted during the test, so retry
+// events can be counted and inspected.
+func captureFrames(t *testing.T) func() string {
+	t.Helper()
+	var journal strings.Builder
+	old := wire.SetFrameWriter(writerFunc(func(p []byte) (int, error) {
+		journal.Write(p)
+		return len(p), nil
+	}))
+	t.Cleanup(func() { wire.SetFrameWriter(old) })
+	return journal.String
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func stepParams() llm.Params {
+	return llm.Params{Messages: []llm.Message{{Role: llm.RoleUser, Content: []llm.Part{{Type: llm.PartText, Text: "go"}}}}}
+}
+
+// TestDoStreamRetriesTransientErrors: a transient failure before any chunk is
+// consumed is retried by the adapter, with one event per retry, and the turn
+// proceeds on the later attempt.
+func TestDoStreamRetriesTransientErrors(t *testing.T) {
+	old := retryAttempts
+	retryAttempts = 2
+	t.Cleanup(func() { retryAttempts = old })
+
+	fake := &scriptedModel{errs: []error{unavailable(), unavailable()}}
+	m := &modelImpl{model: failFastModel{fake}, name: "compat"}
+	frame := captureFrames(t)
+
+	stream, err := m.DoStream(context.Background(), stepParams())
+	if err != nil {
+		t.Fatalf("DoStream: %v", err)
+	}
+	var text string
+	for ev := range stream.Events {
+		text += ev.Text
+	}
+	if res := stream.Result(); res.Err != nil {
+		t.Fatalf("stream result: %v", res.Err)
+	}
+	if text != "done" {
+		t.Fatalf("text = %q, want %q", text, "done")
+	}
+	if fake.calls != 3 {
+		t.Fatalf("upstream calls = %d, want 3 (initial + 2 retries)", fake.calls)
+	}
+	var retries []map[string]any
+	for _, line := range strings.Split(frame(), "\n") {
+		if !strings.Contains(line, `"type":"retry"`) {
+			continue
+		}
+		var record struct {
+			Event map[string]any `json:"event"`
+		}
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("retry event is not JSON: %v (%s)", err, line)
+		}
+		retries = append(retries, record.Event)
+	}
+	if len(retries) != 2 {
+		t.Fatalf("retry events = %d, want 2: %s", len(retries), frame())
+	}
+	if got := retries[0]["attempt"]; got != float64(1) {
+		t.Errorf("first attempt number = %v, want 1", got)
+	}
+	if got := retries[1]["attempt"]; got != float64(2) {
+		t.Errorf("second attempt number = %v, want 2", got)
+	}
+	if got := retries[0]["delay_ms"]; got != float64(5) {
+		t.Errorf("delay_ms = %v, want the retry-after-ms header (5)", got)
+	}
+}
+
+// TestDoStreamRetryBudget: the attempt count is bounded, and the last error is
+// the one that surfaces.
+func TestDoStreamRetryBudget(t *testing.T) {
+	old := retryAttempts
+	retryAttempts = 1
+	t.Cleanup(func() { retryAttempts = old })
+
+	fake := &scriptedModel{errs: []error{unavailable(), unavailable()}}
+	m := &modelImpl{model: failFastModel{fake}, name: "compat"}
+	frame := captureFrames(t)
+
+	if _, err := m.DoStream(context.Background(), stepParams()); err == nil {
+		t.Fatal("DoStream returned nil error with the budget exhausted")
+	}
+	if fake.calls != 2 {
+		t.Fatalf("upstream calls = %d, want 2 (initial + 1 retry)", fake.calls)
+	}
+	if got := strings.Count(frame(), `"type":"retry"`); got != 1 {
+		t.Fatalf("retry events = %d, want 1", got)
+	}
+}
+
+// TestDoStreamOutOfCreditFailsFast: a 429 that means exhausted quota must not
+// burn the retry budget — no waiting fixes a billing problem.
+func TestDoStreamOutOfCreditFailsFast(t *testing.T) {
+	old := retryAttempts
+	retryAttempts = 3
+	t.Cleanup(func() { retryAttempts = old })
+
+	fake := &scriptedModel{errs: []error{quotaExceeded()}}
+	m := &modelImpl{model: failFastModel{fake}, name: "compat"}
+	frame := captureFrames(t)
+
+	_, err := m.DoStream(context.Background(), stepParams())
 	if err == nil {
-		t.Fatal("DoStream returned nil error")
+		t.Fatal("DoStream returned nil error for an out-of-credit 429")
 	}
 	if fake.calls != 1 {
-		t.Fatalf("upstream calls=%d, want 1 (sdk retries disabled)", fake.calls)
+		t.Fatalf("upstream calls = %d, want 1 (no retry)", fake.calls)
+	}
+	if strings.Contains(frame(), `"type":"retry"`) {
+		t.Fatalf("unexpected retry event: %s", frame())
+	}
+	if code, _ := Classify(err); code != wire.CodeOutOfCredit {
+		t.Fatalf("Classify = %d, want CodeOutOfCredit", code)
+	}
+}
+
+// TestDoStreamRetryStopsOnCancel: cancelling during the backoff aborts promptly
+// and does not issue another upstream request.
+func TestDoStreamRetryStopsOnCancel(t *testing.T) {
+	old := retryAttempts
+	retryAttempts = 3
+	t.Cleanup(func() { retryAttempts = old })
+
+	firstCall := make(chan struct{}, 1)
+	slow := &sdk.APIError{
+		StatusCode:      http.StatusServiceUnavailable,
+		IsRetryable:     true,
+		Message:         "unavailable",
+		ResponseHeaders: map[string]string{"retry-after": "30"},
+	}
+	fake := &scriptedModel{
+		errs: []error{slow},
+		onCall: func(call int) {
+			if call == 1 {
+				firstCall <- struct{}{}
+			}
+		},
+	}
+	m := &modelImpl{model: failFastModel{fake}, name: "compat"}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := m.DoStream(ctx, stepParams())
+		done <- err
+	}()
+	<-firstCall
+	cancel()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("DoStream error = %v, want context canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("cancel during backoff did not abort promptly")
+	}
+	if fake.calls != 1 {
+		t.Fatalf("upstream calls = %d, want 1 after cancellation", fake.calls)
 	}
 }

@@ -22,6 +22,7 @@ local stopped = state.stopped
 local awaiting = state.awaiting
 local steer = state.steer
 local model_switch = state.model_switch
+local retrying = state.retrying
 local clear_queued = state.clear_queued
 local sessions = state.sessions
 local pending_approvals = state.pending_approvals
@@ -304,7 +305,9 @@ local function render_winbar(buf, win)
       -- clear, steer or model switch) advertise themselves immediately left
       -- of the running beacon, so all stay visible in the gutter while
       -- streaming. The queue and clear run at turn completion, then the
-      -- model switch and steer are applied at the next boundary.
+      -- model switch and steer are applied at the next boundary. The backoff
+      -- icon is not pending work: it says the turn is waiting out a transient
+      -- failure, which is otherwise indistinguishable from a slow first token.
       if state.auto_accept then
         state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
       end
@@ -319,6 +322,9 @@ local function render_winbar(buf, win)
       end
       if model_switch[buf] then
         state_icons[#state_icons + 1] = seg(icons.model_switch, "Needs")
+      end
+      if retrying[buf] then
+        state_icons[#state_icons + 1] = seg(icons.retry, "Needs")
       end
       local glyph = require("harness").config.nerd_font and spinner.glyph(buf) or spinner.plain_glyph(buf)
       state_icons[#state_icons + 1] = seg(glyph, "BusySpin")
@@ -338,6 +344,9 @@ local function render_winbar(buf, win)
       end
       if model_switch[buf] then
         state_icons[#state_icons + 1] = seg(icons.model_switch, "Needs")
+      end
+      if retrying[buf] then
+        state_icons[#state_icons + 1] = seg(icons.retry, "Needs")
       end
       state_icons[#state_icons + 1] = seg(icons.running, "Busy")
     elseif not busy then

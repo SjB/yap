@@ -76,6 +76,7 @@ M.defaults = {
     queue = "󱊖", -- nf-md-tray_full (winbar queued-message state)
     clear = "󰃢", -- nf-md-broom (winbar queued-clear state)
     model_switch = "󰿡", -- nf-md-swap_horizontal_circle (winbar pending model switch)
+    retry = "󰑓", -- nf-md-refresh (winbar transient-failure backoff)
     approval = "󰻌", -- nf-md-shield_alert (winbar gutter + rollup, notification, audit)
     auto_accept = "󱌺", -- nf-md-head_check (auto accept guard events)
     fork = "󰓁", -- nf-md-source_fork (picker: a fork in the session tree)

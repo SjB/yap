@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"boers.email/yap/agent/config"
 	"boers.email/yap/agent/internal/testutil"
@@ -593,16 +592,12 @@ func TestModelsToolInServe(t *testing.T) {
 // retryFakeModel fails with scripted step errors (no streamed output) before
 // eventually succeeding with "done".
 type retryFakeModel struct {
-	calls  int
-	errs   []error
-	onCall func(int)
+	calls int
+	errs  []error
 }
 
 func (m *retryFakeModel) DoStream(_ context.Context, _ llm.Params) (*llm.Stream, error) {
 	m.calls++
-	if m.onCall != nil {
-		m.onCall(m.calls)
-	}
 	events := make(chan llm.Event, 1)
 	stream := llm.NewStream(events)
 	if m.calls <= len(m.errs) {
@@ -620,9 +615,13 @@ type retryFakeProvider struct{ model *retryFakeModel }
 
 func (p retryFakeProvider) Model(string) llm.LanguageModel { return p.model }
 
-// TestRetryTransient503StepError: a transient 503 before any output is emitted
-// is retried (with a `retry` event), and the turn succeeds.
-func TestRetryTransient503StepError(t *testing.T) {
+// TestStepErrorIsNotRetriedAtTurnLevel: retries live in the provider adapter
+// (llm/goai), which retries the request that opens the stream and nothing
+// after it. The agent loop must not retry a step of its own — two layers would
+// multiply the attempt count, and once text has streamed a re-run would
+// duplicate it in the document. A single 503 therefore ends the turn after one
+// attempt, with no retry event.
+func TestStepErrorIsNotRetriedAtTurnLevel(t *testing.T) {
 	testutil.WriteConfig(t, `"mock": {"base_url": "http://127.0.0.1:1/v1", "api_key_env": "YAP_TEST_KEY"}`)
 	t.Setenv("YAP_TEST_KEY", "k")
 
@@ -631,47 +630,6 @@ func TestRetryTransient503StepError(t *testing.T) {
 	providerFactory = func(string, config.Provider) (llm.Provider, error) { return retryFakeProvider{model}, nil }
 	defer func() { providerFactory = oldFactory }()
 
-	oldDelay := retryBaseDelay
-	retryBaseDelay = time.Millisecond
-	defer func() { retryBaseDelay = oldDelay }()
-
-	var journal strings.Builder
-	oldEventOut := wire.SetFrameWriter(writerFunc(func(p []byte) (int, error) {
-		journal.Write(p)
-		return len(p), nil
-	}))
-	defer wire.SetFrameWriter(oldEventOut)
-
-	var out bytes.Buffer
-	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	if model.calls != 2 {
-		t.Fatalf("model called %d times, want 2 (one retry)", model.calls)
-	}
-	if !strings.Contains(journal.String(), `"type":"retry"`) {
-		t.Fatalf("no retry event: %s", journal.String())
-	}
-	if !strings.Contains(out.String(), "done") {
-		t.Fatalf("missing answer: %s", out.String())
-	}
-}
-
-// TestRetry429FailsFast: subscription/quota/rate-limit 429s are surfaced
-// immediately (no retries, no retry events).
-func TestRetry429FailsFast(t *testing.T) {
-	testutil.WriteConfig(t, `"mock": {"base_url": "http://127.0.0.1:1/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	model := &retryFakeModel{errs: []error{&sdk.APIError{StatusCode: 429, IsRetryable: true, Message: "insufficient_quota"}}}
-	oldFactory := providerFactory
-	providerFactory = func(string, config.Provider) (llm.Provider, error) { return retryFakeProvider{model}, nil }
-	defer func() { providerFactory = oldFactory }()
-
-	oldDelay := retryBaseDelay
-	retryBaseDelay = time.Millisecond
-	defer func() { retryBaseDelay = oldDelay }()
-
 	var journal strings.Builder
 	oldEventOut := wire.SetFrameWriter(writerFunc(func(p []byte) (int, error) {
 		journal.Write(p)
@@ -682,93 +640,13 @@ func TestRetry429FailsFast(t *testing.T) {
 	var out bytes.Buffer
 	err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out)
 	if err == nil {
-		t.Fatal("Send returned nil error for 429")
+		t.Fatal("Send returned nil error for a 503")
 	}
 	if model.calls != 1 {
-		t.Fatalf("model called %d times, want 1 (no retry)", model.calls)
+		t.Fatalf("model called %d times, want 1 (retry belongs to the adapter)", model.calls)
 	}
 	if strings.Contains(journal.String(), `"type":"retry"`) {
-		t.Fatalf("unexpected retry event: %s", journal.String())
-	}
-}
-
-// TestRetry503Bounded: transient 503 retry budget is bounded.
-func TestRetry503Bounded(t *testing.T) {
-	testutil.WriteConfig(t, `"mock": {"base_url": "http://127.0.0.1:1/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	errs := make([]error, retryMaxAttempts+1)
-	for i := range errs {
-		errs[i] = &sdk.APIError{StatusCode: 503, IsRetryable: true, Message: "unavailable"}
-	}
-	model := &retryFakeModel{errs: errs}
-	oldFactory := providerFactory
-	providerFactory = func(string, config.Provider) (llm.Provider, error) { return retryFakeProvider{model}, nil }
-	defer func() { providerFactory = oldFactory }()
-
-	oldDelay := retryBaseDelay
-	retryBaseDelay = time.Millisecond
-	defer func() { retryBaseDelay = oldDelay }()
-
-	var journal strings.Builder
-	oldEventOut := wire.SetFrameWriter(writerFunc(func(p []byte) (int, error) {
-		journal.Write(p)
-		return len(p), nil
-	}))
-	defer wire.SetFrameWriter(oldEventOut)
-
-	var out bytes.Buffer
-	err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out)
-	if err == nil {
-		t.Fatal("Send returned nil error for repeated 503")
-	}
-	if want := 1 + retryMaxAttempts; model.calls != want {
-		t.Fatalf("model called %d times, want %d (initial + bounded retries)", model.calls, want)
-	}
-	if got := strings.Count(journal.String(), `"type":"retry"`); got != retryMaxAttempts {
-		t.Fatalf("retry events = %d, want %d: %s", got, retryMaxAttempts, journal.String())
-	}
-}
-
-// TestRetryCancellationDuringBackoff: cancellation while waiting for a retry
-// aborts promptly and does not issue another upstream call.
-func TestRetryCancellationDuringBackoff(t *testing.T) {
-	testutil.WriteConfig(t, `"mock": {"base_url": "http://127.0.0.1:1/v1", "api_key_env": "YAP_TEST_KEY"}`)
-	t.Setenv("YAP_TEST_KEY", "k")
-
-	firstCall := make(chan struct{}, 1)
-	model := &retryFakeModel{
-		errs: []error{&sdk.APIError{StatusCode: 503, IsRetryable: true, Message: "unavailable"}},
-		onCall: func(call int) {
-			if call == 1 {
-				firstCall <- struct{}{}
-			}
-		},
-	}
-	oldFactory := providerFactory
-	providerFactory = func(string, config.Provider) (llm.Provider, error) { return retryFakeProvider{model}, nil }
-	defer func() { providerFactory = oldFactory }()
-
-	oldDelay := retryBaseDelay
-	retryBaseDelay = 500 * time.Millisecond
-	defer func() { retryBaseDelay = oldDelay }()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	req := Request{Messages: []Message{{Role: "user", Content: "go"}}}
-	var out bytes.Buffer
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- Run(ctx, "mock", "m1", req, &out, func() Boundary { return Boundary{} }, nil)
-	}()
-	<-firstCall
-	cancel()
-	err := <-errCh
-	if err != context.Canceled {
-		t.Fatalf("Run error = %v, want context canceled", err)
-	}
-	if model.calls != 1 {
-		t.Fatalf("model called %d times, want 1 after cancellation", model.calls)
+		t.Fatalf("unexpected retry event from the turn loop: %s", journal.String())
 	}
 }
 

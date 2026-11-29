@@ -303,7 +303,12 @@ local function handle_event(buf, ev)
   elseif ev.type == "tool_result" then
     audit.append_event(buf, ev) -- full result; bash output already streamed above
   elseif ev.type == "retry" then
-    audit.append_event(buf, ev) -- a transient generation error was retried
+    -- The adapter is about to retry a transient failure, so the pause before
+    -- the first token is explained (winbar icon) instead of looking like a
+    -- hang. The first token of the retried attempt clears it again (see
+    -- handle_frame), as does a step that ends without emitting text.
+    state.retrying[buf] = { attempt = ev.attempt, of = ev.of }
+    audit.append_event(buf, ev)
   elseif ev.type == "steer" then
     if steer[buf] == ev.text then
       steer[buf] = nil -- delivered: remove only the matching live draft
@@ -331,6 +336,7 @@ local function handle_event(buf, ev)
     -- as a turn average. Cumulative totals still come from turn_end
     -- (fold_usage counts turn_end alone), so this never double-counts.
     state.live_usage[buf] = ev
+    state.retrying[buf] = nil -- the step finished: any retry pause is over
     audit.append_event(buf, ev)
     util.redraw_status()
   elseif ev.type == "turn_end" then
@@ -364,6 +370,8 @@ local function error_category(code)
     return "context window exceeded"
   elseif code == -32005 then
     return "provider error"
+  elseif code == -32006 then
+    return "out of credit"
   elseif code == -32602 then
     return "invalid request"
   elseif code == -32700 then
@@ -643,6 +651,7 @@ local function complete(turn, result)
   flush_pending(turn, true)
   sync_followers(turn)
   running[buf] = nil
+  state.retrying[buf] = nil
   spinner.cancel(buf)
   lsp.notify_streaming(buf, false)
   scratchmod.refresh(vim.b[buf].yap_scratch)
@@ -727,6 +736,9 @@ end
 local function handle_frame(turn, frame, stderr)
   local buf = turn.buf
   if frame.type == "text" then
+    -- The first token ends any retry pause: the icon means "waiting to try
+    -- again", so it must not linger while the successful attempt streams.
+    state.retrying[buf] = nil
     append(turn, frame.text or "")
     relay_subagent(buf, "text")
     return

@@ -406,6 +406,7 @@ function M.setup(opts)
       queue = "↧",
       clear = "⌦",
       model_switch = "⇄",
+      retry = "⟳", -- plain-Unicode backoff marker
       approval = "⚠", -- plain-Unicode backup for the shield_alert glyph
       fork = "⑂", -- plain-Unicode fork marker (OCR fork)
       cap_l = "[",

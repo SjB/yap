@@ -443,6 +443,28 @@ and the GoAI SDK sits behind Yap's own `agent/llm` surface. The buffer-level con
 unchanged — text and yap markers — but carried as framed records on a single channel
 (R-framed-stream).
 
+#### R-retry-one-layer — One retry schedule, in the adapter, before any chunk is read
+
+Retries run inside the provider adapter (`agent/llm/goai`) through the SDK's own loop:
+`WithMaxRetries` plus `WithRetryObserver`, which wraps only the call that opens the
+stream. That placement is the safety property, not an implementation detail — a retried
+attempt is discarded before a single chunk is consumed, so it can never duplicate or
+reorder text the document already holds. The agent loop never retries a step: a failure
+after the first chunk is final, and R-error-surface records the partial reply and the
+marker that keeps it out of the next request.
+
+Why: two schedules multiply (each turn becomes retries × retries), and the inner one is
+strictly better — jittered backoff, `Retry-After`/`Retry-After-ms`, and transport
+failures (reset, DNS, timeout) that a status-code predicate alone never matches.
+Backoff and attempt count are deliberately not configurable: a second knob only lets a
+user recreate the multiplication.
+
+A 429 means rate limiting *or* exhausted credit, and only the first is fixed by waiting,
+so the adapter clears the retry flag on a quota error — matched on the response body,
+because the status alone cannot tell them apart — and it fails fast as
+`CodeOutOfCredit`. Each retry emits a `retry` event (attempt, of, delay_ms) into the
+audit log and the winbar backoff icon, since seconds of silence read as a hang.
+
 #### R-framed-stream — Lua and the agent talk over one framed, versioned, typed record stream
 
 Under `yap serve`, stdout is the single Go→Lua channel: every record is one JSON Lines

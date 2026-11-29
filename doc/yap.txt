@@ -778,7 +778,10 @@ It survives restarts and records tool calls with arguments, tool results,
 image attachments, approval requests and Run/Deny answers. |:YapClear|
 placeholders point to the exact lines holding removed output.
 
-  retry       One record for each transient generation error.
+  retry       One record for each transient generation error: `attempt`, `of`
+              (the retry budget), `delay_ms` and the provider error. A 429 for
+              rate limiting is retried after the server's `Retry-After`; a 429
+              for exhausted quota is not, because waiting does not refill it.
   error       A failed send's classified code and message.
   usage       One record per model step. Includes `step` (1-based), cumulative
               `prompt`/`completion`/`cache_read`/`cache_write`, and per-step
@@ -897,7 +900,9 @@ A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). The icons
 beside the state show auto-accept (a warn-colored `󱌺` while the guard
 board's `a` mode is on, |yap-guard-board|), a pending `# @steer`, queued
-`# @queue`, or queued `:YapClear`. The session's own id (its auto-generated directory name, e.g.
+`# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳) appears while the backend
+waits out a transient failure before retrying the step that had not yet
+produced output. The session's own id (its auto-generated directory name, e.g.
 `23-004`, the token that identifies it in `:ls`) is the first chip of the
 overview island, divided from the state counts by the same `│` the counts use
 among themselves, so a `:bd <id>` (or `:b <id>`) always has the number in view;
@@ -1292,6 +1297,19 @@ settings.json reports the path, a working example, and this section.
 When a session fails to send, the order to check is: the binary (a rebuild
 is needed after a plugin update), the provider key for the chosen combo, and
 the sandbox line (an UNSANDBOXED fallback is a warning, not an error).
+
+The send error names its class: `authentication failed` (the key or its
+permissions), `rate limited` (a 429 the backend already retried after the
+server's `Retry-After`), `out of credit` (a 429 for exhausted quota or
+balance, where retrying buys nothing), `network error`, `provider error` (a
+transient server-side failure), and `context window exceeded` (|:YapCompact|).
+
+A failure before the step produced any output is retried by the backend —
+three times, with jittered backoff of roughly 2s, 4s and 8s — so a six-second
+pause before the first token is expected. The `󰑓` icon beside the state shows
+it and each attempt is a `retry` record in the audit log (|yap-audit|). A
+failure after output has streamed is never retried: the partial reply is kept,
+marked, and excluded from the next request, so resending continues from it.
 
 ==============================================================================
 15. GLOSSARY                                                *yap-glossary*
