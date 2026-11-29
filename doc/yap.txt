@@ -898,8 +898,8 @@ instead.
 
 A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). The icons
-beside the state show auto-accept (a warn-colored `󱌺` while the guard
-board's `a` mode is on, |yap-guard-board|), a pending `# @steer`, queued
+beside the state show auto-accept (a warn-colored `󱌺` while per-session or
+global auto-accept is on, |yap-guard-board|), a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳) appears while the backend
 waits out a transient failure before retrying the step that had not yet
 produced output. The session's own id (its auto-generated directory name, e.g.
@@ -1149,16 +1149,24 @@ sandbox still applies inside the jail.
 GUARD BOARD                                              *yap-guard-board*
 
 <leader>g opens the board and jumps to the matching tool region when you
-inspect an approval. The board lists every open session's parked approvals
-and the settled decision history (granted/denied/
-timed-out) recorded since Neovim started. Parked approvals are live state,
-answered via Run/Deny. Once answered, the outcome is recorded in memory as
-settled history — the board never reads the audit log back, so it is empty on
-startup and only shows what happened while this Neovim was open. `c` in the
-guard board clears that in-memory history; the audit log is left intact.
-Parked approvals are not touched by `c`. `Y` copies the bash command on the
-cursor row to the unnamed (`"`) and clipboard (`+`) registers, including when
-the row is folded.
+inspect an approval. The board is laid out as one section per session (like
+Neogit): each session's parked approvals and its settled decision history
+(granted/denied/timed-out) nest under a header that names the session and its
+counts. Parked approvals are live state, answered via Run/Deny. Once answered,
+the outcome is recorded in memory as settled history — the board never reads
+the audit log back, so it is empty on startup and only shows what happened
+while this Neovim was open. `c` clears that in-memory history; the audit log
+is left intact. Parked approvals are not touched by `c`. `Y` copies the bash
+command on the cursor row to the unnamed (`"`) and clipboard (`+`) registers,
+including when the row is folded. A section folds to its header line; the
+header of the section under the cursor is highlighted and its session name is
+shown in the winbar.
+
+`a` toggles per-session auto-accept for the session under the cursor (a no-op
+for a closed session's history), and `g` toggles global auto-accept across
+every session. Auto-accept answers matching approval requests Run immediately,
+including any already parked; it is never persisted and dies with the session
+or Neovim.
 
 The project cwd and the live counts (parked, history, auto-accept) sit in the
 board window's 'winbar', and the shortcut line is its 'statusline', so neither

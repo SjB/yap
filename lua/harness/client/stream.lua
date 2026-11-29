@@ -156,7 +156,7 @@ local function answer_approval(buf, approved, auto)
   if process then
     -- Toggling auto-accept also sweeps already parked requests through here.
     if auto == nil then
-      auto = state.auto_accept
+      auto = state.auto_accept_global or state.auto_accept[buf]
     end
     -- backend stopped or timed out; never approve a stale call
     local ts = event.now()
@@ -198,7 +198,7 @@ local function handle_approval_request(buf, ev)
   ev.ts = os.date("%Y-%m-%dT%H:%M:%S")
   audit.append_event(buf, ev)
   pending_approvals[buf] = ev
-  if state.auto_accept then
+  if state.auto_accept_global or state.auto_accept[buf] then
     answer_approval(buf, true, true)
   else
     notify_approval(buf, ev)

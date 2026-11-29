@@ -30,7 +30,8 @@ local M = {
   last_tool_call = {}, -- session buf -> { id, occurrence } of the most recent tool call
   tool_call_counts = {}, -- session buf -> { [tool call id] = occurrences }
   settled_approvals = {}, -- resolved guard rows (granted/denied/timeout) recorded this Neovim process
-  auto_accept = false, -- approve incoming approval requests (guard board toggle)
+  auto_accept = {}, -- session buf -> true (per-session auto-approve, guard board `a`)
+  auto_accept_global = false, -- approve every session's approval requests (guard board `g`)
 }
 
 function M.is_running(buf)
