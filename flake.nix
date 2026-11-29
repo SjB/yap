@@ -58,7 +58,7 @@
             version = self.shortRev or self.dirtyShortRev or "dev";
             src = agentSrc;
             subPackages = [ "agent" ];
-            vendorHash = "sha256-H9T/2Zq29vGvjYXzWV8C3V7Io1C97hyDK960tb7h1dk=";
+            vendorHash = "sha256-dCrKJrK81IhPZHMkciG/Wtfe4ROchBz4kctOxaZwoxc=";
             env.CGO_ENABLED = "0";
             meta.mainProgram = "agent";
           };
