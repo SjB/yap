@@ -104,4 +104,69 @@ local resume_sign =
   badge.sign(resume_buf, heading(structure.parse(resume_buf), "assistant"), vim.api.nvim_buf_line_count(resume_buf))
 assert(resume_sign == nil, "resumed assistant heading must not badge: " .. vim.inspect(resume_sign))
 
+-- The user-gap notes fold as their own regions and badge the gutter with a
+-- per-event muted glyph (broom for cleared output, stop for a cancelled
+-- turn, fork for a fork record). Open in view 3, labelled with their text.
+local note_buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_set_current_buf(note_buf)
+vim.api.nvim_buf_set_lines(note_buf, 0, -1, false, {
+  "# @user",
+  "",
+  "question",
+  "",
+  '<!-- yap:event {"type":"tool_output_cleared","text":"Cleared 3 tool results","count":3,"ts":"2025-09-29T19:22:33Z"} -->',
+  "",
+  "# @assistant",
+  "",
+  "answer",
+  "",
+  '<!-- yap:event {"type":"turn_stopped","text":"Turn cancelled","outcome":"discarded","ts":"2025-09-29T19:22:33Z"} -->',
+  "",
+  "# @user",
+  "",
+  "next",
+  "",
+  '<!-- yap:event {"type":"session_forked","text":"Session forked","source":"file:///src","ts":"2025-09-29T19:22:33Z"} -->',
+  "",
+})
+fold.setup_buffer(note_buf)
+local function note_line(typ)
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(note_buf, 0, -1, false)) do
+    if line:find('"type":"' .. typ .. '"', 1, true) then
+      return i
+    end
+  end
+  return nil
+end
+local cleared_line = assert(note_line("tool_output_cleared"), "cleared marker")
+local stopped_line = assert(note_line("turn_stopped"), "stopped marker")
+local forked_line = assert(note_line("session_forked"), "forked marker")
+
+local kinds = {}
+for _, u in ipairs(structure.units(structure.parse(note_buf))) do
+  kinds[u.kind] = (kinds[u.kind] or 0) + 1
+end
+assert(kinds["region:tool_output_cleared"] == 1, "cleared note not a region")
+assert(kinds["region:turn_stopped"] == 1, "stopped note not a region")
+assert(kinds["region:session_forked"] == 1, "forked note not a region")
+
+for _, line in ipairs({ cleared_line, stopped_line, forked_line }) do
+  assert(vim.fn.foldclosed(line) == line, "note not folded at view 2: " .. line)
+end
+assert(vim.fn.foldtextresult(cleared_line):find("Cleared 3 tool results", 1, true), "cleared label")
+assert(vim.fn.foldtextresult(stopped_line):find("Turn cancelled", 1, true), "stopped label")
+assert(vim.fn.foldtextresult(forked_line):find("Session forked", 1, true), "forked label")
+fold.set_view_level(3)
+for _, line in ipairs({ cleared_line, stopped_line, forked_line }) do
+  assert(vim.fn.foldclosed(line) == -1, "note folded at view 3: " .. line)
+end
+fold.set_view_level(2)
+
+local cleared_sgn = badge.sign(note_buf, cleared_line, cleared_line)
+assert(cleared_sgn and cleared_sgn.text == "󰃢" and cleared_sgn.hl == "YapBadgeComment", vim.inspect(cleared_sgn))
+local stopped_sgn = badge.sign(note_buf, stopped_line, stopped_line)
+assert(stopped_sgn and stopped_sgn.text == "󰓛" and stopped_sgn.hl == "YapBadgeComment", vim.inspect(stopped_sgn))
+local forked_sgn = badge.sign(note_buf, forked_line, forked_line)
+assert(forked_sgn and forked_sgn.text == "󰓁" and forked_sgn.hl == "YapBadgeComment", vim.inspect(forked_sgn))
+
 print("OK event badges")

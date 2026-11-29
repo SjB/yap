@@ -55,7 +55,7 @@ end
 -- but emits fold ranges instead of per-line level strings.
 --
 --   headings = { {role="system"|"user"|"assistant", line}, … }  (in order)
---   regions  = { {kind="tool"|"thinking"|"error"|"prelude"|…, start, finish}, … }
+--   regions  = { {kind="tool"|"thinking"|"error"|"prelude"|"tool_output_cleared"|"turn_stopped"|"session_forked"|…, start, finish}, … }
 --              finish is nil while a region is still open (streaming).
 --   events   = { {line, kind, outcome?, ts?, assistant?}, … } (in order)
 --   guard_decisions = { {line, tool_start, outcome, ts}, … } (in order)
@@ -198,6 +198,15 @@ local function step(ctx, i, line)
         if type(ev.cost) == "table" then
           ctx.events[#ctx.events + 1] = { line = i, kind = "cost_override", ts = ts }
         end
+      elseif ev.type == "tool_output_cleared" or ev.type == "turn_stopped" or ev.type == "session_forked" then
+        -- These user-gap notes are their own display regions, so the collapsed
+        -- views fold them away like the prelude (open in view 3). Unlike the
+        -- prelude they are not expanded: each stays a single event, which
+        -- `session_forked` needs for the frontmatter badge and the others
+        -- keep for symmetry.
+        ctx.guard_tool = nil
+        ctx.regions[#ctx.regions + 1] = { kind = ev.type, start = i, finish = i }
+        ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
       else
         ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
         ctx.guard_tool = nil -- a non-guard event breaks the trailing run

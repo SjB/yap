@@ -227,11 +227,21 @@ local function identify(buf, s, p)
   return all
 end
 
+-- The user-gap notes fold at view 1 like an assistant reply, so only the
+-- user prompts stay open. View 2 folds every region, so they are covered by
+-- the `region:` rule there; view 3 leaves them open.
+local NOTE_REGIONS = {
+  ["region:prelude"] = true,
+  ["region:tool_output_cleared"] = true,
+  ["region:turn_stopped"] = true,
+  ["region:session_forked"] = true,
+}
+
 local function intended(all, level)
   local list, finish = {}, 0
   for _, b in ipairs(all) do
     local include = level ~= 3 and (b.kind == "message:system" or b.kind == "message:frontmatter")
-      or level == 1 and (b.kind == "message:assistant" or b.kind == "region:prelude")
+      or level == 1 and (b.kind == "message:assistant" or NOTE_REGIONS[b.kind])
       or level == 2 and b.kind:sub(1, 7) == "region:"
     -- System material may itself contain regions. Never install overlapping
     -- folds: the enclosing system range already hides that material.
@@ -712,11 +722,12 @@ function M.text(start, finish)
     local region = first:match("^<!%-%-.*yap:(%a+)")
     if region then
       if region == "event" then
-        -- The send prelude folds as its own unit: label it with the summary
-        -- it records rather than the generic "yap: event".
+        -- A user-gap note (send prelude, cleared output, a stopped turn, a
+        -- fork record) folds as its own unit: label it with the text the
+        -- marker records rather than the generic "yap: event".
         local json = first:match("^<!%-%- yap:event (.-) %-%->%s*$")
         local ok, ev = pcall(vim.json.decode, json)
-        if ok and type(ev) == "table" and ev.type == "session_prelude" and ev.text then
+        if ok and type(ev) == "table" and ev.text then
           identity = "▸ " .. view.clip(ev.text, 61)
         else
           identity = "▸ yap: event"

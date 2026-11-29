@@ -43,10 +43,16 @@ local RANK = {
   -- The send prelude (session resumed, a model or cwd change, a cost
   -- override) is a display-only note, so it never competes with the above.
   prelude = 14,
+  -- The other user-gap notes (cleared output, a stopped/cancelled turn, a
+  -- fork record) are equally display-only; each is its own region so none of
+  -- them ever compete with anything above.
+  cleared_note = 15,
+  stopped_note = 16,
+  forked_note = 17,
   -- A finished answer's turn reading. It never competes with the above: the
   -- only unit kind that resolves it is a message heading, which carries no
   -- tool, guard or frontmatter state.
-  reading = 15,
+  reading = 18,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -387,6 +393,12 @@ local function resolve(p, kind, start, finish, buf)
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
   elseif kind == "region:prelude" then
     cands[#cands + 1] = badge("prelude", "[Context] ", "YapBadgeComment", RANK.prelude)
+  elseif kind == "region:tool_output_cleared" then
+    cands[#cands + 1] = badge("cleared_note", "[Cleared] ", "YapBadgeComment", RANK.cleared_note)
+  elseif kind == "region:turn_stopped" then
+    cands[#cands + 1] = badge("stopped_note", "[Stopped] ", "YapBadgeComment", RANK.stopped_note)
+  elseif kind == "region:session_forked" then
+    cands[#cands + 1] = badge("forked_note", "[Forked] ", "YapBadgeComment", RANK.forked_note)
   elseif kind == "message:assistant" then
     -- A finished answer shows how full the model's window was when it ended,
     -- which is the one reading the winbar cannot keep: the next turn
@@ -431,6 +443,9 @@ local function glyphs()
       skill = "󱓷", -- nf-md-book-open-variant
       compact = "󰁄", -- nf-md-arrow_collapse_all
       prelude = "󰋽", -- nf-md-information-outline
+      cleared_note = "󰃢", -- nf-md-broom
+      stopped_note = "󰓛", -- nf-md-stop
+      forked_note = "󰓁", -- nf-md-source-fork
     }
   end
   return {
@@ -452,6 +467,9 @@ local function glyphs()
     skill = "§",
     compact = "⤢",
     prelude = "ⓘ",
+    cleared_note = "⌫",
+    stopped_note = "⏹",
+    forked_note = "⑂",
   }
 end
 
@@ -665,8 +683,14 @@ function M.sign(buf, start, finish)
   elseif first:match(TOOL_OPEN) then
     kind = "region:tool"
   elseif first:match("^<!%-%-.*yap:(%a+)") then
-    if first:match('"type":%s*"session_prelude"') then
+    -- A yap:event marker that folds as its own note region keys off the event
+    -- type, not the generic "yap: event" spelling. session_prelude's region
+    -- kind is shortened to "prelude"; the other notes share their type name.
+    local typ = first:match('"type":%s*"([%a_]+)"')
+    if typ == "session_prelude" then
       kind = "region:prelude"
+    elseif typ == "tool_output_cleared" or typ == "turn_stopped" or typ == "session_forked" then
+      kind = "region:" .. typ
     else
       kind = "region:" .. (first:match("yap:(%a+)") or "comment")
     end
