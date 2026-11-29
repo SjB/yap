@@ -55,7 +55,7 @@ end
 -- but emits fold ranges instead of per-line level strings.
 --
 --   headings = { {role="system"|"user"|"assistant", line}, … }  (in order)
---   regions  = { {kind="tool"|"thinking"|"error"|"prelude"|"tool_output_cleared"|"turn_stopped"|"session_forked"|…, start, finish}, … }
+--   regions  = { {kind="tool"|"thinking"|"error"|"prelude"|"turn_reading"|"tool_output_cleared"|"turn_stopped"|"session_forked"|…, start, finish}, … }
 --              finish is nil while a region is still open (streaming).
 --   events   = { {line, kind, outcome?, ts?, assistant?}, … } (in order)
 --   guard_decisions = { {line, tool_start, outcome, ts}, … } (in order)
@@ -166,7 +166,11 @@ local function step(ctx, i, line)
         -- turn's cost. attach_assistant keys it to that heading, so each
         -- answer keeps its own reading after the winbar moves to the next
         -- turn. Only the fields a display surface reads are kept; the audit
-        -- log has the full turn_end record.
+        -- log has the full turn_end record. The marker is also a single-line
+        -- display region, so the collapsed views fold it away like the other
+        -- top-level notes while the event still feeds the heading badge.
+        ctx.guard_tool = nil
+        ctx.regions[#ctx.regions + 1] = { kind = "turn_reading", start = i, finish = i }
         ctx.events[#ctx.events + 1] = {
           line = i,
           kind = "turn_reading",
@@ -176,7 +180,6 @@ local function step(ctx, i, line)
           context_window = type(ev.context_window) == "number" and ev.context_window or nil,
           cost = type(ev.cost) == "number" and ev.cost or nil,
         }
-        ctx.guard_tool = nil
       elseif ev.type == "session_prelude" then
         -- One grouped marker carries the send's prelude changes (resumed,
         -- model, cwd, cost) so a send does not scatter a marker per change.

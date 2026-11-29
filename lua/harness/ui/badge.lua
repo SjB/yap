@@ -38,21 +38,26 @@ local RANK = {
   subagent = 10,
   mcp = 11,
   program = 12,
+  -- A close_session request is informational, below every outcome and guard.
+  close_session = 13,
   -- A compaction cut marker is informational, below every tool outcome.
-  compact = 13,
+  compact = 14,
   -- The send prelude (session resumed, a model or cwd change, a cost
   -- override) is a display-only note, so it never competes with the above.
-  prelude = 14,
+  prelude = 15,
   -- The other user-gap notes (cleared output, a stopped/cancelled turn, a
   -- fork record) are equally display-only; each is its own region so none of
   -- them ever compete with anything above.
-  cleared_note = 15,
-  stopped_note = 16,
-  forked_note = 17,
+  cleared_note = 16,
+  stopped_note = 17,
+  forked_note = 18,
   -- A finished answer's turn reading. It never competes with the above: the
   -- only unit kind that resolves it is a message heading, which carries no
   -- tool, guard or frontmatter state.
-  reading = 18,
+  reading = 19,
+  -- The turn-reading marker folds as its own note region; it never competes
+  -- with the heading badge above (different unit kinds).
+  reading_note = 20,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -344,6 +349,21 @@ local function subagent_candidate(p, buf, start)
   return badge("subagent", "[subagent] ", "YapBadgeComment", RANK.subagent)
 end
 
+--- A `close_session` tool call asks the frontend to close the buffer after
+--- the turn, worth its own marker. Like the other tool markers, detection
+--- keys off the tool header's name only.
+local function close_session_candidate(p, buf, start)
+  local r = tool_region(p, start)
+  if not r then
+    return nil
+  end
+  local h = tool_header(buf, r)
+  if not h or h.name ~= "close_session" then
+    return nil
+  end
+  return badge("close_session", "[Close] ", "YapBadgeComment", RANK.close_session)
+end
+
 --- The winning badge for a unit span, given its structural kind (the unit
 --- list from structure.units). A unit that qualifies for several badges shows
 --- only the highest-precedence one.
@@ -389,6 +409,10 @@ local function resolve(p, kind, start, finish, buf)
     if mcp then
       cands[#cands + 1] = mcp
     end
+    local close = close_session_candidate(p, buf, start)
+    if close then
+      cands[#cands + 1] = close
+    end
   elseif kind == "region:compact" then
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
   elseif kind == "region:prelude" then
@@ -399,6 +423,8 @@ local function resolve(p, kind, start, finish, buf)
     cands[#cands + 1] = badge("stopped_note", "[Stopped] ", "YapBadgeComment", RANK.stopped_note)
   elseif kind == "region:session_forked" then
     cands[#cands + 1] = badge("forked_note", "[Forked] ", "YapBadgeComment", RANK.forked_note)
+  elseif kind == "region:turn_reading" then
+    cands[#cands + 1] = badge("reading_note", "[Reading] ", "YapBadgeComment", RANK.reading_note)
   elseif kind == "message:assistant" then
     -- A finished answer shows how full the model's window was when it ended,
     -- which is the one reading the winbar cannot keep: the next turn
@@ -446,6 +472,8 @@ local function glyphs()
       cleared_note = "󰃢", -- nf-md-broom
       stopped_note = "󰓛", -- nf-md-stop
       forked_note = "󰓁", -- nf-md-source-fork
+      reading_note = "󰊚", -- nf-md-gauge
+      close_session = "󰍃", -- nf-md-logout
     }
   end
   return {
@@ -470,6 +498,8 @@ local function glyphs()
     cleared_note = "⌫",
     stopped_note = "⏹",
     forked_note = "⑂",
+    reading_note = "%",
+    close_session = "⏻",
   }
 end
 
@@ -689,7 +719,7 @@ function M.sign(buf, start, finish)
     local typ = first:match('"type":%s*"([%a_]+)"')
     if typ == "session_prelude" then
       kind = "region:prelude"
-    elseif typ == "tool_output_cleared" or typ == "turn_stopped" or typ == "session_forked" then
+    elseif typ == "tool_output_cleared" or typ == "turn_stopped" or typ == "session_forked" or typ == "turn_reading" then
       kind = "region:" .. typ
     else
       kind = "region:" .. (first:match("yap:(%a+)") or "comment")

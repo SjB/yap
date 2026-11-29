@@ -722,12 +722,28 @@ function M.text(start, finish)
     local region = first:match("^<!%-%-.*yap:(%a+)")
     if region then
       if region == "event" then
-        -- A user-gap note (send prelude, cleared output, a stopped turn, a
-        -- fork record) folds as its own unit: label it with the text the
-        -- marker records rather than the generic "yap: event".
+        -- A top-level note (send prelude, a finished-turn reading, cleared
+        -- output, a stopped turn, a fork record) folds as its own unit: label
+        -- it with the text the marker records rather than the generic
+        -- "yap: event". The reading marker has no text field, so its fill,
+        -- model and cost are composed here the same way the assistant fold
+        -- reports them.
         local json = first:match("^<!%-%- yap:event (.-) %-%->%s*$")
         local ok, ev = pcall(vim.json.decode, json)
-        if ok and type(ev) == "table" and ev.text then
+        if ok and type(ev) == "table" and ev.type == "turn_reading" then
+          identity = "▸ reading"
+          reading = {}
+          if type(ev.context_window) == "number" and ev.context_window > 0
+            and type(ev.context_prompt) == "number" and ev.context_prompt > 0 then
+            reading.pct = math.min(math.floor(ev.context_prompt / ev.context_window * 100 + 0.5), 100)
+          end
+          if type(ev.model) == "string" then
+            reading.model = ev.model
+          end
+          if type(ev.cost) == "number" and ev.cost > 0 then
+            reading.cost = ("$%.4g"):format(ev.cost)
+          end
+        elseif ok and type(ev) == "table" and ev.text then
           identity = "▸ " .. view.clip(ev.text, 61)
         else
           identity = "▸ yap: event"

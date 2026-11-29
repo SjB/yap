@@ -562,12 +562,14 @@ abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
 refusal (`[Denied]`), which wins over a privileged escalation (`[sudo]`), which
 wins over the muted context badges (`[Approved]`, `[Auto-approved]`,
 `[Cleared]`), which win over the informational markers — a skill-file read, an
-MCP tool call, a subagent delegation, a bash call's program icon (a curated
-allowlist of command glyphs, else a generic terminal), and a user-gap note
-(a send prelude, cleared output, a stopped/cancelled turn, a fork record).
+MCP tool call, a subagent delegation, a close_session request, a bash call's
+program icon (a curated allowlist of command glyphs, else a generic terminal),
+and a user-gap note (a send prelude, a finished-turn reading, cleared output,
+a stopped/cancelled turn, a fork record).
 Each user-gap note carries its own muted gutter glyph — an information mark
-for the prelude, a broom for cleared output, a stop for a cancelled turn, a
-fork for a fork record. An MCP call is
+for the prelude, a gauge for a finished-turn reading, a broom for cleared
+output, a stop for a cancelled turn, a fork for a fork record; a close_session
+call shows a logout mark. An MCP call is
 any tool registered under the backend's reserved `mcp_` prefix — either
 `mcp_<server>_<tool>` or a lazy server's `mcp_<server>` loader, which pulls
 that server's definitions into context — so a new server needs no badge
@@ -831,9 +833,10 @@ previous turn's output was sent fresh. See |yap-audit|.
 `# @role` headings are folds; a closed fold shows the role and the first
 content line. A whole yap:tool region folds to one `▸ tool: <name>` line;
 thinking and error comment regions fold likewise. The user-gap notes — a send
-prelude (session resumed, a model or cwd change, a cost override), a cleared
-output, a stopped or cancelled turn, and a fork record — each fold to one
-line carrying their recorded text. The YAML frontmatter folds to a single
+prelude (session resumed, a model or cwd change, a cost override), a finished
+turn's reading (context fill, model, cost), a cleared output, a stopped or
+cancelled turn, and a fork record — each fold to one line carrying their
+recorded text. The YAML frontmatter folds to a single
 `▸ options` line. A fold's status badge lives in the sign column
 (see |yap-tool-region|), not in the fold text. A settled fold shows no line
 count; only a block that is still streaming in (its fold reaches the last
