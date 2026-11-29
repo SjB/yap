@@ -11,7 +11,6 @@ package auth
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -26,11 +25,12 @@ import (
 	"time"
 
 	"boers.email/yap/agent/utils"
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
 )
 
 const (
-	authorizeURL    = "https://auth.openai.com/api/accounts/authorize"
-	tokenURL        = "https://auth.openai.com/api/accounts/oauth/token"
+	issuer          = "https://auth.openai.com"
 	resource        = "https://api.openai.com/v1"
 	callbackPath    = "/auth/callback"
 	callbackPort    = "1455"
@@ -45,6 +45,19 @@ const (
 	refreshMargin = 5 * time.Minute
 )
 
+// endpoint is OpenAI's OAuth configuration. AuthStyleInParams keeps the client
+// id in the form body, which is where the token endpoint reads the issued id:
+// this is a public client with no secret.
+var endpoint = oauth2.Endpoint{
+	AuthURL:   issuer + "/api/accounts/authorize",
+	TokenURL:  issuer + "/api/accounts/oauth/token",
+	AuthStyle: oauth2.AuthStyleInParams,
+}
+
+// jwksURL is where OpenAI publishes the ID-token signing keys. A var rather
+// than a const so a test can serve its own key set.
+var jwksURL = issuer + "/.well-known/jwks.json"
+
 // Creds is the stored credential record for one ChatGPT account registration.
 type Creds struct {
 	Email        string    `json:"email,omitempty"`
@@ -55,6 +68,7 @@ type Creds struct {
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token"`
 	Expiry       time.Time `json:"expiry"`
+	SavedAt      time.Time `json:"saved_at,omitempty"`
 	Scopes       []string  `json:"scopes,omitempty"`
 }
 
@@ -147,11 +161,9 @@ func login(ctx context.Context, out io.Writer) error {
 		}
 	}
 
-	verifier, err := randomToken(32)
-	if err != nil {
-		return err
-	}
-	sum := sha256.Sum256([]byte(verifier))
+	// The verifier stays here: the authorization URL carries only its S256
+	// challenge, and the code exchange redeems it with the verifier itself.
+	verifier := oauth2.GenerateVerifier()
 	state, err := randomToken(16)
 	if err != nil {
 		return err
@@ -166,64 +178,67 @@ func login(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	defer ln.Close() //nolint:errcheck // best-effort
-	redirectURI := fmt.Sprintf("http://127.0.0.1:%d%s", ln.Addr().(*net.TCPAddr).Port, callbackPath)
+	cfg := &oauth2.Config{
+		ClientID:    clientID,
+		RedirectURL: fmt.Sprintf("http://127.0.0.1:%d%s", ln.Addr().(*net.TCPAddr).Port, callbackPath),
+		Endpoint:    endpoint,
+		Scopes:      strings.Fields(scope),
+	}
 
-	q := url.Values{
-		"client_id":             {clientID},
-		"ext_agent_host_id":     {hostID},
-		"response_type":         {"code"},
-		"redirect_uri":          {redirectURI},
-		"scope":                 {scope},
-		"resource":              {resource},
-		"state":                 {state},
-		"nonce":                 {nonce},
-		"code_challenge_method": {"S256"},
-		"code_challenge":        {base64.RawURLEncoding.EncodeToString(sum[:])},
+	q := []oauth2.AuthCodeOption{
+		oidc.Nonce(nonce),
+		oauth2.SetAuthURLParam("ext_agent_host_id", hostID),
+		oauth2.SetAuthURLParam("resource", resource),
+		oauth2.S256ChallengeOption(verifier),
 	}
 	// agent_name_hint is a first-registration hint only; a reauthorization
 	// carries the retained identity instead.
 	if clientID == dynamicClientID {
-		q.Set("agent_name_hint", appName)
+		q = append(q, oauth2.SetAuthURLParam("agent_name_hint", appName))
 	} else {
 		if idHint != "" {
-			q.Set("id_token_hint", idHint)
+			q = append(q, oauth2.SetAuthURLParam("id_token_hint", idHint))
 		}
 		if emailHint != "" {
-			q.Set("login_hint", emailHint)
+			q = append(q, oauth2.SetAuthURLParam("login_hint", emailHint))
 		}
 	}
 
-	fmt.Fprintf(out, "Open this URL in your browser and approve access:\n\n  %s?%s\n\n", authorizeURL, q.Encode())
-	fmt.Fprintf(out, "Waiting for the callback on %s ...\n", redirectURI)
+	fmt.Fprintf(out, "Open this URL in your browser and approve access:\n\n  %s\n\n", cfg.AuthCodeURL(state, q...))
+	fmt.Fprintf(out, "Waiting for the callback on %s ...\n", cfg.RedirectURL)
 
 	cb, err := waitForCallback(ctx, ln, state)
 	if err != nil {
 		return err
 	}
+	// Dynamic registration issues the client id on the callback, and the code
+	// exchange must present it. The dynamic placeholder then means the server
+	// returned nothing, which is an incomplete registration.
 	if cb.IssuedClientID != "" && cb.IssuedClientID != dynamicClientID {
-		clientID = cb.IssuedClientID
+		cfg.ClientID = cb.IssuedClientID
 	}
-	if clientID == dynamicClientID {
+	if cfg.ClientID == dynamicClientID {
 		return errors.New("registration did not return a client id; run `yap login` again")
 	}
 
-	creds, err := exchange(ctx, url.Values{
-		"grant_type":    {"authorization_code"},
-		"client_id":     {clientID},
-		"code":          {cb.Code},
-		"code_verifier": {verifier},
-		"redirect_uri":  {redirectURI},
-		"resource":      {resource},
-	})
+	tok, err := cfg.Exchange(ctx, cb.Code,
+		oauth2.VerifierOption(verifier),
+		oauth2.SetAuthURLParam("resource", resource))
+	if err != nil {
+		return tokenError(err)
+	}
+	if tok.RefreshToken == "" {
+		return errors.New("token endpoint returned no refresh token")
+	}
+	idToken, _ := tok.Extra("id_token").(string)
+	scopes, _ := tok.Extra("scope").(string)
+	creds := tokenCreds(tok.AccessToken, tok.RefreshToken, idToken, scopes, int(tok.ExpiresIn))
+	who, err := verifyIDToken(ctx, creds.IDToken, cfg.ClientID, nonce)
 	if err != nil {
 		return err
 	}
-	claims, err := idTokenClaims(creds.IDToken, clientID, nonce)
-	if err != nil {
-		return err
-	}
-	creds.ClientID, creds.HostID = clientID, hostID
-	creds.Subject, creds.Email = claims.Sub, claims.Email
+	creds.ClientID, creds.HostID = cfg.ClientID, hostID
+	creds.Subject, creds.Email = who.Subject, who.Email
 	if err := save(creds); err != nil {
 		return err
 	}
@@ -312,6 +327,8 @@ func waitForCallback(ctx context.Context, ln net.Listener, state string) (*callb
 }
 
 // tokenEndpointError retains the server diagnostic and its OAuth error code.
+// Both token paths report failures this way, so a caller can match on the code
+// without losing what the server said.
 type tokenEndpointError struct {
 	status string
 	body   string
@@ -322,69 +339,65 @@ func (e *tokenEndpointError) Error() string {
 	return fmt.Sprintf("token endpoint: HTTP %s: %s", e.status, e.body)
 }
 
-// exchange swaps an authorization code (or, later, a refresh token) for tokens.
-func exchange(ctx context.Context, form url.Values) (*Creds, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, err
+// tokenError keeps an oauth2 token failure's diagnostic, which the library's
+// own message drops for a JSON error body.
+func tokenError(err error) error {
+	var re *oauth2.RetrieveError
+	if !errors.As(err, &re) || re.Response == nil {
+		return err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
+	return &tokenEndpointError{
+		status: re.Response.Status,
+		body:   strings.TrimSpace(string(re.Body)),
+		code:   errorCode(re.Body),
 	}
-	defer resp.Body.Close() //nolint:errcheck // best-effort: close on read
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return nil, err
+}
+
+// errorCode reads the OAuth error code, which OpenAI sometimes nests under an
+// object ("error": {"code": ...}).
+func errorCode(body []byte) string {
+	var outer struct {
+		Error json.RawMessage `json:"error"`
 	}
-	if resp.StatusCode != http.StatusOK {
-		var oauthError struct {
-			Error json.RawMessage `json:"error"`
-		}
-		var code string
-		if json.Unmarshal(body, &oauthError) == nil {
-			if json.Unmarshal(oauthError.Error, &code) != nil {
-				var detail struct {
-					Code string `json:"code"`
-				}
-				if json.Unmarshal(oauthError.Error, &detail) == nil {
-					code = detail.Code
-				}
-			}
-		}
-		return nil, &tokenEndpointError{status: resp.Status, body: strings.TrimSpace(string(body)), code: code}
+	if json.Unmarshal(body, &outer) != nil {
+		return ""
 	}
-	var tok struct {
-		AccessToken  string `json:"access_token"`
-		RefreshToken string `json:"refresh_token"`
-		IDToken      string `json:"id_token"`
-		ExpiresIn    int    `json:"expires_in"`
-		Scope        string `json:"scope"`
+	var code string
+	if json.Unmarshal(outer.Error, &code) == nil {
+		return code
 	}
-	if err := json.Unmarshal(body, &tok); err != nil {
-		return nil, fmt.Errorf("parse token response: %w", err)
+	var nested struct {
+		Code string `json:"code"`
 	}
-	if tok.AccessToken == "" || tok.RefreshToken == "" {
-		return nil, errors.New("token endpoint returned no access/refresh token")
+	if json.Unmarshal(outer.Error, &nested) == nil {
+		return nested.Code
 	}
-	if tok.ExpiresIn <= 0 {
-		tok.ExpiresIn = 3600 // documented access-token lifetime
+	return ""
+}
+
+// tokenCreds builds the stored record from a token-endpoint reply's token
+// fields; the caller fills in the registration identity afterwards.
+func tokenCreds(accessToken, refreshToken, idToken, scope string, expiresIn int) *Creds {
+	if expiresIn <= 0 {
+		expiresIn = 3600 // documented access-token lifetime
 	}
 	return &Creds{
-		AccessToken:  tok.AccessToken,
-		RefreshToken: tok.RefreshToken,
-		IDToken:      tok.IDToken,
-		Expiry:       time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second),
-		Scopes:       strings.Fields(tok.Scope),
-	}, nil
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		IDToken:      idToken,
+		Expiry:       time.Now().Add(time.Duration(expiresIn) * time.Second),
+		SavedAt:      time.Now(),
+		Scopes:       strings.Fields(scope),
+	}
 }
 
 // refresh replaces an expired token set. The refresh token rotates on every
-// use, so the caller must persist the returned record.
+// use, so the caller must persist the returned record. The form is posted here
+// rather than through oauth2's token source, which sends no `resource`
+// parameter: the documented refresh requires it, and it also fixes the
+// audience of the new access token.
 func refresh(ctx context.Context, old *Creds) (*Creds, error) {
-	next, err := exchange(ctx, url.Values{
+	body, err := postToken(ctx, url.Values{
 		"grant_type":    {"refresh_token"},
 		"client_id":     {old.ClientID},
 		"refresh_token": {old.RefreshToken},
@@ -400,68 +413,85 @@ func refresh(ctx context.Context, old *Creds) (*Creds, error) {
 		}
 		return nil, err
 	}
+	var tok struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		ExpiresIn    int    `json:"expires_in"`
+		Scope        string `json:"scope"`
+	}
+	if err := json.Unmarshal(body, &tok); err != nil {
+		return nil, fmt.Errorf("parse token response: %w", err)
+	}
+	if tok.AccessToken == "" {
+		return nil, errors.New("token endpoint returned no access token")
+	}
+	if tok.RefreshToken == "" {
+		tok.RefreshToken = old.RefreshToken // a reply that grants none keeps the presented one
+	}
+	// The reply carries no new id_token, and omits the scope unless the grant
+	// narrowed.
+	next := tokenCreds(tok.AccessToken, tok.RefreshToken, old.IDToken, tok.Scope, tok.ExpiresIn)
+	next.Email, next.Subject = old.Email, old.Subject
 	next.ClientID, next.HostID = old.ClientID, old.HostID
-	next.Subject, next.Email = old.Subject, old.Email
-	next.IDToken = old.IDToken // the refresh response carries no new id_token
 	if len(next.Scopes) == 0 {
-		next.Scopes = old.Scopes // refresh omits scope unless the grant narrowed
+		next.Scopes = old.Scopes
 	}
 	return next, nil
 }
 
-type claims struct {
-	Sub   string          `json:"sub"`
-	Email string          `json:"email"`
-	Nonce string          `json:"nonce"`
-	Iss   string          `json:"iss"`
-	Aud   json.RawMessage `json:"aud"`
+// postToken posts a form to the token endpoint and returns the JSON body.
+func postToken(ctx context.Context, form url.Values) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.TokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close() //nolint:errcheck // best-effort: close on read
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, &tokenEndpointError{status: resp.Status, body: strings.TrimSpace(string(body)), code: errorCode(body)}
+	}
+	return body, nil
 }
 
-// idTokenClaims decodes the ID token payload and binds it to this sign-in
-// attempt. The signature is not verified: this token arrived over TLS directly
-// from the token endpoint in response to our own code exchange with our PKCE
-// verifier, so a JWKS check would only re-assert transport security. The nonce,
-// issuer and audience checks are what tie the token to this attempt.
-func idTokenClaims(idToken, clientID, nonce string) (*claims, error) {
-	parts := strings.Split(idToken, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("ID token is not a JWT")
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+// identity is the part of the ID token this package keeps.
+type identity struct {
+	Subject string
+	Email   string
+}
+
+// verifyIDToken validates the ID token against OpenAI's published keys and
+// binds it to this sign-in attempt. go-oidc checks the signature, issuer,
+// audience and expiry; the nonce check is ours, because the library does not
+// compare it.
+func verifyIDToken(ctx context.Context, idToken, clientID, nonce string) (*identity, error) {
+	keys := oidc.NewRemoteKeySet(ctx, jwksURL)
+	verifier := oidc.NewVerifier(issuer, keys, &oidc.Config{ClientID: clientID})
+	tok, err := verifier.Verify(ctx, idToken)
 	if err != nil {
-		return nil, fmt.Errorf("decode ID token: %w", err)
+		return nil, fmt.Errorf("ID token: %w", err)
 	}
-	var c claims
-	if err := json.Unmarshal(payload, &c); err != nil {
-		return nil, fmt.Errorf("parse ID token claims: %w", err)
-	}
-	if c.Iss != "https://auth.openai.com" {
-		return nil, fmt.Errorf("ID token issuer %q is not auth.openai.com", c.Iss)
-	}
-	if c.Nonce != nonce {
+	if tok.Nonce != nonce {
 		return nil, errors.New("ID token nonce does not match this sign-in")
 	}
-	var aud []string
-	if err := json.Unmarshal(c.Aud, &aud); err != nil {
-		var single string
-		if jerr := json.Unmarshal(c.Aud, &single); jerr != nil {
-			return nil, fmt.Errorf("ID token audience is unreadable: %w", err)
-		}
-		aud = []string{single}
-	}
-	ok := false
-	for _, a := range aud {
-		if a == clientID {
-			ok = true
-		}
-	}
-	if !ok {
-		return nil, fmt.Errorf("ID token audience %v does not include the issued client id", aud)
-	}
-	if c.Sub == "" {
+	if tok.Subject == "" {
 		return nil, errors.New("ID token has no subject")
 	}
-	return &c, nil
+	var claims struct {
+		Email string `json:"email"`
+	}
+	if err := tok.Claims(&claims); err != nil {
+		return nil, fmt.Errorf("ID token claims: %w", err)
+	}
+	return &identity{Subject: tok.Subject, Email: claims.Email}, nil
 }
 
 // newHostID returns the stable per-installation agent host id: a UUIDv4 in the
