@@ -529,7 +529,12 @@ local function render()
     for _, r in ipairs(s.history) do
       body[#body + 1] = r
     end
-    for _, r in ipairs(body) do
+    for idx, r in ipairs(body) do
+      -- A blank line between entries keeps adjacent summary blocks from
+      -- reading as one run-on list inside an unfolded section.
+      if idx > 1 then
+        add("")
+      end
       local summary_line = emit_row(r, summary_segments(r), detail_lines(r))
       if r.kind == "approval" and not focus_line then
         focus_line = summary_line
