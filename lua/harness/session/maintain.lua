@@ -23,7 +23,7 @@ local running = state.running
 --- and yap:ui diffs stay. This is the one sanctioned rewrite of
 --- existing lines (R-live-output-tail): the user owns the document, and clearing old
 --- tool output is what keeps long sessions inside the context window.
-function M.clear(buf, keep)
+function M.clear(buf, keep, opts)
   buf = (buf and buf ~= 0) and buf or vim.api.nvim_get_current_buf()
   keep = keep or 2
   if running[buf] then
@@ -92,8 +92,10 @@ function M.clear(buf, keep)
     end
   end
   if cleared > 0 then
-    local label = ("Cleared %d tool result%s"):format(cleared, cleared == 1 and "" or "s")
-    document.append_lines(buf, { event.line("tool_output_cleared", label, { count = cleared }), "" })
+    if not (opts and opts.silent) then
+      local label = ("Cleared %d tool result%s"):format(cleared, cleared == 1 and "" or "s")
+      document.append_lines(buf, { event.line("tool_output_cleared", label, { count = cleared }), "" })
+    end
     session.save(buf)
   end
 end

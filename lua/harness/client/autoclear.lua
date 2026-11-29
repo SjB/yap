@@ -31,8 +31,8 @@ end
 --- Run after a turn completes. When the conversation has outgrown the budget,
 --- schedule a :YapClear on this buffer on the next event-loop tick so the
 --- turn's own completion bookkeeping finishes first. Clearing is silent,
---- idempotent and undoable; the buffer keeps a visible "cleared" event and the
---- audit log keeps the full output.
+--- idempotent and undoable; each cleared body keeps a one-line audit-log
+--- pointer, and the audit log keeps the full output.
 function M.after_turn(buf)
   local cfg = require("harness").config.auto_clear or {}
   if not cfg.enabled then
@@ -46,7 +46,7 @@ function M.after_turn(buf)
   end
   vim.schedule(function()
     if vim.api.nvim_buf_is_valid(buf) and not state.running[buf] then
-      maintain.clear(buf, cfg.keep or 8)
+      maintain.clear(buf, cfg.keep or 8, { silent = true })
     end
   end)
 end

@@ -313,9 +313,9 @@ after a turn whose provider-reported context outgrows the budget (see
 `auto_clear` in |yap-models|), the harness replaces the bodies of all but the
 last `keep` tool results with a one-line audit-log pointer. There is no model
 call and no prompt, and the full output stays in the audit log, so the model
-can read it back if it needs it. Clearing is silent and undoable; the buffer
-records a "Cleared N tool results" event and the sign column badges each
-cleared tool fold. It never interrupts a turn, and it is the automatic
+can read it back if it needs it. Clearing is silent and undoable; the sign
+column badges each cleared tool fold. It never interrupts a turn, and it is
+the automatic
 counterpart to the manual |:YapCompact|.
 
 A `:YapCompact` still lets you summarize rather than clear: after the summary
@@ -539,7 +539,7 @@ or returning to a loaded buffer leaves no trace. A send also marks a new
 model or working directory relative to the previous send, and a cost warning
 accepted for that send; those changes share one grouped `session_prelude`
 marker instead of one per change. Mid-turn model switches keep their own
-`yap:model` marker. A fork records its source in the child, and an effective
+`yap:model` marker. A fork records its source in the child, and a manual
 |:YapClear| records how many results it replaced. Stopping a turn records the
 stop in the reply; a stop within the first ten seconds of the send records it
 after the restored prompt, where the partial was removed. A bash call that
