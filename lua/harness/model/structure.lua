@@ -160,6 +160,23 @@ local function step(ctx, i, line)
           progs = type(ev.progs) == "table" and ev.progs or nil,
           priv = ev.priv == true,
         }
+      elseif ev.type == "turn_reading" then
+        -- A finished turn's reading, written at the end of the answer it
+        -- produced: the fill of the model's context window, the model and the
+        -- turn's cost. attach_assistant keys it to that heading, so each
+        -- answer keeps its own reading after the winbar moves to the next
+        -- turn. Only the fields a display surface reads are kept; the audit
+        -- log has the full turn_end record.
+        ctx.events[#ctx.events + 1] = {
+          line = i,
+          kind = "turn_reading",
+          ts = ts,
+          model = type(ev.model) == "string" and ev.model or nil,
+          context_prompt = type(ev.context_prompt) == "number" and ev.context_prompt or nil,
+          context_window = type(ev.context_window) == "number" and ev.context_window or nil,
+          cost = type(ev.cost) == "number" and ev.cost or nil,
+        }
+        ctx.guard_tool = nil
       elseif ev.type == "session_prelude" then
         -- One grouped marker carries the send's prelude changes (resumed,
         -- model, cwd, cost) so a send does not scatter a marker per change.

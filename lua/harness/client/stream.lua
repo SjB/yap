@@ -92,6 +92,30 @@ local function harness()
   return require("harness")
 end
 
+--- Record a finished turn's reading at the end of the answer it produced: the
+--- fill of the model's context window, the model and the turn's cost. The
+--- winbar shows these only for the latest turn, so the transcript would
+--- otherwise lose them; the marker is display-only (never sent to the
+--- provider) and keys to the `# @assistant` heading above it, where the sign
+--- column reads the fill and the fold summary reads all three. A turn with no
+--- window, no price and no model has nothing to record.
+local function append_turn_reading(buf, ev)
+  local fields = { model = type(ev.model) == "string" and ev.model ~= "" and ev.model or nil }
+  local window, prompt = tonumber(ev.context_window), tonumber(ev.context_prompt)
+  if window and window > 0 and prompt and prompt > 0 then
+    fields.context_prompt = prompt
+    fields.context_window = window
+  end
+  local cost = tonumber(ev.cost)
+  if cost and cost > 0 then
+    fields.cost = cost
+  end
+  if not fields.context_window and not fields.cost and not fields.model then
+    return
+  end
+  document.append_lines(buf, { event.line("turn_reading", nil, fields) })
+end
+
 -- Honor a close_session request by wiping the buffer. The turn has already
 -- been saved by whichever completion path reached this point.
 local function close_if_requested(turn)
@@ -312,6 +336,9 @@ local function handle_event(buf, ev)
   elseif ev.type == "turn_end" then
     state.live_usage[buf] = nil
     last_turn[buf] = ev -- for the User YapTurnDone event on exit
+    -- The transcript keeps its own reading of the turn: written into the
+    -- answer's block before the fresh prompt lands below it.
+    append_turn_reading(buf, ev)
     -- The audit log is the single source of truth for usage: this folds the
     -- turn into both the since-open and all-time totals (see audit.lua).
     audit.apply_turn_end(buf, ev)
@@ -706,6 +733,11 @@ local function handle_frame(turn, frame, stderr)
   end
   sync_followers(turn)
   if frame.type == "event" then
+    if frame.event and frame.event.type == "turn_end" then
+      -- The reading marker is written into the finished reply, so any text
+      -- the batcher still holds must land first.
+      flush_pending(turn)
+    end
     handle_event(buf, frame.event)
   elseif frame.type == "tool_output" then
     audit.tool_output(buf, frame.log, frame.delta)

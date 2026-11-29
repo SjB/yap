@@ -58,6 +58,7 @@ local OVERRIDES = {
   yap_static_test = { port = 18133, mock = "mock_fast.py" },
   yap_session_usage_test = { port = 18133, mock = "mock_fast.py" },
   yap_session_events_test = { port = 18133, mock = "mock_fast.py" },
+  yap_turn_reading_test = { port = 18133, mock = "mock_fast.py" },
   yap_scratch_send_test = { port = 18132, mock = "mock_slow.py", tier = "slow" },
   yap_scratch_flow_test = { port = 18132, mock = "mock_slow.py", tier = "slow" },
   yap_notify_test = { port = 18133, mock = "mock_fast.py" },

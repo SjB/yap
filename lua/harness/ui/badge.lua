@@ -1,9 +1,9 @@
--- Status badges for session units: one leading badge per tool region or
--- frontmatter block, chosen by precedence and drawn as a two-cell glyph in
--- the sign column. The sign rides an extmark at the unit's heading line, so it
--- shows whether the unit is folded or open and tracks edits/undo on its own.
--- Folding triggers a resync (fold.reconcile) but does not own the badge:
--- fold.text and the sign column share the same resolver.
+-- Status badges for session units: one leading badge per tool region,
+-- frontmatter block or finished answer, chosen by precedence and drawn as a
+-- two-cell glyph in the sign column. The sign rides an extmark at the unit's
+-- heading line, so it shows whether the unit is folded or open and tracks
+-- edits/undo on its own. Folding triggers a resync (fold.reconcile) but does
+-- not own the badge: fold.text and the sign column share the same resolver.
 
 local M = {}
 
@@ -32,12 +32,18 @@ local RANK = {
   -- A skill read is informational: any abnormal outcome or guard decision
   -- (a denied read, an error) outranks it.
   skill = 9,
-  -- A subagent delegation and a bash program icon are informational too, so
-  -- they sit below every outcome, guard and privilege marker above.
+  -- A subagent delegation, an MCP tool call and a bash program icon are
+  -- informational too, so they sit below every outcome, guard and privilege
+  -- marker above.
   subagent = 10,
-  program = 11,
+  mcp = 11,
+  program = 12,
   -- A compaction cut marker is informational, below every tool outcome.
-  compact = 12,
+  compact = 13,
+  -- A finished answer's turn reading. It never competes with the above: the
+  -- only unit kind that resolves it is a message heading, which carries no
+  -- tool, guard or frontmatter state.
+  reading = 14,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -163,6 +169,49 @@ local function bash_program(p, tool_start)
   return nil
 end
 
+-- Fill tiers for an answer's context reading: muted while there is room,
+-- the warn color once a compaction is in sight, the error color at the edge
+-- of the window.
+local READING_WARN_PCT = 60
+local READING_EDGE_PCT = 85
+
+local function reading_hl(pct)
+  if pct >= READING_EDGE_PCT then
+    return "YapBadgeError"
+  elseif pct >= READING_WARN_PCT then
+    return "YapBadgeWarn"
+  end
+  return "YapBadgeComment"
+end
+
+--- The reading a finished turn left at the end of its answer block, resolved
+--- for display: the context fill as a whole percentage, the model that
+--- produced the reply and the turn's cost. Keyed by the `# @assistant`
+--- heading the turn belongs to (structure.attach_assistant assigns it), so
+--- every answer in the transcript reports its own turn instead of the one
+--- that happens to be latest. Scans only the block's own slice of the event
+--- list. Returns nil when the block holds no reading.
+---@return {pct:integer|nil, model:string|nil, cost:string|nil}|nil
+local function answer_reading(p, start, finish)
+  local list = p.events
+  local i = lower_bound(list, "line", start + 1)
+  while list[i] and list[i].line <= finish do
+    local d = list[i]
+    if d.kind == "turn_reading" and d.assistant == start then
+      local r = { model = d.model }
+      if d.context_window and d.context_window > 0 and d.context_prompt and d.context_prompt > 0 then
+        r.pct = math.min(math.floor(d.context_prompt / d.context_window * 100 + 0.5), 100)
+      end
+      if d.cost and d.cost > 0 then
+        r.cost = ("$%.4g"):format(d.cost)
+      end
+      return r
+    end
+    i = i + 1
+  end
+  return nil
+end
+
 -- A fork is a session-level fact, so it badges the frontmatter block.
 local function frontmatter_candidates(p)
   for _, d in ipairs(p.events) do
@@ -254,6 +303,24 @@ local function skill_candidate(p, buf, start)
   return nil
 end
 
+-- MCP tools are named `mcp_<server>_<tool>` by the manager, and a lazy
+-- server's loader is `mcp_<server>`: the backend reserves the prefix, so one
+-- test covers every configured server and every tool a server invents at
+-- runtime, with no per-server table to maintain.
+local MCP_PREFIX = "mcp_"
+
+local function mcp_candidate(p, buf, start)
+  local r = tool_region(p, start)
+  if not r then
+    return nil
+  end
+  local h = tool_header(buf, r)
+  if not h or type(h.name) ~= "string" or h.name:sub(1, #MCP_PREFIX) ~= MCP_PREFIX then
+    return nil
+  end
+  return badge("mcp", "[mcp] ", "YapBadgeComment", RANK.mcp)
+end
+
 --- A `subagent` tool call delegates a child session, worth its own marker.
 --- Like the skill badge, detection keys off the tool header's name only.
 local function subagent_candidate(p, buf, start)
@@ -309,8 +376,27 @@ local function resolve(p, kind, start, finish, buf)
     if subagent then
       cands[#cands + 1] = subagent
     end
+    local mcp = mcp_candidate(p, buf, start)
+    if mcp then
+      cands[#cands + 1] = mcp
+    end
   elseif kind == "region:compact" then
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
+  elseif kind == "message:assistant" then
+    -- A finished answer shows how full the model's window was when it ended,
+    -- which is the one reading the winbar cannot keep: the next turn
+    -- overwrites it. The model and the cost do not fit two cells; they join
+    -- the fold summary instead (fold.text).
+    local r = answer_reading(p, start, finish)
+    if r and r.pct then
+      cands[#cands + 1] = {
+        kind = "reading",
+        label = ("[context %d%%] "):format(r.pct),
+        hl = reading_hl(r.pct),
+        rank = RANK.reading,
+        pct = r.pct,
+      }
+    end
   end
   return pick_badge(cands)
 end
@@ -335,6 +421,7 @@ local function glyphs()
       forked = "󰓁", -- nf-md-source-fork
       privileged = "󰆥", -- nf-md-crown
       subagent = "󱙺", -- nf-md-robot-outline
+      mcp = "", -- cod-mcp (U+EC47)
       program = "󰆍", -- nf-md-console
       skill = "󱓷", -- nf-md-book-open-variant
       compact = "󰁄", -- nf-md-arrow_collapse_all
@@ -354,6 +441,7 @@ local function glyphs()
     forked = "⑂",
     privileged = "#",
     subagent = "@",
+    mcp = "mc",
     program = "$",
     skill = "§",
     compact = "⤢",
@@ -458,6 +546,12 @@ end
 local function sign_text(b)
   if b.kind == "program" then
     return program_sign(b)
+  end
+  if b.kind == "reading" then
+    -- Two cells hold the percentage alone; the tier is the color. A window
+    -- reported as full shows 99: the reading is the last step's prompt
+    -- against the window, and three digits do not fit.
+    return tostring(math.min(b.pct, 99))
   end
   local base = glyphs()[b.kind == "exit" and ("exit_" .. exit_kind(b.n)) or b.kind]
   if not base then
@@ -582,6 +676,8 @@ function M.clear(buf)
 end
 
 M.guard_candidates = guard_candidates -- fold.text reads the tool decision time
+M.reading = answer_reading -- fold.text reads an answer's turn reading
+M.reading_hl = reading_hl -- and colors the fill the way the sign column does
 
 vim.api.nvim_create_autocmd("BufWipeout", {
   group = vim.api.nvim_create_augroup("YapBadges", { clear = true }),
