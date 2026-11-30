@@ -276,7 +276,8 @@ var curlWriteLong = []string{
 }
 
 // curlWritesOutside reports whether a curl/wget command writes a file to a
-// location outside the writable allowlist (the project, the assets dir, /tmp).
+// location outside the writable allowlist (the project, the assets dir, the
+// session cache dir, /tmp).
 // It is the write-side counterpart to curlReadsLocalFile: reads are always
 // gated (they can exfiltrate a secret), writes only when the target is not
 // writable.

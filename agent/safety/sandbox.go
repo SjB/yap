@@ -112,10 +112,10 @@ func sandboxSetup(projectDir string) []string {
 	// tmpfs made `curl -o /tmp/x` in one call vanish in the next — the exact
 	// "write scratch to /tmp" habit that never took. Binding a session-scoped
 	// temp dir over the temp paths keeps them writable and persistent while
-	// still hiding the host's real /tmp. With no session assets dir (a one-shot
+	// still hiding the host's real /tmp. With no session cache dir (a one-shot
 	// `yap send`) there is nothing to persist into, so the old private tmpfs
 	// stays.
-	if tmp := persistentTmp(); tmp != "" {
+	if tmp := utils.SessionTmp(); tmp != "" {
 		for _, t := range tempPaths() {
 			args = append(args, "--bind", tmp, t)
 		}
@@ -154,7 +154,7 @@ func sandboxSetup(projectDir string) []string {
 // per-session temp dir: the conventional /tmp, plus os.TempDir() when TMPDIR
 // points elsewhere (a `nix develop` shell sets it to a per-shell dir). The
 // bind hides the host's real temp files and makes temp writes land in the
-// session assets dir, so they survive to the next call.
+// session cache dir's tmp/, so they survive to the next call and never sync.
 func tempPaths() []string {
 	seen := map[string]bool{}
 	var out []string
@@ -170,22 +170,6 @@ func tempPaths() []string {
 		add(t)
 	}
 	return out
-}
-
-// persistentTmp is the per-session temp dir the sandbox binds over /tmp, so a
-// command's temp files survive to the next call instead of vanishing with the
-// per-call tmpfs. It lives under the session cache dir (the non-synced scratch
-// bucket, cleaned with the session) rather than the assets dir, so `/tmp`
-// scratch never enters the synced tree. Returns "" for a one-shot `yap send`,
-// which has no session cache dir to persist into — the private tmpfs stays.
-func persistentTmp() string {
-	base := utils.CacheBase()
-	if base == "" {
-		return ""
-	}
-	d := filepath.Join(base, "tmp")
-	_ = os.MkdirAll(d, 0o700)
-	return d
 }
 
 // toolCache names one cache directory that lives OUTSIDE the XDG cache home
@@ -241,9 +225,9 @@ func (t toolCache) cachePath(home string) string {
 // follows the spec), and the off-XDG tool caches (Go modules, Cargo, rustup,
 // npm, Maven, Gradle, pnpm). Binding them writable stops `go test`/`nix`/a
 // download from tripping the read-only barrier and escalating to an
-// unsandboxed re-run. They are sandbox-only: the write/edit allowlist
-// (IsWritablePath) deliberately does not include them, since no purpose-built
-// file tool targets a cache.
+// unsandboxed re-run. The session cache dir is also in the write/edit
+// allowlist (WritableDirs): the model is told to put disposable files there,
+// so the file tools must not prompt for what bash may write silently.
 func buildCacheDirs() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -302,15 +286,16 @@ func SandboxViolated(text string, exitCode int) bool {
 }
 
 // WritableDirs returns the directories re-mounted writable inside the
-// sandbox: the project dir, the session assets dir, and any configured
-// extras, deduplicated and as absolute paths. "/" stays read-only, and the
-// temp dir itself (os.TempDir(), normally /tmp) is skipped here — the sandbox
-// handles temp separately (see tempPaths/persistentTmp), and adding it to
-// this list would let write/edit target the host's real /tmp. A project or
-// assets dir UNDER the temp dir is still bound (the bind overrides whatever
-// the sandbox mounts at /tmp), so `go test` running from a temp checkout
-// keeps working. This list is the canonical "where the agent may write"
-// policy: IsWritablePath and the write/edit guard rules read it too.
+// sandbox: the project dir, the session assets dir, the session cache dir,
+// and any configured extras, deduplicated and as absolute paths. "/" stays
+// read-only, and the temp dir itself (os.TempDir(), normally /tmp) is skipped
+// here — the sandbox handles temp separately (see tempPaths/utils.SessionTmp),
+// and adding it to this list would let write/edit target the host's real /tmp,
+// which bash never sees. A project or assets dir UNDER the temp dir is still
+// bound (the bind overrides whatever the sandbox mounts at /tmp), so `go test`
+// running from a temp checkout keeps working. This list is the canonical
+// "where the agent may write" policy: IsWritablePath and the write/edit guard
+// rules read it too.
 func WritableDirs(projectDir string) []string {
 	var dirs []string
 	seen := map[string]bool{}
@@ -335,6 +320,11 @@ func WritableDirs(projectDir string) []string {
 	}
 	add(projectDir)
 	add(utils.AssetsBase())
+	// The session cache dir: bash already binds it writable, and the model is
+	// told to put disposable downloads, clones and /tmp scratch there. Leaving
+	// it out of the allowlist made the file tools prompt for a write bash would
+	// have performed without one.
+	add(utils.CacheBase())
 	for _, d := range sandboxPolicy.AllowWrite {
 		add(utils.ExpandHome(d))
 	}
@@ -343,12 +333,12 @@ func WritableDirs(projectDir string) []string {
 
 // IsWritablePath reports whether path is, or resolves into, a directory the
 // agent may write to without approval: the project dir (frontend cwd), the
-// session assets dir, the configured extras, or the system temp dir. It is
-// the write/edit guard predicate — a target outside the allowlist pauses for
-// Run/Deny. Relative paths resolve against the frontend cwd (the project),
-// matching the bash tool's "default: the Neovim cwd" semantics; symlinks are
-// resolved so a link out of the project cannot pass (a write follows the link
-// and lands outside).
+// session assets dir, the session cache dir, the configured extras, or the
+// system temp dir. It is the write/edit guard predicate — a target outside the
+// allowlist pauses for Run/Deny. Relative paths resolve against the frontend
+// cwd (the project), matching the bash tool's "default: the Neovim cwd"
+// semantics; symlinks are resolved so a link out of the project cannot pass (a
+// write follows the link and lands outside).
 func IsWritablePath(p string) bool {
 	p = utils.ToolPath(p)
 	if strings.TrimSpace(p) == "" {

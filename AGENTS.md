@@ -535,14 +535,17 @@ sessions root the frontend sends with each turn (`sessions_dir`), and reuses
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session
 assets/cache dirs, the XDG cache home and off-XDG tool caches, plus
-`sandbox.allow_write`) is re-mounted writable, `/tmp` is a private per-session temp dir,
-and secret directories are shadowed with empty mounts. A write outside the allowlist
+`sandbox.allow_write`) is re-mounted writable, `/tmp` is bound to the session cache
+dir's `tmp/` (`utils.SessionTmp`), and secret directories are shadowed with empty
+mounts. The other file tools are in-process Go, on the host, so they resolve a leading
+`/tmp` to that same directory (`utils.ScratchPath`): one /tmp, whichever tool touches
+it. A write outside the allowlist
 fails with EROFS; when bash output contains "Read-only file system" the guard says "bash
 hit read-only filesystem; rerun unsandboxed" — approve to re-run the command
 unsandboxed, deny to keep the failure. `write` and `edit` are bounded by an
 outside-writable pre-run gate ("write target outside allowed write paths (pre-run)", and
-the edit equivalent) over the sandbox's project/assets/`allow_write` list plus scratch
-temp dirs. `read` is deliberately not bounded.
+the edit equivalent) over the sandbox's project/assets/cache/`allow_write` list plus
+scratch temp dirs. `read` is deliberately not bounded.
 
 On top of that barrier sit the static rules (`tools.Gate`), which cover what the barrier
 cannot see and do not restate it — a filesystem-write rule would prompt twice for one

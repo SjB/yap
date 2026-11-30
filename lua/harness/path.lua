@@ -327,8 +327,8 @@ end
 --- downloads, clones, build trees, transient tool logs and the sandbox's /tmp
 --- writes never sync. It mirrors the session's data-dir path under
 --- ~/.cache/yap/sessions, so one cache folder maps to one session. It is NOT
---- created here; the backend creates it lazily on first use. Deleting the
---- session does not currently delete this cache folder.
+--- created here; the backend creates it lazily on first use. :YapDelete removes
+--- it together with the session's data directory.
 function M.cache_dir(buf)
   return M.cache_dir_for(M.data_dir(buf))
 end

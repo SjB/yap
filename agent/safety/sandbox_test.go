@@ -78,6 +78,22 @@ func TestWritableDirs(t *testing.T) {
 		t.Fatalf("missing writable dirs: %v", want)
 	}
 
+	// The session cache dir is part of the allowlist: the model is told to put
+	// disposable downloads and /tmp scratch there, so write/edit must not
+	// prompt for what bash may already write.
+	cache := t.TempDir()
+	utils.SetCacheBase(cache)
+	defer utils.SetCacheBase("")
+	found := false
+	for _, g := range WritableDirs("/srv/proj") {
+		if g == cache {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("session cache dir missing from the writable allowlist")
+	}
+
 	// "/" and the temp dir are never writable (the temp dir is the private tmpfs).
 	got = WritableDirs("/")
 	for _, g := range got {

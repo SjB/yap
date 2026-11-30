@@ -33,7 +33,7 @@ func init() {
 			if err != nil {
 				return "", "", err
 			}
-			path = utils.ExpandHome(path)
+			path = utils.ScratchPath(utils.ExpandHome(path))
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return "", "", err

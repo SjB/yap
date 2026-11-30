@@ -87,7 +87,7 @@ func ConfigDir() string {
 // sandbox, and the writable-allowlist guard (safety.IsWritablePath) all agree
 // on where a relative path lands after a :cd.
 func ToolPath(p string) string {
-	p = ExpandHome(p)
+	p = ScratchPath(ExpandHome(p))
 	if p == "" || filepath.IsAbs(p) {
 		return p
 	}
@@ -167,9 +167,49 @@ func CacheBase() string {
 	return cacheBase
 }
 
+// SessionTmp is the directory the sandbox binds over /tmp: the session cache
+// dir's tmp/ subtree, so a command's temp files survive to the next call
+// instead of vanishing with a per-call tmpfs. It sits in the cache dir (not
+// the assets dir) so /tmp scratch never enters the synced tree. Returns ""
+// for a one-shot `yap send`, which has no session cache dir to persist into
+// and keeps the sandbox's private tmpfs.
+func SessionTmp() string {
+	if cacheBase == "" {
+		return ""
+	}
+	d := filepath.Join(cacheBase, "tmp")
+	_ = os.MkdirAll(d, 0o700)
+	return d
+}
+
+// ScratchPath maps a sandbox temp path (/tmp itself and anything under it) to
+// the session temp dir the sandbox binds there (see SessionTmp), so the
+// in-process tools and a sandboxed bash call see one /tmp. bash runs inside
+// the sandbox, where /tmp is SessionTmp(); read, write, edit, search and glob
+// run in the backend process, whose /tmp is the host's. Without this mapping a
+// file bash wrote to /tmp is invisible to read, and a write to /tmp lands
+// where no later bash call can see it. Every other path is returned unchanged,
+// as is every path in a one-shot `yap send` (no session temp dir).
+func ScratchPath(p string) string {
+	if p == "" {
+		return p
+	}
+	tmp := SessionTmp()
+	if tmp == "" {
+		return p
+	}
+	switch {
+	case p == "/tmp":
+		return tmp
+	case strings.HasPrefix(p, "/tmp/"):
+		return filepath.Join(tmp, p[len("/tmp/"):])
+	}
+	return p
+}
+
 // ScratchBase returns the directory for regenerable files the backend itself
 // writes (the live-tail logs in wire.RunStreamed), mirroring where the sandbox
-// points /tmp (safety.persistentTmp): the session cache dir when the frontend
+// points /tmp (SessionTmp): the session cache dir when the frontend
 // sent one (creating it), else the system temp dir for a one-shot `yap send`.
 // Transient files must never land in the synced assets dir — that is the
 // durable bucket, and everything regenerable belongs in the cache dir.

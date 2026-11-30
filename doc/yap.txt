@@ -381,8 +381,8 @@ are no `:Yap...` commands for them. Bind them to keys or call them directly:
   require("harness").guard()                -- open/close the guard board
   require("harness").insert(name)           -- insert a template / merge a skill
   require("harness").change_model(combo)    -- set this session's provider/model
-  require("harness").sessions()            -- pick a saved session (current project)
-  require("harness").sessions("all")       -- pick a saved session from any project
+  require("harness").sessions()            -- pick a saved session (all projects)
+  require("harness").sessions("cwd")       -- pick a saved session (current project)
   require("harness").symbols()             -- pick a document symbol (newest first),
                                            -- previewing its lines in the session
 <
@@ -418,8 +418,8 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
   <C-Enter> (n, i)      Pick a template (see insert()). A template is inserted
                         and sent; to merge a skill, call insert(name) instead.
                         In scratch, insert the raw file at the cursor instead.
-  +                     Pick a saved session to resume (current project).
-  g+                    Pick a saved session from any project.
+  +                     Pick a saved session to resume (all projects).
+  g+                    Same as + (all projects).
   g?                    Show the current Yap shortcuts in a searchable
                         floating window; use `/`, `n` and `N`.
   <Tab>                 Toggle the fold under the cursor.
@@ -668,8 +668,15 @@ Each session has these sidecar files in its frontmatter `data_dir`:
 Disposable inputs and output (fetched downloads, quick-inspection clones,
 build trees, transient tool logs, and the sandbox's /tmp) go in a per-session
 cache folder under ~/.cache/yap/sessions/, mirroring the data_dir path. It is
-not synced. Authored supporting scripts belong in assets/, even when used only
-once.
+not synced, and |:YapDelete| removes it with the data_dir. Authored supporting
+scripts belong in assets/, even when used only once.
+
+`/tmp` means the same place for every tool: the cache folder's `tmp/`. bash
+sees it because the sandbox binds it over /tmp; read, write, edit, search and
+glob resolve a leading /tmp there themselves, since they run in the backend
+process, whose /tmp is the host's. A scratch file written by one tool is
+visible to the next, and it survives to the end of the session (the folder is
+deleted with the session).
 
 By default, transcripts live under ~/.config/yap/sessions/<cwd-slug>/.
 Auto-named sessions and subagents use <yy-mm>/<dd>-<sequence>/; named forks
@@ -685,15 +692,16 @@ SESSION PICKER                                        *harness.sessions()*
 
 `require("harness").sessions(scope)` opens the picker:
 
-  +    sessions()        Saved sessions for the current project ("cwd").
-  g+   sessions("all")   Saved sessions across all projects. Root rows include
-                         the project to distinguish worktrees.
+  +    sessions()        Saved sessions across all projects (default). Root
+                         rows include the project to distinguish worktrees.
+  g+   sessions("all")   Same as +.
 
-Open ordinary sessions appear in the current-project picker even if their
-files belong to another project. Custom-path transcripts appear only while
-open: Yap cannot discover their locations after closing, so reopen the file
-directly. They otherwise behave like ordinary sessions, including in the
-winbar overview.
+`scope` may be `"cwd"` to restrict the picker to the current project.
+
+Sessions from every project appear in one list. Custom-path transcripts
+appear only while open: Yap cannot discover their locations after closing,
+so reopen the file directly. They otherwise behave like ordinary sessions,
+including in the winbar overview.
 
 Forks are top-level branches. Subagents nest while their parent is open and
 remain reachable through the session link in the tool result.
@@ -1106,11 +1114,12 @@ THE SANDBOX                                                     *yap-sandbox*
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux. The whole
 filesystem is bind-mounted read-only, a small allowlist of directories is
-re-mounted writable, `/tmp` is a private temp dir (the session cache dir's
-`tmp/`) that persists for the session (scratch files written there survive to
-the next call), and the secret
-directories are shadowed with empty mounts so the sandboxed process cannot
-read them. The writable allowlist is the live |:pwd| (so it follows |:cd|),
+re-mounted writable, and the secret directories are shadowed with empty mounts
+so the sandboxed process cannot read them. `/tmp` is the session cache dir's
+`tmp/`, bound over /tmp so scratch files survive to the next call; read,
+write, edit, search and glob resolve /tmp to the same directory, so every tool
+agrees on what /tmp holds (see |yap-session-files|). The writable allowlist is
+the live |:pwd| (so it follows |:cd|),
 the session's assets dir, the session cache dir, the XDG cache home, and the
 off-XDG tool caches (Go modules, Cargo, rustup, npm, Maven, Gradle, pnpm) — so
 `go test`/`nix`/`cargo`/`npm` don't trip the barrier — and any `allow_write`

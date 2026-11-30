@@ -499,6 +499,11 @@ function M.delete()
     return nil, "stop the running turn before deleting the session"
   end
   local dir = deletable_data_dir(buf, path)
+  -- The session's cache folder (regenerable scratch: downloads, build trees,
+  -- the sandbox's /tmp) maps one-to-one to the data dir and goes with it —
+  -- otherwise a deleted session leaves gigabytes under ~/.cache/yap/sessions.
+  -- Resolved before the buffer is wiped, since it derives from its data dir.
+  local cache = dir and paths.cache_dir(buf)
   local notes
   if dir then
     local notes_path = paths.notes_path(buf)
@@ -532,6 +537,9 @@ function M.delete()
     return nil, "cannot delete transcript: " .. unlink_err
   end
   if dir then
+    if cache ~= dir and vim.uv.fs_lstat(cache) and vim.fn.delete(cache, "rf") ~= 0 then
+      return nil, "cannot delete " .. cache
+    end
     vim.uv.fs_rmdir(dir) -- leave the directory if it still holds other files
   end
   return true

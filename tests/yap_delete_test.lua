@@ -4,6 +4,9 @@ local paths = require("harness.path")
 local state = require("harness.state")
 local tmp = vim.fn.tempname()
 vim.fn.mkdir(tmp, "p")
+-- Keep the cache tree inside the test dir: YapDelete removes it with the
+-- session, and the test must not touch the real ~/.cache/yap.
+vim.env.XDG_CACHE_HOME = tmp .. "/cache"
 yap.setup({ sessions_dir = tmp .. "/sessions", model_groups = th.MOCK })
 vim.cmd("runtime plugin/yap.lua")
 
@@ -18,6 +21,9 @@ local dir = paths.data_dir(buf)
 local notes_path = paths.notes_path(buf)
 local audit = paths.audit_path(buf)
 vim.fn.writefile({ "{}" }, audit)
+local cache = paths.cache_dir(buf)
+vim.fn.mkdir(cache .. "/tmp", "p")
+vim.fn.writefile({ "scratch" }, cache .. "/tmp/file")
 local assets = paths.assets_dir(buf)
 vim.fn.mkdir(assets .. "/nested", "p")
 vim.fn.writefile({ "asset" }, assets .. "/nested/file")
@@ -49,6 +55,7 @@ vim.fn.confirm = confirm
 assert(not vim.api.nvim_buf_is_valid(buf) and not vim.api.nvim_buf_is_valid(notes), "session buffers survived")
 assert(not exists(transcript) and not exists(notes_path) and not exists(audit) and not exists(assets))
 assert(not exists(dir), "empty data directory survived")
+assert(not exists(cache), "session cache folder survived")
 assert(exists(keep .. "/file"), "deletion followed an asset symlink")
 
 local portable = tmp .. "/portable.md"
@@ -63,8 +70,11 @@ dir = paths.data_dir(buf)
 local sibling = dir .. "/another.md"
 transcript = paths.session_path(buf)
 vim.fn.writefile({ "another transcript" }, sibling)
+cache = paths.cache_dir(buf)
+vim.fn.mkdir(cache, "p")
 vim.cmd("YapDelete")
 assert(not exists(transcript) and exists(sibling) and exists(dir .. "/notes.md"))
+assert(exists(cache), "shared session cache folder was deleted")
 
 -- An adopted transcript can name an arbitrary directory in frontmatter.
 local external = tmp .. "/external.md"

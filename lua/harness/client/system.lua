@@ -71,7 +71,7 @@ Use `subagent` to delegate a self-contained subtask that is large or independent
       .. adir
       .. "/`): Python/Lua repro scripts, analysis notes and data, generated reports, and images referenced in this conversation. They stay with the session and are synced. Use the session cache folder (`"
       .. cdir
-      .. "`) for disposable inputs and output: fetched downloads, inspection clones, extracted archives, build trees, and transient logs. Bash's `/tmp` is backed by that cache and persists across calls; `write` and `edit` see the host's `/tmp` and require approval for cache paths. Edit project source in the project; do not put supporting scripts there just because the project is writable. Do not put authored supporting files in the cache just because they could be recreated."
+      .. "`) for disposable inputs and output: fetched downloads, inspection clones, extracted archives, build trees, and transient logs. In every tool `/tmp` means `<cdir>/tmp` (bash's sandbox binds it over /tmp; read, write, edit, search and glob resolve it there), so a scratch file one tool writes is visible to the next and persists for the session. Edit project source in the project; do not put supporting scripts there just because the project is writable. Do not put authored supporting files in the cache just because they could be recreated."
   end
   return about
 end
