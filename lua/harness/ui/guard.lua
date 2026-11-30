@@ -67,14 +67,12 @@ local BAR = {
   cwd = "YapGuardBarCwd",
   parked = "YapGuardBarParked",
   meta = "YapGuardBarMeta",
-  session = "YapGuardBarSession",
 }
 view.link(BAR.title, "Title")
 view.link(BAR.sep, "Comment")
 view.link(BAR.cwd, "Directory")
 view.link(BAR.parked, "DiagnosticWarn")
 view.link(BAR.meta, "Comment")
-view.link(BAR.session, "Title")
 
 local ns = vim.api.nvim_create_namespace("yap.guard.hl")
 -- A separate namespace so the active-section header highlight can be cleared
@@ -130,19 +128,6 @@ local function section_for_row(row)
     return nil
   end
   return sections_by_key[row.section_key]
-end
-
---- The session label for the section under the cursor, for the board's winbar.
-local function current_section_label(win, buf)
-  if not win or not vim.api.nvim_win_is_valid(win) then
-    return ""
-  end
-  local line = vim.api.nvim_win_get_cursor(win)[1]
-  local s = section_for_row(row_at(buf, line))
-  if not s then
-    return ""
-  end
-  return s.session or ""
 end
 
 --- Paint the header line of the section under the cursor, so the active
@@ -609,13 +594,8 @@ function M.winbar()
   end
 
   local cwd = vim.fs.normalize(vim.fn.getcwd())
-  local sess = current_section_label(win, board)
   local left_text = " Yap Guard · " .. cwd
   local left = bar.segment(" Yap Guard ", BAR.title) .. bar.segment("· ", BAR.sep) .. bar.segment(cwd, BAR.cwd)
-  if sess ~= "" then
-    left = left .. bar.segment("· ", BAR.sep) .. bar.segment(sess, BAR.session)
-    left_text = left_text .. " · " .. sess
-  end
 
   local parked, history, auto = live_counts()
   local right, right_text = {}, {}
