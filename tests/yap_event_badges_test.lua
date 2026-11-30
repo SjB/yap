@@ -170,8 +170,8 @@ local forked_sgn = badge.sign(note_buf, forked_line, forked_line)
 assert(forked_sgn and forked_sgn.text == "󰓁" and forked_sgn.hl == "YapBadgeComment", vim.inspect(forked_sgn))
 
 -- A finished-turn reading is the last top-level note: it folds as its own
--- region, labels its fold with the fill, model and cost it records, and
--- badges the gutter with a muted gauge (percent in plain mode).
+-- region, labels its fold with the turn's cost, and badges the gutter with a
+-- muted gauge (percent in plain mode).
 local reading_buf = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_set_current_buf(reading_buf)
 vim.api.nvim_buf_set_lines(reading_buf, 0, -1, false, {
@@ -199,7 +199,7 @@ assert(vim.fn.foldclosed(reading_line) == reading_line, "reading not folded at v
 local rtext = fold.text(reading_line, reading_line)
 local rlabel = type(rtext) == "string" and rtext
   or table.concat(vim.tbl_map(function(c) return c[1] end, rtext), "")
-assert(rlabel:find("42%", 1, true) and rlabel:find("mock/m1", 1, true), "reading label: " .. rlabel)
+assert(rlabel:find("$0.5", 1, true), "reading label: " .. rlabel)
 fold.set_view_level(3)
 assert(vim.fn.foldclosed(reading_line) == -1, "reading folded at view 3")
 fold.set_view_level(2)
