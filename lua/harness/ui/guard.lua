@@ -50,12 +50,13 @@ view.link(HL.granted, "DiagnosticOk")
 view.link(HL.denied, "DiagnosticError")
 view.link(HL.meta, "Comment")
 view.link(HL.hint, "Comment")
--- The mnemonic keycap letters are bold rather than color-linked: a
--- colorscheme can resolve Keyword to near-identical gray (or drop Comment's
--- foreground entirely, as a `Comment = { italic = true }` override does),
--- leaving the letters indistinguishable from the words. Bold is
--- palette-independent and always reads as "this is the key".
-vim.api.nvim_set_hl(0, HL.key, { bold = true, default = true })
+-- The mnemonic keycap letters are cursive like the words but carry a fixed
+-- synthetic accent so they still pop. No semantic link (Keyword, Special,
+-- ...) is safe: a monochrome colorscheme resolves them all to the same gray,
+-- and a `Comment = { italic = true }` override can drop Comment's foreground
+-- entirely. The hue is fixed, never derived from the theme, mirroring the
+-- busy spinner's synthetic color so an achromatic theme cannot wash it out.
+vim.api.nvim_set_hl(0, HL.key, { fg = "#ffb454", bold = true, italic = true, default = true })
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.rule, "Comment")
