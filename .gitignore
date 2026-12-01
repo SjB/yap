@@ -6,3 +6,5 @@
 tests/logs/
 /nvim.log
 /.yap/
+__pycache__/
+*.pyc
