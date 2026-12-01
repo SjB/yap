@@ -563,11 +563,6 @@ local PROGRAM_GLYPHS = {
     tofu = "󱁢",
     ls = "󰉖", -- nf-md-folder_outline
     eza = "󰉖",
-    cat = "󰈙", -- nf-md-file_document
-    head = "󰈙",
-    tail = "󰈙",
-    less = "󰈙",
-    bat = "󰈙",
     bash = "󱆃", -- nf-md-bash
     sh = "󱆃",
     zsh = "󱆃",
@@ -588,7 +583,6 @@ local PROGRAM_GLYPHS = {
     kubectl = "k8", k3s = "k8", helm = "k8",
     terraform = "tf", tofu = "tf",
     ls = "ls", eza = "ls",
-    cat = "ct", head = "ct", tail = "ct", less = "ct", bat = "ct",
     bash = "sh", sh = "sh", zsh = "sh", fish = "sh",
     systemctl = "sy", journalctl = "sy",
   },
