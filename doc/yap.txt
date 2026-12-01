@@ -1171,8 +1171,10 @@ including when the row is folded. A section folds to its header line; the
 header of the section under the cursor is highlighted and its session name is
 shown in the winbar.
 
+`r` runs and `d` denies the approval under the cursor without opening the
+transient, and `i` inspects it (jumping to the matching tool region).
 `a` toggles per-session auto-accept for the session under the cursor (a no-op
-for a closed session's history), and `g` toggles global auto-accept across
+for a closed session's history), and `A` toggles global auto-accept across
 every session. Auto-accept answers matching approval requests Run immediately,
 including any already parked; it is never persisted and dies with the session
 or Neovim.

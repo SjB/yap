@@ -81,9 +81,10 @@ local HINT_SEGS = {
   hint_rest("uto-accept (all)"),
   hint_rest(" · "),
   hint_key("r"),
-  hint_rest("/"),
-  hint_key("x"),
-  hint_rest(" run·deny"),
+  hint_rest("un"),
+  hint_rest(" · "),
+  hint_key("d"),
+  hint_rest("eny"),
   hint_rest(" · "),
   hint_key("i"),
   hint_rest("nspect"),
@@ -842,7 +843,7 @@ local function install_keymaps(buf)
     end
   end
   vim.keymap.set("n", "r", act(approve_row), { buffer = buf, silent = true, desc = "yap: approve guard row" })
-  vim.keymap.set("n", "x", act(deny_row), { buffer = buf, silent = true, desc = "yap: deny guard row" })
+  vim.keymap.set("n", "d", act(deny_row), { buffer = buf, silent = true, desc = "yap: deny guard row" })
   vim.keymap.set("n", "i", act(inspect_row), { buffer = buf, silent = true, desc = "yap: inspect guard row" })
   vim.keymap.set("n", "Y", act(copy_bash_command), { buffer = buf, silent = true, desc = "yap: copy bash command" })
   vim.keymap.set(
@@ -922,7 +923,7 @@ end
 
 --- Clear the settled decision history recorded this Neovim process. The
 --- audit log is left intact; parked approvals are live state answered via
---- r/x — `c` does not touch them.
+--- r/d — `c` does not touch them.
 function M.clear()
   state.settled_approvals = {}
   M.touch()
