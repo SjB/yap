@@ -13,4 +13,4 @@ def respond(reply, body):
     reply.stream([{"choices": [{"delta": {"content": "summarized output"}}]}])
 
 
-serve(18180, respond, threaded=False)
+serve(respond, threaded=False)

@@ -1,3 +1,4 @@
+-- yap-test: slow mock_stream
 -- E2E: a running tool is visible WITHOUT streaming into the session buffer:
 -- the header lands immediately, the closed tool fold shows the elapsed time,
 -- and the live output stays in the tool's log file (rendered by live()),

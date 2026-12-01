@@ -1,3 +1,4 @@
+-- yap-test: slow mock_double_stop
 -- The first stop lets a tool finish; the second kills the backend and its
 -- tool process group without waiting for the tool's sleep.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")

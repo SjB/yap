@@ -1,3 +1,4 @@
+-- yap-test: slow
 -- Every terminal outcome should leave a sendable transcript. Drive the wire
 -- frames directly so partial output, embedded errors and the graceful-vs-hard
 -- stop distinction are deterministic.

@@ -1,3 +1,4 @@
+-- yap-test: mock_close
 -- E2E: the close_session tool wipes the buffer only after the turn has fully
 -- completed and the session file has been saved. The reply streams out, the
 -- file is written, then the buffer is deleted — so "close the session when

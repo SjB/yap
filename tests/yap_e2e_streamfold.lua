@@ -1,3 +1,4 @@
+-- yap-test: mock_write
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot()
 -- mock_write writes a FIXED path; a leftover from a previous run would

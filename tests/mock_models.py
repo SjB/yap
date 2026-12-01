@@ -12,4 +12,4 @@ def respond(reply, request):
     reply.wfile.write(payload)
 
 
-serve(18137, respond, methods=("GET",), threaded=False)
+serve(respond, methods=("GET",), threaded=False)

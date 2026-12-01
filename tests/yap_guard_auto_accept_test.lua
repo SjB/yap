@@ -1,3 +1,4 @@
+-- yap-test: mock_approval_safe
 -- `a` on the guard board toggles per-session auto-accept for the session under
 -- the cursor: it sweeps that session's parked approval as Run, shows the mode
 -- in the board's winbar, and (until toggled off) answers that session's

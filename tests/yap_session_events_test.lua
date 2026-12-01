@@ -1,3 +1,4 @@
+-- yap-test: mock_fast
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local costguard = require("harness.client.costguard")

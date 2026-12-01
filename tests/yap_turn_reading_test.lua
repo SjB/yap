@@ -1,3 +1,4 @@
+-- yap-test: mock_fast
 -- A finished turn keeps its own reading: the fill of the model's context
 -- window, the model and the turn's cost land at the end of the answer it
 -- produced, so the transcript keeps them after the winbar moves on. The

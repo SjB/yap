@@ -1,3 +1,4 @@
+-- yap-test: mock_approval
 -- A parked approval is non-blocking: it notifies (distinctly) instead of
 -- popping a modal, the guard board shows it, Inspect focuses the matching
 -- tool region, and Deny (the board's answer path) continues the turn.

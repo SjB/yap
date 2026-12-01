@@ -138,7 +138,7 @@
             packages = [
               pkgs.go
               pkgs.neovim
-              (pkgs.python3.withPackages (p: [ p.msgpack ])) # attached-UI regression tests
+              pkgs.python3 # mock providers
               pkgs.vimPlugins.mini-nvim # mini.test: the Lua suite's framework (tests/minitest.lua)
               # Test/lint tooling the suite shells out to: ripgrep backs the
               # search/glob tools' tests; golangci-lint enforces .golangci.yml.

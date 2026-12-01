@@ -41,4 +41,4 @@ def respond(reply, body):
     reply.stream([{"choices": [{"delta": {"content": answer}}]}])
 
 
-serve(18139, respond, threaded=False)
+serve(respond, threaded=False)

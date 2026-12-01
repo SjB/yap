@@ -1,3 +1,4 @@
+-- yap-test: slow mock_follow
 -- Streaming follow: a window whose cursor starts on the last line stays
 -- pinned to the real stream end for the whole turn; a window scrolled
 -- elsewhere is never moved.

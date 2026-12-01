@@ -1,3 +1,4 @@
+-- yap-test: mock_close
 -- E2E: close_session closes the session's drawers too. When the scratch
 -- notes or the live tool tail drawer is open, "close the session" must not
 -- leave the user stranded in a drawer window: the session's own window is

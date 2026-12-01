@@ -20,4 +20,4 @@ def respond(reply, body):
     reply.stream(chunks, pause=0.1)
 
 
-serve(18152, respond, threaded=False, flush=True)
+serve(respond, threaded=False, flush=True)

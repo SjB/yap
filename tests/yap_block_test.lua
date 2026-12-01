@@ -1,3 +1,4 @@
+-- yap-test: slow mock_slow
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot()
 local icons = require("harness").config.icons

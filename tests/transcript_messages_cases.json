@@ -64,6 +64,16 @@
   ]
  },
  {
+  "name": "closed-empty-tool",
+  "text": "# @assistant\n<!-- yap:tool {\"id\":\"c9\",\"name\":\"noop\",\"arguments\":{}} -->\n<!-- /yap:tool -->\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "Tool call: noop\nArguments: {}\nTool result:"
+   }
+  ]
+ },
+ {
   "name": "tool-in-user-skipped",
   "text": "# @user\n<!-- yap:tool {\"id\":\"t\",\"name\":\"read\",\"arguments\":{}} -->\nx\n<!-- /yap:tool -->\nafter\n",
   "messages": [
@@ -80,6 +90,20 @@
    {
     "role": "assistant",
     "content": "visible"
+   }
+  ]
+ },
+ {
+  "name": "heading-in-fenced-reply",
+  "text": "# @user\nquestion\n# @assistant\n```markdown\n# @user\n```\n\nanswer\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "question"
+   },
+   {
+    "role": "assistant",
+    "content": "```markdown\n# @user\n```\n\nanswer"
    }
   ]
  },

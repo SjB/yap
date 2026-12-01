@@ -13,31 +13,28 @@ corresponding tests; preserve the reason for the rule, not just the current mech
 
 ## Running the tests
 
-Yap requires Neovim 0.11 or newer (`vim.snippet.expand`, `vim.lsp.get_clients`). The
-devShell has everything the suite needs (nixpkgs' Neovim 0.12, Go, a python3 with
-`msgpack`, mini.nvim), so it is the fast path:
+Yap requires Neovim 0.11 or newer (`vim.snippet.expand`, `vim.lsp.get_clients`).
+The devShell includes Neovim, Go, Python and mini.nvim:
 
 ```sh
-nix develop                         # builds Neovim and the agent
-nix develop --command tests/run.sh  # Go tests, fold-UI test, Lua suite
+nix develop --command tests/run.sh  # Go, attached UI, and Lua
+nix develop --command tests/fast.sh # fast Lua cases only
 ```
 
-`tests/run.sh` also works outside the devShell — it builds the agent and pulls what the
-environment lacks from nixpkgs — but it then runs whatever `nvim` is on `PATH`, which
-must be 0.11+ as well. A full run takes about a minute; a subset is much faster:
+Outside the devShell, `tests/run.sh` uses `nvim` on `PATH`. Set `YAP_MINI_NVIM`
+to a mini.nvim checkout, or let the runner resolve one from nixpkgs.
 
 ```sh
-CGO_ENABLED=0 go test ./...          # Go only, no nix and no Neovim needed
-YAP_TEST_FILTER=winbar tests/run.sh  # one Lua case (substring of its name)
+CGO_ENABLED=0 go test ./...         # Go only
+YAP_TEST_FILTER=winbar tests/run.sh # Lua cases with winbar in the name
 ```
 
-The tests spawn `./yap`, a symlink to the agent built by `run.sh`, so rebuild after
-changing Go code; `nix develop` does that and exports `YAP_MINI_NVIM`. The harness is
-[mini.test]: `tests/suite.lua` holds one `{ name, port, mock }` row per
-`tests/yap_<name>_test.lua` script, `tests/yap_fold_ui_test.py` drives a real Neovim
-over msgpack RPC, and each case gets a fresh child Neovim with its own
-`$HOME`/`$XDG_CONFIG_HOME`/`$XDG_CACHE_HOME` so sessions, audit logs and mock config
-cannot bleed between cases.
+The shell runner builds `./yap` for the tests. `tests/suite.lua` runs each Lua
+script in its own Neovim with a private home and XDG directories. A first-line
+`-- yap-test: mock_name` starts `tests/mock_name.py` on a private loopback port.
+Add `slow` to that header for timing-sensitive cases that need to run serially.
+Failures name the script and keep its home for inspection. `tests/yap_fold_ui.lua`
+checks the rendered grid of a separate embedded Neovim over MessagePack RPC.
 
 ## Supported Neovim versions
 

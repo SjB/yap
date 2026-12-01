@@ -1,10 +1,10 @@
+-- yap-test: mock_close
 -- E2E: closing a listed session during a blocking picker must finish without
 -- breaking the prompt. Neovim chooses the replacement buffer normally.
 --
--- Unlike the other headless suites this one needs a *blocking* command-line
--- prompt (inputlist) so `getcmdtype()` is non-empty while the turn finishes,
--- so it runs via `+lua dofile` rather than `nvim -l` (see tests/run.sh).
--- `+lua` swallows errors into the UI, so failures exit explicitly.
+-- This case needs a blocking inputlist() so getcmdtype() is non-empty
+-- while the turn finishes. The suite runs it from a normal command-line
+-- startup command, not Neovim's -l script mode.
 local function fail(msg)
   io.stderr:write(msg .. "\n")
   os.exit(1)

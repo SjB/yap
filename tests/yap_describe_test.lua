@@ -1,3 +1,4 @@
+-- yap-test: slow mock_describe
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load({ reload = true })
 local frontmatter = require("harness.model.frontmatter")

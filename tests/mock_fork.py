@@ -22,4 +22,4 @@ def respond(reply, body):
     )
 
 
-serve(18164, respond, flush=True)
+serve(respond, flush=True)

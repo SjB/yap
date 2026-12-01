@@ -1,3 +1,4 @@
+-- yap-test: mock_eval
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load({ reload = true })
 assert(yap.config.model_groups.agent == "openai/gpt-6.1-sol", "agent default")

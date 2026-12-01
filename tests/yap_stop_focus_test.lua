@@ -1,3 +1,4 @@
+-- yap-test: slow mock_steer
 -- The Ctrl-C mapping should return a stopped turn to the writable prompt, even when
 -- the cursor was parked above the stream. A late completion must not steal
 -- focus from a different buffer.

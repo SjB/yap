@@ -7,7 +7,7 @@
 -- Every case in tests/suite.lua runs its tests/<name>.lua script in a fresh
 -- child Neovim with an isolated $HOME, so the suite reports one result per
 -- test file, a failing case prints the assertion that failed plus the session
--- home it was looking at, and the run exits non-zero on the first failure.
+-- home it was looking at, and the run exits non-zero if any case fails.
 --
 -- mini.nvim is not vendored: point YAP_MINI_NVIM at a checkout (tests/run.sh
 -- resolves one from nixpkgs) or install it on the runtimepath yourself.
@@ -23,28 +23,12 @@ if not ok then
 end
 MiniTest.setup()
 
-local filter = vim.env.YAP_TEST_FILTER
-
 MiniTest.run({
   collect = {
     find_files = function()
-      -- Native mini.test sets live beside the suite as tests/test_*.lua
-      -- (files that return a MiniTest set); the ported scripts are driven
-      -- from one set file.
-      local files = vim.fn.globpath(TESTS, "test_*.lua", false, true)
-      table.insert(files, 1, TESTS .. "/suite.lua")
-      return files
-    end,
-    filter_cases = function(case)
-      if not filter or filter == "" then
-        return true
-      end
-      -- `desc` is the case's path of test-set keys, e.g.
-      -- { 'suite.lua', 'yap_winbar_resize_test' }.
-      return table.concat(case.desc, " "):find(filter, 1, true) ~= nil
+      return { TESTS .. "/suite.lua" }
     end,
   },
-  -- Fail fast, as the old runner did: a suite that keeps going after a
-  -- broken case spends minutes of stream timing on results nobody reads.
-  execute = { stop_on_error = true },
+  -- Each in-flight child gets its own result, even after an earlier failure.
+  execute = { stop_on_error = false },
 })

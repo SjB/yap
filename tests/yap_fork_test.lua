@@ -1,3 +1,4 @@
+-- yap-test: slow mock_fork
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 vim.cmd("runtime plugin/yap.lua")

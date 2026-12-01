@@ -1,3 +1,4 @@
+-- yap-test: mock_write
 -- A `:file`/`:saveas` rename names the transcript without re-rooting the
 -- session into the current working directory: save() keeps its basename in
 -- the session directory, so the write stays there and the project directory's
