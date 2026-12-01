@@ -5,7 +5,7 @@
 -- History is recorded since Neovim started — the board is empty on startup
 -- and never reads the audit log back, so it only ever shows what happened
 -- while this Neovim was open. `c` clears the in-memory history; `a` toggles
--- per-session auto-accept for the section under the cursor, `g` toggles it
+-- per-session auto-accept for the section under the cursor, `A` toggles it
 -- for every session. The board opens as the same bottom drawer as the live
 -- tool tail; actions are direct keys on the cursor row.
 --
@@ -30,12 +30,6 @@ end
 local BOARD_NAME = "Yap Guard"
 local MAX_HISTORY_ROWS = 30 -- cap the settled-history list
 
--- The shortcut line. It lives in the window's statusline so it cannot scroll
--- out of view; when the window-local statusline is not drawn (see render) it
--- falls back to the last buffer line.
-local HINTS =
-  "a auto-accept (session) · g auto-accept (all) · r/x run·deny · i inspect · Y copy · c clear · q close"
-
 -- Highlight groups: structure is colored, content stays default. Linked
 -- (not fixed colors) so every colorscheme renders them.
 local HL = {
@@ -44,8 +38,10 @@ local HL = {
   denied = "YapGuardDenied",
   meta = "YapGuardMeta",
   hint = "YapGuardHint",
-  tool = "YapGuardTool",
+  key = "YapGuardKey",
   command = "YapGuardCommand",
+  prompt = "YapGuardPrompt",
+  rule = "YapGuardRule",
   section = "YapGuardSection",
   section_active = "YapGuardSectionActive",
 }
@@ -54,10 +50,57 @@ view.link(HL.granted, "DiagnosticOk")
 view.link(HL.denied, "DiagnosticError")
 view.link(HL.meta, "Comment")
 view.link(HL.hint, "Comment")
-view.link(HL.tool, "Title")
-view.link(HL.command, "String")
+view.link(HL.key, "Keyword")
+view.link(HL.command, "Title")
+view.link(HL.prompt, "Comment")
+view.link(HL.rule, "Comment")
 view.link(HL.section, "Title")
 view.link(HL.section_active, "Visual")
+
+-- The shortcut line, as alternating key/verb segments so each mnemonic letter
+-- stands out from the muted verb text. It lives in the window's statusline so
+-- it cannot scroll out of view; when the window-local statusline is not drawn
+-- (see render) it falls back to the last buffer line.
+local function hint_key(s)
+  return { text = s, hl = HL.key }
+end
+local function hint_rest(s)
+  return { text = s, hl = HL.hint }
+end
+
+local HINT_SEGS = {
+  hint_key("a"),
+  hint_rest("uto-accept (session)"),
+  hint_rest(" · "),
+  hint_key("A"),
+  hint_rest("uto-accept (all)"),
+  hint_rest(" · "),
+  hint_key("r"),
+  hint_rest("/"),
+  hint_key("x"),
+  hint_rest(" run·deny"),
+  hint_rest(" · "),
+  hint_key("i"),
+  hint_rest("nspect"),
+  hint_rest(" · "),
+  hint_rest("cop"),
+  hint_key("Y"),
+  hint_rest(" · "),
+  hint_key("c"),
+  hint_rest("lear"),
+  hint_rest(" · "),
+  hint_key("q"),
+  hint_rest(" close"),
+}
+
+--- The shortcut line rendered for the window-local 'statusline'.
+local function hint_statusline()
+  local parts = {}
+  for _, seg in ipairs(HINT_SEGS) do
+    parts[#parts + 1] = bar.segment(seg.text, seg.hl)
+  end
+  return " " .. table.concat(parts) .. " "
+end
 
 -- Highlight groups for the window-local 'winbar' strip that carries the cwd
 -- and the live counts above the rows.
@@ -82,6 +125,10 @@ local ns_active = vim.api.nvim_create_namespace("yap.guard.active")
 -- Sections are keyed by session path; the module-local map (rebuilt each
 -- render) holds the full section tables so rows stay flat and acyclic in vim.b.
 local sections_by_key = {}
+
+-- Lines holding a `─` rule separator, so a resize re-renders just those rows
+-- (a full re-render would fold sections the user had expanded).
+local rule_rows = {}
 
 -- The one global board buffer, created lazily.
 local board_buf
@@ -403,16 +450,24 @@ local function summary_segments(row)
   }
 end
 
---- Detail lines for a parked/history row: the tool name and the raw command.
---- The section header already carries the session, and the summary line
---- carries the decision and age, so the detail stays to the command itself.
+--- Detail lines for a parked/history row: the payload rendered like the live
+--- tail's `$ command` header — a muted prompt (`$ ` for bash, the tool name
+--- otherwise) and the bright payload, wrapped at shell operators. The section
+--- header carries the session and the summary line the decision and age, so
+--- the detail stays to the command itself.
 local function detail_lines(row)
-  local out = {}
-  out[#out + 1] = { { text = "    " }, { text = row.tool or "?", hl = HL.tool } }
-  if (row.raw_command or "") ~= "" then
-    for _, l in ipairs(view.shell_lines(row.raw_command, "  ")) do
-      out[#out + 1] = { { text = "      " }, { text = l, hl = HL.command } }
-    end
+  local tool = row.tool or "?"
+  local payload = row.raw_command or ""
+  local prompt = tool == "bash" and "$ " or (tool .. " ")
+  if payload == "" then
+    return { { { text = "    " }, { text = tool, hl = HL.prompt } } }
+  end
+  local lines = view.shell_lines(payload, "  ")
+  local out = {
+    { { text = "    " }, { text = prompt, hl = HL.prompt }, { text = lines[1], hl = HL.command } },
+  }
+  for i = 2, #lines do
+    out[#out + 1] = { { text = "    " }, { text = lines[i], hl = HL.command } }
   end
   return out
 end
@@ -459,6 +514,7 @@ local function render()
   local key_lines = {}
   local first_row_line
   local by_key = {}
+  rule_rows = {}
 
   local function add(text, hl)
     lines[#lines + 1] = text
@@ -515,10 +571,13 @@ local function render()
       body[#body + 1] = r
     end
     for idx, r in ipairs(body) do
-      -- A blank line between entries keeps adjacent summary blocks from
-      -- reading as one run-on list inside an unfolded section.
+      -- A blank line plus a muted rule separates entries, mirroring the live
+      -- tail's command separator so one approval never reads into the next.
       if idx > 1 then
         add("")
+        local rule_ln = #lines + 1
+        add(view.rule_line(view.rule_width(buf)), HL.rule)
+        rule_rows[rule_ln] = true
       end
       local summary_line = emit_row(r, summary_segments(r), detail_lines(r))
       if r.kind == "approval" and not focus_line then
@@ -535,7 +594,7 @@ local function render()
   -- rather than losing them.
   if vim.o.laststatus == 0 or vim.o.laststatus == 3 then
     add("")
-    add(HINTS, HL.hint)
+    emit_segments(HINT_SEGS)
   end
 
   vim.bo[buf].modifiable = true
@@ -661,6 +720,24 @@ function M.foldtext()
   return vim.fn.getline(vim.v.foldstart)
 end
 
+--- Re-render the board's rule separators to the current window width. Only
+--- separator lines (all ─) are touched, so a resize never folds or moves the
+--- rows the user is reading.
+local function resync_rules(buf)
+  if next(rule_rows) == nil then
+    return
+  end
+  local want = view.rule_line(view.rule_width(buf))
+  vim.bo[buf].modifiable = true
+  for ln in pairs(rule_rows) do
+    local cur = vim.api.nvim_buf_get_lines(buf, ln - 1, ln, false)[1]
+    if cur and cur ~= "" and cur:gsub("─", "") == "" and cur ~= want then
+      vim.api.nvim_buf_set_lines(buf, ln - 1, ln, false, { want })
+    end
+  end
+  vim.bo[buf].modifiable = false
+end
+
 -- ─── Row actions ───────────────────────────────────────────────────────────
 
 local function approve_row(row)
@@ -767,7 +844,7 @@ local function install_keymaps(buf)
     act(toggle_session_auto),
     { buffer = buf, silent = true, desc = "yap: toggle per-session auto-accept" }
   )
-  vim.keymap.set("n", "g", function()
+  vim.keymap.set("n", "A", function()
     M.toggle_auto_accept_global()
   end, { buffer = buf, silent = true, desc = "yap: toggle global auto-accept" })
   vim.keymap.set("n", "c", function()
@@ -792,6 +869,14 @@ function M.toggle()
         local w = vim.api.nvim_get_current_win()
         if vim.api.nvim_win_get_buf(w) == buf then
           highlight_active_section(w, buf)
+        end
+      end,
+    })
+    vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
+      callback = function()
+        local b = M.buf()
+        if b then
+          resync_rules(b)
         end
       end,
     })
@@ -820,7 +905,7 @@ function M.toggle()
   -- on screen while the rows scroll, and the statusline keeps the shortcuts
   -- visible at the bottom.
   vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness.ui.guard'.winbar()", { win = win, scope = "local" })
-  vim.api.nvim_set_option_value("statusline", " " .. bar.esc(HINTS) .. " ", { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("statusline", hint_statusline(), { win = win, scope = "local" })
   local result = render()
   install_keymaps(buf)
   apply_folds(buf, result)
@@ -847,7 +932,7 @@ function M.toggle_auto_accept(buf)
   M.touch()
 end
 
---- Toggle global auto-accept (`g`): while on, every session's incoming
+--- Toggle global auto-accept (`A`): while on, every session's incoming
 --- approval requests are answered Run immediately, and any currently parked
 --- approvals across all sessions are swept as Run too. Session-lifetime only.
 function M.toggle_auto_accept_global()

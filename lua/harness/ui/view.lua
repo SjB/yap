@@ -45,6 +45,23 @@ function M.truncate_display(text, max)
   return truncated .. "…"
 end
 
+--- The width a full-width `─` rule separator should span: the first window
+--- showing `buf`, or a generous fallback while it fills in the background.
+function M.rule_width(buf)
+  for _, w in ipairs(vim.fn.win_findbuf(buf)) do
+    if vim.api.nvim_win_is_valid(w) then
+      return vim.api.nvim_win_get_width(w)
+    end
+  end
+  return 80
+end
+
+--- A muted horizontal rule spanning `width` cells: the separator the live
+--- tail draws between command blocks and the guard board between entries.
+function M.rule_line(width)
+  return ("─"):rep(math.max(20, width))
+end
+
 --- Break a shell command into display lines at top-level operators (`&&`,
 --- `||`, `|`, `;`) and at existing newlines, so a long chained command wraps
 --- readably inside a ```bash fence. Quotes, backticks, `$()`/`${}` and heredocs

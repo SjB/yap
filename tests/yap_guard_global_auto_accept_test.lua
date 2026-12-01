@@ -1,4 +1,4 @@
--- `g` on the guard board toggles global auto-accept: it sweeps parked
+-- `A` on the guard board toggles global auto-accept: it sweeps parked
 -- approvals across every open session as Run, shows "auto all" in the winbar,
 -- and leaves per-session `a` flags alone. Like `a`, it is in-memory only and
 -- never persisted.
@@ -34,16 +34,16 @@ assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
 assert(bar_text():find("Parked 2", 1, true), "winbar missing parked count: " .. bar_text())
 assert(not bar_text():find("auto all", 1, true), "global marker shown while off")
 
--- `g` sweeps every session's parked approval at once.
-vim.api.nvim_feedkeys("g", "mtx", false)
-assert(state.auto_accept_global == true, "`g` did not enable global auto-accept")
+-- `A` sweeps every session's parked approval at once.
+vim.api.nvim_feedkeys("A", "mtx", false)
+assert(state.auto_accept_global == true, "`A` did not enable global auto-accept")
 assert(state.pending_approvals[a] == nil, "global auto-accept did not sweep session a")
 assert(state.pending_approvals[b] == nil, "global auto-accept did not sweep session b")
 assert(bar_text():find("auto all", 1, true), "winbar missing global marker after toggle on")
 
--- `g` toggles off; per-session `a` flags are unaffected.
-vim.api.nvim_feedkeys("g", "mtx", false)
-assert(state.auto_accept_global == false, "`g` did not disable global auto-accept")
+-- `A` toggles off; per-session `a` flags are unaffected.
+vim.api.nvim_feedkeys("A", "mtx", false)
+assert(state.auto_accept_global == false, "`A` did not disable global auto-accept")
 assert(not bar_text():find("auto all", 1, true), "global marker shown while off")
 
 guard.toggle() -- close

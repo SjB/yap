@@ -43,7 +43,7 @@ assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
 -- guard winbar and the shortcut line as its statusline.
 local board_win = vim.api.nvim_get_current_win()
 assert(vim.wo[board_win].winbar:find("guard'.winbar()", 1, true), "board window has no guard winbar")
-assert(vim.wo[board_win].statusline:find("auto-accept", 1, true), "board window has no shortcut statusline")
+assert(vim.wo[board_win].statusline:find("YapGuardKey", 1, true), "board window has no shortcut statusline")
 assert(bar_text():find(vim.fs.normalize(vim.fn.getcwd()), 1, true), "winbar missing the cwd: " .. bar_text())
 assert(bar_text():find("Parked 1", 1, true), "winbar missing parked approval count: " .. bar_text())
 assert(not bar_text():find("auto 1", 1, true), "auto-accept marker shown while off")

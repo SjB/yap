@@ -34,7 +34,7 @@ guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
 
-for _, key in ipairs({ "r", "x", "i", "Y", "c" }) do
+for _, key in ipairs({ "r", "x", "i", "Y", "c", "a", "A" }) do
   local m = vim.fn.maparg(key, "n", false, true)
   assert(m and m.buffer == 1, "guard board missing direct '" .. key .. "' keymap")
 end
