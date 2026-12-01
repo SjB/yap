@@ -50,7 +50,12 @@ view.link(HL.granted, "DiagnosticOk")
 view.link(HL.denied, "DiagnosticError")
 view.link(HL.meta, "Comment")
 view.link(HL.hint, "Comment")
-view.link(HL.key, "Keyword")
+-- The mnemonic keycap letters are bold rather than color-linked: a
+-- colorscheme can resolve Keyword to near-identical gray (or drop Comment's
+-- foreground entirely, as a `Comment = { italic = true }` override does),
+-- leaving the letters indistinguishable from the words. Bold is
+-- palette-independent and always reads as "this is the key".
+vim.api.nvim_set_hl(0, HL.key, { bold = true, default = true })
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.rule, "Comment")
@@ -462,7 +467,9 @@ local function detail_lines(row)
   if payload == "" then
     return { { { text = "    " }, { text = tool, hl = HL.prompt } } }
   end
-  local lines = view.shell_lines(payload, "  ")
+  -- Continuations indent by the prompt width so they align under the command
+  -- text (under `$ ` for bash), mirroring the live tail.
+  local lines = view.shell_lines(payload, (" "):rep(#prompt))
   local out = {
     { { text = "    " }, { text = prompt, hl = HL.prompt }, { text = lines[1], hl = HL.command } },
   }

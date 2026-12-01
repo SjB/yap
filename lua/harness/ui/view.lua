@@ -117,7 +117,7 @@ function M.shell_lines(cmd, indent)
 
     if ch == "\n" then
       emit(cur)
-      cur = ""
+      cur = indent
       i = i + 1
     elseif two == "<<" then
       local j = i + 2

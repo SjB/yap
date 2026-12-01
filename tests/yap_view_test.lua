@@ -26,6 +26,14 @@ eq(view.shell_lines("a | b ; c || d", "  "), {
   "  || d",
 }, "pipe / semi / or")
 
+-- Ordinary newlines (a multi-line command, not a heredoc) are continuations:
+-- each line after the first is indented so it aligns under the command text.
+eq(view.shell_lines("printf 'a'\nprintf 'b'\nprintf 'c'", "  "), {
+  "printf 'a'",
+  "  printf 'b'",
+  "  printf 'c'",
+}, "multi-line command")
+
 -- Heredoc: body is preserved verbatim, one line each.
 eq(view.shell_lines("cd /x && python3 - <<'EOF'\nprint(1)\nprint(2)\nEOF", "  "), {
   "cd /x",
