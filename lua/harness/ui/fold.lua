@@ -800,7 +800,7 @@ function M.text(start, finish)
       out[#out + 1] = c
     end
   end
-  if lines then
+  if lines and not live then
     out[#out + 1] = { lines, "Comment" }
   end
   if date then
