@@ -560,8 +560,9 @@ declaration order and taking the first match as the approval reason.
 still reaches a result.
 
 The session winbar marks auto-accept with a shield-check icon beside the turn
-state. The guard board labels the scope. Closed guard folds keep their normal
-styling when the cursor is on them.
+state. The guard board labels the scope. The board marks the section under the
+cursor by tinting its header label warn; cursorline stays on as the row cue,
+closed folds included.
 
 bash's rules match the parsed command line (`safety.ParseShell`, on `mvdan.cc/sh/v3`),
 so wrappers, quoting, `~`/`$HOME` and `$(…)` nesting need no per-pattern handling. A

@@ -44,6 +44,7 @@ local HL = {
   rule = "YapGuardRule",
   section = "YapGuardSection",
   section_active = "YapGuardSectionActive",
+  auto = "YapGuardAuto",
 }
 view.link(HL.approval, "DiagnosticWarn")
 view.link(HL.granted, "DiagnosticOk")
@@ -61,7 +62,10 @@ view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.rule, "Comment")
 view.link(HL.section, "Title")
-view.link(HL.section_active, "Visual")
+-- The active section's header identity is tinted warn (the board's "you are
+-- here" cue), replacing the full-width Visual bar that read as a selection.
+view.link(HL.section_active, "DiagnosticWarn")
+view.link(HL.auto, "DiagnosticWarn")
 
 -- The shortcut line, as alternating key/verb segments so each mnemonic letter
 -- stands out from the muted verb text. It lives in the window's statusline so
@@ -185,25 +189,18 @@ local function section_for_row(row)
   return sections_by_key[row.section_key]
 end
 
---- Paint the header of the open section under the cursor. Closed folds keep
---- their normal styling, including when the cursor is on their header.
+--- Tint the header identity (chevron + session label) of the section under
+--- the cursor. The cue is warn-colored text, not a selection bar: cursorline
+--- (already enabled by the drawer) marks the current row, and a closed fold
+--- keeps that same styling instead of being painted like a selection.
 local function highlight_active_section(win, buf)
   vim.api.nvim_buf_clear_namespace(buf, ns_active, 0, -1)
   local line = vim.api.nvim_win_get_cursor(win)[1]
-  local closed = vim.api.nvim_win_call(win, function()
-    return vim.fn.foldclosed(line) ~= -1
-  end)
-  vim.wo[win].cursorline = not closed
-  if closed then
-    return
-  end
   local s = section_for_row(row_at(buf, line))
   if not s or not s.header_line then
     return
   end
-  local hl_line = s.header_line - 1
-  local text = vim.api.nvim_buf_get_lines(buf, hl_line, hl_line + 1, false)[1] or ""
-  vim.api.nvim_buf_add_highlight(buf, ns_active, HL.section_active, hl_line, 0, #text)
+  vim.api.nvim_buf_add_highlight(buf, ns_active, HL.section_active, s.header_line - 1, s.identity_start, s.identity_end)
 end
 
 --- Decode a tool-call argument JSON into the primary target, raw (newlines
@@ -485,14 +482,28 @@ local function detail_lines(row)
   return out
 end
 
---- Section header segments: a chevron, the session label, and the per-section
---- counts (parked/history/auto). This line is the section's fold header.
+-- Fold-state chevrons. The header line bakes in the open glyph; the foldtext
+-- swaps it for the closed glyph, so the chevron reflects the section's
+-- open/closed state without per-window buffer edits (folds are window-local).
+local CHEV_OPEN = "▾"
+local CHEV_CLOSED = "▸"
+
+--- Section header segments: a chevron, the session label, the per-section
+--- counts (parked/history), and the auto-accept shield when that session (or
+--- every session) auto-approves. This line is the section's fold header; it
+--- bakes in the open chevron, which the foldtext swaps for the closed glyph.
 local function section_header(s)
+  local label = view.clip(s.session ~= "" and s.session or s.path, 48)
+  -- Byte range of the header identity (chevron through label), for the
+  -- active-section tint. The leading space is byte 0, the chevron follows,
+  -- then a space, then the label.
+  s.identity_start = 1
+  s.identity_end = 1 + #CHEV_OPEN + 1 + #label
   local segs = {
     { text = " " },
-    { text = "▸", hl = HL.section },
+    { text = CHEV_OPEN, hl = HL.section },
     { text = " " },
-    { text = view.clip(s.session ~= "" and s.session or s.path, 48), hl = HL.section },
+    { text = label, hl = HL.section },
   }
   local meta = {}
   if #s.parked > 0 then
@@ -501,13 +512,17 @@ local function section_header(s)
   if #s.history > 0 then
     meta[#meta + 1] = ("%d history"):format(#s.history)
   end
-  local auto = s.buf and (state.auto_accept_global or state.auto_accept[s.buf])
-  if auto then
-    meta[#meta + 1] = "auto " .. harness().config.icons.auto_accept
-  end
   if #meta > 0 then
     segs[#segs + 1] = { text = "  " }
     segs[#segs + 1] = { text = table.concat(meta, " · "), hl = HL.meta }
+  end
+  -- The auto-accept marker is a bare shield in the warn color — icon-first,
+  -- the same voice as the board and session winbars — rather than a muted
+  -- `auto <icon>` label.
+  local auto = s.buf and (state.auto_accept_global or state.auto_accept[s.buf])
+  if auto then
+    segs[#segs + 1] = { text = "  " }
+    segs[#segs + 1] = { text = harness().config.icons.auto_accept, hl = HL.auto }
   end
   return segs
 end
@@ -729,7 +744,9 @@ local function apply_folds(buf, result)
 end
 
 function M.foldtext()
-  return vim.fn.getline(vim.v.foldstart)
+  -- The header bakes in the open chevron; swap it for the closed glyph in the
+  -- folded summary so the chevron reflects the section's fold state.
+  return vim.fn.getline(vim.v.foldstart):gsub(CHEV_OPEN, CHEV_CLOSED, 1)
 end
 
 --- Re-render the board's rule separators to the current window width. Only

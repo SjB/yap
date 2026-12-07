@@ -1168,8 +1168,8 @@ while this Neovim was open. `c` clears that in-memory history; the audit log
 is left intact. Parked approvals are not touched by `c`. `Y` copies the bash
 command on the cursor row to the unnamed (`"`) and clipboard (`+`) registers,
 including when the row is folded. A section folds to its header line. The
-board highlights the header of the open section under the cursor and leaves
-closed folds in their normal style.
+board marks the section under the cursor by tinting its header label warn, and
+cursorline marks the current row — closed folds included.
 
 `r` runs and `d` denies the approval under the cursor without opening the
 transient, and `i` inspects it (jumping to the matching tool region).
