@@ -1,7 +1,6 @@
 -- A parked approval is the board's focus: the cursor lands on the newest one
--- and every parked section stays unfolded (a decision must never hide inside a
--- folded header). History-only sections fold by default; a closed fold keeps
--- its header tint and cursor line.
+-- and the inbox (parked zone) is always fully visible. The history appendix
+-- is the board's only fold, collapsed by default while an approval is parked.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
@@ -11,8 +10,7 @@ local a = yap.new({ provider = "mock", model = "m1" })
 local b = yap.new({ provider = "mock", model = "m1" })
 local c = yap.new({ provider = "mock", model = "m1" })
 
--- One settled history row in A (so a parked section carries history too) and
--- one history-only section C.
+-- Settled history in A and C, so the appendix has rows and grouping.
 guard.record_result(a, {
   id = "h",
   tool = "bash",
@@ -37,7 +35,6 @@ local function park(buf, id, reason, secs)
   }
 end
 
--- Two parked approvals across two sessions; a third session is history-only.
 park(a, "older", "approval-a", 1)
 park(b, "newer", "approval-b", 2)
 vim.api.nvim_set_current_buf(a)
@@ -65,24 +62,19 @@ assert(focus and other and hist and hist_c, "expected rows missing")
 local cur = vim.api.nvim_win_get_cursor(0)[1]
 assert(cur == other, ("cursor not on the newest parked approval: %d vs %d"):format(cur, other))
 
--- Every parked section is unfolded; a history-only section folds by default.
-assert(vim.fn.foldclosed(other) == -1, "newest parked section should be unfolded")
-assert(vim.fn.foldclosed(focus) == -1, "older parked section should stay unfolded")
-assert(vim.fn.foldclosed(hist) == -1, "history in a parked section should stay unfolded")
-assert(vim.fn.foldclosed(hist_c) ~= -1, "history-only section should be folded")
+-- The inbox is never folded; the history appendix is the board's only fold.
+assert(vim.fn.foldclosed(focus) == -1, "parked approval should never fold")
+assert(vim.fn.foldclosed(other) == -1, "parked approval should never fold")
+assert(vim.fn.foldclosed(hist) ~= -1, "history appendix should be folded by default")
+assert(vim.fn.foldclosed(hist_c) ~= -1, "history appendix should be folded by default")
 
--- The active section's header identity is tinted warn; cursorline (set by the
--- drawer) marks the current row and stays on for closed folds too.
-local ns = vim.api.nvim_get_namespaces()["yap.guard.active"]
-assert(#vim.api.nvim_buf_get_extmarks(board, ns, 0, -1, {}) > 0, "open section lost its header highlight")
-local header = vim.fn.foldclosed(hist_c)
-vim.api.nvim_win_set_cursor(0, { header, 0 })
-vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
-assert(vim.wo.cursorline, "closed fold dropped the cursor line")
-assert(#vim.api.nvim_buf_get_extmarks(board, ns, 0, -1, {}) > 0, "closed fold lost its header label tint")
+-- cursorline (set by the drawer) marks the current row.
+assert(vim.wo.cursorline, "cursor line is off")
+vim.api.nvim_win_set_cursor(0, { hist, 0 })
+assert(vim.wo.cursorline, "cursor line dropped while on the folded appendix")
 vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
-assert(vim.wo.cursorline and vim.fn.foldclosed(header) == -1, "opening fold did not restore the cursor line")
-assert(#vim.api.nvim_buf_get_extmarks(board, ns, 0, -1, {}) > 0, "opening fold lost the header label tint")
+assert(vim.fn.foldclosed(hist) == -1, "opening the appendix did not unfold it")
+assert(vim.wo.cursorline, "opening the appendix dropped the cursor line")
 
 guard.toggle() -- close
 state.pending_approvals[a] = nil

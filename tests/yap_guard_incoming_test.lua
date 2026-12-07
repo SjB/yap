@@ -49,8 +49,8 @@ local second = line_of("park-b")
 local hist = line_of("hist-a")
 assert(first and second and hist, "expected rows missing")
 
--- Both parked approvals are unfolded and the cursor is on the newest.
-assert(vim.fn.foldclosed(first) == -1 and vim.fn.foldclosed(second) == -1, "parked sections should be unfolded")
+-- Both parked approvals are visible and the cursor is on the newest.
+assert(vim.fn.foldclosed(first) == -1 and vim.fn.foldclosed(second) == -1, "parked approvals should be visible")
 assert(vim.api.nvim_win_get_cursor(0)[1] == second, "cursor not on the newest approval")
 
 -- `[a`/`]a` cycle between decisions.
@@ -59,8 +59,11 @@ assert(vim.api.nvim_win_get_cursor(0)[1] == first, "[a did not move to the older
 vim.api.nvim_feedkeys("]a", "mtx", false)
 assert(vim.api.nvim_win_get_cursor(0)[1] == second, "]a did not move back to the newest approval")
 
--- A resolution while reading a history row keeps the cursor there.
+-- Expand the history appendix and read a history row: a resolution keeps the
+-- cursor there.
 vim.api.nvim_win_set_cursor(0, { hist, 0 })
+vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false) -- open the appendix
+vim.api.nvim_win_set_cursor(0, { line_of("hist-a"), 0 })
 state.pending_approvals[b] = nil
 guard.record_result(b, {
   id = "second",

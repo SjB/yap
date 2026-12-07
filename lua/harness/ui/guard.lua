@@ -1,13 +1,14 @@
 -- The guard board (Yap Guard): one read-only projection of this Neovim
--- process's guard activity, laid out as Neogit-style sections — one per
--- session, with that session's parked approvals (live, answered in place) and
--- its settled decision history (granted/denied/timed-out) nested underneath.
--- History is recorded since Neovim started — the board is empty on startup
--- and never reads the audit log back, so it only ever shows what happened
--- while this Neovim was open. `c` clears the in-memory history; `a` toggles
--- per-session auto-accept for the section under the cursor, `A` toggles it
--- for every session. The board opens as the same bottom drawer as the live
--- tool tail; actions are direct keys on the cursor row.
+-- process's guard activity, laid out as a two-zone inbox-and-log. Parked
+-- approvals (live, answered in place) form the inbox: always visible, never
+-- folded, each carrying its session as a compact [id] chip. The settled
+-- decision history (granted/denied/timed-out) recorded since Neovim started
+-- lives below in one collapsible appendix — the board's only fold. History is
+-- in-memory (empty on startup; never read back from the audit log), so it only
+-- shows what happened while this Neovim was open. `c` clears it; `a` toggles
+-- per-session auto-accept for the session under the cursor, `A` toggles it for
+-- every session. The board opens as the same bottom drawer as the live tool
+-- tail; actions are direct keys on the cursor row.
 --
 -- The cwd and the live counts are window chrome, not rows: they ride a
 -- window-local 'winbar', and the shortcut line is the window's 'statusline',
@@ -21,7 +22,6 @@ local util = require("harness.util")
 local view = require("harness.ui.view")
 local drawer = require("harness.ui.drawer")
 local bar = require("harness.ui.bar")
-local picker = require("harness.ui.picker")
 
 local function harness()
   return require("harness")
@@ -41,10 +41,7 @@ local HL = {
   key = "YapGuardKey",
   command = "YapGuardCommand",
   prompt = "YapGuardPrompt",
-  rule = "YapGuardRule",
   section = "YapGuardSection",
-  section_active = "YapGuardSectionActive",
-  auto = "YapGuardAuto",
 }
 view.link(HL.approval, "DiagnosticWarn")
 view.link(HL.granted, "DiagnosticOk")
@@ -60,12 +57,7 @@ view.link(HL.hint, "Comment")
 vim.api.nvim_set_hl(0, HL.key, { fg = "#ffb454", bold = true, italic = true, default = true })
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
-view.link(HL.rule, "Comment")
 view.link(HL.section, "Title")
--- The active section's header identity is tinted warn (the board's "you are
--- here" cue), replacing the full-width Visual bar that read as a selection.
-view.link(HL.section_active, "DiagnosticWarn")
-view.link(HL.auto, "DiagnosticWarn")
 
 -- The shortcut line, as alternating key/verb segments so each mnemonic letter
 -- stands out from the muted verb text. It lives in the window's statusline so
@@ -130,26 +122,29 @@ view.link(BAR.parked, "DiagnosticWarn")
 view.link(BAR.meta, "Comment")
 
 local ns = vim.api.nvim_create_namespace("yap.guard.hl")
--- A separate namespace so the active-section header highlight can be cleared
--- and re-applied on CursorMoved without rebuilding the buffer's other highlights.
-local ns_active = vim.api.nvim_create_namespace("yap.guard.active")
 
--- Sections are keyed by session path; the module-local map (rebuilt each
--- render) holds the full section tables so rows stay flat and acyclic in vim.b.
-local sections_by_key = {}
-
--- Lines holding a `─` rule separator, so a resize re-renders just those rows
--- (a full re-render would fold sections the user had expanded).
-local rule_rows = {}
-
--- 1-based summary lines of parked approval rows, in buffer order; `]a`/`[a`
--- jump between them. Rebuilt each render.
-local approval_lines = {}
+-- The one global board buffer, created lazily.
+local board_buf
+local cursor_hook_installed = false
 
 -- Ids of parked approvals at the last render, to tell a newly arrived
 -- approval (which re-takes focus) from a resolution or history refresh (which
 -- must not yank the cursor away from what the user is reading).
 local parked_snapshot = {}
+
+-- 1-based summary lines of parked approval rows, in buffer order; `]a`/`[a`
+-- jump between them. Rebuilt each render.
+local approval_lines = {}
+
+-- Whether the history appendix is expanded. nil means "use the default"
+-- (expanded when it is the board's only content, collapsed when there are
+-- parked approvals). Preserved across re-renders; updated by za/Tab and by
+-- the cursor-moved hook (which catches a mouse click open).
+local history_open
+
+-- 1-based buffer line of the history fold header (nil when there is no
+-- history). Kept current so the fold toggle can read the fold state back.
+local history_header_ln
 
 local function parked_ids()
   local ids = {}
@@ -160,10 +155,6 @@ local function parked_ids()
   end
   return ids
 end
-
--- The one global board buffer, created lazily.
-local board_buf
-local active_autocmd_installed = false
 
 local function ensure_board()
   if board_buf and vim.api.nvim_buf_is_valid(board_buf) then
@@ -196,30 +187,6 @@ local function row_at(buf, line)
     return nil
   end
   return row
-end
-
---- The section a row belongs to. Rows carry only the section key (a string)
---- so the vim.b round-trip stays flat and acyclic; the section itself lives in
---- the module-local `sections_by_key`, rebuilt each render.
-local function section_for_row(row)
-  if not row or row.section_key == nil or row.section_key == vim.NIL then
-    return nil
-  end
-  return sections_by_key[row.section_key]
-end
-
---- Tint the header identity (chevron + session label) of the section under
---- the cursor. The cue is warn-colored text, not a selection bar: cursorline
---- (already enabled by the drawer) marks the current row, and a closed fold
---- keeps that same styling instead of being painted like a selection.
-local function highlight_active_section(win, buf)
-  vim.api.nvim_buf_clear_namespace(buf, ns_active, 0, -1)
-  local line = vim.api.nvim_win_get_cursor(win)[1]
-  local s = section_for_row(row_at(buf, line))
-  if not s or not s.header_line then
-    return
-  end
-  vim.api.nvim_buf_add_highlight(buf, ns_active, HL.section_active, s.header_line - 1, s.identity_start, s.identity_end)
 end
 
 --- Decode a tool-call argument JSON into the primary target, raw (newlines
@@ -324,8 +291,8 @@ local function norm(path)
   return vim.fs.normalize(path or "")
 end
 
---- Live session buffer for each session path, so a section built from settled
---- history alone still finds the open buffer behind it (for `a` and the glyph).
+--- Live session buffer for each session path, so a history group built from
+--- settled rows alone still finds the open buffer behind it (for `a` and `i`).
 local function live_buf_by_path()
   local m = {}
   for buf in pairs(state.sessions) do
@@ -339,59 +306,18 @@ local function live_buf_by_path()
   return m
 end
 
---- Build the board as Neogit-style sections: one per session, parked approvals
---- first (actionable, live), settled history nested under the same session,
---- newest activity first. History is capped globally (30 rows) so one busy
---- session never starves the rest of the board.
-local function build_sections()
-  local by_path = {}
-  local order = {}
-  local function section_for(path, label, buf)
-    path = norm(path)
-    local s = by_path[path]
-    if not s then
-      s = {
-        key = "section:" .. path,
-        path = path,
-        session = label or "",
-        buf = buf,
-        parked = {},
-        history = {},
-        latest = "",
-      }
-      by_path[path] = s
-      order[#order + 1] = s
-    end
-    return s
-  end
-
-  -- Seed one section per open top-level session (subagents and eval sessions
-  -- are excluded, mirroring the winbar rollup), so every session `a` can
-  -- toggle is always present, even before it has any guard activity.
-  for buf in pairs(state.sessions) do
-    if
-      vim.api.nvim_buf_is_valid(buf)
-      and vim.b[buf].yap
-      and not (vim.b[buf].yap_subagent_parent or picker.agent(nil, buf))
-      and vim.b[buf].yap_kind ~= "eval"
-    then
-      local path = paths.session_path(buf) or vim.api.nvim_buf_get_name(buf)
-      section_for(path, harness().session_label(buf), buf)
-    end
-  end
-
+--- Build the board as two zones: parked approvals (the inbox, newest first,
+--- always visible) and the settled history grouped by session (the appendix).
+--- History is capped globally (30 rows) so one busy session never starves the
+--- rest of the board.
+local function build_rows()
+  local pending = {}
   for buf, ev in pairs(state.pending_approvals) do
     if vim.api.nvim_buf_is_valid(buf) then
-      local path = paths.session_path(buf) or vim.api.nvim_buf_get_name(buf)
-      local s = section_for(path, harness().session_label(buf), buf)
-      local row = approval_row(buf, ev)
-      row.section_key = s.key
-      s.parked[#s.parked + 1] = row
-      if (ev.ts or "") > s.latest then
-        s.latest = ev.ts or ""
-      end
+      pending[#pending + 1] = approval_row(buf, ev)
     end
   end
+  table.sort(pending, newest_first)
 
   local history = {}
   for i = #state.settled_approvals, 1, -1 do
@@ -399,52 +325,31 @@ local function build_sections()
   end
   history = cap(history, MAX_HISTORY_ROWS)
 
+  -- Group settled rows by session path, preserving newest-first order; a
+  -- group's rows are already newest-first because history was built so.
+  local live = live_buf_by_path()
+  local groups = {}
+  local by_path = {}
   for _, rec in ipairs(history) do
-    local s = section_for(rec.path, rec.session, nil)
-    -- Copy so the section key is never written back into the shared history.
+    local p = norm(rec.path)
+    local g = by_path[p]
+    if not g then
+      g = { path = p, session = rec.session or "", buf = live[p], rows = {} }
+      by_path[p] = g
+      groups[#groups + 1] = g
+    end
     local row = {}
     for k, v in pairs(rec) do
       row[k] = v
     end
-    row.section_key = s.key
-    s.history[#s.history + 1] = row
-    if (rec.ts or "") > s.latest then
-      s.latest = rec.ts or ""
-    end
+    row.buf = g.buf
+    g.rows[#g.rows + 1] = row
   end
-
-  -- Resolve a live buffer for sections that carry only settled history.
-  local live = live_buf_by_path()
-  for _, s in ipairs(order) do
-    table.sort(s.parked, newest_first)
-    table.sort(s.history, newest_first)
-    if not s.buf then
-      s.buf = live[s.path]
-    end
-  end
-
-  -- A session with auto-accept on stays visible as a (possibly empty) section,
-  -- so `a` can toggle it back off after its last approval was swept.
-  for buf, on in pairs(state.auto_accept) do
-    if on and vim.api.nvim_buf_is_valid(buf) then
-      local path = paths.session_path(buf) or vim.api.nvim_buf_get_name(buf)
-      local s = section_for(path, harness().session_label(buf), buf)
-      s.buf = buf -- even when the section already existed from history alone
-    end
-  end
-
-  -- Sessions with parked approvals (actionable) sort first; then by newest
-  -- activity, so the board reads as "what needs a decision" then "recent".
-  table.sort(order, function(a, b)
-    local ap = #a.parked > 0
-    local bp = #b.parked > 0
-    if ap ~= bp then
-      return ap
-    end
-    return (a.latest or "") > (b.latest or "")
+  table.sort(groups, function(a, b)
+    return (a.rows[1].ts or "") > (b.rows[1].ts or "")
   end)
 
-  return order
+  return pending, groups
 end
 
 -- ─── Rendering ─────────────────────────────────────────────────────────────
@@ -461,27 +366,41 @@ local function row_glyph(row)
   return nil, nil
 end
 
-local function summary_segments(row)
+--- The session's short id as a `[07-001]` chip, or nil when there is none.
+local function session_chip(row)
+  local name = row.path and paths.session_name(row.path)
+  if not name or name == "" or name == "." or name == "/" then
+    return nil
+  end
+  return "[" .. name .. "]"
+end
+
+local function pending_summary(row)
   local glyph, glyph_hl = row_glyph(row)
-  local reason = view.clip(row.reason, 62)
+  local reason = view.clip(row.reason, 56)
   if reason == "" then
     reason = row.kind
   end
   local when = age(row.ts)
-  return {
+  local segs = {
     { text = "  " },
     { text = glyph, hl = glyph_hl },
     { text = "  " },
     { text = reason, hl = glyph_hl },
-    { text = when ~= "" and ("  " .. when) or "", hl = HL.meta },
   }
+  local chip = session_chip(row)
+  if chip then
+    segs[#segs + 1] = { text = "  " .. chip, hl = HL.meta }
+  end
+  if when ~= "" then
+    segs[#segs + 1] = { text = " · " .. when, hl = HL.meta }
+  end
+  return segs
 end
 
---- Detail lines for a parked/history row: the payload rendered like the live
---- tail's `$ command` header — a muted prompt (`$ ` for bash, the tool name
---- otherwise) and the bright payload, wrapped at shell operators. The section
---- header carries the session and the summary line the decision and age, so
---- the detail stays to the command itself.
+--- Detail lines for a parked row: the payload rendered like the live tail's
+--- `$ command` header — a muted prompt (`$ ` for bash, the tool name
+--- otherwise) and the bright payload, wrapped at shell operators.
 local function detail_lines(row)
   local tool = row.tool or "?"
   local payload = row.raw_command or ""
@@ -501,67 +420,78 @@ local function detail_lines(row)
   return out
 end
 
--- Fold-state chevrons. The header line bakes in the open glyph; the foldtext
--- swaps it for the closed glyph, so the chevron reflects the section's
--- open/closed state without per-window buffer edits (folds are window-local).
-local CHEV_OPEN = "▾"
-local CHEV_CLOSED = "▸"
+--- A one-line command preview for a settled row, so the history answers
+--- "what ran?" without a second line: `$ <cmd>` for bash, the tool name and
+--- payload otherwise.
+local function command_preview(row)
+  local tool = row.tool or "?"
+  local payload = row.raw_command or ""
+  if payload == "" then
+    return tool
+  end
+  local first = payload:match("^[^\r\n]*") or ""
+  first = view.clip(first:gsub("%s+$", ""), 42)
+  if tool == "bash" then
+    return "$ " .. first
+  end
+  return tool .. " " .. first
+end
 
---- Section header segments: a chevron, the session label, the per-section
---- counts (parked/history), and the auto-accept shield when that session (or
---- every session) auto-approves. This line is the section's fold header; it
---- bakes in the open chevron, which the foldtext swaps for the closed glyph.
-local function section_header(s)
-  local label = view.clip(s.session ~= "" and s.session or s.path, 48)
-  -- Byte range of the header identity (chevron through label), for the
-  -- active-section tint. The leading space is byte 0, the chevron follows,
-  -- then a space, then the label.
-  s.identity_start = 1
-  s.identity_end = 1 + #CHEV_OPEN + 1 + #label
+local function history_summary(row)
+  local glyph, glyph_hl = row_glyph(row)
+  local reason = view.clip(row.reason, 40)
+  if reason == "" then
+    reason = row.kind
+  end
+  local when = age(row.ts)
   local segs = {
-    { text = " " },
-    { text = CHEV_OPEN, hl = HL.section },
-    { text = " " },
-    { text = label, hl = HL.section },
+    { text = "    " },
+    { text = glyph, hl = glyph_hl },
+    { text = "  " },
+    { text = reason, hl = glyph_hl },
+    { text = "  ·  " .. command_preview(row), hl = HL.command },
   }
-  local meta = {}
-  if #s.parked > 0 then
-    meta[#meta + 1] = ("%d parked"):format(#s.parked)
-  end
-  if #s.history > 0 then
-    meta[#meta + 1] = ("%d history"):format(#s.history)
-  end
-  if #meta > 0 then
-    segs[#segs + 1] = { text = "  " }
-    segs[#segs + 1] = { text = table.concat(meta, " · "), hl = HL.meta }
-  end
-  -- The auto-accept marker is a bare shield in the warn color — icon-first,
-  -- the same voice as the board and session winbars — rather than a muted
-  -- `auto <icon>` label.
-  local auto = s.buf and (state.auto_accept_global or state.auto_accept[s.buf])
-  if auto then
-    segs[#segs + 1] = { text = "  " }
-    segs[#segs + 1] = { text = harness().config.icons.auto_accept, hl = HL.auto }
+  if when ~= "" then
+    segs[#segs + 1] = { text = "  " .. when, hl = HL.meta }
   end
   return segs
 end
 
---- Rebuild the board buffer from live approvals + settled history, grouped
---- into one section per session. The cwd and the counts are not buffer lines:
---- they live in the window's 'winbar' (see M.winbar), so they stay on screen
---- however far the rows scroll.
+local function session_title(g)
+  local label = view.clip(g.session ~= "" and g.session or g.path, 60)
+  return {
+    { text = "  " },
+    { text = label, hl = HL.section },
+  }
+end
+
+-- Fold-state chevrons. The header line bakes in the open glyph; the foldtext
+-- swaps it for the closed glyph, so the chevron reflects the appendix's
+-- open/closed state without per-window buffer edits (folds are window-local).
+local CHEV_OPEN = "▾"
+local CHEV_CLOSED = "▸"
+
+local function history_header(count)
+  return {
+    { text = " " },
+    { text = CHEV_OPEN, hl = HL.section },
+    { text = (" History (%d)"):format(count), hl = HL.section },
+  }
+end
+
+--- Rebuild the board buffer: parked approvals first (the inbox), then the
+--- history appendix as the board's only fold. The cwd and the counts are not
+--- buffer lines: they live in the window's 'winbar' (see M.winbar), so they
+--- stay on screen however far the rows scroll.
 local function render()
   local buf = ensure_board()
-  local sections = build_sections()
+  local pending, groups = build_rows()
 
   local lines = {}
   local highlights = {}
-  local folds = {}
   local row_map = {}
   local key_lines = {}
   local first_row_line
-  local by_key = {}
-  rule_rows = {}
   approval_lines = {}
 
   local function add(text, hl)
@@ -604,51 +534,38 @@ local function render()
   end
 
   local focus_line
-  local first_section = true
-  for _, s in ipairs(sections) do
-    -- A full-width rule between sections sits outside the folds, so collapsed
-    -- sections stay visually separated (an entry rule inside a section folds
-    -- away with its rows). Position disambiguates: a rule directly above a
-    -- header is a session boundary; one between entries is a command boundary.
-    if not first_section then
+
+  -- Inbox: parked approvals, newest first, always fully visible. A blank
+  -- line (no rule) separates consecutive approvals.
+  for idx, row in ipairs(pending) do
+    if idx > 1 then
       add("")
-      local rule_ln = #lines + 1
-      add(view.rule_line(view.rule_width(buf)), HL.rule)
-      rule_rows[rule_ln] = true
     end
-    first_section = false
+    local start = emit_row(row, pending_summary(row), detail_lines(row))
+    approval_lines[#approval_lines + 1] = start
+    if not focus_line then
+      focus_line = start
+    end
+  end
 
-    s.header_line = #lines + 1
-    by_key[s.key] = s
-    local srow = { kind = "section", key = s.key, section_key = s.key }
-    local start = emit_row(srow, section_header(s), {})
-
-    local body = {}
-    for _, r in ipairs(s.parked) do
-      body[#body + 1] = r
+  -- Appendix: the settled history, one fold, grouped under session titles.
+  local history_header_line, history_last_line
+  if #groups > 0 then
+    add("")
+    local count = 0
+    for _, g in ipairs(groups) do
+      count = count + #g.rows
     end
-    for _, r in ipairs(s.history) do
-      body[#body + 1] = r
-    end
-    for idx, r in ipairs(body) do
-      -- A blank line plus a muted rule separates entries, mirroring the live
-      -- tail's command separator so one approval never reads into the next.
-      if idx > 1 then
-        add("")
-        local rule_ln = #lines + 1
-        add(view.rule_line(view.rule_width(buf)), HL.rule)
-        rule_rows[rule_ln] = true
-      end
-      local summary_line = emit_row(r, summary_segments(r), detail_lines(r))
-      if r.kind == "approval" then
-        approval_lines[#approval_lines + 1] = summary_line
-        if not focus_line then
-          focus_line = summary_line
-        end
+    local hrow = { kind = "history_header", key = "history" }
+    history_header_line = emit_row(hrow, history_header(count), {})
+    for _, g in ipairs(groups) do
+      local srow = { kind = "section", key = "section:" .. g.path, path = g.path, buf = g.buf, session = g.session }
+      emit_row(srow, session_title(g), {})
+      for _, row in ipairs(g.rows) do
+        emit_row(row, history_summary(row), {})
       end
     end
-
-    folds[#folds + 1] = { start, #lines, s.key, #s.parked > 0 }
+    history_last_line = #lines
   end
 
   -- 'laststatus' 0 draws no statusline and 3 draws one for the whole editor,
@@ -662,24 +579,23 @@ local function render()
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  vim.api.nvim_buf_clear_namespace(buf, ns_active, 0, -1)
   for _, h in ipairs(highlights) do
     vim.api.nvim_buf_add_highlight(buf, ns, h[2], h[1], h[3], h[4])
   end
   vim.bo[buf].modifiable = false
 
   vim.b[buf].yap_guard_rows = row_map
-  sections_by_key = by_key
 
-  -- When an approval is parked it is the board's focus: the cursor lands on it
-  -- and its section alone is unfolded. Parked approvals sort first (sections
-  -- with them first, newest first within), so the first `approval` row is the
-  -- newest parked approval whenever one exists.
+  -- The newest parked approval is the board's focus; pending sorts newest
+  -- first, so the first `approval` row is the newest parked approval whenever
+  -- one exists.
   return {
-    folds = folds,
+    history_header_line = history_header_line,
+    history_last_line = history_last_line,
     first_row_line = first_row_line,
     key_lines = key_lines,
     focus_line = focus_line,
+    pending_count = #pending,
   }
 end
 
@@ -744,11 +660,18 @@ function M.winbar()
   return left .. "%=" .. table.concat(right, sep) .. " "
 end
 
--- Sections the user has expanded; preserved across re-renders so a live
--- update never collapses what they were reading.
-local expanded = {}
+local function default_history_open(pending_count)
+  if history_open ~= nil then
+    return history_open
+  end
+  return pending_count == 0
+end
 
+--- Apply the board's single fold (the history appendix). The fold state is
+--- read from `history_open` (kept in sync by za/Tab and the cursor-moved
+--- hook), falling back to "expanded when it is the only content".
 local function apply_folds(buf, result)
+  local open = default_history_open(result.pending_count or 0)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     if vim.api.nvim_win_is_valid(win) then
       vim.api.nvim_win_call(win, function()
@@ -760,78 +683,24 @@ local function apply_folds(buf, result)
           { win = win, scope = "local" }
         )
         vim.cmd("normal! zE")
-        for _, f in ipairs(result.folds) do
-          vim.cmd(("%d,%dfold"):format(f[1], f[2]))
-          -- A section with a parked approval is always unfolded (a decision
-          -- must never hide inside a folded header); a history-only section
-          -- folds unless the user expanded it.
-          local open = f[4] or expanded[f[3]]
+        if result.history_header_line then
+          vim.cmd(("%d,%dfold"):format(result.history_header_line, result.history_last_line))
           if open then
-            vim.cmd(("%dfoldopen"):format(f[1]))
+            vim.cmd(("%dfoldopen"):format(result.history_header_line))
           else
-            vim.cmd(("%dfoldclose"):format(f[1]))
+            vim.cmd(("%dfoldclose"):format(result.history_header_line))
           end
         end
       end)
     end
   end
-end
-
---- One-line command preview for a folded section's header, so a collapsed
---- board still answers "what ran here?" — `$ <cmd>` for bash, the tool name
---- and payload otherwise, clipped to keep the header scannable.
-local function command_preview(row)
-  local tool = row.tool or "?"
-  local payload = row.raw_command or ""
-  if payload == "" then
-    return tool
-  end
-  local first = payload:match("^[^\r\n]*") or ""
-  first = view.clip(first:gsub("%s+$", ""), 40)
-  if tool == "bash" then
-    return "$ " .. first
-  end
-  return tool .. " " .. first
+  history_header_ln = result.history_header_line
 end
 
 function M.foldtext()
   -- The header bakes in the open chevron; swap it for the closed glyph in the
-  -- folded summary so the chevron reflects the section's fold state, and
-  -- append the newest row's command preview so a collapsed section still
-  -- names what ran.
-  local s
-  for _, sec in pairs(sections_by_key) do
-    if sec.header_line == vim.v.foldstart then
-      s = sec
-      break
-    end
-  end
-  local line = vim.fn.getline(vim.v.foldstart):gsub(CHEV_OPEN, CHEV_CLOSED, 1)
-  if s then
-    local newest = s.parked[1] or s.history[1]
-    if newest then
-      line = line .. "  ·  " .. command_preview(newest)
-    end
-  end
-  return line
-end
-
---- Re-render the board's rule separators to the current window width. Only
---- separator lines (all ─) are touched, so a resize never folds or moves the
---- rows the user is reading.
-local function resync_rules(buf)
-  if next(rule_rows) == nil then
-    return
-  end
-  local want = view.rule_line(view.rule_width(buf))
-  vim.bo[buf].modifiable = true
-  for ln in pairs(rule_rows) do
-    local cur = vim.api.nvim_buf_get_lines(buf, ln - 1, ln, false)[1]
-    if cur and cur ~= "" and cur:gsub("─", "") == "" and cur ~= want then
-      vim.api.nvim_buf_set_lines(buf, ln - 1, ln, false, { want })
-    end
-  end
-  vim.bo[buf].modifiable = false
+  -- folded summary so the chevron reflects the appendix's fold state.
+  return vim.fn.getline(vim.v.foldstart):gsub(CHEV_OPEN, CHEV_CLOSED, 1)
 end
 
 -- ─── Row actions ───────────────────────────────────────────────────────────
@@ -866,14 +735,13 @@ local function copy_bash_command(row)
   vim.fn.setreg("+", row.raw_command)
 end
 
---- Toggle per-session auto-accept for the section under the cursor. A section
---- whose session buffer has closed has no live buffer to toggle: a no-op.
+--- Toggle per-session auto-accept for the session of the row under the cursor.
+--- A row whose session buffer has closed has no live buffer to toggle: a no-op.
 local function toggle_session_auto(row)
-  local s = section_for_row(row)
-  if not s or not s.buf or not vim.api.nvim_buf_is_valid(s.buf) then
+  if not row or not row.buf or not vim.api.nvim_buf_is_valid(row.buf) then
     return
   end
-  M.toggle_auto_accept(s.buf)
+  M.toggle_auto_accept(row.buf)
 end
 
 -- ─── Board lifecycle ───────────────────────────────────────────────────────
@@ -893,29 +761,22 @@ local function install_keymaps(buf)
       M.toggle()
     end, { buffer = buf, silent = true, desc = "yap: guard board" })
   end
-  local function toggle_row()
+
+  -- The only fold is the history appendix. za/<Tab> toggle it when the cursor
+  -- is on (or inside, when open) the fold; pending rows are never folded, so
+  -- they are a no-op here.
+  local function toggle_fold()
     local line = vim.api.nvim_win_get_cursor(0)[1]
-    local row = row_at(buf, line)
-    if not row then
-      return -- blank/hint lines aren't folds; za would raise E490
+    if vim.fn.foldlevel(line) == 0 and vim.fn.foldclosed(line) == -1 then
+      return -- not on the appendix
     end
-    local s = section_for_row(row)
-    if not s then
-      return
-    end
-    vim.cmd("normal! za")
-    if vim.fn.foldclosed(line) == -1 then
-      expanded[s.key] = true
-    else
-      expanded[s.key] = nil
-    end
-    highlight_active_section(vim.api.nvim_get_current_win(), buf)
+    vim.cmd("silent! normal! za")
+    history_open = history_header_ln ~= nil and vim.fn.foldclosed(history_header_ln) == -1
   end
-  vim.keymap.set("n", "za", toggle_row, { buffer = buf, silent = true, desc = "yap: expand/collapse guard row" })
-  vim.keymap.set("n", "<Tab>", toggle_row, { buffer = buf, silent = true, desc = "yap: expand/collapse guard row" })
+  vim.keymap.set("n", "za", toggle_fold, { buffer = buf, silent = true, desc = "yap: expand/collapse history" })
+  vim.keymap.set("n", "<Tab>", toggle_fold, { buffer = buf, silent = true, desc = "yap: expand/collapse history" })
   -- A click on a closed row opens it; open content keeps native mouse
-  -- behavior (matches the session buffer, including the window focus and the
-  -- header placement).
+  -- behavior (matches the session buffer).
   vim.keymap.set("n", "<LeftMouse>", require("harness.ui.fold").mouse_left, {
     buffer = buf,
     expr = true,
@@ -948,7 +809,6 @@ local function install_keymaps(buf)
     end
     if target then
       vim.api.nvim_win_set_cursor(0, { target, 0 })
-      highlight_active_section(vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf())
     end
   end
   vim.keymap.set("n", "]a", function()
@@ -993,22 +853,21 @@ function M.toggle()
   local buf = ensure_board()
   local cur = vim.api.nvim_get_current_buf()
 
-  if not active_autocmd_installed then
-    active_autocmd_installed = true
+  -- Sync `history_open` from the live fold whenever the cursor moves (a mouse
+  -- click opens the appendix through the generic fold handler, which does not
+  -- know about this flag).
+  if not cursor_hook_installed then
+    cursor_hook_installed = true
     vim.api.nvim_create_autocmd("CursorMoved", {
       buffer = buf,
       callback = function()
-        local w = vim.api.nvim_get_current_win()
-        if vim.api.nvim_win_get_buf(w) == buf then
-          highlight_active_section(w, buf)
-        end
-      end,
-    })
-    vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
-      callback = function()
-        local b = M.buf()
-        if b then
-          resync_rules(b)
+        if history_header_ln then
+          local closed = vim.fn.foldclosed(history_header_ln)
+          if closed == -1 then
+            history_open = true
+          elseif closed == history_header_ln then
+            history_open = false
+          end
         end
       end,
     })
@@ -1043,7 +902,6 @@ function M.toggle()
   apply_folds(buf, result)
   parked_snapshot = parked_ids()
   vim.api.nvim_win_set_cursor(win, { result.focus_line or result.first_row_line or 1, 0 })
-  highlight_active_section(win, buf)
 end
 
 --- Clear the settled decision history recorded this Neovim process. The
@@ -1086,8 +944,8 @@ end
 
 --- Re-render the board when an approval event changes the open set, but only
 --- while it is on screen (a hidden board re-renders on next open). A newly
---- arrived approval re-focuses the cursor and its section stays unfolded; a
---- resolution or history refresh keeps the cursor on the row the user was on.
+--- arrived approval re-focuses the cursor; a resolution or history refresh
+--- keeps the cursor on the row the user was on.
 function M.touch()
   if not board_buf or not vim.api.nvim_buf_is_valid(board_buf) then
     return
@@ -1116,7 +974,6 @@ function M.touch()
 
   local line = fresh and result.focus_line or (key and result.key_lines[key]) or result.first_row_line or 1
   vim.api.nvim_win_set_cursor(win, { line, 0 })
-  highlight_active_section(win, board_buf)
   util.redraw_status() -- re-evaluates the winbar and statusline expressions
 end
 

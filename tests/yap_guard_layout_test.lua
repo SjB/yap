@@ -1,6 +1,7 @@
--- Two sections render with a full-width rule between them (outside the folds)
--- so collapsed sections stay visually separated, and a folded history-only
--- section names its newest command in its fold text.
+-- The board is two zones: parked approvals (the inbox, always visible) and a
+-- single collapsible history appendix. No full-width rules anywhere; a blank
+-- line separates the inbox from the appendix, and the appendix groups settled
+-- rows under plain session titles.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
@@ -46,23 +47,35 @@ local cmd = line_of("$ rm -rf")
 local hist = line_of("hist-b")
 assert(park and cmd and hist, "expected rows missing")
 
--- The history-only section folds to its header.
-local header = vim.fn.foldclosed(hist)
-assert(header ~= -1, "history-only section should be folded")
-
--- A full-width rule separates the two sections and sits outside the folds.
-local rule_line
+-- No rule separators anywhere (the old dual-rule layout is gone).
 for i, l in ipairs(lines) do
-  if l ~= "" and l:gsub("─", "") == "" and i > cmd and i < header then
-    rule_line = i
-  end
+  assert(l:gsub("─", "") ~= "" or l == "", "unexpected rule separator on line " .. i)
 end
-assert(rule_line, "no session-boundary rule between sections")
-assert(vim.fn.foldclosed(rule_line) == -1, "session rule should sit outside the folds")
 
--- The folded header names its newest command.
+-- The pending approval carries its session as a [id] chip.
+local park_line = lines[park]
+assert(park_line:match("%[%d+%-%d+%]"), "pending row missing its session chip: " .. park_line)
+
+-- The history appendix is a single fold; the pending zone is not folded.
+local header = vim.fn.foldclosed(hist)
+assert(header ~= -1, "history appendix should be folded")
+assert(vim.fn.foldclosed(park) == -1, "pending approval should not fold")
+assert(vim.fn.foldclosed(cmd) == -1, "pending detail should not fold")
+
+-- The folded header is a clean label: chevron + "History (1)", no leaked rows.
 local ft = vim.fn.foldtextresult(header)
-assert(ft:find("$ echo one", 1, true), "fold text should name the newest command: " .. ft)
+assert(ft:find("History (1)", 1, true), "fold text should be a clean History label: " .. ft)
+assert(not ft:find("hist%-b", 1, true), "fold text leaks a history row: " .. ft)
+
+-- Expanding shows the session title above its settled row.
+vim.api.nvim_win_set_cursor(0, { header, 0 })
+vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
+assert(vim.fn.foldclosed(header) == -1, "appendix did not expand")
+local title_line = hist - 1
+assert(
+  lines[title_line] ~= "" and not lines[title_line]:find("hist%-b", 1, true),
+  "no session title above the history row"
+)
 
 guard.toggle() -- close
 state.pending_approvals[a] = nil

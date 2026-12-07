@@ -59,10 +59,21 @@ local text = board_text()
 assert(bar_text():find("auto 1", 1, true), "winbar missing auto-accept marker after toggle on")
 assert(not text:find("sweep me", 1, true), "swept approval still listed: " .. text)
 
--- `a` toggles off and the marker leaves the winbar.
+-- `a` toggles off and the marker leaves the winbar. With the swept approval
+-- gone the board has no row for this session, so park a second approval
+-- directly (no backend) and toggle on it: turning off must not sweep it.
+state.pending_approvals[chat] = {
+  id = "toggle-off",
+  tool = "bash",
+  command = vim.json.encode({ command = "echo off" }),
+  reason = "toggle me off",
+  ts = os.date("%Y-%m-%dT%H:%M:%S"),
+}
+guard.touch()
 vim.api.nvim_feedkeys("a", "mtx", false)
 assert(state.auto_accept[chat] ~= true, "`a` did not disable per-session auto-accept")
 assert(not bar_text():find("auto 1", 1, true), "auto-accept marker shown while off")
+assert(state.pending_approvals[chat] ~= nil, "toggling off swept a parked approval")
 
 -- Back on for the live turn: an incoming approval is answered immediately.
 vim.api.nvim_feedkeys("a", "mtx", false)
