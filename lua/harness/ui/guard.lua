@@ -142,6 +142,25 @@ local sections_by_key = {}
 -- (a full re-render would fold sections the user had expanded).
 local rule_rows = {}
 
+-- 1-based summary lines of parked approval rows, in buffer order; `]a`/`[a`
+-- jump between them. Rebuilt each render.
+local approval_lines = {}
+
+-- Ids of parked approvals at the last render, to tell a newly arrived
+-- approval (which re-takes focus) from a resolution or history refresh (which
+-- must not yank the cursor away from what the user is reading).
+local parked_snapshot = {}
+
+local function parked_ids()
+  local ids = {}
+  for buf, ev in pairs(state.pending_approvals) do
+    if vim.api.nvim_buf_is_valid(buf) and ev.id then
+      ids[ev.id] = true
+    end
+  end
+  return ids
+end
+
 -- The one global board buffer, created lazily.
 local board_buf
 local active_autocmd_installed = false
@@ -543,6 +562,7 @@ local function render()
   local first_row_line
   local by_key = {}
   rule_rows = {}
+  approval_lines = {}
 
   local function add(text, hl)
     lines[#lines + 1] = text
@@ -583,9 +603,21 @@ local function render()
     return start
   end
 
-  local focus_key
   local focus_line
+  local first_section = true
   for _, s in ipairs(sections) do
+    -- A full-width rule between sections sits outside the folds, so collapsed
+    -- sections stay visually separated (an entry rule inside a section folds
+    -- away with its rows). Position disambiguates: a rule directly above a
+    -- header is a session boundary; one between entries is a command boundary.
+    if not first_section then
+      add("")
+      local rule_ln = #lines + 1
+      add(view.rule_line(view.rule_width(buf)), HL.rule)
+      rule_rows[rule_ln] = true
+    end
+    first_section = false
+
     s.header_line = #lines + 1
     by_key[s.key] = s
     local srow = { kind = "section", key = s.key, section_key = s.key }
@@ -608,13 +640,15 @@ local function render()
         rule_rows[rule_ln] = true
       end
       local summary_line = emit_row(r, summary_segments(r), detail_lines(r))
-      if r.kind == "approval" and not focus_line then
-        focus_line = summary_line
-        focus_key = s.key
+      if r.kind == "approval" then
+        approval_lines[#approval_lines + 1] = summary_line
+        if not focus_line then
+          focus_line = summary_line
+        end
       end
     end
 
-    folds[#folds + 1] = { start, #lines, s.key }
+    folds[#folds + 1] = { start, #lines, s.key, #s.parked > 0 }
   end
 
   -- 'laststatus' 0 draws no statusline and 3 draws one for the whole editor,
@@ -645,7 +679,6 @@ local function render()
     folds = folds,
     first_row_line = first_row_line,
     key_lines = key_lines,
-    focus_key = focus_key,
     focus_line = focus_line,
   }
 end
@@ -729,9 +762,10 @@ local function apply_folds(buf, result)
         vim.cmd("normal! zE")
         for _, f in ipairs(result.folds) do
           vim.cmd(("%d,%dfold"):format(f[1], f[2]))
-          -- A section with a parked approval is always unfolded and every
-          -- other section folded; without one, honor what the user expanded.
-          local open = result.focus_key and (f[3] == result.focus_key) or expanded[f[3]]
+          -- A section with a parked approval is always unfolded (a decision
+          -- must never hide inside a folded header); a history-only section
+          -- folds unless the user expanded it.
+          local open = f[4] or expanded[f[3]]
           if open then
             vim.cmd(("%dfoldopen"):format(f[1]))
           else
@@ -743,10 +777,43 @@ local function apply_folds(buf, result)
   end
 end
 
+--- One-line command preview for a folded section's header, so a collapsed
+--- board still answers "what ran here?" — `$ <cmd>` for bash, the tool name
+--- and payload otherwise, clipped to keep the header scannable.
+local function command_preview(row)
+  local tool = row.tool or "?"
+  local payload = row.raw_command or ""
+  if payload == "" then
+    return tool
+  end
+  local first = payload:match("^[^\r\n]*") or ""
+  first = view.clip(first:gsub("%s+$", ""), 40)
+  if tool == "bash" then
+    return "$ " .. first
+  end
+  return tool .. " " .. first
+end
+
 function M.foldtext()
   -- The header bakes in the open chevron; swap it for the closed glyph in the
-  -- folded summary so the chevron reflects the section's fold state.
-  return vim.fn.getline(vim.v.foldstart):gsub(CHEV_OPEN, CHEV_CLOSED, 1)
+  -- folded summary so the chevron reflects the section's fold state, and
+  -- append the newest row's command preview so a collapsed section still
+  -- names what ran.
+  local s
+  for _, sec in pairs(sections_by_key) do
+    if sec.header_line == vim.v.foldstart then
+      s = sec
+      break
+    end
+  end
+  local line = vim.fn.getline(vim.v.foldstart):gsub(CHEV_OPEN, CHEV_CLOSED, 1)
+  if s then
+    local newest = s.parked[1] or s.history[1]
+    if newest then
+      line = line .. "  ·  " .. command_preview(newest)
+    end
+  end
+  return line
 end
 
 --- Re-render the board's rule separators to the current window width. Only
@@ -856,6 +923,41 @@ local function install_keymaps(buf)
     desc = "yap: open guard row on click",
   })
 
+  local function jump_approval(dir)
+    if #approval_lines == 0 then
+      return
+    end
+    local cur = vim.api.nvim_win_get_cursor(0)[1]
+    local target
+    if dir > 0 then
+      for _, ln in ipairs(approval_lines) do
+        if ln > cur then
+          target = ln
+          break
+        end
+      end
+      target = target or approval_lines[1]
+    else
+      for i = #approval_lines, 1, -1 do
+        if approval_lines[i] < cur then
+          target = approval_lines[i]
+          break
+        end
+      end
+      target = target or approval_lines[#approval_lines]
+    end
+    if target then
+      vim.api.nvim_win_set_cursor(0, { target, 0 })
+      highlight_active_section(vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf())
+    end
+  end
+  vim.keymap.set("n", "]a", function()
+    jump_approval(1)
+  end, { buffer = buf, silent = true, desc = "yap: next parked approval" })
+  vim.keymap.set("n", "[a", function()
+    jump_approval(-1)
+  end, { buffer = buf, silent = true, desc = "yap: previous parked approval" })
+
   local function act(action)
     return function()
       local row = row_at(buf, vim.api.nvim_win_get_cursor(0)[1])
@@ -939,6 +1041,7 @@ function M.toggle()
   local result = render()
   install_keymaps(buf)
   apply_folds(buf, result)
+  parked_snapshot = parked_ids()
   vim.api.nvim_win_set_cursor(win, { result.focus_line or result.first_row_line or 1, 0 })
   highlight_active_section(win, buf)
 end
@@ -982,9 +1085,9 @@ function M.toggle_auto_accept_global()
 end
 
 --- Re-render the board when an approval event changes the open set, but only
---- while it is on screen (a hidden board re-renders on next open). A parked
---- approval re-focuses the cursor and stays unfolded; without one the cursor
---- and expanded rows survive the refresh.
+--- while it is on screen (a hidden board re-renders on next open). A newly
+--- arrived approval re-focuses the cursor and its section stays unfolded; a
+--- resolution or history refresh keeps the cursor on the row the user was on.
 function M.touch()
   if not board_buf or not vim.api.nvim_buf_is_valid(board_buf) then
     return
@@ -997,11 +1100,21 @@ function M.touch()
   local cur = vim.api.nvim_win_get_cursor(win)[1]
   local row = row_at(board_buf, cur)
   local key = row and row.key
+
+  local ids = parked_ids()
+  local fresh = false
+  for id in pairs(ids) do
+    if not parked_snapshot[id] then
+      fresh = true
+      break
+    end
+  end
+
   local result = render()
   apply_folds(board_buf, result)
-  -- A parked approval re-takes focus; only without one keep the row the user
-  -- was on (so a live update never jumps them away from a history row).
-  local line = result.focus_line or (key and result.key_lines[key]) or result.first_row_line or 1
+  parked_snapshot = ids
+
+  local line = fresh and result.focus_line or (key and result.key_lines[key]) or result.first_row_line or 1
   vim.api.nvim_win_set_cursor(win, { line, 0 })
   highlight_active_section(win, board_buf)
   util.redraw_status() -- re-evaluates the winbar and statusline expressions

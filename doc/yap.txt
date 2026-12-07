@@ -1161,23 +1161,27 @@ GUARD BOARD                                              *yap-guard-board*
 inspect an approval. The board is laid out as one section per session (like
 Neogit): each session's parked approvals and its settled decision history
 (granted/denied/timed-out) nest under a header that names the session and its
-counts. Parked approvals are live state, answered via Run/Deny. Once answered,
-the outcome is recorded in memory as settled history — the board never reads
-the audit log back, so it is empty on startup and only shows what happened
-while this Neovim was open. `c` clears that in-memory history; the audit log
-is left intact. Parked approvals are not touched by `c`. `Y` copies the bash
-command on the cursor row to the unnamed (`"`) and clipboard (`+`) registers,
-including when the row is folded. A section folds to its header line. The
-board marks the section under the cursor by tinting its header label warn, and
-cursorline marks the current row — closed folds included.
+counts. A full-width rule separates sections (it sits outside the folds, so
+collapsed sections stay distinct) and another separates entries inside a
+section. Parked approvals are live state, answered via Run/Deny; a section
+with a parked approval never folds, so a pending decision is always visible.
+A history-only section folds to its header, which names the newest command.
+Once answered, the outcome is recorded in memory as settled history — the
+board never reads the audit log back, so it is empty on startup and only shows
+what happened while this Neovim was open. `c` clears that in-memory history;
+the audit log is left intact. Parked approvals are not touched by `c`. `Y`
+copies the bash command on the cursor row to the unnamed (`"`) and clipboard
+(`+`) registers, including when the row is folded. The board marks the section
+under the cursor by tinting its header label warn, and cursorline marks the
+current row — closed folds included.
 
 `r` runs and `d` denies the approval under the cursor without opening the
 transient, and `i` inspects it (jumping to the matching tool region).
-`a` toggles per-session auto-accept for the session under the cursor (a no-op
-for a closed session's history), and `A` toggles global auto-accept across
-every session. Auto-accept answers matching approval requests Run immediately,
-including any already parked; it is never persisted and dies with the session
-or Neovim.
+`]a` and `[a` jump between parked approvals. `a` toggles per-session
+auto-accept for the session under the cursor (a no-op for a closed session's
+history), and `A` toggles global auto-accept across every session. Auto-accept
+answers matching approval requests Run immediately, including any already
+parked; it is never persisted and dies with the session or Neovim.
 
 The project cwd and the live counts (parked, history, auto-accept) sit in the
 board window's 'winbar', and the shortcut line is its 'statusline', so neither

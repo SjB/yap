@@ -562,7 +562,12 @@ still reaches a result.
 The session winbar marks auto-accept with a shield-check icon beside the turn
 state. The guard board labels the scope. The board marks the section under the
 cursor by tinting its header label warn; cursorline stays on as the row cue,
-closed folds included.
+closed folds included. A parked approval never folds (a pending decision must
+stay visible) and sections are separated by a full-width rule outside the
+folds, so collapsed sections stay distinct; a folded history-only header names
+its newest command. `]a`/`[a` jump between parked approvals. A newly arrived
+approval re-focuses the cursor, but a resolution or history refresh leaves the
+cursor where the user was reading.
 
 bash's rules match the parsed command line (`safety.ParseShell`, on `mvdan.cc/sh/v3`),
 so wrappers, quoting, `~`/`$HOME` and `$(…)` nesting need no per-pattern handling. A
