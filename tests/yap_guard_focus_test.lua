@@ -63,6 +63,19 @@ assert(vim.fn.foldclosed(other) == -1, "focus approval should be unfolded")
 assert(vim.fn.foldclosed(focus) ~= -1, "older approval should be folded")
 assert(vim.fn.foldclosed(hist) ~= -1, "history row should be folded")
 
+-- Closed folds keep their normal styling; opening the section at the same
+-- cursor position restores the active header and cursor line.
+local ns = vim.api.nvim_get_namespaces()["yap.guard.active"]
+assert(#vim.api.nvim_buf_get_extmarks(board, ns, 0, -1, {}) > 0, "open section lost its header highlight")
+local header = vim.fn.foldclosed(hist)
+vim.api.nvim_win_set_cursor(0, { header, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
+assert(not vim.wo.cursorline, "closed fold kept the cursor line highlight")
+assert(#vim.api.nvim_buf_get_extmarks(board, ns, 0, -1, {}) == 0, "closed fold kept the header highlight")
+vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
+assert(vim.wo.cursorline and vim.fn.foldclosed(header) == -1, "opening fold did not restore the cursor line")
+assert(#vim.api.nvim_buf_get_extmarks(board, ns, 0, -1, {}) > 0, "opening fold did not restore the header highlight")
+
 -- A refresh re-focuses the approval even if the cursor was moved away.
 vim.api.nvim_win_set_cursor(0, { hist, 0 })
 guard.touch()

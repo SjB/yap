@@ -559,6 +559,10 @@ declaration order and taking the first match as the approval reason.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 
+The session winbar marks auto-accept with a shield-check icon beside the turn
+state. The guard board labels the scope. Closed guard folds keep their normal
+styling when the cursor is on them.
+
 bash's rules match the parsed command line (`safety.ParseShell`, on `mvdan.cc/sh/v3`),
 so wrappers, quoting, `~`/`$HOME` and `$(…)` nesting need no per-pattern handling. A
 computed command name (`eval "$CMD"`, `xargs`) is invisible — flag the *runner* instead

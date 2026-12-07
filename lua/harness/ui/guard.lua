@@ -76,10 +76,11 @@ end
 
 local HINT_SEGS = {
   hint_key("a"),
-  hint_rest("uto-accept (session)"),
+  hint_rest("ccept session"),
   hint_rest(" · "),
+  hint_rest("accept "),
   hint_key("A"),
-  hint_rest("uto-accept (all)"),
+  hint_rest("ll"),
   hint_rest(" · "),
   hint_key("r"),
   hint_rest("un"),
@@ -184,15 +185,18 @@ local function section_for_row(row)
   return sections_by_key[row.section_key]
 end
 
---- Paint the header line of the section under the cursor, so the active
---- session is obvious while moving through the board. Re-applied on
---- CursorMoved; cleared whenever the cursor leaves a section.
+--- Paint the header of the open section under the cursor. Closed folds keep
+--- their normal styling, including when the cursor is on their header.
 local function highlight_active_section(win, buf)
   vim.api.nvim_buf_clear_namespace(buf, ns_active, 0, -1)
-  if not win or not vim.api.nvim_win_is_valid(win) then
+  local line = vim.api.nvim_win_get_cursor(win)[1]
+  local closed = vim.api.nvim_win_call(win, function()
+    return vim.fn.foldclosed(line) ~= -1
+  end)
+  vim.wo[win].cursorline = not closed
+  if closed then
     return
   end
-  local line = vim.api.nvim_win_get_cursor(win)[1]
   local s = section_for_row(row_at(buf, line))
   if not s or not s.header_line then
     return
@@ -675,12 +679,11 @@ function M.winbar()
     right[#right + 1] = bar.segment(("History %d"):format(history), BAR.meta)
     right_text[#right_text + 1] = ("History %d"):format(history)
   end
-  if state.auto_accept_global then
-    right[#right + 1] = bar.segment("auto all", BAR.parked)
-    right_text[#right_text + 1] = "auto all"
-  elseif auto > 0 then
-    right[#right + 1] = bar.segment(("auto %d"):format(auto), BAR.parked)
-    right_text[#right_text + 1] = ("auto %d"):format(auto)
+  local auto_text = state.auto_accept_global and "auto all" or (auto > 0 and ("auto %d"):format(auto))
+  if auto_text then
+    auto_text = harness().config.icons.auto_accept .. " " .. auto_text
+    right[#right + 1] = bar.segment(auto_text, BAR.parked)
+    right_text[#right_text + 1] = auto_text
   end
 
   -- The cwd wins the space: drop the counts when the two would not fit.
@@ -822,6 +825,7 @@ local function install_keymaps(buf)
     else
       expanded[s.key] = nil
     end
+    highlight_active_section(vim.api.nvim_get_current_win(), buf)
   end
   vim.keymap.set("n", "za", toggle_row, { buffer = buf, silent = true, desc = "yap: expand/collapse guard row" })
   vim.keymap.set("n", "<Tab>", toggle_row, { buffer = buf, silent = true, desc = "yap: expand/collapse guard row" })

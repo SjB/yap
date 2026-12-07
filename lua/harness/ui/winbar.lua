@@ -28,12 +28,6 @@ local sessions = state.sessions
 local pending_approvals = state.pending_approvals
 local subagent_children = state.subagent_children
 
--- Auto-accept is per-session (guard board `a`) with a process-wide override
--- (guard board `g`); the winbar shows the union for this buffer.
-local function auto_on(buf)
-  return state.auto_accept_global or state.auto_accept[buf] or false
-end
-
 -- Last completed turn per buffer (the binary's `turn_end` event), handed to
 -- the User YapTurnDone autocmd and read as state.last_turn (no local alias)
 -- by the context and cache readings. Ephemeral.
@@ -289,6 +283,9 @@ local function render_winbar(buf, win)
     -- keeps its state icon, so a waiting/errored/stopped/idle session stays
     -- visible at a glance from another window.
     local state_icons = {}
+    if state.auto_accept_global or state.auto_accept[buf] then
+      state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
+    end
     if busy and stopped[buf] then
       -- The first stop is still unwinding. Keep the spinner visible, but
       -- distinguish cancellation from ordinary generation (even if an
@@ -307,16 +304,11 @@ local function render_winbar(buf, win)
       -- (its own buffer carries the entry, but the parent is what is blocked).
       state_icons[#state_icons + 1] = seg(icons.approval, "Approval")
     elseif not inactive and busy then
-      -- Auto-accept and any pending action (a queued message, a pending
-      -- clear, steer or model switch) advertise themselves immediately left
-      -- of the running beacon, so all stay visible in the gutter while
-      -- streaming. The queue and clear run at turn completion, then the
-      -- model switch and steer are applied at the next boundary. The backoff
-      -- icon is not pending work: it says the turn is waiting out a transient
-      -- failure, which is otherwise indistinguishable from a slow first token.
-      if auto_on(buf) then
-        state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
-      end
+      -- Pending actions (a queued message, clear, steer or model switch)
+      -- appear immediately left of the running beacon. The queue and clear
+      -- run at turn completion; the model switch and steer apply at the next
+      -- boundary. The backoff icon marks a transient failure retry, not
+      -- pending work.
       if queued(buf) or state.compact_queued[buf] ~= nil then
         state_icons[#state_icons + 1] = seg(icons.queue, "Needs")
       end
@@ -339,9 +331,6 @@ local function render_winbar(buf, win)
       -- static running glyph keeps the window from looking dead, and any
       -- queued message or maintenance, steer or model switch still
       -- advertises itself left of it.
-      if auto_on(buf) then
-        state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
-      end
       if queued(buf) or state.compact_queued[buf] ~= nil then
         state_icons[#state_icons + 1] = seg(icons.queue, "Needs")
       end
@@ -359,11 +348,6 @@ local function render_winbar(buf, win)
       end
       state_icons[#state_icons + 1] = seg(icons.running, "Busy")
     elseif not busy then
-      -- Auto-accept is per-session now, so each window carries its own flag
-      -- left of its state icon while idle (plus the global override).
-      if auto_on(buf) then
-        state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
-      end
       if errors[buf] then
         state_icons[#state_icons + 1] = seg(icons.error, "Error")
       elseif stopped[buf] then

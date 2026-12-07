@@ -906,11 +906,11 @@ instead.
 
 A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). The icons
-beside the state show auto-accept (a warn-colored `󱌺` while per-session or
-global auto-accept is on, |yap-guard-board|), a pending `# @steer`, queued
-`# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳) appears while the backend
-waits out a transient failure before retrying the step that had not yet
-produced output. The session's own id (its auto-generated directory name, e.g.
+beside the state show auto-accept (a warning-colored `󰕥`, plain `✓`, for
+session or global auto-accept, |yap-guard-board|), a pending `# @steer`, queued
+`# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
+appears while the backend waits out a transient failure before retrying the
+step that had not yet produced output. The session's own id (its auto-generated directory name, e.g.
 `23-004`, the token that identifies it in `:ls`) is the first chip of the
 overview island, divided from the state counts by the same `│` the counts use
 among themselves, so a `:bd <id>` (or `:b <id>`) always has the number in view;
@@ -1167,9 +1167,9 @@ the audit log back, so it is empty on startup and only shows what happened
 while this Neovim was open. `c` clears that in-memory history; the audit log
 is left intact. Parked approvals are not touched by `c`. `Y` copies the bash
 command on the cursor row to the unnamed (`"`) and clipboard (`+`) registers,
-including when the row is folded. A section folds to its header line; the
-header of the section under the cursor is highlighted and its session name is
-shown in the winbar.
+including when the row is folded. A section folds to its header line. The
+board highlights the header of the open section under the cursor and leaves
+closed folds in their normal style.
 
 `r` runs and `d` denies the approval under the cursor without opening the
 transient, and `i` inspects it (jumping to the matching tool region).
