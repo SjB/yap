@@ -79,14 +79,16 @@ var subagentWait = 30 * time.Minute
 var subagentInactivityWait = 3 * time.Minute
 
 type subagentArgs struct {
-	Agent string   `json:"agent" jsonschema:"description=name of an agent definition from the ## Agents list in your system prompt (definition files in ~/.config/yap/agents/*.md)"`
-	Model string   `json:"model,omitempty" jsonschema:"description=provider/model combo the child runs on, overriding the agent definition's model (use the models tool to list combos); omitted for the definition's model, or the parent's combo when it names none"`
-	Task  string   `json:"task" jsonschema:"description=task for the subagent"`
-	Tools []string `json:"tools" jsonschema:"description=tools the child may use; choose for this task (e.g. read/search/glob for research; add bash/edit/write only when needed); cannot include subagent"`
+	Agent  string   `json:"agent,omitempty" jsonschema:"description=name of an agent definition from the ## Agents list in your system prompt (definition files in ~/.config/yap/agents/*.md); omit to define the child inline with system"`
+	System string   `json:"system,omitempty" jsonschema:"description=the child's system prompt, written inline for this task; required when agent is omitted, ignored when agent names a definition"`
+	Name   string   `json:"name,omitempty" jsonschema:"description=display name for an inline subagent (the session picker label); defaults to subagent; ignored when agent names a definition"`
+	Model  string   `json:"model,omitempty" jsonschema:"description=provider/model combo the child runs on, overriding the agent definition's model (use the models tool to list combos); omitted for the definition's model, or the parent's combo when it names none"`
+	Task   string   `json:"task" jsonschema:"description=task for the subagent"`
+	Tools  []string `json:"tools" jsonschema:"description=tools the child may use; choose for this task (e.g. read/search/glob for research; add bash/edit/write only when needed); cannot include subagent"`
 }
 
 func init() {
-	Register("subagent", "Delegate a task to a saved agent definition. The calling model must choose a nonempty tools list for this task; definitions cannot grant tools. Choose only names the child needs (read/search/glob for research; add bash/edit/write when needed). Delegation cannot grant the subagent tool. The child still uses normal approvals and sandboxing. Returns the child's answer and session path; waits up to 30 minutes, but gives up earlier if the child stops making progress, and on timeout or cancellation still reports the child session path so its work stays recoverable.", func(a *subagentArgs) (string, string, error) {
+	Register("subagent", "Delegate a task to a child session. The child's system prompt is given inline (system, with an optional name for the picker label) or loaded from a saved agent definition (agent). The calling model must choose a nonempty tools list for this task; definitions cannot grant tools. Choose only names the child needs (read/search/glob for research; add bash/edit/write when needed). Delegation cannot grant the subagent tool. The child still uses normal approvals and sandboxing. Returns the child's answer and session path; waits up to 30 minutes, but gives up earlier if the child stops making progress, and on timeout or cancellation still reports the child session path so its work stays recoverable.", func(a *subagentArgs) (string, string, error) {
 		if SubagentReplies == nil {
 			return "", "", fmt.Errorf("subagent requires yap serve")
 		}
@@ -103,7 +105,7 @@ func init() {
 			delete(SubagentProgresses, id)
 			subagentMu.Unlock()
 		}()
-		wire.EmitSubagentRequest(id, a.Agent, a.Model, a.Task, a.Tools)
+		wire.EmitSubagentRequest(id, a.Agent, a.Name, a.System, a.Model, a.Task, a.Tools)
 		// Two deadlines: a hard cap on the whole delegation, and an
 		// inactivity deadline that resets on every sign of child progress.
 		hard := time.NewTimer(subagentWait)

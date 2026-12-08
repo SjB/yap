@@ -623,6 +623,7 @@ function M.list(scope)
       activity = utc_epoch(fm and fm.updated_at) or utc_epoch(fm and fm.created_at) or vim.fn.getftime(path),
       text = M.label(path, description, entry.project),
       model = fm and fm.provider and fm.model and (fm.provider .. "/" .. fm.model) or nil,
+      turns = fm and fm.turns or nil,
       previous = fm and vim.tbl_count(fm.previous) > 1 and fm.previous or nil,
     }
     if fm and fm.kind == "eval" then
@@ -795,11 +796,21 @@ function M.pick(opts, on_choice)
       end
       label = (item.rail or "") .. (inline and inline .. " " or "") .. label
       label = picker.prefix(icon, icon_width) .. label
+      local state_name = opts.state and opts.state(item.path) or nil
       local subagents = subagents_label(item.agents)
       local age = not active and rel_age(item.activity) or nil
       local running_for = opts.running and opts.running(item.path) or nil
-      if subagents or age or running_for then
+      -- A session awaiting its next reply shows its completed turn count, so
+      -- an open-but-idle conversation reads its size at a glance; a running
+      -- row already shows elapsed time, and closed rows their age.
+      local turns = state_name == "waiting" and item.turns and item.turns > 0
+        and (item.turns .. (item.turns == 1 and " turn" or " turns"))
+        or nil
+      if turns or subagents or age or running_for then
         local clauses = {}
+        if turns then
+          clauses[#clauses + 1] = turns
+        end
         if running_for then
           clauses[#clauses + 1] = util.since(running_for) .. " running"
         end

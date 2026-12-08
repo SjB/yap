@@ -18,7 +18,7 @@ w(tmp .. "/skills/frontend.md", "---\ndescription: Review frontend code\n---\nUs
 vim.fn.mkdir(tmp .. "/agents", "p")
 w(
   tmp .. "/agents/implementer.md",
-  "---\nname: implementer\ndescription: Focused Yap implementation subagent.\n---\nImplement it.\n"
+  "---\ndescription: Focused Yap implementation subagent.\n---\nImplement it.\n"
 )
 w(tmp .. "/agents/audit.md", "---\nmodel: deepseek/deepseek-flash\n---\nAudit it.\n")
 
@@ -29,8 +29,8 @@ yap.setup({
   agents_dir = tmp .. "/agents",
 })
 
--- the skill/agent lists for the About Yap prefix resolve name + description,
--- falling back to the filename when a definition omits `name`
+-- the skill/agent lists for the About Yap prefix resolve description,
+-- using the filename alone as the agent name (no `name` header exists)
 local skills = require("harness.client.template").skills_intro_lines()
 assert(vim.deep_equal(skills, { "- frontend: Review frontend code" }), "skills intro: " .. vim.inspect(skills))
 local agents = require("harness.client.template").agents_intro_lines()

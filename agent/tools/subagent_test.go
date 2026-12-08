@@ -148,3 +148,23 @@ func TestSubagentModelForwarded(t *testing.T) {
 		t.Fatalf("per-call model not forwarded to the request event: %q", ev)
 	}
 }
+
+func TestSubagentInlineSystemForwarded(t *testing.T) {
+	var buf bytes.Buffer
+	oldWriter := wire.SetFrameWriter(&buf)
+	restore := resetSubagentGlobals()
+	defer func() {
+		wire.SetFrameWriter(oldWriter)
+		restore()
+	}()
+	subagentWait = time.Millisecond
+	subagentInactivityWait = time.Second
+	tool, _ := Get("subagent")
+	_, _, _ = tool.Run([]byte(`{"system":"Investigate the bug","name":"investigator","task":"t","tools":["read"]}`))
+	if ev := buf.String(); !strings.Contains(ev, `"type":"subagent_request"`) ||
+		!strings.Contains(ev, `"agent":""`) ||
+		!strings.Contains(ev, `"system":"Investigate the bug"`) ||
+		!strings.Contains(ev, `"name":"investigator"`) {
+		t.Fatalf("inline system/name not forwarded to the request event: %q", ev)
+	}
+}

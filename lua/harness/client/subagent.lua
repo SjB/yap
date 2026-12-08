@@ -52,8 +52,8 @@ local function subagent_result(parent, id, child, child_path, reply)
   end
 end
 
---- Handle a `subagent_request` event: create a child session from an
---- agent-definition file.
+--- Handle a `subagent_request` event: create a child session from either an
+--- agent-definition file (`agent`) or an inline system prompt (`system`).
 function M.start(parent, ev)
   local child_path
   local function write(payload)
@@ -73,10 +73,6 @@ function M.start(parent, ev)
     reply("error: invalid subagent request")
     return
   end
-  if type(ev.agent) ~= "string" or not ev.agent:match("^[%w_-]+$") then
-    reply("error: invalid subagent request")
-    return
-  end
   -- A per-call `model` runs the child on a combo the parent picked. Only a
   -- full provider/model pair is accepted: a bare name cannot be resolved to a
   -- provider, and — unlike a definition's `model` header — the override is
@@ -90,31 +86,47 @@ function M.start(parent, ev)
       return
     end
   end
-  local agent_file = paths.expand(harness().config.agents_dir) .. "/" .. ev.agent .. ".md"
-  local ok_lines, lines = pcall(vim.fn.readfile, agent_file)
-  if not ok_lines or #lines == 0 or lines[1] ~= "---" then
-    reply("error: missing agent definition " .. ev.agent .. " (" .. agent_file .. ")")
-    return
-  end
-  -- The definition's header is the same `key: value` block a transcript
-  -- carries, so the session frontmatter reader parses it: nil means the block
-  -- is not terminated, which is the invalid definition case.
-  local header = frontmatter.parse(lines)
-  if not header then
-    reply("error: invalid agent definition " .. agent_file)
-    return
-  end
-  local _, body_start = frontmatter.split(lines)
-  local body = table.concat(vim.list_slice(lines, body_start), "\n")
   local provider, model = config.current_combo(parent)
-  -- Pi agent definitions commonly use bare model names; Yap cannot infer their provider.
-  -- Only a provider/model pair overrides the known-working parent combo, and an
-  -- explicit per-call `model` overrides the definition.
-  if header.model and header.model ~= "" then
-    local p, m = config.parse_combo(header.model)
-    if p then
-      provider, model = p, m
+  -- The child's system prompt and picker role come from either a saved
+  -- definition (`agent`) or an inline prompt (`system` + optional `name`).
+  local body, name
+  if type(ev.agent) == "string" and ev.agent ~= "" then
+    if not ev.agent:match("^[%w_-]+$") then
+      reply("error: invalid subagent request")
+      return
     end
+    local agent_file = paths.expand(harness().config.agents_dir) .. "/" .. ev.agent .. ".md"
+    local ok_lines, lines = pcall(vim.fn.readfile, agent_file)
+    if not ok_lines or #lines == 0 or lines[1] ~= "---" then
+      reply("error: missing agent definition " .. ev.agent .. " (" .. agent_file .. ")")
+      return
+    end
+    -- The definition's header is the same `key: value` block a transcript
+    -- carries, so the session frontmatter reader parses it: nil means the block
+    -- is not terminated, which is the invalid definition case.
+    local header = frontmatter.parse(lines)
+    if not header then
+      reply("error: invalid agent definition " .. agent_file)
+      return
+    end
+    local _, body_start = frontmatter.split(lines)
+    body = table.concat(vim.list_slice(lines, body_start), "\n")
+    name = ev.agent
+    -- Pi agent definitions commonly use bare model names; Yap cannot infer their provider.
+    -- Only a provider/model pair overrides the known-working parent combo, and an
+    -- explicit per-call `model` overrides the definition.
+    if header.model and header.model ~= "" then
+      local p, m = config.parse_combo(header.model)
+      if p then
+        provider, model = p, m
+      end
+    end
+  elseif type(ev.system) == "string" and ev.system:match("%S") then
+    body = ev.system
+    name = (type(ev.name) == "string" and ev.name:match("%S") and ev.name) or "subagent"
+  else
+    reply("error: subagent requires an agent name or an inline system prompt")
+    return
   end
   if override_provider then
     provider, model = override_provider, override_model
@@ -143,7 +155,7 @@ function M.start(parent, ev)
   local ok, child = pcall(harness().new, {
     path = child_path,
     system = body,
-    agent = ev.agent,
+    agent = name,
     provider = provider,
     model = model,
     tools = allowed,

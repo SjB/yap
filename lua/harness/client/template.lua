@@ -72,22 +72,18 @@ local function skill_parts(text)
   return description, vim.list_slice(lines, body_start)
 end
 
---- Split an agent definition's frontmatter and return its `name` and
---- `description` keys. Unlike a skill, `name` is optional and defaults to the
---- file's base name (what `subagent` takes as its `agent` argument).
-local function agent_parts(text, fallback)
-  local name, description = fallback, nil
+--- Read an agent definition's `description` key from its frontmatter. The
+--- agent's name is its filename alone — there is no `name` header, so the
+--- `## Agents` list and the `subagent` tool can never disagree.
+local function agent_description(text)
   local lines = vim.split(text, "\n", { plain = true })
   local keys = header_parts(lines)
   for i = 2, #keys do
-    local key, value = lines[i]:match("^(%w+):%s*(.-)%s*$")
-    if key == "name" and value ~= "" then
-      name = value
-    elseif key == "description" and value ~= "" then
-      description = value
+    local value = lines[i]:match("^description:%s*(.-)%s*$")
+    if value ~= "" then
+      return value
     end
   end
-  return name, description
 end
 
 --- All insertable entries: templates first, then skills (both resolvable by
@@ -223,17 +219,17 @@ function M.skills_intro_lines()
   return #lines > 0 and lines or nil
 end
 
---- Agents intro for the harness boilerplate: a short `## Agents` list (name +
---- frontmatter description) so the model can delegate without first guessing
---- or listing the directory. Falls back to the filename when a definition
---- omits `name`. Returns nil when there are no agents.
+--- Agents intro for the harness boilerplate: a short `## Agents` list (the
+--- filename plus an optional frontmatter `description`) so the model can
+--- delegate without first guessing or listing the directory. The filename is
+--- the agent's only name. Returns nil when there are no agents.
 function M.agents_intro_lines()
   local lines = {}
   for _, a in ipairs(list_md(config().agents_dir)) do
     local text = read_file(a.path)
     if text then
-      local name, description = agent_parts(text, a.name)
-      lines[#lines + 1] = "- " .. name .. (description and (": " .. description) or "")
+      local description = agent_description(text)
+      lines[#lines + 1] = "- " .. a.name .. (description and (": " .. description) or "")
     end
   end
   return #lines > 0 and lines or nil

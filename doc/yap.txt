@@ -704,8 +704,9 @@ including in the winbar overview.
 Forks are top-level branches. Subagents nest while their parent is open and
 remain reachable through the session link in the tool result.
 Open rows carry live status icons; closed subagents do not. Subagents are
-excluded from the winbar overview. Closed rows append a relative age to their
-counts clause (`(14 turns · 2d ago)`); open rows omit it.
+excluded from the winbar overview. A session awaiting its next reply shows its
+completed turn count (`(14 turns · 1 subagent)`); a running session shows its
+elapsed time; closed rows append a relative age instead.
 
 Rows are ordered with sessions awaiting a reply first (the session most
 likely to be resumed), then other open sessions, then by last activity —
@@ -1191,7 +1192,7 @@ approval rules that sit in front of them (|yap-guard-gate|).
   search         Ripgrep search; returns path:line:content.
   glob           List files by pattern through ripgrep.
   fetch          Fetch a URL and return the readable content as markdown.
-  subagent       Run a saved agent definition in a child session.
+  subagent       Run a child session (inline prompt or saved agent).
   sessions       List, search, and read other saved sessions (see |yap-sessions|).
   models         List provider/model combos and their prices.
   close_session  Close the session buffer (and its notes/tail drawers)
@@ -1205,15 +1206,18 @@ Independent read-only calls in one round run concurrently, up to four.
 
 A subagent is a separate session: it gets its own context, may run a different
 model, and returns only its answer to the parent. The calling model chooses
-its permitted tool names per call, including runtime-discovered MCP tools;
-agent definitions provide the system prompt and optional model, not tool
-permissions. The normal approval guard and sandbox still apply. Definitions live in
-`agents_dir` (|yap-configuration|), one markdown file per agent. An agent
-session is internal to the conversation that spawned it: the single sessions()
-picker nests it under its parent while the parent is open, and the tool result
-carries a link to the session file, so a finished agent stays reachable. The parent waits up to 30 minutes; if
-the child times out or is cancelled, the result still carries the child
-session path so its work stays recoverable.
+its permitted tool names per call, including runtime-discovered MCP tools. The
+child's system prompt comes from the inline `system` argument (optionally with
+a `name` label) or, when `agent` names a saved definition in `agents_dir`
+(|yap-configuration|), from that file — definitions provide the system prompt
+and optional model, not tool permissions. The normal approval guard and
+sandbox still apply. Definitions are optional and only for reusable roles. An
+agent session is internal to the conversation that spawned it: the single
+sessions() picker nests it under its parent while the parent is open, and the
+tool result carries a link to the session file, so a finished agent stays
+reachable. The parent waits up to 30 minutes; if the child times out or is
+cancelled, the result still carries the child session path so its work stays
+recoverable.
 
 While a child runs, its activity is surfaced to the parent: the winbar shows
 the current phase (running a tool, answering, awaiting approval) and the
@@ -1375,11 +1379,12 @@ replaces.
   guard rule          A static, deterministic condition declared in a tool's
                       source that pauses matching calls for approval (e.g.
                       bash's `sudo`). Listed in `yap guard`.
-  agent definition    A `~/.config/yap/agents/<name>.md` file describing a subagent
-                      (name, model, system prompt). (Not "role",
-                      "subagent role".)
-  subagent            A child session spawned by the `subagent` tool from an
-                      agent definition.
+  agent definition    A `~/.config/yap/agents/<name>.md` file describing a
+                      reusable subagent (optional model and description, plus
+                      a system prompt). The filename is the agent's name. (Not
+                      "role", "subagent role".)
+  subagent            A child session spawned by the `subagent` tool, from an
+                      inline system prompt or an agent definition.
 
 "Block" survives only in standard Markdown/Vim senses unrelated to yap's
 structure: code block, block-level, block comment, block device, block
