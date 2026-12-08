@@ -206,6 +206,26 @@ func TestParseShellResolved(t *testing.T) {
 	}
 }
 
+// expand.Literal dereferences Config.ProcSubst without a nil check (only
+// CmdSubst is guarded), so a `<(…)` word used to panic the agent instead of
+// falling back to the opaque rendering.
+func TestParseShellResolvedProcessSubst(t *testing.T) {
+	cmds, ok := ParseShell(`diff <(jq -S . a) <(jq -S . b)`)
+	if !ok {
+		t.Fatal("parse failed")
+	}
+	for _, c := range cmds {
+		if c.Name != "diff" {
+			continue
+		}
+		if len(c.Resolved) != 2 || c.Resolved[0] != opaqueSubst || c.Resolved[1] != opaqueSubst {
+			t.Fatalf("resolved=%q, want opaque substitutions", c.Resolved)
+		}
+		return
+	}
+	t.Fatalf("no diff command in %+v", cmds)
+}
+
 func TestCanonicalShell(t *testing.T) {
 	if got := CanonicalShell(`sudo -n   ssh host`); got != "sudo -n ssh host" {
 		t.Errorf("CanonicalShell normalizes spacing: %q", got)

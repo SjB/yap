@@ -16,6 +16,7 @@
 package safety
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -486,7 +487,17 @@ func expandHomeLit(v, home string) string {
 // resolved — a command or process substitution, an unset variable — keeps its
 // opaque rendering, so it can never read as a real path.
 func resolveWord(w *syntax.Word, opaque string) string {
-	cfg := &expand.Config{Env: expand.FuncEnviron(os.Getenv), NoUnset: true}
+	cfg := &expand.Config{
+		Env:     expand.FuncEnviron(os.Getenv),
+		NoUnset: true,
+		// expand.Literal calls ProcSubst unconditionally (only CmdSubst has a
+		// nil check), so leaving it nil panics on `<(…)` instead of returning
+		// an error. Both substitutions are opaque here: a resolved view never
+		// runs a command.
+		ProcSubst: func(*syntax.ProcSubst) (string, error) {
+			return "", fmt.Errorf("process substitution")
+		},
+	}
 	got, err := expand.Literal(cfg, w)
 	if err != nil {
 		return opaque

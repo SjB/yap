@@ -184,4 +184,17 @@ local slice = {
 }
 assert(session.task(slice) == "the real task", "fenced heading leaked into the task label")
 
+-- 7. A tool event that cannot key to a region has no tool_start (here: a
+-- guard decision after a prelude cleared the trailing tool, as a hand edit or
+-- undo can leave it). Parsing must not crash on the nil comparison.
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+  "# @assistant",
+  "",
+  '<!-- yap:event {"type":"session_prelude","model":{"to":"x/y"}} -->',
+  '<!-- yap:event {"type":"guard_decision","outcome":"approved"} -->',
+  "",
+})
+local orphaned = structure.parse(buf)
+assert(#orphaned.guard_decisions == 1, "orphaned guard decision dropped: " .. vim.inspect(orphaned.guard_decisions))
+
 print("OK structure")

@@ -461,12 +461,17 @@ local function view(ctx, count, fm_end)
   local function extend_tool_folds(list)
     local ri = 1
     for _, d in ipairs(list) do
-      while ri <= #ctx.regions and ctx.regions[ri].start < d.tool_start do
-        ri = ri + 1
-      end
-      local r = ctx.regions[ri]
-      if r and r.start == d.tool_start then
-        r.fold_finish = math.max(r.fold_finish or r.finish or 0, d.line)
+      -- An event whose tool region is gone (a hand edit or undo that dropped
+      -- the opener while its trailing markers stayed) has no tool_start; it
+      -- has nothing to extend.
+      if d.tool_start then
+        while ri <= #ctx.regions and ctx.regions[ri].start < d.tool_start do
+          ri = ri + 1
+        end
+        local r = ctx.regions[ri]
+        if r and r.start == d.tool_start then
+          r.fold_finish = math.max(r.fold_finish or r.finish or 0, d.line)
+        end
       end
     end
   end
