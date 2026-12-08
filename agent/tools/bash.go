@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -246,6 +247,14 @@ func rewritesGit(c safety.ShellCmd) bool {
 	case "reset":
 		return safety.HasArg(rest, "--hard")
 	case "clean":
+		// `-n`/`--dry-run` (also `-nf`, `-nd`) only reports what would be
+		// removed; it deletes nothing, so it is not irreversible.
+		for _, a := range rest {
+			if a == "--dry-run" ||
+				(strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.ContainsRune(a, 'n')) {
+				return false
+			}
+		}
 		for _, a := range rest {
 			if strings.HasPrefix(a, "-") && strings.Contains(a, "f") {
 				return true
@@ -255,12 +264,12 @@ func rewritesGit(c safety.ShellCmd) bool {
 	return false
 }
 
-// curlReadsLocalFile reports whether a bash curl/wget names an option that
-// reads a local file, including the `@file` marker. Write-side options are a
-// separate, target-aware rule (curlWritesOutside): a write into the project
-// never prompts, and only a write outside the allowlist does.
+// curlReadsLocalFile reports whether a bash curl/wget actually reads a local
+// file: a file-valued option, or an `@file` body marker. Write-side options
+// are a separate, target-aware rule (curlWritesOutside): a write into the
+// project never prompts, and only a write outside the allowlist does.
 func curlReadsLocalFile(c safety.ShellCmd) bool {
-	return fetchTools[c.Name] && flagsReadLocalFiles(strings.Join(c.Args, " "))
+	return fetchTools[c.Name] && flagsReadLocalFiles(c.Args)
 }
 
 // curlWriteLong are the curl/wget long options whose value is a file or
@@ -339,60 +348,161 @@ func isCurlWriteFlag(name string) bool {
 	return false
 }
 
-// curlReadLong / curlReadShort are the curl options that READ a local file
-// (including the `@file` marker). Each has a legitimate use — POST a file,
-// present a client cert — but a prompt-injected command could use one to read
-// a file (including a secret) and send it off the machine. They are therefore
-// approval-gated rather than hard-blocked: the human sees the exact flags and
-// decides.
-var (
-	curlReadLong = []string{
-		// Local-file reads and request bodies from files: uploads, cookies,
-		// credentials, TLS client material, and the body flags whose values
-		// may be `@file`.
-		"--upload-file", "--cookie", "--form", "--form-string",
-		"--data", "--data-ascii", "--data-binary", "--data-raw",
-		"--data-urlencode", "--json", "--netrc", "--netrc-file",
-		"--cert", "--key", "--cacert", "--capath", "--crlfile", "--pubkey",
-		"--proxy-cert", "--proxy-key", "--proxy-cacert", "--proxy-capath",
-		"--proxy-crlfile",
-	}
-	curlReadShort = "dFbTn" // -d -F -b -T -n (the read-side short flags)
-)
+// curlReadFileLong are the curl options whose value is itself a local file
+// (or directory): a file to upload, cookie material, TLS client material and
+// credentials. They read a file even without the `@file` marker, so naming
+// the flag is enough to gate.
+var curlReadFileLong = []string{
+	"--upload-file", "--netrc-file",
+	"--cert", "--key", "--cacert", "--capath", "--crlfile", "--pubkey",
+	"--proxy-cert", "--proxy-key", "--proxy-cacert", "--proxy-capath",
+	"--proxy-crlfile",
+}
 
-// flagsReadLocalFiles reports whether `flags` names an option that reads a
-// local file, or uses the `@file` marker. It drives the "reads a local file"
-// guard rule: the option itself is allowed, but the human must approve it
-// because a prompt-injected curl could use it to read a file — including a
-// secret — and send it off the machine.
-func flagsReadLocalFiles(flags string) bool {
-	for _, f := range strings.Fields(flags) {
-		for _, d := range curlReadLong {
-			if f == d || strings.HasPrefix(f, d+"=") {
-				return true
-			}
-		}
-		if !strings.HasPrefix(f, "-") {
-			// A value for the preceding flag: `@file` reads a local file.
-			if strings.HasPrefix(f, "@") {
-				return true
-			}
-			continue
-		}
-		// The same marker glued onto a flag (-d@file, -F@file).
-		if strings.ContainsRune(f, '@') {
-			return true
-		}
+// curlDataLong are the curl options whose value is inline data or an `@file`
+// marker that reads a local file. They gate only on the marker, so a literal
+// value (`--data-urlencode 'query=…'`) does not prompt.
+var curlDataLong = []string{
+	"--data", "--data-ascii", "--data-binary", "--data-urlencode",
+	"--json", "--write-out",
+}
+
+// flagsReadLocalFiles reports whether the arguments of a curl/wget actually
+// read a local file: a file-valued option, or the `@file` marker on a body
+// option. It drives the "reads a local file" guard rule: the read itself is
+// allowed, but the human must approve it because a prompt-injected curl could
+// read a file — including a secret — and send it off the machine. A literal
+// body value is not a read, so it does not gate.
+func flagsReadLocalFiles(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		f := args[i]
 		if strings.HasPrefix(f, "--") {
-			continue
-		}
-		for _, c := range shortFlagLetters(f) {
-			if strings.ContainsRune(curlReadShort, c) {
+			name, val, hasEq := strings.Cut(f, "=")
+			if name == "--netrc" {
+				return true // reads the credentials file
+			}
+			if hasEq {
+				if curlReadLong(name, val) {
+					return true
+				}
+				continue
+			}
+			if !curlReadLongFlag(name) {
+				continue // boolean or unknown option: no value to inspect
+			}
+			if val, ok := takeValue(args, &i, ""); ok && curlReadLong(name, val) {
 				return true
 			}
+			continue
+		}
+		if !strings.HasPrefix(f, "-") || f == "-" {
+			continue // a bare value or stdin: not an option
+		}
+		// A short-flag cluster: only the last letter can carry a glued value
+		// (`-d@file`); the earlier letters are standalone flags.
+		letters := shortFlagLetters(f)
+		if curlReadShort(letters, args, &i, f[len(letters)+1:]) {
+			return true
 		}
 	}
 	return false
+}
+
+// curlReadLongFlag reports whether name is a long option we inspect the value
+// of for a local-file read.
+func curlReadLongFlag(name string) bool {
+	return name == "--cookie" || name == "--form" ||
+		slices.Contains(curlReadFileLong, name) || slices.Contains(curlDataLong, name)
+}
+
+// curlReadLong reports whether a long option with the given value reads a
+// local file.
+func curlReadLong(name, val string) bool {
+	switch {
+	case slices.Contains(curlReadFileLong, name):
+		return true
+	case name == "--cookie":
+		return isCookieFile(val)
+	case name == "--form":
+		return formReadsFile(val)
+	case slices.Contains(curlDataLong, name):
+		return dataReadsFile(name, val)
+	}
+	return false
+}
+
+// curlReadShort reports whether a short option reads a local file. letters is
+// the option's letter run and glued is the text after it (`@file` in
+// `-d@file`), empty when the value is the next argument.
+func curlReadShort(letters string, args []string, i *int, glued string) bool {
+	for j := 0; j < len(letters); j++ {
+		c := letters[j]
+		if c == 'n' {
+			return true // -n/--netrc reads the credentials file
+		}
+		if j != len(letters)-1 {
+			continue // only the last letter carries a glued value
+		}
+		switch c {
+		case 'T', 'E':
+			return true // --upload-file / --cert: the value is always a file
+		case 'b':
+			v, ok := takeValue(args, i, glued)
+			return ok && isCookieFile(v)
+		case 'F':
+			v, ok := takeValue(args, i, glued)
+			return ok && formReadsFile(v)
+		case 'd':
+			v, ok := takeValue(args, i, glued)
+			return ok && dataReadsFile("--data", v)
+		case 'w':
+			v, ok := takeValue(args, i, glued)
+			return ok && dataReadsFile("--write-out", v)
+		}
+	}
+	return false
+}
+
+// takeValue returns the value of the option just seen: the glued text, or the
+// next argument when the flag stands alone. It advances i past a consumed
+// argument.
+func takeValue(args []string, i *int, glued string) (string, bool) {
+	if glued != "" {
+		return glued, true
+	}
+	if *i+1 < len(args) {
+		*i++
+		return args[*i], true
+	}
+	return "", false
+}
+
+// isCookieFile reports whether a --cookie value names a file (as opposed to
+// an inline name=value cookie): curl treats a value with no '=' as a file.
+func isCookieFile(v string) bool {
+	return v != "" && !strings.Contains(v, "=")
+}
+
+// formReadsFile reports whether a --form value reads a local file through its
+// `@file` (content) or `<file` (multipart) markers. --form-string never reads
+// a file, so it is not routed here.
+func formReadsFile(v string) bool {
+	_, content, ok := strings.Cut(v, "=")
+	if !ok {
+		return false
+	}
+	return strings.HasPrefix(content, "@") || strings.HasPrefix(content, "<")
+}
+
+// dataReadsFile reports whether a body option's value reads a local file: the
+// `@file` marker. --data-urlencode also accepts a `name@file` form, so there
+// an `@` without an `=` is a file too (`--data-urlencode 'query=…'` and
+// `--data-urlencode 'email=user@example.com'` stay literal).
+func dataReadsFile(flag, val string) bool {
+	if strings.HasPrefix(val, "@") {
+		return true
+	}
+	return flag == "--data-urlencode" && strings.Contains(val, "@") && !strings.Contains(val, "=")
 }
 
 // shortFlagLetters extracts the leading run of ASCII letters from a short
@@ -413,9 +523,17 @@ func shortFlagLetters(f string) string {
 
 // dumpsEnvironment reports whether the command prints the whole environment
 // (a stray provider key is the usual find), as opposed to setting a variable
-// for one command, which unwrap treats as a wrapper.
+// for one command, which unwrap treats as a wrapper. `printenv FOO` names one
+// variable, so only a bare `printenv` (or `env`) is a dump.
 func dumpsEnvironment(c safety.ShellCmd) bool {
-	return c.Name == "printenv" || (c.Name == "env" && len(c.Args) == 0)
+	switch c.Name {
+	case "env":
+		return len(c.Args) == 0
+	case "printenv":
+		sub, _ := c.Sub()
+		return sub == ""
+	}
+	return false
 }
 
 // powerControl reports whether the command powers off or reboots the machine.
