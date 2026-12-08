@@ -499,6 +499,7 @@ function M.setup(opts)
       stopped[args.buf] = nil
       describe.forget(args.buf)
       audit.forget(args.buf)
+      guard.forget(args.buf)
       winbar.clear_desc(args.buf)
     end,
   })

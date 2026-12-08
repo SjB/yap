@@ -133,7 +133,7 @@ in the file. See `:help yap-configuration` for provider and MCP setup.
 | `<leader>j` | Open the scratch buffer to steer or queue. (You can just append # @user in the buffer) |
 | `<leader>m` | Change this session's model.                                                           |
 | `<leader>t` | Open the live tool tail.                                                               |
-| `<leader>g` | Open or close the guard board.                                                         |
+| `<leader>g` | Open or close the current session's guard board.                                       |
 | `+` / `g+`  | Pick a saved session in this project / all projects.                                   |
 | `<C-Enter>` | Pick and send a template in a session.                                                 |
 

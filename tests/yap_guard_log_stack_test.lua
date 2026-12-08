@@ -28,7 +28,7 @@ local full = height(chat_win)
 -- Open the board from the session: it lands below the session window.
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
+assert(vim.fn.bufname(board):match("^Yap Guard"), "guard board did not open")
 local board_win = vim.api.nvim_get_current_win()
 assert(row(board_win) > row(chat_win), "board is not below the session")
 assert(vim.fn.maparg("<leader>t", "n", false, true).buffer == 1, "board has no <leader>t map")
@@ -48,8 +48,8 @@ if leader == nil or leader == "" then
 end
 vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(leader .. "t", true, false, true), "mtx", false)
 local log = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(log):match("^Yap Tail: "), "board <leader>t did not open the log")
 local log_win = vim.api.nvim_get_current_win()
+assert(buf_name(log_win):match("^Yap Tail: "), "board <leader>t did not open the log")
 assert(row(chat_win) < row(board_win), "session is not above the board")
 assert(row(board_win) < row(log_win), "log is not below the board")
 -- Stacking the log must not squeeze the session: it takes half the board's
@@ -74,7 +74,7 @@ assert(vim.fn.maparg("<leader>g", "n", false, true).buffer == 1, "log has no <le
 
 vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(leader .. "g", true, false, true), "mtx", false)
 local board_win2 = vim.api.nvim_get_current_win()
-assert(buf_name(board_win2) == "Yap Guard", "log <leader>g did not open the board")
+assert(buf_name(board_win2):match("^Yap Guard"), "log <leader>g did not open the board")
 assert(row(chat_win) < row(board_win2), "board is not below the session")
 assert(row(board_win2) < row(log_win2), "board is not above the log")
 

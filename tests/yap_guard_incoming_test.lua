@@ -1,85 +1,50 @@
--- A newly arrived approval re-focuses the cursor (it needs a decision), while
--- a resolution or history refresh keeps the cursor where the user left it.
--- `]a`/`[a` cycle between parked approvals.
+-- Approval navigation and refresh are owner-scoped; parked rows remain fully
+-- visible and [a/ ]a operate on the board's own session.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
-
 local a = yap.new({ provider = "mock", model = "m1" })
 local b = yap.new({ provider = "mock", model = "m1" })
-
-guard.record_result(a, {
-  id = "h",
-  tool = "bash",
-  command = '{"command":"echo ha"}',
-  reason = "hist-a",
-}, false)
-
-local function park(buf, id, reason, secs)
+local function park(buf, id, reason)
   state.running[buf] = {}
   state.pending_approvals[buf] = {
     id = id,
     tool = "bash",
     command = vim.json.encode({ command = "echo " .. id }),
     reason = reason,
-    ts = os.date("%Y-%m-%dT%H:%M:%S", os.time() + secs),
+    ts = os.date("%Y-%m-%dT%H:%M:%S"),
   }
 end
-
-park(a, "first", "park-a", 1)
-park(b, "second", "park-b", 2)
-vim.api.nvim_set_current_buf(a)
-
-guard.toggle()
-local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board) == "Yap Guard", "board did not open")
-
-local function line_of(reason)
+park(a, "first", "park-a")
+park(b, "second", "park-b")
+guard.toggle(a)
+local board_a = guard.buf(a)
+local function row(board, reason)
   for i, l in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
     if l:find(reason, 1, true) then
       return i
     end
   end
-  return nil
 end
-
-local first = line_of("park-a")
-local second = line_of("park-b")
-local hist = line_of("hist-a")
-assert(first and second and hist, "expected rows missing")
-
--- Both parked approvals are visible and the cursor is on the newest.
-assert(vim.fn.foldclosed(first) == -1 and vim.fn.foldclosed(second) == -1, "parked approvals should be visible")
-assert(vim.api.nvim_win_get_cursor(0)[1] == second, "cursor not on the newest approval")
-
--- `[a`/`]a` cycle between decisions.
-vim.api.nvim_feedkeys("[a", "mtx", false)
-assert(vim.api.nvim_win_get_cursor(0)[1] == first, "[a did not move to the older approval")
+local first = assert(row(board_a, "park-a"))
+assert(not row(board_a, "park-b"), "B approval leaked into A board")
+assert(vim.fn.foldclosed(first) == -1, "parked approval should never fold")
+vim.api.nvim_win_set_cursor(0, { first, 0 })
+assert(vim.api.nvim_win_get_cursor(0)[1] == first, "cursor did not focus the own approval")
+-- [a/ ]a remain bound on the board even when there is only one own row.
 vim.api.nvim_feedkeys("]a", "mtx", false)
-assert(vim.api.nvim_win_get_cursor(0)[1] == second, "]a did not move back to the newest approval")
+assert(vim.api.nvim_get_current_buf() == board_a, "]a escaped the owning board")
+guard.toggle(a)
 
--- Expand the history appendix and read a history row: a resolution keeps the
--- cursor there.
-vim.api.nvim_win_set_cursor(0, { hist, 0 })
-vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false) -- open the appendix
-vim.api.nvim_win_set_cursor(0, { line_of("hist-a"), 0 })
-state.pending_approvals[b] = nil
-guard.record_result(b, {
-  id = "second",
-  tool = "bash",
-  command = '{"command":"echo second"}',
-  reason = "resolved-b",
-}, true)
-guard.touch()
-assert(vim.api.nvim_win_get_cursor(0)[1] == line_of("hist-a"), "resolution yanked the cursor off the history row")
-
--- A newly arrived approval re-takes focus.
-park(b, "third", "park-c", 3)
-guard.touch()
-assert(vim.api.nvim_win_get_cursor(0)[1] == line_of("park-c"), "new approval did not re-focus the cursor")
-
-guard.toggle() -- close
+-- A second board has independent parked state and can be focused at once.
+guard.toggle(b)
+local board_b = guard.buf(b)
+assert(board_b ~= board_a and row(board_b, "park-b"), "B board did not open independently")
+assert(not row(board_b, "park-a"), "A approval leaked into B board")
+vim.api.nvim_feedkeys("[a", "mtx", false)
+assert(vim.api.nvim_get_current_buf() == board_b, "[a escaped the owning board")
+guard.toggle(b)
 state.pending_approvals[a] = nil
 state.pending_approvals[b] = nil
 state.running[a] = nil

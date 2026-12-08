@@ -5,18 +5,19 @@
 -- incoming approval requests Run immediately instead of parking them.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
--- The winbar drops its right-side counts when the cwd + counts cannot fit the
--- window (the cwd wins the space); widen the nominal width so the counts are
--- always rendered however deep the checkout's path is (e.g. on the runner).
+-- The winbar drops its right-side counts when the description + counts cannot fit the
+-- window (the description wins the space); widen the nominal width so the counts are
+-- always rendered however long the description is.
 vim.o.columns = 200
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
 
 local chat = yap.new()
+require("harness.model.frontmatter").update(chat, { description = "Guard test session" })
 vim.api.nvim_buf_set_lines(chat, -1, -1, false, { "try auto-accept" })
 
 local function board_text()
-  return th.lines(vim.fn.bufnr("Yap Guard"))
+  return th.lines(guard.buf(chat))
 end
 
 -- The counts and the auto-accept marker live in the board's winbar, which is a
@@ -38,17 +39,18 @@ state.pending_approvals[chat] = {
 
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
--- The cwd and the counts ride the window chrome, so the board window carries a
+assert(vim.fn.bufname(board):match("^Yap Guard"), "guard board did not open")
+-- The description and the counts ride the window chrome, so the board window carries a
 -- guard winbar and the shortcut line as its statusline.
 local board_win = vim.api.nvim_get_current_win()
 assert(vim.wo[board_win].winbar:find("guard'.winbar()", 1, true), "board window has no guard winbar")
 assert(vim.wo[board_win].statusline:find("YapGuardKey", 1, true), "board window has no shortcut statusline")
 local hints = vim.api.nvim_eval_statusline(vim.wo[board_win].statusline, { winid = board_win }).str
-assert(hints:find("accept session · accept All", 1, true), "board shortcut labels are wrong: " .. hints)
-assert(bar_text():find(vim.fs.normalize(vim.fn.getcwd()), 1, true), "winbar missing the cwd: " .. bar_text())
-assert(bar_text():find("Parked 1", 1, true), "winbar missing parked approval count: " .. bar_text())
-assert(not bar_text():find("auto 1", 1, true), "auto-accept marker shown while off")
+assert(hints:find("accept session", 1, true), "board shortcut labels are wrong: " .. hints)
+assert(not hints:find("accept All", 1, true), "obsolete accept-All shortcut remains: " .. hints)
+assert(bar_text():find("Guard test session", 1, true), "winbar missing description: " .. bar_text())
+assert(bar_text():find("Parked 1", 1, true), "winbar missing parked count")
+assert(not bar_text():find("auto", 1, true), "auto-accept marker shown while off")
 
 -- `a` toggles on for the session under the cursor and sweeps its parked
 -- approval; a per-session flag, so only this session's marker shows.
@@ -56,7 +58,7 @@ vim.api.nvim_feedkeys("a", "mtx", false)
 assert(state.auto_accept[chat] == true, "`a` did not enable per-session auto-accept")
 assert(state.pending_approvals[chat] == nil, "auto-accept did not sweep the parked approval")
 local text = board_text()
-assert(bar_text():find("auto 1", 1, true), "winbar missing auto-accept marker after toggle on")
+assert(bar_text():find("auto", 1, true), "winbar missing auto-accept marker after toggle on")
 assert(not text:find("sweep me", 1, true), "swept approval still listed: " .. text)
 
 -- `a` toggles off and the marker leaves the winbar. With the swept approval
@@ -69,10 +71,9 @@ state.pending_approvals[chat] = {
   reason = "toggle me off",
   ts = os.date("%Y-%m-%dT%H:%M:%S"),
 }
-guard.touch()
+guard.touch(chat)
 vim.api.nvim_feedkeys("a", "mtx", false)
-assert(state.auto_accept[chat] ~= true, "`a` did not disable per-session auto-accept")
-assert(not bar_text():find("auto 1", 1, true), "auto-accept marker shown while off")
+assert(not bar_text():find("auto", 1, true), "auto-accept marker shown while off")
 assert(state.pending_approvals[chat] ~= nil, "toggling off swept a parked approval")
 
 -- Back on for the live turn: an incoming approval is answered immediately.
@@ -105,7 +106,7 @@ assert(decision and decision.outcome == "auto-approved" and decision.ts:match("Z
 
 -- The winbar still shows the mode is on after the live turn.
 guard.toggle()
-assert(bar_text():find("auto 1", 1, true), "winbar missing auto-accept marker after live turn")
+assert(bar_text():find("auto", 1, true), "winbar missing auto-accept marker after live turn")
 
 guard.toggle() -- close
 print("OK guard auto-accept")

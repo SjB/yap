@@ -890,7 +890,7 @@ because a closed fold is one visual row.
 Watching running sessions                              *yap-supervision*
 
 Use <leader>t for the current session's live tool output and <leader>g for
-the guard board of approvals across open sessions. Both keys work in every
+the current session's guard board. Both keys work in every
 Yap panel. The panels stay in session → guard → log order regardless of
 which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
 <leader>m to change the model (|change_model()|).
@@ -907,7 +907,7 @@ instead.
 A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). The icons
 beside the state show auto-accept (a warning-colored `󰕥`, plain `✓`, for
-session or global auto-accept, |yap-guard-board|), a pending `# @steer`, queued
+session auto-accept, |yap-guard-board|), a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
 appears while the backend waits out a transient failure before retrying the
 step that had not yet produced output. The session's own id (its auto-generated directory name, e.g.
@@ -1157,35 +1157,25 @@ sandbox still applies inside the jail.
 
 GUARD BOARD                                              *yap-guard-board*
 
-<leader>g opens the board and jumps to the matching tool region when you
-inspect an approval. The board is two zones. Parked approvals form the inbox:
-each is always fully visible with its command, carrying its session as a
-compact [id] chip and separated by a muted `---` rule, and never folds. The
-settled decision history (granted/denied/timed-out) lives below in one
-collapsible appendix — the board's only fold — grouped under session [id]
-titles, each command rendered in full like the inbox. Parked approvals are
-live state, answered via Run/Deny;
-so a pending decision is always visible. Once answered, the outcome is
-recorded in memory as settled history — the board never reads the audit log
-back, so it is empty on startup and only shows what happened while this Neovim
-was open. `c` clears that in-memory history; the audit log is left intact.
-Parked approvals are not touched by `c`. `Y` copies the bash command on the
-cursor row to the unnamed (`"`) and clipboard (`+`) registers, including when
-the row is folded. cursorline marks the current row.
+<leader>g opens the current session's guard board. The session description
+appears in the winbar, with the session ID as a fallback. A parked approval
+stays visible at the top with its session ID and full command. Settled calls
+follow newest first, folded individually. `za` or `<Tab>` toggles the call
+under the cursor to show or hide its full command.
 
-`r` runs and `d` denies the approval under the cursor without opening the
-transient, and `i` inspects it (jumping to the matching tool region).
-`]a` and `[a` jump between parked approvals. `a` toggles per-session
-auto-accept for the session under the cursor, and `A` toggles global
-auto-accept across every session. Auto-accept answers matching approval
-requests Run immediately, including any already parked; it is never persisted
-and dies with the session or Neovim. `za` or `<Tab>` expands and collapses the
-history appendix.
+`r` runs and `d` denies the parked approval. `i` jumps to the matching tool
+region. `]a` and `[a` jump to the parked approval. `Y` copies a bash command
+from the current entry, folded or open, to the unnamed (`"`) and clipboard
+(`+`) registers. `q` closes the board without answering the approval.
 
-The project cwd and the live counts (parked, history, auto-accept) sit in the
-board window's 'winbar', and the shortcut line is its 'statusline', so neither
-scrolls out of view. With 'laststatus' 0 or 3 no window-local statusline is
-drawn; the shortcuts then fall back to the last buffer line.
+`a` toggles auto-accept for this session, including any parked approval.
+Auto-accept ends with the session or Neovim. The board keeps this session's
+latest 30 settled decisions in memory and never reads the audit log back.
+`c` clears those decisions without touching the audit log or parked approval.
+
+The winbar also shows the parked and settled counts and the auto-accept
+indicator. The shortcuts sit in the statusline, or on the last buffer line
+when 'laststatus' is 0 or 3.
 
 ==============================================================================
 12. TOOLS                                                      *yap-tools*

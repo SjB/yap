@@ -56,8 +56,8 @@ function M.scratch()
   end)
 end
 function M.guard_board()
-  run_session(function()
-    require("harness").guard()
+  run_session(function(buf)
+    require("harness").guard(buf)
   end)
 end
 function M.live()

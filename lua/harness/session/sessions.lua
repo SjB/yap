@@ -59,7 +59,7 @@ function M.live(buf)
   end
 
   local t = audit.ensure(owner)
-  local anchor = drawer.win_in_tab(guard.buf(), vim.api.nvim_get_current_tabpage())
+  local anchor = drawer.win_in_tab(guard.buf(owner), vim.api.nvim_get_current_tabpage())
   local split = "below"
   if not anchor then
     anchor = drawer.owner_window(owner)

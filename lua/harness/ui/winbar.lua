@@ -283,7 +283,7 @@ local function render_winbar(buf, win)
     -- keeps its state icon, so a waiting/errored/stopped/idle session stays
     -- visible at a glance from another window.
     local state_icons = {}
-    if state.auto_accept_global or state.auto_accept[buf] then
+    if state.auto_accept[buf] then
       state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
     end
     if busy and stopped[buf] then

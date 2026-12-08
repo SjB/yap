@@ -1,18 +1,9 @@
--- The guard board (Yap Guard): one read-only projection of this Neovim
--- process's guard activity, laid out as a two-zone inbox-and-log. Parked
--- approvals (live, answered in place) form the inbox: always visible, never
--- folded, each carrying its session as a compact [id] chip and separated by a
--- muted `---` rule. The settled decision history (granted/denied/timed-out)
--- recorded since Neovim started lives below in one collapsible appendix — the
--- board's only fold — grouped under session [id] titles, with each command
--- rendered in full like the inbox. History is
--- in-memory (empty on startup; never read back from the audit log), so it only
--- shows what happened while this Neovim was open. `c` clears it; `a` toggles
--- per-session auto-accept for the session under the cursor, `A` toggles it for
--- every session. The board opens as the same bottom drawer as the live tool
--- tail; actions are direct keys on the cursor row.
+-- One read-only guard board per session. A parked approval stays visible at
+-- the top; each settled decision folds independently beneath it. History is
+-- in memory only, and `c` clears it for the owning session. `a` toggles
+-- auto-accept for that session. Actions are direct keys on the cursor row.
 --
--- The cwd and the live counts are window chrome, not rows: they ride a
+-- The description and the live counts are window chrome, not rows: they ride a
 -- window-local 'winbar', and the shortcut line is the window's 'statusline',
 -- so neither scrolls away however many rows the board holds.
 
@@ -76,10 +67,6 @@ local HINT_SEGS = {
   hint_key("a"),
   hint_rest("ccept session"),
   hint_rest(" · "),
-  hint_rest("accept "),
-  hint_key("A"),
-  hint_rest("ll"),
-  hint_rest(" · "),
   hint_key("r"),
   hint_rest("un"),
   hint_rest(" · "),
@@ -108,87 +95,75 @@ local function hint_statusline()
   return " " .. table.concat(parts) .. " "
 end
 
--- Highlight groups for the window-local 'winbar' strip that carries the cwd
+-- Highlight groups for the window-local 'winbar' strip that carries the description
 -- and the live counts above the rows.
 local BAR = {
   title = "YapGuardBarTitle",
   sep = "YapGuardBarSep",
-  cwd = "YapGuardBarCwd",
+  description = "YapGuardBarDescription",
   parked = "YapGuardBarParked",
   meta = "YapGuardBarMeta",
 }
 view.link(BAR.title, "Title")
 view.link(BAR.sep, "Comment")
-view.link(BAR.cwd, "Directory")
+view.link(BAR.description, "Directory")
 view.link(BAR.parked, "DiagnosticWarn")
 view.link(BAR.meta, "Comment")
 
 local ns = vim.api.nvim_create_namespace("yap.guard.hl")
 
--- The one global board buffer, created lazily.
-local board_buf
-local cursor_hook_installed = false
+local boards = {} -- owner -> board projection
+local next_result = 0
 
--- Ids of parked approvals at the last render, to tell a newly arrived
--- approval (which re-takes focus) from a resolution or history refresh (which
--- must not yank the cursor away from what the user is reading).
-local parked_snapshot = {}
+--- The session's guard buffer, without creating it.
+function M.buf(owner)
+  local board = boards[owner]
+  return board and vim.api.nvim_buf_is_valid(board.buf) and board.buf or nil
+end
 
--- 1-based summary lines of parked approval rows, in buffer order; `]a`/`[a`
--- jump between them. Rebuilt each render.
-local approval_lines = {}
-
--- Whether the history appendix is expanded. nil means "use the default"
--- (expanded when it is the board's only content, collapsed when there are
--- parked approvals). Preserved across re-renders; updated by za/Tab and by
--- the cursor-moved hook (which catches a mouse click open).
-local history_open
-
--- 1-based buffer line of the history fold header (nil when there is no
--- history). Kept current so the fold toggle can read the fold state back.
-local history_header_ln
-
-local function parked_ids()
-  local ids = {}
-  for buf, ev in pairs(state.pending_approvals) do
-    if vim.api.nvim_buf_is_valid(buf) and ev.id then
-      ids[ev.id] = true
+local function capture_folds(board, win)
+  vim.api.nvim_win_call(win, function()
+    if not vim.wo.foldenable then
+      return
     end
-  end
-  return ids
+    for _, fold in ipairs(board.folds) do
+      if vim.fn.foldlevel(fold.start) > 0 then
+        board.open[fold.key] = vim.fn.foldclosed(fold.start) == -1 or nil
+      end
+    end
+  end)
 end
 
-local function ensure_board()
-  if board_buf and vim.api.nvim_buf_is_valid(board_buf) then
-    return board_buf
+local function ensure_board(owner)
+  if M.buf(owner) then
+    return boards[owner]
   end
-  board_buf = util.find_or_create_buffer(BOARD_NAME, false, true)
-  vim.bo[board_buf].bufhidden = "hide"
-  vim.bo[board_buf].modifiable = false
-  vim.bo[board_buf].filetype = "" -- plain text; rows carry their own highlights
-  return board_buf
+  local buf = util.find_or_create_buffer(BOARD_NAME .. " #" .. owner, false, true)
+  local board = { buf = buf, folds = {}, open = {} }
+  boards[owner] = board
+  vim.b[buf].yap_owner = owner
+  vim.bo[buf].bufhidden = "hide"
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].filetype = "" -- plain text; rows carry their own highlights
+  vim.api.nvim_create_autocmd("BufWinLeave", {
+    buffer = buf,
+    callback = function()
+      local win = vim.api.nvim_get_current_win()
+      if vim.api.nvim_win_get_buf(win) == buf then
+        capture_folds(board, win)
+      end
+    end,
+  })
+  return board
 end
 
---- The board buffer, or nil before it is created (used to detect whether the
---- board is on screen without forcing it into existence).
-function M.buf()
-  if board_buf and vim.api.nvim_buf_is_valid(board_buf) then
-    return board_buf
+function M.forget(owner)
+  local buf = M.buf(owner)
+  boards[owner] = nil
+  state.auto_accept[owner] = nil
+  if buf then
+    pcall(vim.api.nvim_buf_delete, buf, { force = true })
   end
-  return nil
-end
-
---- The row under a board buffer line, or nil. `row_map` is a sparse map keyed
---- by line number; storing it in `vim.b` makes Neovim convert it to a list
---- with `vim.NIL` filling the gaps (header/blank lines), so reads must treat
---- `vim.NIL` as "no row here".
-local function row_at(buf, line)
-  local rows = vim.b[buf].yap_guard_rows
-  local row = type(rows) == "table" and rows[line] or nil
-  if row == vim.NIL then
-    return nil
-  end
-  return row
 end
 
 --- Decode a tool-call argument JSON into the primary target, raw (newlines
@@ -231,13 +206,16 @@ end
 
 -- ─── Rows ──────────────────────────────────────────────────────────────────
 
+local function session_path(buf)
+  return vim.fs.normalize(paths.session_path(buf) or vim.api.nvim_buf_get_name(buf))
+end
+
 local function approval_row(buf, ev)
   return {
     kind = "approval",
     key = "approval:" .. (ev.id or ""),
     buf = buf,
-    path = paths.session_path(buf) or vim.api.nvim_buf_get_name(buf),
-    session = harness().session_label(buf),
+    path = session_path(buf),
     ev = ev,
     call = state.last_tool_call[buf], -- the gated tool call, for Inspect
     tool = ev.tool or "tool",
@@ -258,100 +236,23 @@ function M.record_result(buf, req, approved)
   req = req or {}
   local kind = approved == nil and "timeout" or (approved and "granted" or "denied")
   local ts = os.date("%Y-%m-%dT%H:%M:%S")
-  table.insert(state.settled_approvals, {
+  local path = session_path(buf)
+  local history = state.settled_approvals[path] or {}
+  state.settled_approvals[path] = history
+  next_result = next_result + 1
+  table.insert(history, 1, {
     kind = kind,
-    key = "resolved:" .. (req.id or "") .. ":" .. ts,
-    path = paths.session_path(buf) or vim.api.nvim_buf_get_name(buf),
+    key = "resolved:" .. next_result,
+    path = path,
     call = state.last_tool_call[buf], -- { id, occurrence } of the gated tool call (or nil)
-    session = harness().session_label(buf),
     tool = req.tool or "tool",
     raw_command = decode_raw(req.command),
     reason = req.reason or "",
     ts = ts,
   })
-end
-
-local function newest_first(a, b)
-  return (a.ts or "") > (b.ts or "")
-end
-
---- Cap a list to the newest `n` rows (rows are already sorted newest first).
-local function cap(rows, n)
-  if #rows <= n then
-    return rows
+  if #history > MAX_HISTORY_ROWS then
+    history[#history] = nil
   end
-  local out = {}
-  for i = 1, n do
-    out[i] = rows[i]
-  end
-  return out
-end
-
---- Normalize a session path so parked approvals and settled history group
---- under one section even when they spell the path slightly differently.
-local function norm(path)
-  return vim.fs.normalize(path or "")
-end
-
---- Live session buffer for each session path, so a history group built from
---- settled rows alone still finds the open buffer behind it (for `a` and `i`).
-local function live_buf_by_path()
-  local m = {}
-  for buf in pairs(state.sessions) do
-    if vim.api.nvim_buf_is_valid(buf) then
-      local p = paths.session_path(buf) or vim.api.nvim_buf_get_name(buf)
-      if p ~= "" then
-        m[norm(p)] = buf
-      end
-    end
-  end
-  return m
-end
-
---- Build the board as two zones: parked approvals (the inbox, newest first,
---- always visible) and the settled history grouped by session (the appendix).
---- History is capped globally (30 rows) so one busy session never starves the
---- rest of the board.
-local function build_rows()
-  local pending = {}
-  for buf, ev in pairs(state.pending_approvals) do
-    if vim.api.nvim_buf_is_valid(buf) then
-      pending[#pending + 1] = approval_row(buf, ev)
-    end
-  end
-  table.sort(pending, newest_first)
-
-  local history = {}
-  for i = #state.settled_approvals, 1, -1 do
-    history[#history + 1] = state.settled_approvals[i]
-  end
-  history = cap(history, MAX_HISTORY_ROWS)
-
-  -- Group settled rows by session path, preserving newest-first order; a
-  -- group's rows are already newest-first because history was built so.
-  local live = live_buf_by_path()
-  local groups = {}
-  local by_path = {}
-  for _, rec in ipairs(history) do
-    local p = norm(rec.path)
-    local g = by_path[p]
-    if not g then
-      g = { path = p, session = rec.session or "", buf = live[p], rows = {} }
-      by_path[p] = g
-      groups[#groups + 1] = g
-    end
-    local row = {}
-    for k, v in pairs(rec) do
-      row[k] = v
-    end
-    row.buf = g.buf
-    g.rows[#g.rows + 1] = row
-  end
-  table.sort(groups, function(a, b)
-    return (a.rows[1].ts or "") > (b.rows[1].ts or "")
-  end)
-
-  return pending, groups
 end
 
 -- ─── Rendering ─────────────────────────────────────────────────────────────
@@ -377,10 +278,6 @@ local function session_chip_text(path)
   return "[" .. name .. "]"
 end
 
-local function session_chip(row)
-  return session_chip_text(row.path)
-end
-
 local function pending_summary(row)
   local glyph, glyph_hl = row_glyph(row)
   local reason = view.clip(row.reason, 56)
@@ -389,12 +286,11 @@ local function pending_summary(row)
   end
   local when = age(row.ts)
   local segs = {
-    { text = "  " },
     { text = glyph, hl = glyph_hl },
     { text = "  " },
     { text = reason, hl = glyph_hl },
   }
-  local chip = session_chip(row)
+  local chip = session_chip_text(row.path)
   if chip then
     segs[#segs + 1] = { text = "  " .. chip, hl = HL.meta }
   end
@@ -406,11 +302,9 @@ end
 
 --- Detail lines for a row: the payload rendered like the live tail's
 --- `$ command` header — a muted prompt (`$ ` for bash, the tool name
---- otherwise) and the bright payload, wrapped at shell operators. `indent`
---- is the leading gutter (the inbox nests one level under its summary; the
---- appendix nests one level deeper under its session title).
-local function detail_lines(row, indent)
-  indent = indent or "    "
+--- otherwise) and the bright payload, wrapped at shell operators.
+local function detail_lines(row)
+  local indent = "  "
   local tool = row.tool or "?"
   local payload = row.raw_command or ""
   local prompt = tool == "bash" and "$ " or (tool .. " ")
@@ -429,6 +323,10 @@ local function detail_lines(row, indent)
   return out
 end
 
+-- Foldtext swaps the chevron without editing the shared buffer text.
+local CHEV_OPEN = "▾"
+local CHEV_CLOSED = "▸"
+
 local function history_summary(row)
   local glyph, glyph_hl = row_glyph(row)
   local reason = view.clip(row.reason, 40)
@@ -437,7 +335,7 @@ local function history_summary(row)
   end
   local when = age(row.ts)
   local segs = {
-    { text = "    " },
+    { text = CHEV_OPEN .. " ", hl = HL.section },
     { text = glyph, hl = glyph_hl },
     { text = "  " },
     { text = reason, hl = glyph_hl },
@@ -448,49 +346,14 @@ local function history_summary(row)
   return segs
 end
 
-local function session_title(g)
-  local label = view.clip(session_chip_text(g.path) or (g.session ~= "" and g.session) or g.path, 60)
-  return {
-    { text = "  " },
-    { text = label, hl = HL.section },
-  }
-end
-
--- Fold-state chevrons. The header line bakes in the open glyph; the foldtext
--- swaps it for the closed glyph, so the chevron reflects the appendix's
--- open/closed state without per-window buffer edits (folds are window-local).
-local CHEV_OPEN = "▾"
-local CHEV_CLOSED = "▸"
-
-local function history_header(count)
-  return {
-    { text = " " },
-    { text = CHEV_OPEN, hl = HL.section },
-    { text = (" History (%d)"):format(count), hl = HL.section },
-  }
-end
-
---- Rebuild the board buffer: parked approvals first (the inbox), then the
---- history appendix as the board's only fold. The cwd and the counts are not
---- buffer lines: they live in the window's 'winbar' (see M.winbar), so they
---- stay on screen however far the rows scroll.
-local function render()
-  local buf = ensure_board()
-  local pending, groups = build_rows()
-
-  local lines = {}
-  local highlights = {}
-  local row_map = {}
-  local key_lines = {}
-  local first_row_line
-  approval_lines = {}
-
-  local function add(text, hl)
-    lines[#lines + 1] = text
-    if hl then
-      highlights[#highlights + 1] = { #lines - 1, hl, 0, #text }
-    end
-  end
+--- Rebuild the flat approval list. The session description and the counts
+--- stay on screen in the winbar, not in the buffer text.
+local function render(owner, board)
+  local buf = board.buf
+  local ev = state.pending_approvals[owner]
+  local history = state.settled_approvals[session_path(owner)] or {}
+  local lines, highlights, row_map, key_lines = {}, {}, {}, {}
+  local folds, open = {}, {}
 
   local function emit_segments(segs)
     local line = #lines -- 0-based index of the line about to be appended
@@ -511,9 +374,6 @@ local function render()
   -- line.
   local function emit_row(row, summary, detail)
     local start = #lines + 1
-    if not first_row_line then
-      first_row_line = start
-    end
     emit_segments(summary)
     row_map[start] = row
     key_lines[row.key] = start
@@ -524,46 +384,26 @@ local function render()
     return start
   end
 
-  local focus_line
-
-  -- Inbox: parked approvals, newest first, always fully visible. A muted
-  -- `---` rule separates consecutive approvals so each request's end is clear.
-  for idx, row in ipairs(pending) do
-    if idx > 1 then
-      add("---", HL.meta)
-    end
-    local start = emit_row(row, pending_summary(row), detail_lines(row))
-    approval_lines[#approval_lines + 1] = start
-    if not focus_line then
-      focus_line = start
-    end
+  if ev then
+    local row = approval_row(owner, ev)
+    board.approval_line = emit_row(row, pending_summary(row), detail_lines(row))
+  else
+    board.approval_line = nil
   end
-
-  -- Appendix: the settled history, one fold, grouped under session titles.
-  local history_header_line, history_last_line
-  if #groups > 0 then
-    add("")
-    local count = 0
-    for _, g in ipairs(groups) do
-      count = count + #g.rows
-    end
-    local hrow = { kind = "history_header", key = "history" }
-    history_header_line = emit_row(hrow, history_header(count), {})
-    for _, g in ipairs(groups) do
-      local srow = { kind = "section", key = "section:" .. g.path, path = g.path, buf = g.buf, session = g.session }
-      emit_row(srow, session_title(g), {})
-      for _, row in ipairs(g.rows) do
-        emit_row(row, history_summary(row), detail_lines(row, "      "))
-      end
-    end
-    history_last_line = #lines
+  for _, row in ipairs(history) do
+    local start = emit_row(row, history_summary(row), detail_lines(row))
+    folds[#folds + 1] = { start = start, finish = #lines, key = row.key }
+    open[row.key] = board.open[row.key]
   end
+  board.folds, board.open = folds, open
 
   -- 'laststatus' 0 draws no statusline and 3 draws one for the whole editor,
   -- so a window-local one is not shown: keep the shortcuts in the buffer then
   -- rather than losing them.
   if vim.o.laststatus == 0 or vim.o.laststatus == 3 then
-    add("")
+    if #lines > 0 then
+      lines[#lines + 1] = ""
+    end
     emit_segments(HINT_SEGS)
   end
 
@@ -575,73 +415,46 @@ local function render()
   end
   vim.bo[buf].modifiable = false
 
-  vim.b[buf].yap_guard_rows = row_map
+  board.rows = row_map
 
-  -- The newest parked approval is the board's focus; pending sorts newest
-  -- first, so the first `approval` row is the newest parked approval whenever
-  -- one exists.
-  return {
-    history_header_line = history_header_line,
-    history_last_line = history_last_line,
-    first_row_line = first_row_line,
-    key_lines = key_lines,
-    focus_line = focus_line,
-    pending_count = #pending,
-  }
+  return key_lines
 end
 
---- Live counts for the winbar. The winbar expression runs on every redraw, so
---- this must stay cheap: no sorting, no row building.
-local function live_counts()
-  local parked = 0
-  for buf in pairs(state.pending_approvals) do
-    if vim.api.nvim_buf_is_valid(buf) then
-      parked = parked + 1
-    end
-  end
-  local auto = 0
-  for buf in pairs(state.auto_accept) do
-    if state.auto_accept[buf] and vim.api.nvim_buf_is_valid(buf) then
-      auto = auto + 1
-    end
-  end
-  return parked, math.min(#state.settled_approvals, MAX_HISTORY_ROWS), auto
-end
-
---- The board's window-local 'winbar': the full cwd on the left, the live
---- counts on the right. It is set as a `%!` expression (see M.toggle), so
---- Neovim re-evaluates it on redraw rather than the board re-rendering text.
---- Returns "" whenever the window is showing something other than the board,
---- so a panel reused by :e never wears the guard bar.
+--- Show the owning session's description and counts. A reused drawer window
+--- showing ordinary content must not wear the guard bar.
 function M.winbar()
-  local win, buf = bar.target(board_buf)
-  local board = M.buf()
-  if not board or buf ~= board then
+  local win, buf = bar.target(vim.api.nvim_get_current_buf())
+  local owner = vim.b[buf].yap_owner
+  if not owner or M.buf(owner) ~= buf or not vim.api.nvim_buf_is_valid(owner) then
     return ""
   end
 
-  local cwd = vim.fs.normalize(vim.fn.getcwd())
-  local left_text = " Yap Guard · " .. cwd
-  local left = bar.segment(" Yap Guard ", BAR.title) .. bar.segment("· ", BAR.sep) .. bar.segment(cwd, BAR.cwd)
-
-  local parked, history, auto = live_counts()
+  local label = require("harness.session").description(owner)
+  if not label or label == "" then
+    label = session_chip_text(session_path(owner)) or "Session"
+  end
+  local left_text = "Yap Guard · " .. label
+  local left = bar.segment("Yap Guard ", BAR.title)
+    .. bar.segment("· ", BAR.sep)
+    .. bar.segment(label, BAR.description)
+  local parked = state.pending_approvals[owner] ~= nil
+  local history = #(state.settled_approvals[session_path(owner)] or {})
   local right, right_text = {}, {}
-  if parked > 0 then
-    right[#right + 1] = bar.segment(("Parked %d"):format(parked), BAR.parked)
-    right_text[#right_text + 1] = ("Parked %d"):format(parked)
+  if parked then
+    right[#right + 1] = bar.segment("Parked 1", BAR.parked)
+    right_text[#right_text + 1] = "Parked 1"
   end
   if history > 0 then
     right[#right + 1] = bar.segment(("History %d"):format(history), BAR.meta)
     right_text[#right_text + 1] = ("History %d"):format(history)
   end
-  local auto_text = state.auto_accept_global and "auto all" or (auto > 0 and ("auto %d"):format(auto))
-  if auto_text then
-    auto_text = harness().config.icons.auto_accept .. " " .. auto_text
+  if state.auto_accept[owner] then
+    local auto_text = harness().config.icons.auto_accept .. " auto"
     right[#right + 1] = bar.segment(auto_text, BAR.parked)
     right_text[#right_text + 1] = auto_text
   end
 
-  -- The cwd wins the space: drop the counts when the two would not fit.
+  -- The description wins the space: drop counts when both would not fit.
   local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
   local sep = bar.segment(" · ", BAR.sep)
   local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0
@@ -651,47 +464,24 @@ function M.winbar()
   return left .. "%=" .. table.concat(right, sep) .. " "
 end
 
-local function default_history_open(pending_count)
-  if history_open ~= nil then
-    return history_open
-  end
-  return pending_count == 0
-end
-
---- Apply the board's single fold (the history appendix). The fold state is
---- read from `history_open` (kept in sync by za/Tab and the cursor-moved
---- hook), falling back to "expanded when it is the only content".
-local function apply_folds(buf, result)
-  local open = default_history_open(result.pending_count or 0)
-  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    if vim.api.nvim_win_is_valid(win) then
-      vim.api.nvim_win_call(win, function()
-        vim.api.nvim_set_option_value("foldmethod", "manual", { win = win, scope = "local" })
-        vim.api.nvim_set_option_value("foldminlines", 0, { win = win, scope = "local" })
-        vim.api.nvim_set_option_value(
-          "foldtext",
-          "v:lua.require'harness.ui.guard'.foldtext()",
-          { win = win, scope = "local" }
-        )
-        vim.cmd("normal! zE")
-        if result.history_header_line then
-          vim.cmd(("%d,%dfold"):format(result.history_header_line, result.history_last_line))
-          if open then
-            vim.cmd(("%dfoldopen"):format(result.history_header_line))
-          else
-            vim.cmd(("%dfoldclose"):format(result.history_header_line))
-          end
-        end
-      end)
+local function apply_folds(board, win)
+  vim.api.nvim_win_call(win, function()
+    vim.wo.foldmethod = "manual"
+    vim.wo.foldminlines = 0
+    vim.wo.foldcolumn = "0"
+    vim.wo.foldtext = "v:lua.require'harness.ui.guard'.foldtext()"
+    vim.cmd("normal! zE")
+    for _, fold in ipairs(board.folds) do
+      vim.cmd(("%d,%dfold"):format(fold.start, fold.finish))
+      if board.open[fold.key] then
+        vim.cmd(("%dfoldopen"):format(fold.start))
+      end
     end
-  end
-  history_header_ln = result.history_header_line
+  end)
 end
 
 function M.foldtext()
-  -- The header bakes in the open chevron; swap it for the closed glyph in the
-  -- folded summary so the chevron reflects the appendix's fold state.
-  return vim.fn.getline(vim.v.foldstart):gsub(CHEV_OPEN, CHEV_CLOSED, 1)
+  return vim.fn.getline(vim.v.foldstart):gsub("^" .. CHEV_OPEN, CHEV_CLOSED, 1)
 end
 
 -- ─── Row actions ───────────────────────────────────────────────────────────
@@ -726,18 +516,10 @@ local function copy_bash_command(row)
   vim.fn.setreg("+", row.raw_command)
 end
 
---- Toggle per-session auto-accept for the session of the row under the cursor.
---- A row whose session buffer has closed has no live buffer to toggle: a no-op.
-local function toggle_session_auto(row)
-  if not row or not row.buf or not vim.api.nvim_buf_is_valid(row.buf) then
-    return
-  end
-  M.toggle_auto_accept(row.buf)
-end
-
 -- ─── Board lifecycle ───────────────────────────────────────────────────────
 
-local function install_keymaps(buf)
+local function install_keymaps(owner, board)
+  local buf = board.buf
   local cfg = harness().config
   vim.keymap.set("n", "q", function()
     M.toggle()
@@ -753,19 +535,13 @@ local function install_keymaps(buf)
     end, { buffer = buf, silent = true, desc = "yap: guard board" })
   end
 
-  -- The only fold is the history appendix. za/<Tab> toggle it when the cursor
-  -- is on (or inside, when open) the fold; pending rows are never folded, so
-  -- they are a no-op here.
   local function toggle_fold()
-    local line = vim.api.nvim_win_get_cursor(0)[1]
-    if vim.fn.foldlevel(line) == 0 and vim.fn.foldclosed(line) == -1 then
-      return -- not on the appendix
+    if vim.fn.foldlevel(vim.api.nvim_win_get_cursor(0)[1]) > 0 then
+      vim.cmd("normal! za")
     end
-    vim.cmd("silent! normal! za")
-    history_open = history_header_ln ~= nil and vim.fn.foldclosed(history_header_ln) == -1
   end
-  vim.keymap.set("n", "za", toggle_fold, { buffer = buf, silent = true, desc = "yap: expand/collapse history" })
-  vim.keymap.set("n", "<Tab>", toggle_fold, { buffer = buf, silent = true, desc = "yap: expand/collapse history" })
+  vim.keymap.set("n", "za", toggle_fold, { buffer = buf, silent = true, desc = "yap: toggle guard entry" })
+  vim.keymap.set("n", "<Tab>", toggle_fold, { buffer = buf, silent = true, desc = "yap: toggle guard entry" })
   -- A click on a closed row opens it; open content keeps native mouse
   -- behavior (matches the session buffer).
   vim.keymap.set("n", "<LeftMouse>", require("harness.ui.fold").mouse_left, {
@@ -775,43 +551,18 @@ local function install_keymaps(buf)
     desc = "yap: open guard row on click",
   })
 
-  local function jump_approval(dir)
-    if #approval_lines == 0 then
-      return
-    end
-    local cur = vim.api.nvim_win_get_cursor(0)[1]
-    local target
-    if dir > 0 then
-      for _, ln in ipairs(approval_lines) do
-        if ln > cur then
-          target = ln
-          break
-        end
-      end
-      target = target or approval_lines[1]
-    else
-      for i = #approval_lines, 1, -1 do
-        if approval_lines[i] < cur then
-          target = approval_lines[i]
-          break
-        end
-      end
-      target = target or approval_lines[#approval_lines]
-    end
-    if target then
-      vim.api.nvim_win_set_cursor(0, { target, 0 })
+  local function jump_approval()
+    if board.approval_line then
+      vim.api.nvim_win_set_cursor(0, { board.approval_line, 0 })
     end
   end
-  vim.keymap.set("n", "]a", function()
-    jump_approval(1)
-  end, { buffer = buf, silent = true, desc = "yap: next parked approval" })
-  vim.keymap.set("n", "[a", function()
-    jump_approval(-1)
-  end, { buffer = buf, silent = true, desc = "yap: previous parked approval" })
+  for _, key in ipairs({ "]a", "[a" }) do
+    vim.keymap.set("n", key, jump_approval, { buffer = buf, silent = true, desc = "yap: jump to parked approval" })
+  end
 
   local function act(action)
     return function()
-      local row = row_at(buf, vim.api.nvim_win_get_cursor(0)[1])
+      local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
       if row then
         action(row)
       end
@@ -821,151 +572,74 @@ local function install_keymaps(buf)
   vim.keymap.set("n", "d", act(deny_row), { buffer = buf, silent = true, desc = "yap: deny guard row" })
   vim.keymap.set("n", "i", act(inspect_row), { buffer = buf, silent = true, desc = "yap: inspect guard row" })
   vim.keymap.set("n", "Y", act(copy_bash_command), { buffer = buf, silent = true, desc = "yap: copy bash command" })
-  vim.keymap.set(
-    "n",
-    "a",
-    act(toggle_session_auto),
-    { buffer = buf, silent = true, desc = "yap: toggle per-session auto-accept" }
-  )
-  vim.keymap.set("n", "A", function()
-    M.toggle_auto_accept_global()
-  end, { buffer = buf, silent = true, desc = "yap: toggle global auto-accept" })
+  vim.keymap.set("n", "a", function()
+    M.toggle_auto_accept(owner)
+  end, { buffer = buf, silent = true, desc = "yap: toggle per-session auto-accept" })
   vim.keymap.set("n", "c", function()
-    M.clear()
-  end, { buffer = buf, silent = true, desc = "yap: clear guard history" })
+    M.clear(owner)
+  end, { buffer = buf, silent = true, desc = "yap: clear session guard history" })
 end
 
---- Open (or focus) the board, or close it when already open. The board is a
---- global bottom drawer anchored to the session it was toggled from, stacked
---- above that session's live tail when it is open (the canonical session →
---- guard → log order), otherwise directly below the session window. Closing
---- returns the cursor to the window it was toggled from.
-function M.toggle()
-  local buf = ensure_board()
-  local cur = vim.api.nvim_get_current_buf()
-
-  -- Sync `history_open` from the live fold whenever the cursor moves (a mouse
-  -- click opens the appendix through the generic fold handler, which does not
-  -- know about this flag).
-  if not cursor_hook_installed then
-    cursor_hook_installed = true
-    vim.api.nvim_create_autocmd("CursorMoved", {
-      buffer = buf,
-      callback = function()
-        if history_header_ln then
-          local closed = vim.fn.foldclosed(history_header_ln)
-          if closed == -1 then
-            history_open = true
-          elseif closed == history_header_ln then
-            history_open = false
-          end
-        end
-      end,
-    })
+--- Toggle the owning session's drawer, above its live tail when it is open.
+function M.toggle(buf)
+  local owner = harness().session_of(buf or vim.api.nvim_get_current_buf())
+  if not owner then
+    return
   end
-
-  local owner = harness().session_of(cur)
-  vim.b[buf].yap_owner = owner
-  local split, anchor
-  if owner then
-    local tail = harness().tail_buffer(owner)
-    local log_win = drawer.win_in_tab(tail, vim.api.nvim_get_current_tabpage())
-    if log_win then
-      split, anchor = "above", log_win
-    else
-      split, anchor = "below", drawer.owner_window(owner)
-    end
-  else
-    split, anchor = "below", vim.api.nvim_get_current_win()
-  end
-
-  local win = drawer.open_at(buf, drawer.half_screen(anchor), nil, split, anchor)
+  local board = ensure_board(owner)
+  local tail = drawer.win_in_tab(harness().tail_buffer(owner))
+  local anchor = tail or drawer.owner_window(owner)
+  local win = drawer.open_at(board.buf, drawer.half_screen(anchor), nil, tail and "above" or "below", anchor)
   if not win then
     return
   end
-  -- The cwd and the counts are window chrome, not rows: the winbar keeps them
-  -- on screen while the rows scroll, and the statusline keeps the shortcuts
-  -- visible at the bottom.
-  vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness.ui.guard'.winbar()", { win = win, scope = "local" })
-  vim.api.nvim_set_option_value("statusline", hint_statusline(), { win = win, scope = "local" })
-  local result = render()
-  install_keymaps(buf)
-  apply_folds(buf, result)
-  parked_snapshot = parked_ids()
-  vim.api.nvim_win_set_cursor(win, { result.focus_line or result.first_row_line or 1, 0 })
+  vim.wo[win].winbar = "%!v:lua.require'harness.ui.guard'.winbar()"
+  vim.wo[win].statusline = hint_statusline()
+  render(owner, board)
+  install_keymaps(owner, board)
+  apply_folds(board, win)
+  board.parked = state.pending_approvals[owner]
+  vim.api.nvim_win_set_cursor(win, { board.approval_line or 1, 0 })
 end
 
---- Clear the settled decision history recorded this Neovim process. The
---- audit log is left intact; parked approvals are live state answered via
---- r/d — `c` does not touch them.
-function M.clear()
-  state.settled_approvals = {}
-  M.touch()
+--- Clear only the owning session's settled history, leaving its audit log
+--- and any pending approval intact.
+function M.clear(owner)
+  state.settled_approvals[session_path(owner)] = nil
+  M.touch(owner)
 end
 
---- Toggle per-session auto-accept (`a`): while on, this session's incoming
---- approval requests are answered Run immediately, and a currently parked
---- approval for this session is swept as Run too. Session-lifetime only.
-function M.toggle_auto_accept(buf)
-  state.auto_accept[buf] = not state.auto_accept[buf]
-  if state.auto_accept[buf] and state.pending_approvals[buf] then
-    harness().answer_approval(buf, true)
+--- Auto-accept is session-lifetime only. Turning it on sweeps its own parked
+--- request, if present.
+function M.toggle_auto_accept(owner)
+  state.auto_accept[owner] = not state.auto_accept[owner] or nil
+  if state.auto_accept[owner] and state.pending_approvals[owner] then
+    harness().answer_approval(owner, true)
+  else
+    M.touch(owner)
   end
-  M.touch()
 end
 
---- Toggle global auto-accept (`A`): while on, every session's incoming
---- approval requests are answered Run immediately, and any currently parked
---- approvals across all sessions are swept as Run too. Session-lifetime only.
-function M.toggle_auto_accept_global()
-  state.auto_accept_global = not state.auto_accept_global
-  if state.auto_accept_global then
-    local owners = {}
-    for owner in pairs(state.pending_approvals) do
-      if vim.api.nvim_buf_is_valid(owner) then
-        owners[#owners + 1] = owner
-      end
-    end
-    for _, owner in ipairs(owners) do
-      harness().answer_approval(owner, true)
-    end
-  end
-  M.touch()
-end
-
---- Re-render the board when an approval event changes the open set, but only
---- while it is on screen (a hidden board re-renders on next open). A newly
---- arrived approval re-focuses the cursor; a resolution or history refresh
---- keeps the cursor on the row the user was on.
-function M.touch()
-  if not board_buf or not vim.api.nvim_buf_is_valid(board_buf) then
+--- Refresh a visible board. A new approval retakes focus within its drawer;
+--- otherwise keep the cursor on the same entry, without stealing window focus.
+function M.touch(owner)
+  local buf = M.buf(owner)
+  local win = buf and vim.fn.win_findbuf(buf)[1]
+  if not win then
     return
   end
-  local wins = vim.fn.win_findbuf(board_buf)
-  if #wins == 0 then
-    return
-  end
-  local win = wins[1]
+  local board = boards[owner]
   local cur = vim.api.nvim_win_get_cursor(win)[1]
-  local row = row_at(board_buf, cur)
-  local key = row and row.key
-
-  local ids = parked_ids()
-  local fresh = false
-  for id in pairs(ids) do
-    if not parked_snapshot[id] then
-      fresh = true
-      break
-    end
-  end
-
-  local result = render()
-  apply_folds(board_buf, result)
-  parked_snapshot = ids
-
-  local line = fresh and result.focus_line or (key and result.key_lines[key]) or result.first_row_line or 1
+  local row = board.rows[cur]
+  local ev = state.pending_approvals[owner]
+  local fresh = ev and ev ~= board.parked
+  board.parked = ev
+  capture_folds(board, win)
+  local key_lines = render(owner, board)
+  apply_folds(board, win)
+  local line = fresh and board.approval_line or (row and key_lines[row.key]) or 1
   vim.api.nvim_win_set_cursor(win, { line, 0 })
-  util.redraw_status() -- re-evaluates the winbar and statusline expressions
+  util.redraw_status()
 end
 
 return M

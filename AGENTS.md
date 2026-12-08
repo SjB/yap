@@ -559,15 +559,12 @@ declaration order and taking the first match as the approval reason.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 
-The session winbar marks auto-accept with a shield-check icon beside the turn
-state. The guard board labels the scope. The board is two zones: parked
-approvals form an always-visible inbox (each carrying its session as a [id]
-chip, separated by a muted `---` rule, never folded), and the settled history is
-one collapsible appendix — the board's only fold — grouped under session [id]
-titles, each command rendered in full like the inbox. cursorline marks the
-current row. `za`/`<Tab>` expand and collapse the appendix. `]a`/`[a` jump
-between parked approvals. A newly arrived approval re-focuses the cursor, but a
-resolution or history refresh leaves the cursor where the user was reading.
+Each session has its own guard board. The winbar shows its description and
+marks auto-accept with a shield-check icon. A parked approval stays visible
+at the top with its session ID. Settled calls follow in a flat newest-first
+list and fold individually with `za`/`<Tab>`. `]a`/`[a` jump to the parked
+approval. An incoming approval moves the cursor within its own board; a
+history refresh preserves the selected entry and its fold state.
 
 bash's rules match the parsed command line (`safety.ParseShell`, on `mvdan.cc/sh/v3`),
 so wrappers, quoting, `~`/`$HOME` and `$(…)` nesting need no per-pattern handling. A

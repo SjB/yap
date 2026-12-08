@@ -1,7 +1,7 @@
 -- A parked approval is a first-class state, not a modal: the session's own
 -- winbar shows the shield, other sessions' rollup counts it as "approval"
--- (not running), and the guard board's single list shows every parked
--- approval. Answering clears the approval; closing
+-- (not running), and each guard board lists its own session's approval.
+-- Answering clears the approval; closing
 -- the board defers (never denies).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
@@ -36,12 +36,12 @@ assert(not bar_b:match(icons.running .. "%d"), "parked session counted as runnin
 
 park(b, "approval-2", "write", vim.json.encode({ path = "~/.aws/credentials" }), "writes a secret path")
 
--- The board is one durable buffer listing both parked approvals.
+-- The board shows only its own parked approval.
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open: " .. vim.fn.bufname(board))
+assert(board == guard.buf(b), "B guard board did not open")
 local text = th.lines(board)
-assert(text:find("publishes to a remote", 1, true), "board missing first reason")
+assert(not text:find("publishes to a remote", 1, true), "A approval leaked into B board")
 assert(text:find("writes a secret path", 1, true), "board missing second reason")
 assert(not vim.bo[board].modifiable, "guard board should be read-only")
 

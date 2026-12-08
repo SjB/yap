@@ -8,6 +8,7 @@ local state = require("harness.state")
 local guard = require("harness.ui.guard")
 
 local a = yap.new({ provider = "mock", model = "m1" })
+local b = yap.new({ provider = "mock", model = "m1" })
 
 -- 31 settled approvals recorded this Neovim process.
 for i = 1, 31 do
@@ -19,6 +20,13 @@ for i = 1, 31 do
   }, true)
 end
 
+guard.record_result(b, {
+  id = "b1",
+  tool = "bash",
+  command = '{"command":"echo b"}',
+  reason = "b-history",
+}, true)
+
 -- Park one approval.
 state.running[a] = {}
 state.pending_approvals[a] = {
@@ -29,7 +37,7 @@ state.pending_approvals[a] = {
   ts = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 1000),
 }
 
-guard.toggle()
+guard.toggle(a)
 local board = vim.api.nvim_get_current_buf()
 local text = th.lines(board)
 assert(text:find("parked-but-visible", 1, true), "parked approval dropped by cap: " .. text)
@@ -48,11 +56,15 @@ guard.record_result(a, {
   command = "{}",
   reason = "new-decision",
 }, false)
-guard.touch()
+guard.touch(a)
 text = th.lines(board)
 assert(text:find("new-decision", 1, true), "new decision not reflected in board: " .. text)
+assert(not text:find("b-history", 1, true), "other session history leaked into A cap test")
+guard.toggle(b)
+assert(th.lines(guard.buf(b)):find("b-history", 1, true), "A cap dropped B's history")
+guard.toggle(b)
 
-guard.toggle() -- close
+guard.toggle(a) -- close
 state.pending_approvals[a] = nil
 state.running[a] = nil
 print("OK guard cap")

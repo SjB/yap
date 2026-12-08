@@ -8,6 +8,14 @@ local state = require("harness.state")
 local guard = require("harness.ui.guard")
 
 local a = yap.new({ provider = "mock", model = "m1" })
+local b = yap.new({ provider = "mock", model = "m1" })
+
+guard.record_result(b, {
+  id = "other",
+  tool = "bash",
+  command = '{"command":"echo other"}',
+  reason = "other history",
+}, true)
 
 -- One settled (denied) approval and one live parked approval.
 guard.record_result(a, {
@@ -24,9 +32,9 @@ state.pending_approvals[a] = {
   ts = os.date("%Y-%m-%dT%H:%M:%S"),
 }
 
-guard.toggle()
+guard.toggle(a)
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board) == "Yap Guard", "guard board did not open")
+assert(vim.fn.bufname(board):match("^Yap Guard"), "guard board did not open")
 local text = th.lines(board)
 assert(text:find("clear-me parked", 1, true), "parked approval missing")
 assert(text:find("clear-me resolved", 1, true), "settled approval missing")
@@ -39,8 +47,8 @@ assert(text:find("clear-me parked", 1, true), "parked approval should stay after
 assert(text:find("clear-me resolved", 1, true) == nil, "settled approval not cleared: " .. text)
 
 -- The clear persists across a close/reopen (in memory, same Neovim process).
-guard.toggle() -- close
-guard.toggle() -- reopen
+guard.toggle(a) -- close
+guard.toggle(a) -- reopen
 text = th.lines(board)
 assert(text:find("clear-me resolved", 1, true) == nil, "clear did not persist across reopen: " .. text)
 
@@ -51,16 +59,20 @@ guard.record_result(a, {
   command = '{"command":"echo later"}',
   reason = "later resolved",
 }, true)
-guard.touch()
+guard.touch(a)
 text = th.lines(board)
 assert(text:find("later resolved", 1, true), "new settled row after clear should show: " .. text)
+assert(text:find("other history", 1, true) == nil, "A clear did not clear only A history")
 assert(text:find("clear-me resolved", 1, true) == nil, "cleared settled row still visible: " .. text)
+
+guard.toggle(b)
+assert(th.lines(guard.buf(b)):find("other history", 1, true), "A clear erased B history")
+guard.toggle(b)
 
 -- No guard.json watermark is written anymore.
 local paths = require("harness.path")
 local gf = paths.session_dir(vim.fn.getcwd()) .. "/guard.json"
 assert(vim.fn.filereadable(gf) == 0, "c still writes a guard.json watermark")
 
-guard.toggle() -- close
 state.pending_approvals[a] = nil
 print("OK guard clear")

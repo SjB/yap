@@ -156,7 +156,7 @@ local function answer_approval(buf, approved, auto)
   if process then
     -- Toggling auto-accept also sweeps already parked requests through here.
     if auto == nil then
-      auto = state.auto_accept_global or state.auto_accept[buf]
+      auto = state.auto_accept[buf]
     end
     -- backend stopped or timed out; never approve a stale call
     local ts = event.now()
@@ -175,7 +175,7 @@ local function answer_approval(buf, approved, auto)
   end
   -- Re-render after the result is written (and pending cleared) so an
   -- answered approval leaves the board instead of staying parked.
-  guard.touch()
+  guard.touch(buf)
 end
 M.answer_approval = answer_approval
 
@@ -198,11 +198,11 @@ local function handle_approval_request(buf, ev)
   ev.ts = os.date("%Y-%m-%dT%H:%M:%S")
   audit.append_event(buf, ev)
   pending_approvals[buf] = ev
-  if state.auto_accept_global or state.auto_accept[buf] then
+  if state.auto_accept[buf] then
     answer_approval(buf, true, true)
   else
     notify_approval(buf, ev)
-    guard.touch()
+    guard.touch(buf)
   end
 end
 
@@ -291,7 +291,7 @@ local function handle_event(buf, ev)
     pending_approvals[buf] = nil
     audit.append_event(buf, ev)
     guard.record_result(buf, req, nil)
-    guard.touch()
+    guard.touch(buf)
   elseif ev.type == "tool_call" then
     if ev.id then
       local counts = state.tool_call_counts[buf] or {}
@@ -350,7 +350,7 @@ local function handle_event(buf, ev)
     audit.apply_turn_end(buf, ev)
     -- A turn may have answered or expired approvals; re-render the board so
     -- it reflects the settled turn even if its own touch() raced the event.
-    guard.touch()
+    guard.touch(buf)
   end
 end
 -- The scratch queue and mid-turn steering live in harness.client.scratch.
@@ -670,7 +670,7 @@ local function complete(turn, result)
   if outcome ~= "ok" then
     if pending_approvals[buf] then
       pending_approvals[buf] = nil
-      guard.touch()
+      guard.touch(buf)
     end
     scratchmod.finish_queue(buf, false)
   end
