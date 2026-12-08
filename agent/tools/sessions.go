@@ -131,6 +131,32 @@ func cwdSlug(cwd string) string {
 	return b.String()
 }
 
+// slugCwd converts a sessions-root slug directory name back to a best-effort
+// cwd. Mirrors lua/harness/path.lua::unscream: a leading "-" means the slug
+// came from an absolute path, so "/" is prepended after unslugging.
+func slugCwd(slug string) string {
+	if strings.HasPrefix(slug, "-") {
+		return "/" + strings.ReplaceAll(slug[1:], "-", "/")
+	}
+	return strings.ReplaceAll(slug, "-", "/")
+}
+
+// sessionCwd derives a session's originating cwd from its transcript path,
+// mirroring lua/harness/path.lua::project_cwd: walk up to the sessions root's
+// immediate child and unslug it.
+func sessionCwd(root, path string) string {
+	dir := filepath.Dir(path)
+	parent := filepath.Dir(dir)
+	for parent != "" && parent != string(filepath.Separator) && parent != root {
+		dir = parent
+		parent = filepath.Dir(dir)
+	}
+	if parent == root {
+		return slugCwd(filepath.Base(dir))
+	}
+	return slugCwd(filepath.Base(filepath.Dir(filepath.Dir(path))))
+}
+
 // scopeTranscripts keeps the transcripts under scope (a directory).
 func scopeTranscripts(transcripts []string, scope string) []string {
 	var out []string
@@ -149,7 +175,6 @@ func scopeTranscripts(transcripts []string, scope string) []string {
 // sessionMeta is the frontmatter subset the pickers surface.
 type sessionMeta struct {
 	description string
-	createdCwd  string
 	model       string
 	turns       int
 }
@@ -174,8 +199,6 @@ func parseMetaLines(lines []string) sessionMeta {
 		switch key {
 		case "description":
 			m.description = val
-		case "created_cwd":
-			m.createdCwd = val
 		case "model":
 			m.model = val
 		case "turns":
@@ -276,13 +299,14 @@ func listSessions(a *sessionsArgs) (string, string, error) {
 		if !untilT.IsZero() && mod.After(untilT) {
 			continue
 		}
+		cwd := sessionCwd(root, p)
 		if filter != "" {
-			hay := strings.ToLower(m.description + "\n" + m.createdCwd + "\n" + m.model + "\n" + p)
+			hay := strings.ToLower(m.description + "\n" + cwd + "\n" + m.model + "\n" + p)
 			if !strings.Contains(hay, filter) {
 				continue
 			}
 		}
-		items = append(items, item{path: p, desc: m.description, cwd: m.createdCwd, model: m.model, turns: m.turns, mod: mod})
+		items = append(items, item{path: p, desc: m.description, cwd: cwd, model: m.model, turns: m.turns, mod: mod})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].mod.After(items[j].mod) })
 
@@ -480,13 +504,13 @@ func lineCount(s string) int {
 }
 
 func readSession(a *sessionsArgs) (string, string, error) {
+	root := utils.SessionsRoot()
 	path := strings.TrimSpace(a.Path)
 	if path == "" {
 		return "", "", fmt.Errorf("sessions read needs a path: a session transcript file or its directory")
 	}
 	path = utils.ExpandHome(path)
 	if !filepath.IsAbs(path) {
-		root := utils.SessionsRoot()
 		if root == "" {
 			return "", "", fmt.Errorf("sessions root unavailable (sessions_dir was not sent with this turn)")
 		}
@@ -514,8 +538,10 @@ func readSession(a *sessionsArgs) (string, string, error) {
 	}
 	b.WriteString("# " + label + "\n")
 	b.WriteString("path: " + path + "\n")
-	if meta.createdCwd != "" {
-		b.WriteString("cwd: " + meta.createdCwd + "\n")
+	if root != "" {
+		if cwd := sessionCwd(root, path); cwd != "" {
+			b.WriteString("cwd: " + cwd + "\n")
+		}
 	}
 	if meta.model != "" {
 		b.WriteString("model: " + meta.model + "\n")

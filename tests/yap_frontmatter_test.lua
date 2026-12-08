@@ -15,7 +15,6 @@ assert(fm and fm.description == nil, "fresh session should have no description: 
 assert(fm and fm.provider == "zeta" and fm.model == "m1", "combo: " .. vim.inspect(fm))
 assert(fm.created_at and fm.created_at ~= "", "created_at missing: " .. vim.inspect(fm))
 assert(fm.updated_at and fm.updated_at ~= "", "updated_at missing: " .. vim.inspect(fm))
-assert(fm.created_cwd == vim.fs.normalize(vim.fn.getcwd()), "cwd not recorded: " .. vim.inspect(fm.created_cwd))
 assert(fm.previous and fm.previous["zeta/m1"] == fm.created_at, "history: " .. vim.inspect(fm and fm.previous))
 local created = fm.created_at
 
@@ -48,10 +47,6 @@ lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 fm = frontmatter.parse(lines)
 assert(fm.provider == "alpha" and fm.model == "m2", "combo not updated: " .. vim.inspect(fm))
 assert(fm.created_at == created, "created_at changed: " .. vim.inspect(fm.created_at))
-assert(
-  fm.created_cwd == vim.fs.normalize(vim.fn.getcwd()),
-  "cwd not preserved across a rewrite: " .. vim.inspect(fm.created_cwd)
-)
 assert(fm.description == "Implement session descriptions", "description lost: " .. vim.inspect(fm))
 assert(
   fm.previous and fm.previous["zeta/m1"] == created,
@@ -112,10 +107,6 @@ assert(vim.tbl_count(fm.previous) == 2, "duplicate combo: " .. vim.inspect(fm.pr
 session.save(buf)
 local path = vim.b[buf].yap_path
 assert(path and vim.fn.filereadable(path) == 1, "session not saved")
-assert(
-  frontmatter.parse(vim.fn.readfile(path)).created_cwd == vim.fs.normalize(vim.fn.getcwd()),
-  "cwd not written to the session file"
-)
 vim.cmd("bwipeout!")
 yap.open(path)
 local buf2 = vim.api.nvim_get_current_buf()
@@ -147,10 +138,8 @@ local updated_block = frontmatter.render({
   created_at = created,
   updated_at = "2025-09-29T19:24:01Z",
   turns = 14,
-  created_cwd = "/tmp/project",
 })
 local updated_fm = frontmatter.parse(updated_block)
-assert(updated_fm.created_cwd == "/tmp/project", "cwd not roundtripped: " .. vim.inspect(updated_fm.created_cwd))
 assert(
   updated_fm.updated_at == "2025-09-29T19:24:01Z",
   "updated_at not roundtripped: " .. vim.inspect(updated_fm.updated_at)
@@ -162,7 +151,6 @@ local links = frontmatter.parse(frontmatter.render({
   previous = {},
   created_at = created,
   turns = 0,
-  created_cwd = "/tmp/project",
   forked_from = "/tmp/source",
   subagent_parent = "/tmp/parent",
 }))
@@ -173,7 +161,6 @@ local dirs = frontmatter.parse(frontmatter.render({
   previous = {},
   created_at = created,
   turns = 0,
-  created_cwd = "/tmp/project",
   data_dir = "/tmp/data",
   cache_dir = "/tmp/cache",
 }))
@@ -188,7 +175,6 @@ local tools_block = frontmatter.render({
   created_at = created,
   tools = { "read", "search", "glob" },
   turns = 0,
-  created_cwd = "/tmp/project",
 })
 local tools_idx = nil
 for i, l in ipairs(tools_block) do

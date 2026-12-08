@@ -336,16 +336,15 @@ local function adopt(buf, path)
   vim.b[buf].yap_path = path
   vim.b[buf].yap_resume_pending = true
   -- Resume durable per-session state from frontmatter. The originating cwd
-  -- and data directory are recorded there. Inside the sessions root the
-  -- sidecars sit beside the transcript, so the parent wins over the record —
-  -- a directory rename keeps working. Outside it the recorded data_dir is
-  -- the tie: the transcript may have been moved to any path and still finds
-  -- its audit log and assets.
+  -- is recovered from the session's directory slug; the data directory is
+  -- recorded in frontmatter. Inside the sessions root the sidecars sit
+  -- beside the transcript, so the parent wins over the record — a directory
+  -- rename keeps working. Outside it the recorded data_dir is the tie: the
+  -- transcript may have been moved to any path and still finds its audit log
+  -- and assets.
   local e = frontmatter.end_line(buf)
   local fm = e and frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, e, false)) or nil
-  local created_cwd = fm and fm.created_cwd
-  vim.b[buf].yap_project_cwd = (created_cwd and created_cwd ~= "" and expand_home(created_cwd))
-    or paths.project_cwd(path)
+  vim.b[buf].yap_project_cwd = paths.project_cwd(path)
   if paths.under_sessions_root(path) then
     vim.b[buf].yap_data_dir = vim.fn.fnamemodify(path, ":h")
   elseif fm and fm.data_dir and fm.data_dir ~= "" then

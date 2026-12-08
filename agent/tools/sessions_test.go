@@ -30,7 +30,7 @@ func TestSessionsList(t *testing.T) {
 	defer utils.SetSessionsRoot("")
 
 	writeSession(t, dir, "proj/26-10/01-12.00.00",
-		"---\ndescription: Fix the winbar\ncreated_cwd: /opt/code/yap\nmodel: deepseek-flash\nturns: 3\n---\n\n# @system\nhi\n# @user\nplease\n# @assistant\ndone\n")
+		"---\ndescription: Fix the winbar\nmodel: deepseek-flash\nturns: 3\n---\n\n# @system\nhi\n# @user\nplease\n# @assistant\ndone\n")
 	writeSession(t, dir, "proj/26-10/02-12.00.00",
 		"---\ndescription: Session picker labels\n---\n\n# @user\nx\n")
 
@@ -41,7 +41,7 @@ func TestSessionsList(t *testing.T) {
 	if !strings.Contains(r, "Fix the winbar") || !strings.Contains(r, "Session picker labels") {
 		t.Fatalf("list missing descriptions: %q", r)
 	}
-	if !strings.Contains(r, "session.md") || !strings.Contains(r, "cwd=/opt/code/yap") {
+	if !strings.Contains(r, "session.md") || !strings.Contains(r, "cwd=proj") {
 		t.Fatalf("list missing path/cwd: %q", r)
 	}
 
@@ -57,7 +57,7 @@ func TestSessionsList(t *testing.T) {
 	// scoping by a project cwd resolves its slug subdirectory under the root
 	cwd := "/opt/code/yap"
 	writeSession(t, dir, "-opt-code-yap/26-10/03-12.00.00",
-		"---\ndescription: Cwd scoped session\ncreated_cwd: "+cwd+"\n---\n\n# @user\nx\n")
+		"---\ndescription: Cwd scoped session\n---\n\n# @user\nx\n")
 	r, _, err = run(t, "sessions", `{"action":"list","path":"`+cwd+`"}`)
 	if err != nil {
 		t.Fatalf("cwd-scoped list: %v", err)
@@ -135,7 +135,7 @@ func TestSessionsRead(t *testing.T) {
 	defer utils.SetSessionsRoot("")
 
 	p := writeSession(t, dir, "proj/26-10/01-12.00.00",
-		"---\ndescription: Winbar fix\ncreated_cwd: /opt/code/yap\nturns: 1\n---\n\n# @system\nrule one\nrule two\nrule three\n\n# @user\nhello world\n# @assistant\n<!-- yap:thinking\nsecret thinking\n-->\n\nFixed it.\n<!-- yap:tool {\"id\":\"c1\",\"name\":\"edit\",\"arguments\":{}} -->\nok\n<!-- /yap:tool -->\n")
+		"---\ndescription: Winbar fix\nturns: 1\n---\n\n# @system\nrule one\nrule two\nrule three\n\n# @user\nhello world\n# @assistant\n<!-- yap:thinking\nsecret thinking\n-->\n\nFixed it.\n<!-- yap:tool {\"id\":\"c1\",\"name\":\"edit\",\"arguments\":{}} -->\nok\n<!-- /yap:tool -->\n")
 
 	r, _, err := run(t, "sessions", `{"action":"read","path":"`+p+`"}`)
 	if err != nil {

@@ -1,6 +1,7 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")
+local badge = require("harness.ui.badge")
 
 -- 1. parse excludes error regions (and thinking)
 local buf = yap.new()
@@ -22,6 +23,11 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
 })
 local msgs = document.messages(buf)
 assert(msgs[2].content == "partial answer", "error region leaked: " .. vim.inspect(msgs[2].content))
+
+-- The `yap:error` region carries a gutter icon, like the other display
+-- regions (the opener sits on line 7, its closer on line 9).
+local err_sign = badge.sign(buf, 7, 9)
+assert(err_sign and err_sign.text == "󰅙" and err_sign.hl == "YapBadgeError", vim.inspect(err_sign))
 
 -- 2. real send against missing provider -> error surfaces in winbar + buffer
 local buf2 = yap.new({ provider = "nosuch", model = "m" })

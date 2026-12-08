@@ -470,7 +470,6 @@ as YAML frontmatter: >
   description: Fix session picker labels and summaries
   model: kimi-k3
   provider: moonshot
-  created_cwd: ~/code/project
   turns: 14
   created_at: 2025-09-29T19:22:33Z
   updated_at: 2025-09-29T19:24:01Z
@@ -489,7 +488,6 @@ permanent title, rename the transcript instead; see |yap-session-files|.
 The other frontmatter fields:
 
   `provider`/`model`      The combo to resume with.
-  `created_cwd`           The exact directory the session was created in.
   `data_dir`              The sidecar directory: the audit log, notes and
                           assets live here (see |yap-session-files|).
   `cache_dir`             The regenerable scratch folder that mirrors
@@ -1269,11 +1267,12 @@ completion reads the cached `yap models` list, never the network. Opening a
 session does not start an MCP server. Diagnostics are debounced, and
 incomplete-tail warnings stay suppressed while a reply streams.
 
-File references match project-relative path prefixes. A query without `/`
-also matches filename prefixes, so `@sess` can complete to
-`@agent/tools/sessions.go`. Matches stay in project-relative path order as you
-type. With native completion, CTRL-E dismisses the menu; typing more of the
-reference can bring it back after a short pause.
+File references match paths relative to your home directory (the `@` points
+at `~`, not the project). A query without `/` also matches filename prefixes,
+so `@sess` can complete to `@code/yap/agent/tools/sessions.go`. Matches stay
+in home-relative path order as you type. With native completion, CTRL-E
+dismisses the menu; typing more of the reference can bring it back after a
+short pause.
 
 The built-in `vim.lsp.completion` is enabled on Yap buffers by default. Set
 `require("harness").setup({ builtin_completion = false })` when using an

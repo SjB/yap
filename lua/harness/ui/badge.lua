@@ -416,6 +416,8 @@ local function resolve(p, kind, start, finish, buf)
     if identity then
       cands[#cands + 1] = identity
     end
+  elseif kind == "region:error" then
+    cands[#cands + 1] = badge("error", "[Error] ", "YapBadgeError", RANK.error)
   elseif kind == "region:compact" then
     cands[#cands + 1] = badge("compact", "[Compact] ", "YapBadgeComment", RANK.compact)
   elseif kind == "region:prelude" then

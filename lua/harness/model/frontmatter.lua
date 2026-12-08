@@ -6,7 +6,6 @@
 --   description: Fix session picker labels and summaries
 --   model: kimi-k3
 --   provider: moonshot
---   created_cwd: ~/code/project
 --   data_dir: ~/.config/yap/sessions/.../26-002
 --   cache_dir: ~/.cache/yap/sessions/.../26-002
 --   agent: reviewer
@@ -55,7 +54,7 @@ local function is_map_key(k)
 end
 
 --- Parse frontmatter from a Lua list of lines. Returns
---- { provider, model, created_cwd, created_at, updated_at, turns, description, agent,
+--- { provider, model, created_at, updated_at, turns, description, agent,
 ---   tools = {name,...}, previous = {[combo] = timestamp,...}, forked_from = dir?, subagent_parent = dir? }
 --- or nil when there is none (or it is unterminated). Tolerant on read:
 --- unknown keys and comments are ignored, so a hand-edited frontmatter does not
@@ -78,8 +77,6 @@ function M.parse(lines)
         fm.provider = v
       elseif k == "model" then
         fm.model = v
-      elseif k == "created_cwd" then
-        fm.created_cwd = v
       elseif k == "data_dir" then
         fm.data_dir = v
       elseif k == "cache_dir" then
@@ -132,9 +129,6 @@ function M.render(fm)
   end
   lines[#lines + 1] = "model: " .. fm.model
   lines[#lines + 1] = "provider: " .. fm.provider
-  if fm.created_cwd and fm.created_cwd ~= "" then
-    lines[#lines + 1] = "created_cwd: " .. fm.created_cwd
-  end
   if fm.data_dir and fm.data_dir ~= "" then
     lines[#lines + 1] = "data_dir: " .. fm.data_dir
   end
@@ -296,9 +290,6 @@ function M.sync(buf)
   end
   previous[combo] = now
   local created_at = (fm and fm.created_at) or now
-  -- The exact cwd is recorded once, when the session is created; later
-  -- rewrites preserve it (the session dir slug alone is lossy).
-  local created_cwd = (fm and fm.created_cwd) or vim.b[buf].yap_project_cwd
   local data_dir = (fm and fm.data_dir) or vim.b[buf].yap_data_dir
   local merged = vim.tbl_extend("force", fm or {}, {
     provider = provider,
@@ -308,7 +299,6 @@ function M.sync(buf)
     updated_at = (fm and fm.updated_at) or created_at,
     agent = (fm and fm.agent) or vim.b[buf].yap_agent,
     tools = (fm and fm.tools) or vim.b[buf].yap_tools,
-    created_cwd = created_cwd,
     data_dir = data_dir,
     cache_dir = data_dir and paths.cache_dir_for(data_dir) or nil,
   })

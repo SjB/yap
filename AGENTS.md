@@ -142,8 +142,8 @@ The `yap lsp` server (agent/lsp) owns document symbols, completion, diagnostics 
 actions, plus the Go-owned frontmatter field inventory and the provider/model/tool
 catalogs those features draw on. The Lua harness owns only the plumbing: starting the
 client, attaching it to `b:yap` session buffers and the per-session scratch notes (for
-`@file` completion only), never ordinary Markdown, and sending editor context (live cwd,
-streaming state) over `yap/context`. Folding, text objects, navigation and their
+`@file` completion only), never ordinary Markdown, and sending editor context (streaming
+state) over `yap/context`. Folding, text objects, navigation and their
 synchronous structural parse stay in Lua; the server is optional and its failure must
 not affect editing.
 
@@ -331,8 +331,7 @@ the project directory (`vim.fn.expand("~")` silently falls back to cwd in those 
 
 #### R-frontmatter — The model state is durable YAML frontmatter; everything else is ephemeral
 
-The frontmatter holds `provider`/`model` (the combo to resume with), `created_cwd` (the
-exact working directory the session was created in — the session dir slug is lossy),
+The frontmatter holds `provider`/`model` (the combo to resume with),
 `previous` (the combos used, each stamped with its last-used timestamp),
 `created_at`/`updated_at` (creation and last-completed-turn times, in UTC),
 `turns` (completed replies, stamped on save for the picker),
