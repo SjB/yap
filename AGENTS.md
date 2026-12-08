@@ -29,8 +29,9 @@ CGO_ENABLED=0 go test ./...         # Go only
 YAP_TEST_FILTER=winbar tests/run.sh # Lua cases with winbar in the name
 ```
 
-The shell runner builds `./yap` for the tests. `tests/suite.lua` runs each Lua
-script in its own Neovim with a private home and XDG directories. A first-line
+The shell runner builds the agent into the cache dir (`$XDG_CACHE_HOME/yap/bin/yap`)
+and keeps the headless Neovim log there too, so the checkout stays clean. `tests/suite.lua`
+runs each Lua script in its own Neovim with a private home and XDG directories. A first-line
 `-- yap-test: mock_name` starts `tests/mock_name.py` on a private loopback port.
 Add `slow` to that header for timing-sensitive cases that need to run serially.
 Failures name the script and keep its home for inspection. `tests/yap_fold_ui.lua`

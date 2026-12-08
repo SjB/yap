@@ -21,8 +21,10 @@ local M = {}
 --- tests/run.sh do), the working directory otherwise.
 M.ROOT = vim.env.YAP_ROOT or vim.fn.getcwd()
 
---- The agent binary the suite builds and symlinks next to the checkout.
-M.BIN = M.ROOT .. "/yap"
+--- The agent binary the suite builds into the cache dir (tests/run.sh
+--- exports $YAP_BIN); fall back to a ./yap next to the checkout when a script
+--- is run without the runner.
+M.BIN = vim.env.YAP_BIN or (M.ROOT .. "/yap")
 
 --- The model group that answers from the case's own mock provider: what most
 --- scripts pin so the agent, flash and title calls all land on that mock.
@@ -59,10 +61,10 @@ function M.load(opts)
 end
 
 --- The whole preamble: `load`, then `yap.setup(opts)`. `opts` is the setup()
---- table, passed through as given, except that `bin` defaults to the
---- checkout's own ./yap — the binary the suite builds (a script that wants
---- another one, a mock or a missing path, passes `bin`). `plugin` and
---- `reload` are helpers-only and never reach setup().
+--- table, passed through as given, except that `bin` defaults to the binary
+--- the suite builds into the cache dir (M.BIN; a script that wants another
+--- one, a mock or a missing path, passes `bin`). `plugin` and `reload` are
+--- helpers-only and never reach setup().
 function M.boot(opts)
   opts = opts or {}
   local setup_opts = {}

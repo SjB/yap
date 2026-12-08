@@ -14,14 +14,18 @@ if [ "$#" -ne 0 ]; then
 fi
 
 cd "$ROOT"
-YAP_BIN="${XDG_CACHE_HOME:-$HOME/.cache}/yap/bin/yap"
+YAP_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/yap"
+YAP_BIN="$YAP_CACHE/bin/yap"
 mkdir -p "$(dirname "$YAP_BIN")"
 CGO_ENABLED=0 go build -o "$YAP_BIN" ./agent
-# The Lua tests invoke the agent as "$ROOT/yap" (a gitignored path). Point it
-# at the freshly built binary so the suite is self-contained and does not
-# depend on a pre-existing symlink in the checkout.
-ln -sf "$YAP_BIN" "$ROOT/yap"
+# The Lua tests resolve the binary through $YAP_BIN (tests/helpers.lua), so
+# the build stays in the cache dir and the checkout is left clean.
+export YAP_BIN
 export PATH="$(dirname "$YAP_BIN"):$PATH"
+# Headless Neovim falls back to ./nvim.log in the cwd when its default log
+# dir is unavailable; keep its log in the cache dir instead of the checkout.
+export NVIM_LOG_FILE="$YAP_CACHE/logs/nvim.log"
+mkdir -p "$(dirname "$NVIM_LOG_FILE")"
 if [ -z "${YAP_TEST_TIER:-}${YAP_TEST_FILTER:-}" ]; then
   CGO_ENABLED=0 go test ./...
   # The frontend attaches to a separate embedded Neovim over msgpack RPC.
