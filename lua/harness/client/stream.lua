@@ -198,7 +198,14 @@ local function handle_approval_request(buf, ev)
   ev.ts = os.date("%Y-%m-%dT%H:%M:%S")
   audit.append_event(buf, ev)
   pending_approvals[buf] = ev
-  if state.auto_accept[buf] then
+  local auto = state.auto_accept[buf]
+  if not auto then
+    local parent = vim.b[buf] and vim.b[buf].yap_subagent_parent
+    if parent and vim.api.nvim_buf_is_valid(parent) then
+      auto = state.auto_accept[parent]
+    end
+  end
+  if auto then
     answer_approval(buf, true, true)
   else
     notify_approval(buf, ev)

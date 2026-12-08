@@ -34,7 +34,7 @@ guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(vim.fn.bufname(board):match("^Yap Guard"), "guard board did not open")
 
-for _, key in ipairs({ "r", "d", "i", "Y", "c", "a" }) do
+for _, key in ipairs({ "r", "d", "i", "Y", "a" }) do
   local m = vim.fn.maparg(key, "n", false, true)
   assert(m and m.buffer == 1, "guard board missing direct '" .. key .. "' keymap")
 end
@@ -71,29 +71,17 @@ vim.api.nvim_feedkeys("Y", "mtx", false)
 assert(vim.fn.getreg('"') == "keep unnamed" and vim.fn.getreg("+") == "keep clipboard", "Y copied board chrome")
 state.pending_approvals[a] = nil
 
--- c clears the settled history recorded this Neovim process and leaves
--- parked approvals alone: it clears the settled history view, not live
--- approvals, and no longer writes a guard.json watermark.
-park(a, "key-3", "bash", "printf 'first\\nsecond'\necho done", "clear-a")
-guard.record_result(a, {
-  id = "settled",
-  tool = "bash",
-  command = "{}",
-  reason = "clear-me",
-}, true)
+-- Copy preserves the original command, including literal escapes and newlines.
+park(a, "key-3", "bash", "printf 'first\\nsecond'\necho done", "multiline")
 guard.touch(a)
 vim.fn.setreg('"', "old unnamed")
 vim.fn.setreg("+", "old clipboard")
 vim.api.nvim_feedkeys("Y", "mtx", false)
 assert(vim.fn.getreg('"') == "printf 'first\\nsecond'\necho done", "Y lost the multiline command")
 assert(vim.fn.getreg("+") == vim.fn.getreg('"'), "Y lost the clipboard copy")
-vim.api.nvim_feedkeys("c", "mtx", false)
-assert(state.pending_approvals[a] ~= nil, "c cleared a parked approval")
-local text = th.lines(board)
-assert(text:find("clear-me", 1, true) == nil, "c did not clear the settled history")
-local paths = require("harness.path")
-local gf = paths.session_dir(vim.fn.getcwd()) .. "/guard.json"
-assert(vim.fn.filereadable(gf) == 0, "c still writes a guard.json watermark")
+local clear = vim.fn.maparg("c", "n", false, true)
+assert(clear.buffer ~= 1, "guard still maps c to clear history")
+state.pending_approvals[a] = nil
 
 guard.toggle(a) -- close
 state.running[a] = nil

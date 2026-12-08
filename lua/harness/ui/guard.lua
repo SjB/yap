@@ -1,7 +1,7 @@
 -- One read-only guard board per session. A parked approval stays visible at
 -- the top; each settled decision folds independently beneath it. History is
--- in memory only, and `c` clears it for the owning session. `a` toggles
--- auto-accept for that session. Actions are direct keys on the cursor row.
+-- in memory only. `a` toggles auto-accept for that session. Actions are
+-- direct keys on the cursor row.
 --
 -- The description and the live counts are window chrome, not rows: they ride a
 -- window-local 'winbar', and the shortcut line is the window's 'statusline',
@@ -79,9 +79,6 @@ local HINT_SEGS = {
   hint_rest("cop"),
   hint_key("Y"),
   hint_rest(" · "),
-  hint_key("c"),
-  hint_rest("lear"),
-  hint_rest(" · "),
   hint_key("q"),
   hint_rest(" close"),
 }
@@ -115,8 +112,24 @@ local ns = vim.api.nvim_create_namespace("yap.guard.hl")
 local boards = {} -- owner -> board projection
 local next_result = 0
 
---- The session's guard buffer, without creating it.
+--- The session whose board shows `buf`'s guard state. A subagent has no board
+--- of its own: it shares its parent's, so every child event re-renders the
+--- parent's board and the parent's auto-accept covers it.
+local function board_owner(buf)
+  if not buf or not vim.api.nvim_buf_is_valid(buf) then
+    return buf
+  end
+  local parent = vim.b[buf].yap_subagent_parent
+  if parent and vim.api.nvim_buf_is_valid(parent) and vim.b[parent].yap then
+    return parent
+  end
+  return buf
+end
+
+--- The session's guard buffer, without creating it. A subagent resolves to its
+--- parent's board.
 function M.buf(owner)
+  owner = board_owner(owner)
   local board = boards[owner]
   return board and vim.api.nvim_buf_is_valid(board.buf) and board.buf or nil
 end
@@ -135,6 +148,7 @@ local function capture_folds(board, win)
 end
 
 local function ensure_board(owner)
+  owner = board_owner(owner)
   if M.buf(owner) then
     return boards[owner]
   end
@@ -158,7 +172,8 @@ local function ensure_board(owner)
 end
 
 function M.forget(owner)
-  local buf = M.buf(owner)
+  local board = boards[owner]
+  local buf = board and vim.api.nvim_buf_is_valid(board.buf) and board.buf or nil
   boards[owner] = nil
   state.auto_accept[owner] = nil
   if buf then
@@ -213,7 +228,7 @@ end
 local function approval_row(buf, ev)
   return {
     kind = "approval",
-    key = "approval:" .. (ev.id or ""),
+    key = "approval:" .. buf .. ":" .. (ev.id or ""),
     buf = buf,
     path = session_path(buf),
     ev = ev,
@@ -223,6 +238,40 @@ local function approval_row(buf, ev)
     reason = ev.reason or "",
     ts = ev.ts or "",
   }
+end
+
+--- The session buffers whose parked approvals this board shows: the owner's
+--- own first, then its running subagents (sorted by buffer number so the row
+--- order stays stable across renders).
+local function pending_sessions(owner)
+  local out = {}
+  if state.pending_approvals[owner] then
+    out[#out + 1] = owner
+  end
+  local children = state.subagent_children[owner]
+  if children then
+    local list = {}
+    for _, child in pairs(children) do
+      if vim.api.nvim_buf_is_valid(child) and state.pending_approvals[child] then
+        list[#list + 1] = child
+      end
+    end
+    table.sort(list, function(x, y)
+      return x < y
+    end)
+    for _, child in ipairs(list) do
+      out[#out + 1] = child
+    end
+  end
+  return out
+end
+
+local function pending_rows(owner)
+  local rows = {}
+  for _, s in ipairs(pending_sessions(owner)) do
+    rows[#rows + 1] = approval_row(s, state.pending_approvals[s])
+  end
+  return rows
 end
 
 --- Record a resolved approval in this Neovim process's board history. The
@@ -236,14 +285,17 @@ function M.record_result(buf, req, approved)
   req = req or {}
   local kind = approved == nil and "timeout" or (approved and "granted" or "denied")
   local ts = os.date("%Y-%m-%dT%H:%M:%S")
-  local path = session_path(buf)
-  local history = state.settled_approvals[path] or {}
-  state.settled_approvals[path] = history
+  -- A subagent's decision lands on the parent's board: key the history by the
+  -- board's session path, but keep the row's own `path` (and tool call) on
+  -- the buffer the call actually ran in, so Inspect opens the right session.
+  local history_path = session_path(board_owner(buf))
+  local history = state.settled_approvals[history_path] or {}
+  state.settled_approvals[history_path] = history
   next_result = next_result + 1
   table.insert(history, 1, {
     kind = kind,
     key = "resolved:" .. next_result,
-    path = path,
+    path = session_path(buf),
     call = state.last_tool_call[buf], -- { id, occurrence } of the gated tool call (or nil)
     tool = req.tool or "tool",
     raw_command = decode_raw(req.command),
@@ -365,7 +417,7 @@ end
 --- stay on screen in the winbar, not in the buffer text.
 local function render(owner, board)
   local buf = board.buf
-  local ev = state.pending_approvals[owner]
+  local pending = pending_rows(owner)
   local history = state.settled_approvals[session_path(owner)] or {}
   local lines, highlights, row_map, key_lines = {}, {}, {}, {}
   local folds, open = {}, {}
@@ -399,14 +451,18 @@ local function render(owner, board)
     return start
   end
 
-  if ev then
-    local row = approval_row(owner, ev)
-    board.approval_line = emit_row(row, pending_summary(row), detail_lines(row))
+  if #pending > 0 then
+    for i, row in ipairs(pending) do
+      local start = emit_row(row, pending_summary(row), detail_lines(row))
+      if i == 1 then
+        board.approval_line = start
+      end
+    end
   else
     board.approval_line = nil
   end
   if #history > 0 then
-    if ev then
+    if #pending > 0 then
       lines[#lines + 1] = ""
     end
     emit_segments({ { text = "History", hl = HL.section } })
@@ -417,6 +473,10 @@ local function render(owner, board)
     open[row.key] = board.open[row.key]
   end
   board.folds, board.open = folds, open
+
+  if #lines == 0 then
+    emit_segments({ { text = "No approvals for this session yet.", hl = HL.meta } })
+  end
 
   -- 'laststatus' 0 draws no statusline and 3 draws one for the whole editor,
   -- so a window-local one is not shown: keep the shortcuts in the buffer then
@@ -458,12 +518,13 @@ function M.winbar()
   local left = bar.segment("Yap Guard ", BAR.title)
     .. bar.segment("· ", BAR.sep)
     .. bar.segment(label, BAR.description)
-  local parked = state.pending_approvals[owner] ~= nil
+  local parked_count = #pending_sessions(owner)
   local history = #(state.settled_approvals[session_path(owner)] or {})
   local right, right_text = {}, {}
-  if parked then
-    right[#right + 1] = bar.segment("Parked 1", BAR.parked)
-    right_text[#right_text + 1] = "Parked 1"
+  if parked_count > 0 then
+    local parked_label = ("Parked %d"):format(parked_count)
+    right[#right + 1] = bar.segment(parked_label, BAR.parked)
+    right_text[#right_text + 1] = parked_label
   end
   if history > 0 then
     right[#right + 1] = bar.segment(("History %d"):format(history), BAR.meta)
@@ -598,9 +659,6 @@ local function install_keymaps(owner, board)
   vim.keymap.set("n", "a", function()
     M.toggle_auto_accept(owner)
   end, { buffer = buf, silent = true, desc = "yap: toggle per-session auto-accept" })
-  vim.keymap.set("n", "c", function()
-    M.clear(owner)
-  end, { buffer = buf, silent = true, desc = "yap: clear session guard history" })
 end
 
 --- Toggle the owning session's drawer, above its live tail when it is open.
@@ -609,6 +667,7 @@ function M.toggle(buf)
   if not owner then
     return
   end
+  owner = board_owner(owner)
   local board = ensure_board(owner)
   local tail = drawer.win_in_tab(harness().tail_buffer(owner))
   local anchor = tail or drawer.owner_window(owner)
@@ -621,23 +680,32 @@ function M.toggle(buf)
   render(owner, board)
   install_keymaps(owner, board)
   apply_folds(board, win)
-  board.parked = state.pending_approvals[owner]
+  local pending = pending_rows(owner)
+  board.parked = pending[1] and pending[1].ev or nil
   vim.api.nvim_win_set_cursor(win, { board.approval_line or 1, 0 })
 end
 
---- Clear only the owning session's settled history, leaving its audit log
---- and any pending approval intact.
-function M.clear(owner)
-  state.settled_approvals[session_path(owner)] = nil
-  M.touch(owner)
-end
-
---- Auto-accept is session-lifetime only. Turning it on sweeps its own parked
---- request, if present.
+--- Auto-accept is session-lifetime only. Turning it on sweeps the session's
+--- own parked request and every running subagent's, so a parent's auto-accept
+--- covers the whole conversation it delegates.
 function M.toggle_auto_accept(owner)
+  owner = board_owner(owner)
   state.auto_accept[owner] = not state.auto_accept[owner] or nil
-  if state.auto_accept[owner] and state.pending_approvals[owner] then
-    harness().answer_approval(owner, true)
+  if state.auto_accept[owner] then
+    -- Sweep the owner's own parked request and every subagent's, so a parent's
+    -- auto-accept covers the whole conversation it delegates.
+    if state.pending_approvals[owner] then
+      harness().answer_approval(owner, true, true)
+    end
+    local children = state.subagent_children[owner]
+    if children then
+      for _, child in pairs(children) do
+        if vim.api.nvim_buf_is_valid(child) and state.pending_approvals[child] then
+          harness().answer_approval(child, true, true)
+        end
+      end
+    end
+    M.touch(owner)
   else
     M.touch(owner)
   end
@@ -646,6 +714,7 @@ end
 --- Refresh a visible board. A new approval retakes focus within its drawer;
 --- otherwise keep the cursor on the same entry, without stealing window focus.
 function M.touch(owner)
+  owner = board_owner(owner)
   local buf = M.buf(owner)
   local win = buf and vim.fn.win_findbuf(buf)[1]
   if not win then
@@ -654,9 +723,10 @@ function M.touch(owner)
   local board = boards[owner]
   local cur = vim.api.nvim_win_get_cursor(win)[1]
   local row = board.rows[cur]
-  local ev = state.pending_approvals[owner]
-  local fresh = ev and ev ~= board.parked
-  board.parked = ev
+  local pending = pending_rows(owner)
+  local first_ev = pending[1] and pending[1].ev or nil
+  local fresh = first_ev and first_ev ~= board.parked
+  board.parked = first_ev
   capture_folds(board, win)
   local key_lines = render(owner, board)
   apply_folds(board, win)

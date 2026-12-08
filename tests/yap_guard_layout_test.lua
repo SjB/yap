@@ -8,6 +8,10 @@ local guard = require("harness.ui.guard")
 local a = yap.new({ provider = "mock", model = "m1", description = "session A" })
 local b = yap.new({ provider = "mock", model = "m1", description = "session B" })
 state.running[a] = {}
+guard.toggle(a)
+assert(vim.fn.getline(1) == "No approvals for this session yet.", "empty board needs a quiet line")
+guard.toggle(a)
+
 state.pending_approvals[a] = {
   id = "p1",
   tool = "bash",
@@ -40,6 +44,7 @@ local function line_of(text)
 end
 local park, newest, oldest = line_of("park-a"), line_of("hist-new"), line_of("hist-old")
 assert(park and newest and oldest, "expected pending and history rows are missing")
+assert(not line_of("No approvals for this session yet."), "empty state leaked into a populated board")
 assert(park < newest and newest < oldest, "rows are not pending-first and latest-first")
 assert(lines[newest - 1] == "History" and lines[newest - 2] == "", "history needs a heading after a blank line")
 assert(vim.fn.foldclosed(newest - 1) == -1, "history heading should not fold")

@@ -1172,7 +1172,9 @@ from the current entry, folded or open, to the unnamed (`"`) and clipboard
 `a` toggles auto-accept for this session, including any parked approval.
 Auto-accept ends with the session or Neovim. The board keeps this session's
 latest 30 settled decisions in memory and never reads the audit log back.
-`c` clears those decisions without touching the audit log or parked approval.
+A subagent has no board of its own: its parked approval and settled
+decisions appear on its parent's board, and the parent's `a` auto-accept
+covers the subagent too.
 
 The winbar also shows the parked and settled counts and the auto-accept
 indicator. The shortcuts sit in the statusline, or on the last buffer line
@@ -1219,7 +1221,9 @@ While a child runs, its activity is surfaced to the parent: the winbar shows
 the current phase (running a tool, answering, awaiting approval) and the
 parent's live tail mirrors the child's streamed output. The 30-minute wait
 stops early if the child makes no progress for 3 minutes; a child parked on a
-human approval does not count as idle. Only the final answer reaches the
+human approval does not count as idle. That approval appears on the parent's
+guard board, and the parent's auto-accept answers it, so a child never needs
+its own board to be opened. Only the final answer reaches the
 parent's context — progress is UI and liveness, never re-sent to the model.
 
 ==============================================================================

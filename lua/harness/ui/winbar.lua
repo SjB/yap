@@ -96,7 +96,7 @@ local function session_counts()
       and not (vim.b[b].yap_subagent_parent or picker.agent(nil, b))
       and vim.b[b].yap_kind ~= "eval"
     then
-      if pending_approvals[b] then
+      if pending_approvals[b] or subagent_approval_pending(b) then
         counts.approval = counts.approval + 1
       else
         local s = picker.state(b)
