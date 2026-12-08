@@ -280,8 +280,10 @@ end
 --- startup and reflects only what happened while this Neovim was open. `req`
 --- is the matching approval_request (its tool/command/reason explain what was
 --- gated); it may be nil for a timeout with no parked request, so fields fall
---- back. `approved` is true/false, or nil for a timeout.
-function M.record_result(buf, req, approved)
+--- back. `approved` is true/false, or nil for a timeout. `auto` marks an
+--- approval the frontend granted without the human answering (auto-accept),
+--- which the folded summary labels "Auto-approved" instead of "Approved".
+function M.record_result(buf, req, approved, auto)
   req = req or {}
   local kind = approved == nil and "timeout" or (approved and "granted" or "denied")
   local ts = os.date("%Y-%m-%dT%H:%M:%S")
@@ -300,6 +302,7 @@ function M.record_result(buf, req, approved)
     tool = req.tool or "tool",
     raw_command = decode_raw(req.command),
     reason = req.reason or "",
+    auto = auto == true,
     ts = ts,
   })
   if #history > MAX_HISTORY_ROWS then
@@ -314,6 +317,9 @@ local function row_glyph(row)
   if row.kind == "approval" then
     return harness().config.icons.approval, HL.approval
   elseif row.kind == "granted" then
+    if row.auto then
+      return harness().config.icons.auto_accept, HL.granted
+    end
     return harness().config.icons.done, HL.granted
   elseif row.kind == "denied" or row.kind == "timeout" then
     return "✗", HL.denied
@@ -401,7 +407,8 @@ end
 
 local function folded_summary(row)
   local glyph = row_glyph(row)
-  local parts = { CHEV_CLOSED .. " " .. glyph .. "  " .. OUTCOME[row.kind], row.tool }
+  local outcome = row.kind == "granted" and row.auto and "Auto-approved" or OUTCOME[row.kind]
+  local parts = { CHEV_CLOSED .. " " .. glyph .. "  " .. outcome, row.tool }
   local when = age(row.ts)
   if when ~= "" then
     parts[#parts + 1] = when .. " ago"

@@ -171,7 +171,7 @@ local function answer_approval(buf, approved, auto)
       buf,
       { type = "approval_result", id = ev.id, approved = approved, ts = os.date("%Y-%m-%dT%H:%M:%S") }
     )
-    guard.record_result(buf, ev, approved)
+    guard.record_result(buf, ev, approved, auto)
   end
   -- Re-render after the result is written (and pending cleared) so an
   -- answered approval leaves the board instead of staying parked.

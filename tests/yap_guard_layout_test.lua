@@ -21,6 +21,13 @@ state.pending_approvals[a] = {
 }
 guard.record_result(a, { id = "h1", tool = "bash", command = '{"command":"echo old"}', reason = "hist-old" }, false)
 guard.record_result(b, { id = "h3", tool = "write" }, nil)
+-- An auto-approved decision is labelled distinctly in its folded summary.
+guard.record_result(
+  a,
+  { id = "h0", tool = "bash", command = '{"command":"echo auto"}', reason = "hist-auto" },
+  true,
+  true
+)
 guard.record_result(
   a,
   { id = "h2", tool = "bash", command = '{"command":"echo hist-one && echo hist-two"}', reason = "hist-new" },
@@ -59,6 +66,9 @@ assert(folded:find("Approved · bash · ", 1, true), "foldtext lacks outcome or 
 assert(folded:find(" ago · hist-new", 1, true), "foldtext lacks age or reason: " .. folded)
 assert(not folded:find("echo hist-one", 1, true), "foldtext should not show the raw command")
 assert(vim.fn.foldtextresult(oldest):find("Denied · bash", 1, true), "denial is not labelled")
+local auto_line = line_of("hist-auto")
+assert(auto_line and newest < auto_line and auto_line < oldest, "auto-approved row is out of order")
+assert(vim.fn.foldtextresult(auto_line):find("Auto-approved · bash", 1, true), "auto-approval is not labelled")
 assert(lines[line_of("echo hist-one")]:match("^  "), "historical command body is not indented")
 assert(lines[line_of("&& echo hist-two")]:match("^  "), "wrapped command body is not indented")
 
