@@ -1,9 +1,11 @@
 -- The guard board (Yap Guard): one read-only projection of this Neovim
 -- process's guard activity, laid out as a two-zone inbox-and-log. Parked
 -- approvals (live, answered in place) form the inbox: always visible, never
--- folded, each carrying its session as a compact [id] chip. The settled
--- decision history (granted/denied/timed-out) recorded since Neovim started
--- lives below in one collapsible appendix — the board's only fold. History is
+-- folded, each carrying its session as a compact [id] chip and separated by a
+-- muted `---` rule. The settled decision history (granted/denied/timed-out)
+-- recorded since Neovim started lives below in one collapsible appendix — the
+-- board's only fold — grouped under session [id] titles, with each command
+-- rendered in full like the inbox. History is
 -- in-memory (empty on startup; never read back from the audit log), so it only
 -- shows what happened while this Neovim was open. `c` clears it; `a` toggles
 -- per-session auto-accept for the session under the cursor, `A` toggles it for
@@ -367,12 +369,16 @@ local function row_glyph(row)
 end
 
 --- The session's short id as a `[07-001]` chip, or nil when there is none.
-local function session_chip(row)
-  local name = row.path and paths.session_name(row.path)
+local function session_chip_text(path)
+  local name = path and paths.session_name(path)
   if not name or name == "" or name == "." or name == "/" then
     return nil
   end
   return "[" .. name .. "]"
+end
+
+local function session_chip(row)
+  return session_chip_text(row.path)
 end
 
 local function pending_summary(row)
@@ -398,43 +404,29 @@ local function pending_summary(row)
   return segs
 end
 
---- Detail lines for a parked row: the payload rendered like the live tail's
+--- Detail lines for a row: the payload rendered like the live tail's
 --- `$ command` header — a muted prompt (`$ ` for bash, the tool name
---- otherwise) and the bright payload, wrapped at shell operators.
-local function detail_lines(row)
+--- otherwise) and the bright payload, wrapped at shell operators. `indent`
+--- is the leading gutter (the inbox nests one level under its summary; the
+--- appendix nests one level deeper under its session title).
+local function detail_lines(row, indent)
+  indent = indent or "    "
   local tool = row.tool or "?"
   local payload = row.raw_command or ""
   local prompt = tool == "bash" and "$ " or (tool .. " ")
   if payload == "" then
-    return { { { text = "    " }, { text = tool, hl = HL.prompt } } }
+    return { { { text = indent }, { text = tool, hl = HL.prompt } } }
   end
   -- Continuations indent by the prompt width so they align under the command
   -- text (under `$ ` for bash), mirroring the live tail.
   local lines = view.shell_lines(payload, (" "):rep(#prompt))
   local out = {
-    { { text = "    " }, { text = prompt, hl = HL.prompt }, { text = lines[1], hl = HL.command } },
+    { { text = indent }, { text = prompt, hl = HL.prompt }, { text = lines[1], hl = HL.command } },
   }
   for i = 2, #lines do
-    out[#out + 1] = { { text = "    " }, { text = lines[i], hl = HL.command } }
+    out[#out + 1] = { { text = indent }, { text = lines[i], hl = HL.command } }
   end
   return out
-end
-
---- A one-line command preview for a settled row, so the history answers
---- "what ran?" without a second line: `$ <cmd>` for bash, the tool name and
---- payload otherwise.
-local function command_preview(row)
-  local tool = row.tool or "?"
-  local payload = row.raw_command or ""
-  if payload == "" then
-    return tool
-  end
-  local first = payload:match("^[^\r\n]*") or ""
-  first = view.clip(first:gsub("%s+$", ""), 42)
-  if tool == "bash" then
-    return "$ " .. first
-  end
-  return tool .. " " .. first
 end
 
 local function history_summary(row)
@@ -449,7 +441,6 @@ local function history_summary(row)
     { text = glyph, hl = glyph_hl },
     { text = "  " },
     { text = reason, hl = glyph_hl },
-    { text = "  ·  " .. command_preview(row), hl = HL.command },
   }
   if when ~= "" then
     segs[#segs + 1] = { text = "  " .. when, hl = HL.meta }
@@ -458,7 +449,7 @@ local function history_summary(row)
 end
 
 local function session_title(g)
-  local label = view.clip(g.session ~= "" and g.session or g.path, 60)
+  local label = view.clip(session_chip_text(g.path) or (g.session ~= "" and g.session) or g.path, 60)
   return {
     { text = "  " },
     { text = label, hl = HL.section },
@@ -535,11 +526,11 @@ local function render()
 
   local focus_line
 
-  -- Inbox: parked approvals, newest first, always fully visible. A blank
-  -- line (no rule) separates consecutive approvals.
+  -- Inbox: parked approvals, newest first, always fully visible. A muted
+  -- `---` rule separates consecutive approvals so each request's end is clear.
   for idx, row in ipairs(pending) do
     if idx > 1 then
-      add("")
+      add("---", HL.meta)
     end
     local start = emit_row(row, pending_summary(row), detail_lines(row))
     approval_lines[#approval_lines + 1] = start
@@ -562,7 +553,7 @@ local function render()
       local srow = { kind = "section", key = "section:" .. g.path, path = g.path, buf = g.buf, session = g.session }
       emit_row(srow, session_title(g), {})
       for _, row in ipairs(g.rows) do
-        emit_row(row, history_summary(row), {})
+        emit_row(row, history_summary(row), detail_lines(row, "      "))
       end
     end
     history_last_line = #lines

@@ -1,6 +1,7 @@
 -- The guard board's inbox presents each parked approval like the live tail: a
 -- muted prompt (`$ ` for bash, the tool name otherwise) and a bright command,
--- and the session as a compact [id] chip. No full-width rule separators.
+-- and the session as a compact [id] chip. A muted `---` rule separates
+-- consecutive approvals; the old full-width box-drawing rules are gone.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
@@ -47,10 +48,16 @@ assert(cmd_line, "bash entry missing its `$ command` header")
 assert(cont_line == cmd_line + 1, "command continuation not directly under the header")
 assert(write_line, "write entry missing its tool-name prompt")
 
--- No rule separators (the old dual-rule layout is gone).
+-- A muted `---` rule separates the two parked approvals; no full-width
+-- box-drawing rules remain.
+local sep = 0
 for i, l in ipairs(lines) do
-  assert(l:gsub("─", "") ~= "" or l == "", "unexpected rule separator on line " .. i)
+  if l == "---" then
+    sep = sep + 1
+  end
+  assert(l:gsub("─", "") ~= "" or l == "", "unexpected full-width rule separator on line " .. i)
 end
+assert(sep == 1, "expected one `---` separator between parked approvals, got " .. sep)
 
 -- Each parked summary carries its session as a [id] chip.
 local chips = 0

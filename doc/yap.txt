@@ -1160,10 +1160,11 @@ GUARD BOARD                                              *yap-guard-board*
 <leader>g opens the board and jumps to the matching tool region when you
 inspect an approval. The board is two zones. Parked approvals form the inbox:
 each is always fully visible with its command, carrying its session as a
-compact [id] chip, and never folds. The settled decision history
-(granted/denied/timed-out) lives below in one collapsible appendix — the
-board's only fold — grouped under plain session titles, one line per decision
-naming the command. Parked approvals are live state, answered via Run/Deny;
+compact [id] chip and separated by a muted `---` rule, and never folds. The
+settled decision history (granted/denied/timed-out) lives below in one
+collapsible appendix — the board's only fold — grouped under session [id]
+titles, each command rendered in full like the inbox. Parked approvals are
+live state, answered via Run/Deny;
 so a pending decision is always visible. Once answered, the outcome is
 recorded in memory as settled history — the board never reads the audit log
 back, so it is empty on startup and only shows what happened while this Neovim

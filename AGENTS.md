@@ -562,12 +562,12 @@ still reaches a result.
 The session winbar marks auto-accept with a shield-check icon beside the turn
 state. The guard board labels the scope. The board is two zones: parked
 approvals form an always-visible inbox (each carrying its session as a [id]
-chip, never folded), and the settled history is one collapsible appendix — the
-board's only fold — grouped under session titles, one line per decision naming
-the command. cursorline marks the current row. `za`/`<Tab>` expand and collapse
-the appendix. `]a`/`[a` jump between parked approvals. A newly arrived
-approval re-focuses the cursor, but a resolution or history refresh leaves the
-cursor where the user was reading.
+chip, separated by a muted `---` rule, never folded), and the settled history is
+one collapsible appendix — the board's only fold — grouped under session [id]
+titles, each command rendered in full like the inbox. cursorline marks the
+current row. `za`/`<Tab>` expand and collapse the appendix. `]a`/`[a` jump
+between parked approvals. A newly arrived approval re-focuses the cursor, but a
+resolution or history refresh leaves the cursor where the user was reading.
 
 bash's rules match the parsed command line (`safety.ParseShell`, on `mvdan.cc/sh/v3`),
 so wrappers, quoting, `~`/`$HOME` and `$(…)` nesting need no per-pattern handling. A
