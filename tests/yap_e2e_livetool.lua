@@ -205,8 +205,7 @@ assert(vim.api.nvim_win_get_cursor(0)[1] == vim.api.nvim_buf_line_count(0), "tai
 vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf2)[1])
 vim.api.nvim_win_set_cursor(0, { 1, 0 }) -- park away from the stream tail
 local stop_row = vim.api.nvim_win_get_cursor(0)[1]
--- Past the ten-second window the stop keeps the streamed reply; simulate a
--- turn running that long.
+-- A graceful stop keeps the streamed reply.
 state.running[buf2].started_at = vim.uv.now() - 11000
 yap.stop()
 assert(state.stopped[buf2], "manual stop state not recorded")

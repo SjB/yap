@@ -215,9 +215,10 @@ as higher spend, not as a test failure.
 
 Generation errors are retried only before the provider has emitted output. A failed or
 cancelled turn clears native history, so the next turn starts cold rather than replaying
-a prefix across a failed attempt. A stop keeps its partial answer as history; a cancel
-within the first ten seconds of the send discards the partial and restores the sent
-prompt, and a failure excludes the incomplete output from the next request (the error
+a prefix across a failed attempt. A stop keeps its partial answer as history; only a
+hard stop (the second <C-c>) within the first ten seconds of the send discards the
+partial and restores the sent prompt, and a failure excludes the incomplete output from
+the next request (the error
 marker poisons the assistant block it follows).
 
 The cross-turn replay is an in-memory cache in the serve process (`agent/turn`
@@ -267,7 +268,7 @@ heading → first message and streamed text → first tool header. There is no b
 normalize pass: what gets sent is visible before the request starts.
 
 A successful turn appends an empty `# @user` after its assistant reply; a stop does the
-same while keeping the partial. Cancelling within the first ten seconds of the send
+same while keeping the partial. A hard stop within the first ten seconds of the send
 instead removes the incomplete reply and restores the sent prompt; a failure keeps the
 partial plus an error marker as a visible record, opens a fresh prompt, and excludes
 both from the next request. A rejected pre-flight send starts no turn and does not
@@ -621,9 +622,9 @@ prompt), and a parse-excluded buffer marker after the partial reply (record). Th
 poisons the assistant block it follows, so neither marker nor partial is re-sent on
 retry; spawn failures of the binary are reported the same way. Stopping shows an
 unwinding icon beside the spinner while the backend finishes the current step; a stop
-keeps the partial answer and opens a fresh prompt, except within the first ten seconds
-of the send, when it removes the partial and restores the sent prompt. Both keep the
-stop icon until the next send.
+keeps the partial answer and opens a fresh prompt. Only a second, hard stop within the
+first ten seconds of the send removes the partial and restores the sent prompt. Both
+keep the stop icon until the next send.
 
 #### R-health-check — Every silent environment fallback is visible in one place
 

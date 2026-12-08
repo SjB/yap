@@ -46,11 +46,11 @@ local subagent_done = state.subagent_done
 local pending_approvals = state.pending_approvals
 local turn_start_ns = vim.api.nvim_create_namespace("yap_turn_start")
 
--- Cancelling this early abandons the attempt: a few seconds of output is
+-- A hard stop this early abandons the attempt: a few seconds of output is
 -- rarely worth keeping and the sent prompt is the useful place to resume.
--- A later cancellation keeps the partial, whether the backend unwound
--- gracefully or was killed, so quitting a stuck tool does not throw away the
--- conversation around it.
+-- A graceful stop always keeps the partial — finishing the current step is
+-- its whole point — and a later hard stop keeps it too, so quitting a stuck
+-- tool does not throw away the conversation around it.
 local STOP_DISCARD_MS = 10000
 
 --- Place the cursor where the user resumes after a cancelled turn: on the
@@ -497,8 +497,8 @@ end
 --- The terminal dispositions are mutually exclusive and each persists until
 --- the next send: awaiting (success), stopped (cancel), errors (failure).
 --- A cancellation keeps its partial answer, whether the backend unwound
---- gracefully or was killed; only a turn cancelled within STOP_DISCARD_MS of
---- the send removes the partial and returns to the prompt that started it. A
+--- gracefully or was killed; only a hard kill within STOP_DISCARD_MS of the
+--- send removes the partial and returns to the prompt that started it. A
 --- failure keeps the partial and the error marker as a visible record but
 --- excludes them from the next request (the error region poisons the
 --- assistant block it follows).
@@ -606,10 +606,11 @@ local function append(turn, data)
   end
 end
 
---- Whether the turn was cancelled within STOP_DISCARD_MS of the send. The
+--- Whether the stop was requested within STOP_DISCARD_MS of the send. The
 --- moment that counts is the first <C-c> (the user's decision to cancel), not
---- when the backend finally exits; a hard quit only ends the wait. Unloading
---- the buffer is not a cancellation: that stop keeps whatever streamed.
+--- when the backend finally exits; the second press only ends the wait.
+--- Unloading the buffer is not a cancellation: that stop keeps whatever
+--- streamed.
 local function cancelled_early(turn)
   return turn.started_at ~= nil
     and turn.stop_requested_at ~= nil
@@ -619,10 +620,15 @@ end
 
 local function disposition(turn, result)
   if result.cancelled then
-    if cancelled_early(turn) then
+    -- A single <C-c> is a graceful stop: it lets the current model step and
+    -- its tool calls finish precisely so that work is kept, however early it
+    -- lands. Only the second <C-c> (a hard kill) abandons the attempt, and
+    -- then only while the turn is still young enough that the partial is not
+    -- worth keeping.
+    if not result.graceful and cancelled_early(turn) then
       return "discarded"
     end
-    -- Later on the partial is work worth keeping; the stop only ends the
+    -- Otherwise the partial is work worth keeping; the stop only ends the
     -- turn. A killed backend is recorded apart from a graceful unwind.
     return result.graceful and "stopped" or "killed"
   end
@@ -1102,8 +1108,8 @@ function M.stop(buf, opts)
   if opts and opts.focus and turn then
     turn.stop_win = vim.api.nvim_get_current_win()
   end
-  -- Closing the session is not a cancellation: the ten-second rule does not
-  -- apply, so the saved transcript keeps whatever streamed.
+  -- Closing the session is not a cancellation: the early-discard rule does
+  -- not apply, so the saved transcript keeps whatever streamed.
   if opts and opts.leaving and turn then
     turn.leaving = true
   end

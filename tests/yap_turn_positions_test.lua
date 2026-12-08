@@ -108,20 +108,21 @@ assert(picker.state(buf) == "stopped", "picker did not report the cancelled turn
 assert(yap.winbar(buf):find(yap.config.icons.stopped, 1, true), "winbar missing the stopped icon")
 assert(has_msg("second partial"), "graceful stop did not keep the partial as history")
 
--- 2b. Cancelled within ten seconds, even a graceful stop removes the partial
---     and returns to the sent prompt: a few seconds of output is not worth
---     keeping.
+-- 2b. A graceful stop within ten seconds still keeps the partial: the single
+--     <C-c> exists to let the current step finish, and that work is kept
+--     however early the stop lands.
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "second early request" })
 assert(yap.send(buf))
 frame({ type = "text", text = "second early partial" })
 yap.stop(buf)
 finish({ type = "turn_complete", ok = false, cancelled = true })
 t = th.lines(buf)
-assert(not t:find("second early partial", 1, true), "early stop kept the partial:\n" .. t)
-assert(t:find("second early request", 1, true), "early stop did not restore the prompt:\n" .. t)
-assert(t:find("Turn cancelled", 1, true), "early stop did not record the cancel marker:\n" .. t)
-assert(last_line() == "", "early stop did not leave a writable trailing line:\n" .. t)
-assert(state.stopped[buf] and not state.errors[buf], "early stop did not settle to stopped")
+assert(t:find("second early partial", 1, true), "early graceful stop dropped the partial:\n" .. t)
+assert(t:find("second early request", 1, true), "early graceful stop lost the sent prompt:\n" .. t)
+assert(t:match("# @user\n$"), "early graceful stop did not open a fresh prompt:\n" .. t)
+assert(last_line() == "", "early graceful stop did not leave a blank line after # @user:\n" .. t)
+assert(t:find("Turn stopped", 1, true), "early graceful stop did not record a stop marker:\n" .. t)
+assert(state.stopped[buf] and not state.errors[buf], "early graceful stop did not settle to stopped")
 
 -- 3. An early hard stop removes the partial and returns to the prompt that
 --    started it (cancelled within ten seconds of the send).
@@ -150,7 +151,7 @@ assert(
 assert(last_line() == "", "hard stop did not leave a writable trailing line:\n" .. t)
 assert(state.stopped[buf] and not state.errors[buf], "hard stop did not settle to stopped")
 
--- 3b. A late hard stop keeps the partial (only an early cancellation removes
+-- 3b. A late hard stop keeps the partial (only an early hard kill removes
 --     the results) and still records the force-stop marker.
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "third late request" })
 assert(yap.send(buf))

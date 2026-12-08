@@ -13,8 +13,7 @@ local function start()
   assert(vim.wait(10000, function()
     return yap.is_running(buf)
   end, 20))
-  -- Past the ten-second window a stop keeps the partial and focuses the fresh
-  -- prompt; simulate a turn running that long.
+  -- A graceful stop keeps the partial and focuses the fresh prompt.
   state.running[buf].started_at = vim.uv.now() - 11000
   vim.wait(400) -- wait until the mock's slow tool is in flight
   return buf

@@ -9,8 +9,7 @@ local buf = yap.new({ provider = "mock", model = "m1" })
 vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "Testing123" })
 assert(yap.send(buf))
 vim.wait(300)
--- Past the ten-second window the stop keeps the response; within it the
--- attempt would be discarded instead. Simulate a turn running that long.
+-- A graceful stop finishes the current response and keeps the partial.
 state.running[buf].started_at = vim.uv.now() - 11000
 local stop_map
 for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do

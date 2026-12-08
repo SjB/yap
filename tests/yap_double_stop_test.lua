@@ -24,8 +24,7 @@ end
 
 local buf, stop = start("graceful")
 local process = state.servers[buf]
--- Past the ten-second window a stop keeps the partial; simulate a turn that
--- has been running that long.
+-- A graceful stop keeps the partial and stops before the next model step.
 state.running[buf].started_at = vim.uv.now() - 11000
 stop()
 assert(state.servers[buf] == process and yap.is_running(buf), "first stop killed the backend")

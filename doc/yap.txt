@@ -401,9 +401,9 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
   <C-c>                 Finish the current response and tool calls, then stop
                         before another model step. While it unwinds, the
                         winbar shows a stop icon beside the spinner; press
-                        again to terminate its backend and running tools,
-                        which keeps the partial answer too. Within the first
-                        ten seconds of the turn, either press instead
+                        again to terminate its backend and running tools.
+                        A stop keeps the partial answer; only a second press
+                        within the first ten seconds of the turn instead
                         removes the partial and returns to the sent prompt.
                         A failed turn keeps the partial reply and an error
                         marker as a record, excludes both from the next
@@ -539,8 +539,8 @@ accepted for that send; those changes share one grouped `session_prelude`
 marker instead of one per change. Mid-turn model switches keep their own
 `yap:model` marker. A fork records its source in the child, and a manual
 |:YapClear| records how many results it replaced. Stopping a turn records the
-stop in the reply; a stop within the first ten seconds of the send records it
-after the restored prompt, where the partial was removed. A bash call that
+stop in the reply; a hard stop within the first ten seconds of the send
+records it after the restored prompt, where the partial was removed. A bash call that
 runs longer than ten seconds records its duration, and a bash call that exits
 nonzero or times out records its outcome, both inside the tool region. Every
 bash call also records its parsed program trail — the distinct command names
@@ -896,8 +896,9 @@ which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
 
 The winbar keeps the session's state and work needing your attention visible. Its
 left icon shows idle, awaiting your reply, stopped, stopping, error, or a
-finished subagent. A stop keeps the partial answer, except within the first ten
-seconds of the send, when it removes the partial and restores the sent prompt. A
+finished subagent. A stop keeps the partial answer; only a second, hard stop
+within the first ten seconds of the send removes the partial and restores the
+sent prompt. A
 failed turn keeps its partial reply and error marker, and excludes both from the
 next request. Stopped and error remain visible until the next send. While a turn
 streams, the icon animates; an inactive window uses a static running icon
