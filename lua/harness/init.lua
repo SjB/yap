@@ -793,6 +793,18 @@ function M.setup(opts)
       end)
     end,
   })
+  -- Completion of @path references follows the live project directory, so
+  -- refresh the server's context when :cd moves the working directory.
+  vim.api.nvim_create_autocmd("DirChanged", {
+    group = group,
+    callback = function()
+      for buf in pairs(state.sessions) do
+        if vim.api.nvim_buf_is_valid(buf) and vim.b[buf].yap then
+          lsp.notify_context(buf)
+        end
+      end
+    end,
+  })
   -- Turn completion is a first-class event: User YapTurnDone fires per
   -- buffer when a send finishes. The default handler is the herdr-style
   -- "it's waiting for you" toast, but any user autocmd can hook the

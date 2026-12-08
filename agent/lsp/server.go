@@ -124,10 +124,11 @@ type workspaceEdit struct {
 }
 
 // contextParams is the yap/context notification: editor-owned state the
-// server cannot infer from the session file (whether a reply is streaming
-// into the tail).
+// server cannot infer from the session file (the live project cwd, and whether
+// a reply is streaming into the tail).
 type contextParams struct {
 	URI       string `json:"uri"`
+	Cwd       string `json:"cwd"`
 	Streaming bool   `json:"streaming"`
 	// IsSession marks the document as a yap session from the client. The
 	// client attaches the yap server only to session buffers, so a transcript
@@ -157,6 +158,7 @@ type docState struct {
 	text          string
 	version       int
 	streaming     bool
+	cwd           string
 	session       bool
 	scratch       bool
 	timer         *time.Timer
@@ -217,7 +219,6 @@ type Server struct {
 	outMu     sync.Mutex
 	out       *bufio.Writer
 	diagDelay time.Duration
-	fileRoot  string // root @path completion lists (defaults to the home dir)
 }
 
 // New returns a server writing responses/notifications to out.
@@ -228,7 +229,6 @@ func New(out io.Writer, opts InitOptions) *Server {
 		pending:   map[string]contextParams{},
 		out:       bufio.NewWriter(out),
 		diagDelay: 200 * time.Millisecond,
-		fileRoot:  homeDir(),
 	}
 }
 
@@ -412,8 +412,9 @@ func (s *Server) didOpen(p didOpenParams) {
 	d := &docState{text: p.TextDocument.Text, version: p.TextDocument.Version}
 	// The frontend may have sent yap/context before didOpen was processed
 	// (buf_attach_client sends didOpen asynchronously). Apply any pending
-	// context now instead of dropping it.
+	// context now instead of dropping the cwd, which file completion needs.
 	if c, ok := s.pending[p.TextDocument.URI]; ok {
+		d.cwd = c.Cwd
 		d.streaming = c.Streaming
 		d.session = c.IsSession
 		d.scratch = c.IsScratch
@@ -462,6 +463,7 @@ func (s *Server) setContext(p contextParams) {
 		return
 	}
 	wasStreaming := d.streaming
+	d.cwd = p.Cwd
 	d.streaming = p.Streaming
 	d.session = p.IsSession
 	d.scratch = p.IsScratch
@@ -567,10 +569,10 @@ func (s *Server) completionFor(p completionParams) any {
 	var items []completionItem
 	var incomplete bool
 	if d.scratch {
-		items, incomplete = scratchCompletion(d.text, p.Position.Line, p.Position.Character, s.fileRoot)
+		items, incomplete = scratchCompletion(d.text, p.Position.Line, p.Position.Character, d.cwd)
 	} else {
 		items, incomplete = completion(d.text, p.Position.Line, p.Position.Character, CompletionCtx{
-			FileRoot:    s.fileRoot,
+			Cwd:         d.cwd,
 			AgentsDir:   s.opts.AgentsDir,
 			ModelsCache: s.opts.ModelsCache,
 		})

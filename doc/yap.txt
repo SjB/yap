@@ -1267,12 +1267,11 @@ completion reads the cached `yap models` list, never the network. Opening a
 session does not start an MCP server. Diagnostics are debounced, and
 incomplete-tail warnings stay suppressed while a reply streams.
 
-File references match paths relative to your home directory (the `@` points
-at `~`, not the project). A query without `/` also matches filename prefixes,
-so `@sess` can complete to `@code/yap/agent/tools/sessions.go`. Matches stay
-in home-relative path order as you type. With native completion, CTRL-E
-dismisses the menu; typing more of the reference can bring it back after a
-short pause.
+File references match project-relative path prefixes. A query without `/`
+also matches filename prefixes, so `@sess` can complete to
+`@agent/tools/sessions.go`. Matches stay in project-relative path order as you
+type. With native completion, CTRL-E dismisses the menu; typing more of the
+reference can bring it back after a short pause.
 
 The built-in `vim.lsp.completion` is enabled on Yap buffers by default. Set
 `require("harness").setup({ builtin_completion = false })` when using an

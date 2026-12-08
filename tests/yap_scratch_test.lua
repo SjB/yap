@@ -39,9 +39,6 @@ assert(
   end),
   "scratch LSP did not initialize"
 )
--- @file completion lists the home directory, not the project cwd; seed a
--- home file so the query resolves without depending on the checkout layout.
-vim.fn.writefile({}, vim.env.HOME .. "/flake.nix")
 vim.api.nvim_buf_set_lines(scratch, -1, -1, false, { "see @fla" })
 local res = client:request_sync("textDocument/completion", {
   textDocument = { uri = vim.uri_from_bufnr(scratch) },

@@ -176,7 +176,7 @@ func TestCompletionFileRefAtLineStart(t *testing.T) {
 	}
 	// A bare `@` at the start of a message body line: the word begins at
 	// column 0, which isFileRef must accept as a reference position.
-	items := Completion("# @user\n@\n", 1, 1, CompletionCtx{FileRoot: dir})
+	items := Completion("# @user\n@\n", 1, 1, CompletionCtx{Cwd: dir})
 	if len(items) == 0 {
 		t.Fatal("no file completions for bare @ at line start")
 	}
@@ -631,9 +631,8 @@ func TestScratchCompletionOnlyFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := New(io.Discard, InitOptions{SessionsDir: "/tmp/sessions"})
-	s.fileRoot = cwd
 	uri := "file:///tmp/sessions/a/notes.md"
-	s.docs[uri] = &docState{text: "# @steer\nsee @fla", scratch: true}
+	s.docs[uri] = &docState{text: "# @steer\nsee @fla", cwd: cwd, scratch: true}
 	request := func(line, col int) []completionItem {
 		p := completionParams{Position: position{Line: line, Character: col}}
 		p.TextDocument.URI = uri
@@ -697,7 +696,7 @@ func TestFileCompletionMatchesAndSortsPaths(t *testing.T) {
 		t.Run(tc.query, func(t *testing.T) {
 			const prefix = "see @"
 			line := prefix + tc.query
-			items := Completion("# @user\n"+line, 1, len(line), CompletionCtx{FileRoot: dir})
+			items := Completion("# @user\n"+line, 1, len(line), CompletionCtx{Cwd: dir})
 			if len(items) != len(tc.want) {
 				t.Fatalf("items = %+v, want %+v", items, tc.want)
 			}
@@ -727,7 +726,6 @@ func TestCompletionIncompleteForFileReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := New(io.Discard, InitOptions{SessionsDir: "/tmp/sessions"})
-	s.fileRoot = cwd
 	const uri = "file:///tmp/sessions/a/session.md"
 	for _, tc := range []struct {
 		name, text string
@@ -748,7 +746,7 @@ func TestCompletionIncompleteForFileReferences(t *testing.T) {
 		{"scratch heading", "# @st", 0, 5, true, false, "steer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s.docs[uri] = &docState{text: tc.text, scratch: tc.scratch}
+			s.docs[uri] = &docState{text: tc.text, cwd: cwd, scratch: tc.scratch}
 			p := completionParams{Position: position{Line: tc.line, Character: tc.char}}
 			p.TextDocument.URI = uri
 			res := s.completionFor(p).(map[string]any)
@@ -822,7 +820,7 @@ func TestFileCompletionFiltersTypedPrefix(t *testing.T) {
 		}
 	}
 	text := "# @user\n@fla\n"
-	items := Completion(text, 1, 4, CompletionCtx{FileRoot: dir})
+	items := Completion(text, 1, 4, CompletionCtx{Cwd: dir})
 	var labels []string
 	for _, it := range items {
 		labels = append(labels, it.Label)

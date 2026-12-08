@@ -108,17 +108,17 @@ function M.attach(buf)
   M.notify_context(buf)
 end
 
---- Send the current editor context (streaming state) to the server.
+--- Send the current editor context (cwd + streaming state) to the server.
 function M.notify_context(buf)
-  M.notify(buf, state.running[buf] ~= nil)
+  M.notify(buf, vim.fn.getcwd(), state.running[buf] ~= nil)
 end
 
 --- Send an explicit streaming state (the caller already knows it).
 function M.notify_streaming(buf, streaming)
-  M.notify(buf, streaming)
+  M.notify(buf, vim.fn.getcwd(), streaming)
 end
 
-function M.notify(buf, streaming)
+function M.notify(buf, cwd, streaming)
   local id = client_id
   if not id then
     return
@@ -129,6 +129,7 @@ function M.notify(buf, streaming)
   end
   client:notify("yap/context", {
     uri = vim.uri_from_bufnr(buf),
+    cwd = cwd or "",
     streaming = streaming == true,
     -- Notes are attached for @file completion, not transcript diagnostics.
     is_session = vim.b[buf].yap == true,

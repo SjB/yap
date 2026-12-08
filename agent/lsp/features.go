@@ -361,7 +361,7 @@ func messageName(lines []string, h document.Heading, hidden, errored []bool, end
 // CompletionCtx carries editor-owned context the server cannot derive from the
 // document itself.
 type CompletionCtx struct {
-	FileRoot    string
+	Cwd         string
 	AgentsDir   string
 	ModelsCache string
 }
@@ -395,17 +395,17 @@ func completion(text string, line, char int, ctx CompletionCtx) ([]completionIte
 	if items, ok := roleCompletion(cur, char, line); ok {
 		return items, false
 	}
-	return fileRefCompletion(ctx.FileRoot, cur, line, wordStart, char)
+	return fileRefCompletion(ctx.Cwd, cur, line, wordStart, char)
 }
 
 // ScratchCompletion offers file references and the scratch's two control
 // headings, without treating the scratch as a transcript.
-func ScratchCompletion(text string, line, char int, root string) []completionItem {
-	items, _ := scratchCompletion(text, line, char, root)
+func ScratchCompletion(text string, line, char int, cwd string) []completionItem {
+	items, _ := scratchCompletion(text, line, char, cwd)
 	return items
 }
 
-func scratchCompletion(text string, line, char int, root string) ([]completionItem, bool) {
+func scratchCompletion(text string, line, char int, cwd string) ([]completionItem, bool) {
 	lines := strings.Split(text, "\n")
 	if line < 0 || line >= len(lines) {
 		return nil, false
@@ -432,7 +432,7 @@ func scratchCompletion(text string, line, char int, root string) ([]completionIt
 	for wordStart > 0 && isWordChar(cur[wordStart-1]) {
 		wordStart--
 	}
-	return fileRefCompletion(root, cur, line, wordStart, char)
+	return fileRefCompletion(cwd, cur, line, wordStart, char)
 }
 
 // ─── Frontmatter completion ────────────────────────────────────────────────
@@ -709,24 +709,24 @@ func isFileRef(cur string, wordStart int) bool {
 	return wordStart == 0 || isSpace(cur[wordStart-1])
 }
 
-func fileRefCompletion(root, cur string, line, wordStart, char int) ([]completionItem, bool) {
+func fileRefCompletion(cwd, cur string, line, wordStart, char int) ([]completionItem, bool) {
 	if wordStart >= char || !isFileRef(cur, wordStart) {
 		return nil, false
 	}
 	// Let clients refresh as the query changes, even if this list is empty.
 	start := wordStart + 1
-	return fileCompletion(root, cur[start:char], line, start, char), true
+	return fileCompletion(cwd, cur[start:char], line, start, char), true
 }
 
-func fileCompletion(root, query string, line, start, char int) []completionItem {
-	if root == "" {
+func fileCompletion(cwd, query string, line, start, char int) []completionItem {
+	if cwd == "" {
 		return nil
 	}
 	matchBasename := query != "" && !strings.Contains(query, "/")
 	var out []completionItem
 	// Replace only what follows the @, so client filtering starts at the query.
 	r := lineRng(line, start, char)
-	for _, p := range listUnder(root) {
+	for _, p := range listUnder(cwd) {
 		filter := p
 		if base := path.Base(p); matchBasename && strings.HasPrefix(base, query) {
 			filter = base
@@ -752,16 +752,6 @@ func fileCompletion(root, query string, line, start, char int) []completionItem 
 		out = out[:200]
 	}
 	return out
-}
-
-// homeDir is the root @path completion lists: the user's home directory, not
-// the live project cwd. os.UserHomeDir already falls back to $HOME; the extra
-// getenv covers a lookup failure that left it empty.
-func homeDir() string {
-	if h, err := os.UserHomeDir(); err == nil && h != "" {
-		return h
-	}
-	return os.Getenv("HOME")
 }
 
 // ─── Diagnostics ───────────────────────────────────────────────────────────
