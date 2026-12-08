@@ -1160,8 +1160,9 @@ GUARD BOARD                                              *yap-guard-board*
 <leader>g opens the current session's guard board. The session description
 appears in the winbar, with the session ID as a fallback. A parked approval
 stays visible at the top with its session ID and full command. Settled calls
-follow newest first, folded individually. `za` or `<Tab>` toggles the call
-under the cursor to show or hide its full command.
+appear under History, newest first. Each closed fold shows the decision,
+tool, age, and reason. `za` or `<Tab>` toggles the call under the cursor to
+show or hide its full command.
 
 `r` runs and `d` denies the parked approval. `i` jumps to the matching tool
 region. `]a` and `[a` jump to the parked approval. `Y` copies a bash command

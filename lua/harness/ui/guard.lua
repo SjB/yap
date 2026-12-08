@@ -323,9 +323,10 @@ local function detail_lines(row)
   return out
 end
 
--- Foldtext swaps the chevron without editing the shared buffer text.
+-- Closed rows show decision metadata instead of reusing the expanded header.
 local CHEV_OPEN = "▾"
 local CHEV_CLOSED = "▸"
+local OUTCOME = { granted = "Approved", denied = "Denied", timeout = "Timed out" }
 
 local function history_summary(row)
   local glyph, glyph_hl = row_glyph(row)
@@ -344,6 +345,20 @@ local function history_summary(row)
     segs[#segs + 1] = { text = "  " .. when, hl = HL.meta }
   end
   return segs
+end
+
+local function folded_summary(row)
+  local glyph = row_glyph(row)
+  local parts = { CHEV_CLOSED .. " " .. glyph .. "  " .. OUTCOME[row.kind], row.tool }
+  local when = age(row.ts)
+  if when ~= "" then
+    parts[#parts + 1] = when .. " ago"
+  end
+  local reason = view.collapse(row.reason)
+  if reason ~= "" then
+    parts[#parts + 1] = reason
+  end
+  return table.concat(parts, " · ")
 end
 
 --- Rebuild the flat approval list. The session description and the counts
@@ -389,6 +404,12 @@ local function render(owner, board)
     board.approval_line = emit_row(row, pending_summary(row), detail_lines(row))
   else
     board.approval_line = nil
+  end
+  if #history > 0 then
+    if ev then
+      lines[#lines + 1] = ""
+    end
+    emit_segments({ { text = "History", hl = HL.section } })
   end
   for _, row in ipairs(history) do
     local start = emit_row(row, history_summary(row), detail_lines(row))
@@ -481,7 +502,9 @@ local function apply_folds(board, win)
 end
 
 function M.foldtext()
-  return vim.fn.getline(vim.v.foldstart):gsub("^" .. CHEV_OPEN, CHEV_CLOSED, 1)
+  local board = boards[vim.b.yap_owner]
+  local row = board and board.rows and board.rows[vim.v.foldstart]
+  return row and OUTCOME[row.kind] and folded_summary(row) or vim.fn.getline(vim.v.foldstart)
 end
 
 -- ─── Row actions ───────────────────────────────────────────────────────────

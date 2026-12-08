@@ -1,6 +1,5 @@
--- The guard board is session-owned: pending approvals first, then a flat
--- latest-first history. Historical rows are individually folded and leave the pending row
--- with its [id] chip; their complete command is in the two-space-indented body.
+-- Pending approvals stay open above a History heading. Settled calls fold
+-- independently and show decision metadata while the full command is hidden.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
@@ -16,7 +15,8 @@ state.pending_approvals[a] = {
   reason = "park-a",
   ts = os.date("%Y-%m-%dT%H:%M:%S"),
 }
-guard.record_result(a, { id = "h1", tool = "bash", command = '{"command":"echo old"}', reason = "hist-old" }, true)
+guard.record_result(a, { id = "h1", tool = "bash", command = '{"command":"echo old"}', reason = "hist-old" }, false)
+guard.record_result(b, { id = "h3", tool = "write" }, nil)
 guard.record_result(
   a,
   { id = "h2", tool = "bash", command = '{"command":"echo hist-one && echo hist-two"}', reason = "hist-new" },
@@ -41,7 +41,8 @@ end
 local park, newest, oldest = line_of("park-a"), line_of("hist-new"), line_of("hist-old")
 assert(park and newest and oldest, "expected pending and history rows are missing")
 assert(park < newest and newest < oldest, "rows are not pending-first and latest-first")
-assert(not table.concat(lines, "\n"):find("History", 1, true), "history header leaked into flat board")
+assert(lines[newest - 1] == "History" and lines[newest - 2] == "", "history needs a heading after a blank line")
+assert(vim.fn.foldclosed(newest - 1) == -1, "history heading should not fold")
 assert(not table.concat(lines, "\n"):find("session A", 1, true), "session group leaked into flat board")
 assert(lines[newest]:match("^▾ "), "historical row does not start with open chevron")
 assert(vim.fn.foldclosed(newest) == newest and vim.fn.foldclosed(oldest) == oldest, "history is not folded by entry")
@@ -49,6 +50,10 @@ assert(vim.fn.foldclosed(park) == -1, "pending row is folded")
 assert(lines[park]:match("%[%d+%-%d+%]"), "pending row lost its [id] chip")
 local folded = vim.fn.foldtextresult(newest)
 assert(folded:match("^▸ "), "foldtext does not use closed chevron: " .. folded)
+assert(folded:find("Approved · bash · ", 1, true), "foldtext lacks outcome or tool: " .. folded)
+assert(folded:find(" ago · hist-new", 1, true), "foldtext lacks age or reason: " .. folded)
+assert(not folded:find("echo hist-one", 1, true), "foldtext should not show the raw command")
+assert(vim.fn.foldtextresult(oldest):find("Denied · bash", 1, true), "denial is not labelled")
 assert(lines[line_of("echo hist-one")]:match("^  "), "historical command body is not indented")
 assert(lines[line_of("&& echo hist-two")]:match("^  "), "wrapped command body is not indented")
 
@@ -69,4 +74,6 @@ assert(vim.fn.foldclosed(reopened) == -1, "reopen lost historical fold state")
 guard.toggle(b)
 assert(guard.buf(b) ~= board, "second owner reused the first board buffer")
 assert(not th.lines(guard.buf(b)):find("park-a", 1, true), "A approval leaked into B board")
+assert(vim.fn.getline(1) == "History", "history-only board starts with an unnecessary blank line")
+assert(vim.fn.foldtextresult(2):find("Timed out · write", 1, true), "timeout is not labelled")
 print("OK guard layout")
