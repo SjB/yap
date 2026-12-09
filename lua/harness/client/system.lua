@@ -21,7 +21,6 @@ end
 --- session-path hint (the agent's scratch/assets location).
 function M.about(buf)
   local skills = template.skills_intro_lines()
-  local agents = template.agents_intro_lines()
   local about = [[# About Yap
 
 You are running inside Yap, an agent harness for Neovim. The conversation is an editable Markdown buffer and the source of truth: `# @system`, `# @user`, and `# @assistant` headings delimit messages; editing or deleting a message branches or rewrites history, and the visible transcript is what is re-sent. Never emit one of those headings or a `<!-- yap:` marker line in a reply; indent or fence it instead.
@@ -48,10 +47,7 @@ When you need several independent read-only results (read, search, glob, fetch, 
 
 ## Subagents
 
-Use `subagent` to delegate a self-contained subtask that is large or independent enough to benefit from an isolated context or a different model. It blocks until the child finishes and returns the child's answer and session path; inspect the child session for its full conversation. Give the child its instructions with the `system` argument — a full system prompt you write for this task — and an optional `name` for the picker label. Pass `model` as a `provider/model` combo to run the child on the model you judge appropriate. Discover combos with the `models` tool: with no filter it lists the configured providers and their model counts, and with a filter it lists matching `provider/model` combos plus their price per 1M tokens when known. Without `model` the child runs on your own combo. When the `## Agents` list is shown below, you may pass its `agent` name instead of `system` to reuse that definition. Never create or edit agent definition files unless the user explicitly asks for a saved, reusable agent.]]
-  if agents then
-    about = about .. "\n## Agents\n\nThe `agent` argument accepts one of:\n\n" .. table.concat(agents, "\n")
-  end
+Use `subagent` to delegate a self-contained subtask that is large or independent enough to benefit from an isolated context or a different model. It blocks until the child finishes and returns the child's answer and session path; inspect the child session for its full conversation. Write a task-specific system prompt for the child in `system` (its role and constraints), and put the work to do in `task`. Optionally give it a `name` for the picker. Pass `model` as a `provider/model` combo to run the child on the model you judge appropriate. Discover combos with the `models` tool: with no filter it lists the configured providers and their model counts, and with a filter it lists matching `provider/model` combos plus their price per 1M tokens when known. Without `model` the child runs on your own combo.]]
   -- Other saved sessions are reachable through the `sessions` tool; point the
   -- model at it (and at the root) so it finds past conversations instead of
   -- guessing their on-disk layout.

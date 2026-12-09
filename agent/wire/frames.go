@@ -115,12 +115,11 @@ func EmitApprovalRequest(id, command, tool, reason string) {
 }
 
 // EmitSubagentRequest writes one `subagent_request` frame — a request the
-// frontend answers with a subagent_result. `name`/`system` are the inline
-// definition (empty when `agent` names a saved definition).
-func EmitSubagentRequest(id, agent, name, system, model, task string, tools []string) {
+// frontend answers with a subagent_result.
+func EmitSubagentRequest(id, name, system, model, task string, tools []string) {
 	frameMu.Lock()
 	defer frameMu.Unlock()
-	writeFrameLocked(map[string]any{"type": "subagent_request", "id": id, "agent": agent, "name": name, "system": system, "model": model, "task": task, "tools": tools})
+	writeFrameLocked(map[string]any{"type": "subagent_request", "id": id, "name": name, "system": system, "model": model, "task": task, "tools": tools})
 }
 
 // ─── Protocol errors ─────────────────────────────────────────────────────

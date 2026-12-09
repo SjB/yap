@@ -141,7 +141,6 @@ type contextParams struct {
 // InitOptions are the initializationOptions the frontend passes.
 type InitOptions struct {
 	SessionsDir string `json:"sessions_dir"`
-	AgentsDir   string `json:"agents_dir"`
 	// ModelsCache is the path of the provider/model cache the frontend
 	// writes from `yap models` (vim.fn.stdpath("cache") .. "/yap/models").
 	// The server cannot derive it from os.UserCacheDir, which returns the
@@ -573,7 +572,6 @@ func (s *Server) completionFor(p completionParams) any {
 	} else {
 		items, incomplete = completion(d.text, p.Position.Line, p.Position.Character, CompletionCtx{
 			Cwd:         d.cwd,
-			AgentsDir:   s.opts.AgentsDir,
 			ModelsCache: s.opts.ModelsCache,
 		})
 	}

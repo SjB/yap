@@ -438,7 +438,7 @@ function M.setup(opts)
   -- directory (R-data-paths): a relative or unset $HOME must never make yap
   -- read or write inside the project. `~` expands; a relative override is
   -- refused by paths.expand rather than silently resolved against the cwd.
-  for _, key in ipairs({ "agents_file", "templates_dir", "skills_dir", "agents_dir", "sessions_dir" }) do
+  for _, key in ipairs({ "agents_file", "templates_dir", "skills_dir", "sessions_dir" }) do
     local v = M.config[key]
     if type(v) == "string" and v ~= "" then
       M.config[key] = paths.expand(v)

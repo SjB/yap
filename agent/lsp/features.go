@@ -54,7 +54,6 @@ type diagnostic struct {
 const (
 	symObject = 19
 
-	complModule   = 9
 	complKeyword  = 14
 	complFile     = 17
 	complField    = 5
@@ -225,24 +224,29 @@ func subagentSymbol(r document.Region, h *document.ToolHeader) symbol {
 }
 
 // subagentName derives a subagent symbol's display name from its arguments,
-// mirroring the session picker's "agent · task" subagent label.
+// mirroring the session picker's "name · task" subagent label.
 func subagentName(h *document.ToolHeader) string {
 	var args struct {
-		Agent string `json:"agent"`
+		Name  string `json:"name"`
+		Agent string `json:"agent"` // older tool calls used a saved definition name
 		Task  string `json:"task"`
 	}
 	if h.Arguments != nil {
 		_ = json.Unmarshal(h.Arguments, &args)
 	}
+	name := args.Name
+	if name == "" {
+		name = args.Agent
+	}
 	switch {
-	case args.Agent == "" && args.Task == "":
+	case name == "" && args.Task == "":
 		return "subagent"
-	case args.Agent == "":
+	case name == "":
 		return "subagent: " + truncate(args.Task, 160)
 	case args.Task == "":
-		return args.Agent
+		return name
 	default:
-		return args.Agent + " · " + truncate(args.Task, 160)
+		return name + " · " + truncate(args.Task, 160)
 	}
 }
 
@@ -362,7 +366,6 @@ func messageName(lines []string, h document.Heading, hidden, errored []bool, end
 // document itself.
 type CompletionCtx struct {
 	Cwd         string
-	AgentsDir   string
 	ModelsCache string
 }
 
@@ -439,7 +442,7 @@ func scratchCompletion(text string, line, char int, cwd string) ([]completionIte
 
 type fieldDef struct {
 	name   string
-	kind   string // "text" | "int" | "provider" | "model" | "agent" | "tools"
+	kind   string // "text" | "int" | "provider" | "model" | "tools"
 	detail string
 }
 
@@ -452,7 +455,7 @@ var fields = []fieldDef{
 	{"provider", "provider", "provider name"},
 	{"data_dir", "text", "session data directory"},
 	{"cache_dir", "text", "session cache directory"},
-	{"agent", "agent", "subagent definition"},
+	{"agent", "text", "subagent display name"},
 	{"turns", "int", "completed replies"},
 	{"created_at", "text", "creation timestamp"},
 	{"updated_at", "text", "last write timestamp"},
@@ -570,7 +573,6 @@ type valueCompleter func(ctx CompletionCtx, provider string, r rng) []completion
 // field kind in fields.
 var fieldValueCompleters = map[string]valueCompleter{
 	"provider": func(_ CompletionCtx, _ string, r rng) []completionItem { return providerCompletion(r) },
-	"agent":    agentValue,
 	"tools":    toolsValue,
 	"model": func(ctx CompletionCtx, provider string, r rng) []completionItem {
 		return modelCompletion(provider, ctx.ModelsCache, r)
@@ -581,7 +583,6 @@ var fieldValueCompleters = map[string]valueCompleter{
 // key it belongs to.
 var listValueCompleters = map[string]valueCompleter{
 	"tools": toolsValue,
-	"agent": agentValue,
 }
 
 // mapValueCompleters completes the combo key of a `combo: timestamp` entry
@@ -590,14 +591,10 @@ var mapValueCompleters = map[string]valueCompleter{
 	"previous": func(ctx CompletionCtx, _ string, r rng) []completionItem { return combosCompletion(ctx.ModelsCache, r) },
 }
 
-// toolsValue and agentValue serve both a top-level `key: value` line and an
-// `- item` under the same key.
+// toolsValue serves both a top-level `key: value` line and a `- item`
+// under the same key.
 func toolsValue(_ CompletionCtx, _ string, r rng) []completionItem {
 	return toolCompletion(r)
-}
-
-func agentValue(ctx CompletionCtx, _ string, r rng) []completionItem {
-	return agentCompletion(ctx.AgentsDir, r)
 }
 
 // valueCompletion runs the completer that table registers for key, and returns
@@ -651,10 +648,6 @@ func toolCompletion(r rng) []completionItem {
 		names = append(names, t.Name)
 	}
 	return fixedCompletions(names, complFunction, r)
-}
-
-func agentCompletion(agentsDir string, r rng) []completionItem {
-	return fixedCompletions(listAgentStems(agentsDir), complModule, r)
 }
 
 func modelCompletion(provider, cachePath string, r rng) []completionItem {
@@ -945,25 +938,6 @@ func loadModelsCache(path string) []string {
 			out = append(out, line)
 		}
 	}
-	return out
-}
-
-func listAgentStems(agentsDir string) []string {
-	if agentsDir == "" {
-		return nil
-	}
-	entries, err := os.ReadDir(agentsDir)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".md" {
-			continue
-		}
-		out = append(out, strings.TrimSuffix(e.Name(), ".md"))
-	}
-	sort.Strings(out)
 	return out
 }
 

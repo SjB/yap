@@ -77,7 +77,6 @@ function M.ensure()
     capabilities = vim.lsp.protocol.make_client_capabilities(),
     init_options = {
       sessions_dir = c.sessions_dir,
-      agents_dir = c.agents_dir,
       models_cache = require("harness.config").models_cache_path(),
     },
     on_exit = function()

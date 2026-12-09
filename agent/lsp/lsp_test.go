@@ -115,6 +115,14 @@ func TestSymbolsSubagents(t *testing.T) {
 	}
 }
 
+func TestSymbolsSubagentInlineName(t *testing.T) {
+	text := "# @assistant\n<!-- yap:tool {\"id\":\"s1\",\"name\":\"subagent\",\"arguments\":{\"name\":\"reviewer\",\"system\":\"Review code\",\"task\":\"inspect tests\"}} -->\nresult\n<!-- /yap:tool -->\n"
+	syms := Symbols(text)
+	if len(syms) != 1 || len(syms[0].Children) != 1 || syms[0].Children[0].Name != "reviewer · inspect tests" {
+		t.Fatalf("inline subagent name: %+v", syms)
+	}
+}
+
 func TestSymbolsSubagentOnlyMessage(t *testing.T) {
 	// A turn that only invokes a subagent has no visible prose, so it would
 	// otherwise drop; its subagent child keeps it reachable.
@@ -897,11 +905,7 @@ func TestListUnderCapsResults(t *testing.T) {
 // `- item` and a `key: value` line complete different things under the same
 // key word only where the key belongs to that space.
 func TestFrontmatterValueCompletionKeySpaces(t *testing.T) {
-	agents := t.TempDir()
-	if err := os.WriteFile(filepath.Join(agents, "scout.md"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ctx := CompletionCtx{AgentsDir: agents}
+	ctx := CompletionCtx{}
 	labels := func(items []completionItem) []string {
 		var out []string
 		for _, it := range items {
@@ -919,9 +923,10 @@ func TestFrontmatterValueCompletionKeySpaces(t *testing.T) {
 	if len(listTools) == 0 {
 		t.Fatal("no completions for a tools list item")
 	}
-	// `- item` under agent completes the agent stems.
-	if got := labels(Completion("---\nagent:\n  - \n---\n# @user\nhi\n", 2, 4, ctx)); len(got) != 1 || got[0] != "scout" {
-		t.Fatalf("agent list item completions = %v, want [scout]", got)
+	// An agent field stores a display name, not a saved definition; no
+	// file-based completions are offered for it.
+	if got := labels(Completion("---\nagent: \n---\n# @user\nhi\n", 1, 7, ctx)); len(got) != 0 {
+		t.Fatalf("agent value completions = %v, want none", got)
 	}
 	// A list item under a key that is not a list key completes nothing.
 	if got := labels(Completion("---\nprovider:\n  - \n---\n# @user\nhi\n", 2, 4, ctx)); len(got) != 0 {

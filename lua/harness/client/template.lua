@@ -42,7 +42,7 @@ local function read_file(path)
   return text
 end
 
---- The leading frontmatter of a skill/agent file as its key-bearing lines and
+--- The leading frontmatter of a skill file as its key-bearing lines and
 --- the index of its first body line. An unterminated block still yields its
 --- keys (with the whole file as body), so a hand-edited file keeps its intro
 --- line; a file without frontmatter yields no key lines.
@@ -70,20 +70,6 @@ local function skill_parts(text)
     end
   end
   return description, vim.list_slice(lines, body_start)
-end
-
---- Read an agent definition's `description` key from its frontmatter. The
---- agent's name is its filename alone — there is no `name` header, so the
---- `## Agents` list and the `subagent` tool can never disagree.
-local function agent_description(text)
-  local lines = vim.split(text, "\n", { plain = true })
-  local keys = header_parts(lines)
-  for i = 2, #keys do
-    local value = lines[i]:match("^description:%s*(.-)%s*$")
-    if value ~= "" then
-      return value
-    end
-  end
 end
 
 --- All insertable entries: templates first, then skills (both resolvable by
@@ -214,22 +200,6 @@ function M.skills_intro_lines()
     if text then
       local description = skill_parts(text)
       lines[#lines + 1] = "- " .. s.name .. (description and (": " .. description) or "")
-    end
-  end
-  return #lines > 0 and lines or nil
-end
-
---- Agents intro for the harness boilerplate: a short `## Agents` list (the
---- filename plus an optional frontmatter `description`) so the model can
---- delegate without first guessing or listing the directory. The filename is
---- the agent's only name. Returns nil when there are no agents.
-function M.agents_intro_lines()
-  local lines = {}
-  for _, a in ipairs(list_md(config().agents_dir)) do
-    local text = read_file(a.path)
-    if text then
-      local description = agent_description(text)
-      lines[#lines + 1] = "- " .. a.name .. (description and (": " .. description) or "")
     end
   end
   return #lines > 0 and lines or nil

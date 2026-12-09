@@ -322,8 +322,8 @@ even while loaded, but open by file path.
 
 #### R-data-paths — Data directories resolve against the real home directory, never the project
 
-`agents_dir` and `sessions_dir` default to the XDG config home
-(`$XDG_CONFIG_HOME/yap/...`, falling back to `~/.config/yap/...`) and accept a leading
+`sessions_dir` defaults to the XDG config home
+(`$XDG_CONFIG_HOME/yap/...`, falling back to `~/.config/yap/...`) and accepts a leading
 `~` (resolved against the real home directory — `$HOME` when it is a non-empty absolute
 path, else the passwd entry) or an absolute path; relative paths are refused. The other
 data settings (`agents_file`, `templates_dir`, `skills_dir`) resolve the same way in
@@ -339,8 +339,8 @@ The frontmatter holds `provider`/`model` (the combo to resume with),
 `turns` (completed replies, stamped on save for the picker),
 and `tools` (the per-session allowlist: absent means unrestricted — every tool including
 runtime-discovered MCP tools; list names to restrict). A child session gets the tool
-names selected on each `subagent` call by the calling model; agent definitions do not
-grant tools, and the child still uses the normal approval guard and sandbox.
+names selected on each `subagent` call by the calling model; the child still uses
+the normal approval guard and sandbox.
 
 It also holds `description` — the generated summary in session views, refreshed after
 each successful turn and never a title (renaming the transcript is the only permanent

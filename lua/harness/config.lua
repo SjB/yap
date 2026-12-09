@@ -18,7 +18,6 @@ M.defaults = {
   -- system-prompt material, merged into the `# @system` message.
   templates_dir = paths.config_home() .. "/yap/templates",
   skills_dir = paths.config_home() .. "/yap/skills",
-  agents_dir = paths.dirs.agents_dir, -- agent-definition files (subagents)
   -- Session data root. Defaults mirror harness.path (the XDG config home,
   -- resolved against the real home directory, never the project cwd);
   -- override in setup() to relocate it. The audit log and notes live beside

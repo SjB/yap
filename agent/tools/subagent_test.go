@@ -26,6 +26,21 @@ func resetSubagentGlobals() func() {
 	}
 }
 
+func TestSubagentRequiresSystem(t *testing.T) {
+	restore := resetSubagentGlobals()
+	defer restore()
+	tool, _ := Get("subagent")
+	for _, args := range []string{
+		`{"agent":"scout","task":"test","tools":["read"]}`,
+		`{"system":"  ","task":"test","tools":["read"]}`,
+	} {
+		_, _, err := tool.Run([]byte(args))
+		if err == nil || (!strings.Contains(err.Error(), "system prompt") && !strings.Contains(err.Error(), "missing property 'system'")) {
+			t.Fatalf("%s: expected missing-system error, got %v", args, err)
+		}
+	}
+}
+
 func TestSubagentTimeout(t *testing.T) {
 	restore := resetSubagentGlobals()
 	defer restore()
@@ -35,7 +50,7 @@ func TestSubagentTimeout(t *testing.T) {
 	if !ok {
 		t.Fatal("subagent tool missing")
 	}
-	_, _, err := tool.Run([]byte(`{"agent":"scout","task":"test","tools":["read"]}`))
+	_, _, err := tool.Run([]byte(`{"system":"Scout agent","task":"test","tools":["read"]}`))
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("expected timeout, got %v", err)
 	}
@@ -49,7 +64,7 @@ func TestSubagentTimeoutKeepsPath(t *testing.T) {
 	tool, _ := Get("subagent")
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := tool.Run([]byte(`{"agent":"scout","task":"test","tools":["read"]}`))
+		_, _, err := tool.Run([]byte(`{"system":"Scout agent","task":"test","tools":["read"]}`))
 		done <- err
 	}()
 	// id 1 is the first request after the reset. Deliver the path a few times
@@ -71,7 +86,7 @@ func TestSubagentInactivityTimeout(t *testing.T) {
 	subagentWait = time.Second
 	subagentInactivityWait = 40 * time.Millisecond
 	tool, _ := Get("subagent")
-	_, _, err := tool.Run([]byte(`{"agent":"scout","task":"test","tools":["read"]}`))
+	_, _, err := tool.Run([]byte(`{"system":"Scout agent","task":"test","tools":["read"]}`))
 	if err == nil || !strings.Contains(err.Error(), "without progress") {
 		t.Fatalf("expected inactivity timeout, got %v", err)
 	}
@@ -85,7 +100,7 @@ func TestSubagentProgressResetsDeadline(t *testing.T) {
 	tool, _ := Get("subagent")
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := tool.Run([]byte(`{"agent":"scout","task":"test","tools":["read"]}`))
+		_, _, err := tool.Run([]byte(`{"system":"Scout agent","task":"test","tools":["read"]}`))
 		done <- err
 	}()
 	// Keep the child "alive" well past the 80ms inactivity window; without the
@@ -112,7 +127,7 @@ func TestSubagentApprovalSuspendsInactivity(t *testing.T) {
 	tool, _ := Get("subagent")
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := tool.Run([]byte(`{"agent":"scout","task":"test","tools":["read"]}`))
+		_, _, err := tool.Run([]byte(`{"system":"Scout agent","task":"test","tools":["read"]}`))
 		done <- err
 	}()
 	// Deliver approval repeatedly so at least one lands after registration.
@@ -141,7 +156,7 @@ func TestSubagentModelForwarded(t *testing.T) {
 	subagentWait = time.Millisecond
 	subagentInactivityWait = time.Second
 	tool, _ := Get("subagent")
-	_, _, _ = tool.Run([]byte(`{"agent":"scout","model":"openai/gpt-5-mini","task":"t","tools":["read","mcp_example_query"]}`))
+	_, _, _ = tool.Run([]byte(`{"system":"Scout agent","model":"openai/gpt-5-mini","task":"t","tools":["read","mcp_example_query"]}`))
 	if ev := buf.String(); !strings.Contains(ev, `"type":"subagent_request"`) ||
 		!strings.Contains(ev, `"model":"openai/gpt-5-mini"`) ||
 		!strings.Contains(ev, `"tools":["read","mcp_example_query"]`) {
@@ -149,7 +164,7 @@ func TestSubagentModelForwarded(t *testing.T) {
 	}
 }
 
-func TestSubagentInlineSystemForwarded(t *testing.T) {
+func TestSubagentSystemForwarded(t *testing.T) {
 	var buf bytes.Buffer
 	oldWriter := wire.SetFrameWriter(&buf)
 	restore := resetSubagentGlobals()
@@ -162,7 +177,6 @@ func TestSubagentInlineSystemForwarded(t *testing.T) {
 	tool, _ := Get("subagent")
 	_, _, _ = tool.Run([]byte(`{"system":"Investigate the bug","name":"investigator","task":"t","tools":["read"]}`))
 	if ev := buf.String(); !strings.Contains(ev, `"type":"subagent_request"`) ||
-		!strings.Contains(ev, `"agent":""`) ||
 		!strings.Contains(ev, `"system":"Investigate the bug"`) ||
 		!strings.Contains(ev, `"name":"investigator"`) {
 		t.Fatalf("inline system/name not forwarded to the request event: %q", ev)

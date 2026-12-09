@@ -51,11 +51,9 @@ local function cache_home()
 end
 
 -- The yap data root. These are DEFAULTS; yap.setup() may override them via
--- `agents_dir` / `sessions_dir`. A leading `~` is resolved against the real
--- home directory (see home()), never the current working directory, so yap's
--- data can never land inside the project.
+-- `sessions_dir`. A leading `~` resolves against the real home directory
+-- (see home()), never the current working directory, so yap's data can never land inside the project.
 M.dirs = {
-  agents_dir = config_home() .. "/yap/agents",
   sessions_dir = config_home() .. "/yap/sessions",
 }
 

@@ -1,15 +1,10 @@
 -- yap-test: slow
--- Exercise the Go/Lua event handshake without network or user agent-definition files.
+-- Exercise the Go/Lua event handshake without network.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local home = vim.fn.tempname()
-vim.fn.mkdir(home .. "/.config/yap/agents", "p")
+vim.fn.mkdir(home, "p")
 vim.env.HOME = home
 assert(vim.fn.expand("~") == home, "test HOME not isolated")
-vim.fn.writefile(
-  { "---", "name: scout", "model: pi-only-model", "---", "Scout agent" },
-  home .. "/.config/yap/agents/scout.md"
-)
-vim.fn.writefile({ "---", "name: browser", "---", "Browser agent" }, home .. "/.config/yap/agents/browser.md")
 local script = home .. "/backend"
 vim.fn.writefile(
   vim.split(
@@ -28,7 +23,6 @@ for line in sys.stdin:
     prompt = lines[0] if lines else ""
     first = prompt.splitlines()[0]
     if first.startswith("delegate"):
-        agent = "browser" if "unsupported" in first else "scout"
         tools = ["read", "search"]
         if "newtool" in first:
             tools = ["read", "mcp_example_query"]
@@ -41,7 +35,8 @@ for line in sys.stdin:
             model = "other/model-b"
         elif "badmodel" in first:
             model = "nonsense"
-        print(json.dumps({"type":"subagent_request","id":"1","agent":agent,"model":model,"task":"fail" if "failure" in first else "markers" if "markers" in first else "succeed", "tools":tools}), flush=True)
+        system = None if "nosystem" in first else "Scout agent for this task"
+        print(json.dumps({"type":"subagent_request","id":"1","name":"scout","system":system,"model":model,"task":"fail" if "failure" in first else "markers" if "markers" in first else "succeed", "tools":tools}), flush=True)
         # The harness first confirms the child path, then relays progress
         # signals as the child works, then sends the result when it finishes.
         response = {}
@@ -73,7 +68,6 @@ local yap = require("harness")
 yap.setup({
   bin = script,
   model_groups = { agent = "mock/working", flash = "" },
-  agents_dir = home .. "/.config/yap/agents",
 })
 local parent = yap.new()
 local function delegate(task)
@@ -93,7 +87,10 @@ assert(session_line and linked_path == session_line, "child session link missing
 local child_path = linked_path
 assert(vim.fn.filereadable(child_path) == 1, "child session missing")
 local fm = require("harness.model.frontmatter").parse(vim.fn.readfile(child_path))
-assert(fm.provider == "mock" and fm.model == "working", "bare Pi model did not inherit parent combo")
+assert(fm.provider == "mock" and fm.model == "working", "child did not inherit parent combo")
+assert(fm.agent == "scout", "inline name not saved as child label")
+local child_text = table.concat(vim.fn.readfile(child_path), "\n")
+assert(child_text:find("Scout agent for this task", 1, true), "inline system prompt not saved")
 assert(table.concat(fm.tools, ",") == "read,search", "caller-selected tools missing")
 assert(fm.subagent_parent == vim.fn.fnamemodify(vim.b[parent].yap_path, ":h"), "child parent directory missing")
 local child_buf = vim.fn.bufnr(child_path)
@@ -106,8 +103,8 @@ local parent_fm = require("harness.model.frontmatter").parse(vim.api.nvim_buf_ge
 assert(not parent_fm.subagents, "parent frontmatter should not list subagents")
 local failure = delegate("delegate failure")
 assert(failure:find("error: child model failed", 1, true), failure)
--- A per-call model wins over the agent definition's `model` header; a
--- malformed combo fails the delegation instead of spawning a child.
+-- A per-call model overrides the parent's combo; a malformed combo fails
+-- the delegation instead of spawning a child.
 local overridden = delegate("delegate override")
 assert(overridden:find("child finished", 1, true), overridden)
 local over_path
@@ -126,6 +123,8 @@ local unsupported = delegate("delegate unsupported")
 assert(unsupported:find("error: invalid subagent tool subagent", 1, true), unsupported)
 local missing = delegate("delegate missingtools")
 assert(missing:find("error: subagent requires a nonempty tools list", 1, true), missing)
+local no_system = delegate("delegate nosystem")
+assert(no_system:find("error: subagent requires a system prompt", 1, true), no_system)
 local marked = delegate("delegate markers")
 assert(marked:find("child visible answer", 1, true), marked)
 assert(not marked:find("quoted heading", 1, true) and not marked:find("secret thought", 1, true), marked)
