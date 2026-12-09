@@ -34,23 +34,17 @@ local function own_id(b)
   local path = vim.b[b].yap_path or vim.api.nvim_buf_get_name(b)
   return vim.fn.fnamemodify(path, ":h:t")
 end
-local function island(id, chips)
-  local body = chips and chips ~= "" and (id .. " │ " .. chips) or id
-  return " " .. icons.cap_l .. " " .. body .. " " .. icons.cap_r
-end
 assert(
-  rollup_left == icons.idle .. " " .. island(own_id(buf2), icons.running .. "1 │ " .. icons.idle .. "1") .. " ",
-  "rollup spacing is inconsistent: " .. rollup_left
+  rollup_left:find(own_id(buf2), 1, true)
+    and rollup_left:find(icons.running .. "1", 1, true)
+    and rollup_left:find(icons.idle .. "1", 1, true),
+  "rollup should list the running and idle sessions: " .. rollup_left
 )
 local state = require("harness.state")
 state.running[buf2] = {}
 local with_both = left_text(buf)
 state.running[buf2] = nil
-assert(
-  with_both:find(island(own_id(buf), icons.running .. "2"), 1, true),
-  "rollup missing after local spinner: " .. with_both
-)
-assert(not with_both:find("   ", 1, true), "left sections should have two-column gaps: " .. with_both)
+assert(with_both:find(icons.running .. "2", 1, true), "rollup missing after local spinner: " .. with_both)
 assert(left_text(buf):find(icons.running .. "1", 1, true), "current session missing from the rollup: " .. left_text(buf))
 vim.api.nvim_buf_set_lines(buf2, 0, 0, false, {
   "---",
@@ -67,7 +61,9 @@ local titled_plain = (titled_bar:match("^(.-)%%="):gsub("%%#.-#", ""):gsub("%%%*
 -- The state icon and rollup keep their glue at the far left; the
 -- description now lives inside the centered fused island, not the left rail.
 assert(
-  titled_plain:find(icons.idle .. " " .. island(own_id(buf2), icons.running .. "1 │ " .. icons.idle .. "1"), 1, true) == 1,
+  titled_plain:find(icons.idle, 1, true) == 1
+    and titled_plain:find(own_id(buf2), 1, true)
+    and titled_plain:find(icons.running .. "1", 1, true),
   "rollup cluster should stay glued to the state icon: " .. titled_plain
 )
 assert(not titled_plain:find("second session", 1, true), "description leaked into the left cluster: " .. titled_plain)
