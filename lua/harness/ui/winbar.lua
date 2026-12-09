@@ -417,14 +417,16 @@ local function render_winbar(buf, win)
         if i > 1 then
           island[#island + 1] = seg(" │ ", "Sep", true)
         end
-        if i == 1 and id and state.auto_accept[buf] and icons.auto_accept ~= "" then
-          island[#island + 1] = seg(icons.auto_accept, "Guard", true)
-          island[#island + 1] = seg(" ", nil, true)
-        end
         island[#island + 1] = seg(chip[1], chip[2], true)
       end
       island[#island + 1] = seg(" ", nil, true)
-      island[#island + 1] = seg(icons.cap_r, "IslandCap")
+      -- The closing cap becomes the auto-accept latch. It takes the cap's
+      -- place rather than adding another cell beside the ID or state icon.
+      if state.auto_accept[buf] then
+        island[#island + 1] = seg("A", "GuardLatch", true)
+      else
+        island[#island + 1] = seg(icons.cap_r, "IslandCap")
+      end
       add_item(island)
     end
 
@@ -792,7 +794,11 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandError", { fg = attr("YapError", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandApproval", { fg = attr("YapApproval", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandIdle", { fg = attr("YapIdle", "fg") or fg, bg = bg })
-  vim.api.nvim_set_hl(0, "YapIslandGuard", { fg = attr("DiagnosticInfo", "fg") or fg, bg = bg })
+  vim.api.nvim_set_hl(0, "YapIslandGuardLatch", {
+    fg = attr("Normal", "bg") or bar_bg or 0x000000,
+    bg = attr("DiagnosticInfo", "fg") or attr("YapNeeds", "fg") or fg,
+    bold = true,
+  })
   -- Winbar text styles are aliases so theme colors and other attributes
   -- stay intact while the title and model stay italic and right-side items
   -- explicitly reset italics from linked theme groups.

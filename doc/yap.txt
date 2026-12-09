@@ -904,8 +904,9 @@ instead.
 
 A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). When
-session auto-accept is on (|yap-guard-board|), a shield appears just before
-the session id inside the overview island; without Nerd Fonts it uses `✓`.
+session auto-accept is on (|yap-guard-board|), the overview island's closing
+cap becomes a contrasting `A` latch. It takes the cap's place without moving
+the session id or changing the width; the same latch works without Nerd Fonts.
 The state icon and its color remain unchanged, including pending approvals.
 The other icons beside the state show a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
