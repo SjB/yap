@@ -903,9 +903,10 @@ streams, the icon animates; an inactive window uses a static running icon
 instead.
 
 A running tool's elapsed time appears in its closed fold, in the busy
-beacon's animated color, after two seconds (see |yap-folding|). The icons
-beside the state show auto-accept (a warning-colored `󰕥`, plain `✓`, for
-session auto-accept, |yap-guard-board|), a pending `# @steer`, queued
+beacon's animated color, after two seconds (see |yap-folding|). With Nerd
+Fonts, an info-colored `󰒘` shield follows the state icon when session auto-accept is
+on (|yap-guard-board|). Without Nerd Fonts, the plain `✓` stays before the
+state icon. The other icons beside the state show a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
 appears while the backend waits out a transient failure before retrying the
 step that had not yet produced output. The session's own id (its auto-generated directory name, e.g.

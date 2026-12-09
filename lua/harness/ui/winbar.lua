@@ -215,6 +215,7 @@ local function render_winbar(buf, win)
   local _, model = config.current_combo(buf)
   local title = full_title(buf)
   local icons = require("harness").config.icons
+  local nerd_font = require("harness").config.nerd_font
   local inactive = win ~= vim.api.nvim_get_current_win()
   local ok_w, width = pcall(vim.api.nvim_win_get_width, win)
   if not ok_w or not width or width <= 0 then
@@ -283,7 +284,9 @@ local function render_winbar(buf, win)
     -- keeps its state icon, so a waiting/errored/stopped/idle session stays
     -- visible at a glance from another window.
     local state_icons = {}
-    if state.auto_accept[buf] then
+    -- Without Nerd Fonts, keep the plain-Unicode indicator in its original
+    -- position. The shield badge follows the primary status icon below.
+    if state.auto_accept[buf] and not nerd_font then
       state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
     end
     if busy and stopped[buf] then
@@ -363,6 +366,10 @@ local function render_winbar(buf, win)
       else
         state_icons[#state_icons + 1] = seg(icons.idle, "Idle")
       end
+    end
+
+    if state.auto_accept[buf] and nerd_font then
+      state_icons[#state_icons + 1] = seg(icons.auto_accept, "Guard")
     end
 
     local icon_width = width_of(state_icons)
@@ -746,6 +753,7 @@ local function define_winbar_hl()
     Idle = "Comment",
     Error = "DiagnosticError",
     Approval = "DiagnosticError",
+    Guard = "DiagnosticInfo",
     Needs = "DiagnosticWarn",
   }
   for name, link in pairs(links) do
