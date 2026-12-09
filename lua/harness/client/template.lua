@@ -1,5 +1,3 @@
--- Templates and skills: reusable context material inserted into conversation documents.
-
 local M = {}
 local document = require("harness.model.document")
 local util = require("harness.util")

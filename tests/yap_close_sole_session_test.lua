@@ -1,6 +1,5 @@
 -- yap-test: mock_close
--- A close_session turn must actually wipe a session even when it is the
--- only buffer in the editor. Neovim silently retains a deleted sole buffer.
+-- Neovim silently retains a deleted sole buffer.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local buf = yap.new()

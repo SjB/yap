@@ -1,7 +1,3 @@
--- The file-backed scratch buffer and mid-turn steering (<leader>j)
--- with two explicit sections (# @steer / # @queue) and the # @steer
--- mechanism that redirects a running turn.
-
 local M = {}
 
 local state = require("harness.state")

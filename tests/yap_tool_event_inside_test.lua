@@ -1,7 +1,3 @@
--- Tool events (guard decision, duration, outcome) now sit inside the tool
--- region, between the result and the closer, so they fold with the region.
--- The parser keys them to the open tool's start line and the clear body
--- excludes them. Pure state, no provider traffic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local structure = require("harness.model.structure")
 local badge = require("harness.ui.badge")

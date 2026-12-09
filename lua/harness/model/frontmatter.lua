@@ -1,36 +1,9 @@
--- yap session frontmatter: the durable per-session state.
---
--- Scope is deliberately narrow — only durable per-session state lives here:
---
---   ---
---   description: Fix session picker labels and summaries
---   model: kimi-k3
---   provider: moonshot
---   data_dir: ~/.config/yap/sessions/.../26-002
---   cache_dir: ~/.cache/yap/sessions/.../26-002
---   agent: reviewer
---   tools:
---     - read
---     - search
---     - glob
---   turns: 14
---   created_at: 2025-09-29T19:22:33Z
---   updated_at: 2025-09-29T19:24:01Z
---   previous:
---     moonshot/kimi-k3: 2025-09-29T19:22:33Z
---     deepseek/deepseek-v4-pro: 2025-09-29T19:24:01Z
---   forked_from: ~/.config/yap/sessions/.../source/
---   subagent_parent: ~/.config/yap/sessions/.../parent/
---   ---
---
--- Field semantics and the write rules: R-frontmatter (AGENTS.md) and
--- section 5 of doc/yap.txt. The session title is the transcript's filename;
--- token and cost totals are not here — the winbar accumulates them per buffer
--- and the durable total is derived from the audit log.
+-- yap session frontmatter: the durable per-session state. Field semantics
+-- and write rules: R-frontmatter (AGENTS.md) and section 5 of doc/yap.txt.
 --
 -- yap owns the frontmatter, so parsing is a few pattern matches, not a YAML
--- library. render() returns ONLY the `--- ... ---` frontmatter (no trailing
--- blank line); callers own the blank separator that follows it.
+-- library. render() returns ONLY the `--- ... ---` block, with no trailing
+-- blank line; callers own the blank separator that follows it.
 
 local M = {}
 
@@ -225,8 +198,7 @@ function M.split(lines)
 end
 
 --- End line (0-based, exclusive) of the frontmatter, or nil when
---- the buffer has none. Only the model state lives here; token/cost totals
---- stay in the winbar.
+--- the buffer has none.
 function M.end_line(buf)
   return M.block_end(buf)
 end
@@ -273,11 +245,9 @@ function M.update(buf, changes)
   return true
 end
 
---- Rewrite the buffer's frontmatter to match the current combo, stamping
---- the `previous` map with each combo's last-used timestamp. Called only
---- from new()/change_model() — never during a send (R-blank-lines: sends
---- only append). `updated_at` starts equal to `created_at` (a session's
---- first activity is its creation); only a completed turn advances it.
+--- Rewrite the frontmatter to match the current combo, stamping the
+--- `previous` map with each combo's last-used timestamp (R-frontmatter:
+--- called from new()/change_model(), never during a send).
 function M.sync(buf)
   local provider, model = config.current_combo(buf)
   local combo = provider .. "/" .. model

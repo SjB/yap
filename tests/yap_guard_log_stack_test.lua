@@ -1,9 +1,3 @@
--- The guard board and live tool tail form one canonical vertical stack per
--- session: session → guard → log. The cross-toggles keep that order regardless
--- of which panel is opened first — <leader>t inside the board opens the log
--- below it, <leader>g inside the log opens the board above it — and both
--- shortcuts are bound in every yap panel (session, guard board, live tail,
--- scratch).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local guard = require("harness.ui.guard")

@@ -1,7 +1,4 @@
 -- yap-test: slow mock_steer
--- The Ctrl-C mapping should return a stopped turn to the writable prompt, even when
--- the cursor was parked above the stream. A late completion must not steal
--- focus from a different buffer.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ bin = vim.env.YAP_TEST_BIN or th.BIN, model_groups = th.MOCK })
 local state = require("harness.state")

@@ -1,7 +1,3 @@
--- The harness's own system message: the "About Yap" boilerplate injected as
--- the first system message on every send, plus the user's agents_file rules
--- (or the configured fallback system prompt) for new sessions.
-
 local M = {}
 
 local template = require("harness.client.template")

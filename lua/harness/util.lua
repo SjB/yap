@@ -1,7 +1,3 @@
--- Small cross-module helpers shared by the winbar and the send/backend
--- orchestration: human-readable token counts and ages, blank-line trimming,
--- buffer lookup, and the statusline redraw every animation/stream path needs.
-
 local M = {}
 
 --- 1234 -> "1.2k", 1234567 -> "1.2m"; exact integers drop the decimal.

@@ -1,10 +1,4 @@
 -- yap-test: mock_close
--- E2E: close_session closes the session's drawers too. When the scratch
--- notes or the live tool tail drawer is open, "close the session" must not
--- leave the user stranded in a drawer window: the session's own window is
--- the one that survives (landing on a normal/alternate buffer) and the
--- drawer windows close. The notes draft survives in its buffer; the tail is
--- wiped with its session (see yap_leave_session_test).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

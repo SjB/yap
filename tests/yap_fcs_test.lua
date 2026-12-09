@@ -1,8 +1,3 @@
--- A session buffer is the source of truth. When the session file changes
--- outside the buffer (a second writer, a stale disk copy), Neovim must not
--- reload it from disk or prompt about the divergence: the in-memory text
--- stays, and the next save re-serializes it. Regression for the
--- FileChangedShell guard in setup().
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

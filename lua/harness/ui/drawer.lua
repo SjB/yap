@@ -1,9 +1,8 @@
--- Fixed-height bottom drawers: the ONE window pattern shared by every Yap
--- panel — the live tool tail (live()), the guard board (guard()) and the
--- scratch queue (<leader>j). A single persistent buffer per panel, never
--- duplicated, always a bottom split under the panel's own anchor window,
--- closed back to the window it was toggled from. All three share the same
--- window options so they look and behave alike.
+-- The ONE fixed-height bottom-drawer pattern shared by every Yap panel —
+-- the live tool tail (live()), the guard board (guard()) and the scratch
+-- queue (<leader>j). A single persistent buffer per panel, never duplicated,
+-- always a bottom split under the panel's own anchor window, closed back to
+-- the window it was toggled from.
 
 local M = {}
 

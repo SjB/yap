@@ -1,9 +1,3 @@
--- Yap folds are a projection of structural units, not their identity.
--- Extmarks anchor folds through edits/undo. Each window owns its view and
--- explicit open/closed choices. Native folds are observed before replacing
--- changed ranges, so Tab, za/zo/zc and Ex fold commands have the same meaning.
--- Views remain flat: messages in view 1, regions in view 2, none in view 3.
-
 local M = {}
 
 local structure = require("harness.model.structure")
@@ -18,12 +12,7 @@ local mark_changed = structure.mark_changed
 local lower_bound = structure.lower_bound
 local tool_region = structure.tool_region
 
--- The three view levels, bound to <leader>1..3 (the system prompt stays
--- folded in views 1 and 2, open in view 3):
---   1: agent output hidden — only user prompts open
---   2: conversation visible — tool calls, thinking and other display
---      regions folded away
---   3: everything open
+-- The three view levels, bound to <leader>1..3 (R-folding).
 M.views = {
   { key = "1", label = "agent output folded" },
   { key = "2", label = "tools & thinking folded" },
@@ -842,10 +831,9 @@ local function pin_top(lnum)
   end
 end
 
--- Message navigation uses the structural heading list (the same parse
--- folding projects), not vim.fn.search: a `# @user` line inside a fenced
--- tool result is literal content, not a message boundary, and a raw regex
--- search cannot see the fence.
+-- Message navigation walks parse(buf).headings (R-single-reader): a
+-- `# @user` line inside a fenced tool result is literal content, not a
+-- boundary, which a raw search cannot see.
 local function message_jump(role, backwards)
   local buf = vim.api.nvim_get_current_buf()
   local cur = vim.api.nvim_win_get_cursor(0)[1]
@@ -899,14 +887,11 @@ function M.prev_assistant_message()
   return message_jump("assistant", true)
 end
 
--- Region navigation: the three display regions worth hopping between
--- when reviewing a long reply. Like message navigation, this uses the
--- fence- and comment-aware parse folding projects, not vim.fn.search: a
--- `<!-- yap:tool` line inside a fenced result, or inside a thinking region's
--- content (a model reasoning about a tool call quotes the marker verbatim),
--- is literal text, not a boundary, and a raw line search lands on it.
--- These also serve as x/o motions (v]t, d]c), so they move the cursor
--- directly; Neovim records the operator/visual range from that movement.
+-- Region navigation: the three display regions worth hopping between when
+-- reviewing a long reply. Same structural parse as message_jump
+-- (R-single-reader). These also serve as x/o motions (v]t, d]c), so they
+-- move the cursor directly; Neovim records the operator/visual range from
+-- that movement.
 local function jump_region(kinds, backwards)
   local buf = vim.api.nvim_get_current_buf()
   local cur = vim.api.nvim_win_get_cursor(0)[1]

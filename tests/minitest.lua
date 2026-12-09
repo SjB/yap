@@ -1,16 +1,3 @@
--- mini.test entry point for the yap Lua suite.
---
---   tests/run.sh                                     -- Go tests + this
---   nvim --headless -u NONE -l tests/minitest.lua    -- Lua suite only
---   YAP_TEST_FILTER=winbar nvim --headless -u NONE -l tests/minitest.lua
---
--- Every case in tests/suite.lua runs its tests/<name>.lua script in a fresh
--- child Neovim with an isolated $HOME, so the suite reports one result per
--- test file, a failing case prints the assertion that failed plus the session
--- home it was looking at, and the run exits non-zero if any case fails.
---
--- mini.nvim is not vendored: point YAP_MINI_NVIM at a checkout (tests/run.sh
--- resolves one from nixpkgs) or install it on the runtimepath yourself.
 local TESTS = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
 
 local mini = vim.env.YAP_MINI_NVIM

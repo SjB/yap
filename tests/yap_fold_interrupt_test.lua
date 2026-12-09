@@ -1,6 +1,3 @@
--- Fold projection is cosmetic: a CTRL-C that lands while a fold Ex command
--- runs (Nvim reports it as "Keyboard interrupt" and clears got_int) must not
--- throw out of a stream flush's scheduled callback. Real failures propagate.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local fold = require("harness.ui.fold")

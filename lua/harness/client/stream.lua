@@ -1,12 +1,3 @@
--- The turn lifecycle: send, cancel, and the framed-stream plumbing.
---
--- One persistent serve backend per session buffer, so several sessions can
--- stream at once. Each backend keeps its own tool state (MCP connections
--- above all) for the life of its buffer; a cancelled turn (stop())
--- unwinds over the protocol while the process — and its tool state —
--- survives. `servers` lives in harness.state (shared with the subagent and
--- scratch modules).
-
 local M = {}
 
 local state = require("harness.state")
@@ -494,14 +485,9 @@ local function leave_undelivered_steer(turn)
   end
 end
 
---- The terminal dispositions are mutually exclusive and each persists until
---- the next send: awaiting (success), stopped (cancel), errors (failure).
---- A cancellation keeps its partial answer, whether the backend unwound
---- gracefully or was killed; only a hard kill within STOP_DISCARD_MS of the
---- send removes the partial and returns to the prompt that started it. A
---- failure keeps the partial and the error marker as a visible record but
---- excludes them from the next request (the error region poisons the
---- assistant block it follows).
+--- Terminal dispositions (awaiting/stopped/errors): mutually exclusive and
+--- persistent until the next send. A hard kill within STOP_DISCARD_MS of the
+--- send discards the partial; any other stop or failure keeps it.
 local function close_stream(turn, outcome, err, code)
   local buf, anchor = turn.buf, turn.anchor
   awaiting[buf] = nil

@@ -1,7 +1,3 @@
--- A trailing `# @user` prompt must always be followed by a blank line so the
--- user can start typing with i/p instead of o. Covers the unit guarantee and
--- the repair of a saved transcript that ends on the heading itself (older
--- builds and hand edits).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")

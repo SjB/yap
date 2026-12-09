@@ -1,5 +1,3 @@
--- Behavioural contract: identities survive edits, intent survives streaming,
--- native commands agree with Tab, and separate windows remain independent.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local keys = require("harness").config.keymaps

@@ -1,7 +1,3 @@
--- The close_session badge: a close_session tool call draws a muted logout
--- mark in the sign column, so a transcript shows which turn asked the
--- frontend to close the buffer. Detection keys off the tool header's name
--- only, like the subagent and MCP badges. Pure state, no provider traffic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 yap.setup({ model_groups = th.MOCK })

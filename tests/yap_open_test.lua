@@ -1,6 +1,3 @@
--- Reopening a saved session that is already loaded and has unsaved changes
--- must reuse the live buffer instead of :edit (which raises E37 rather than
--- discard the changes).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

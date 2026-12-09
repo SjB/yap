@@ -1,9 +1,3 @@
--- yap LSP integration: start the `yap lsp` language server and attach it to
--- managed session buffers only. The server (agent/lsp) provides completion
--- and diagnostics; this module owns only the plumbing — client lifecycle, attachment scope and editor context — none of the parsing
--- or feature logic. Folding, text objects and navigation stay local and
--- synchronous (see AGENTS.md R-single-reader / R-language-intelligence).
-
 local M = {}
 
 local state = require("harness.state")

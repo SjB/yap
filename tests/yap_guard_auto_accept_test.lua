@@ -1,8 +1,4 @@
 -- yap-test: mock_approval_safe
--- `a` on the guard board toggles per-session auto-accept for the session under
--- the cursor: it sweeps that session's parked approval as Run, shows the mode
--- in the board's winbar, and (until toggled off) answers that session's
--- incoming approval requests Run immediately instead of parking them.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 -- The winbar drops its right-side counts when the description + counts cannot fit the

@@ -1,8 +1,4 @@
--- A parked approval is a first-class state, not a modal: the session's own
--- winbar shows the shield, other sessions' rollup counts it as "approval"
--- (not running), and each guard board lists its own session's approval.
--- Answering clears the approval; closing
--- the board defers (never denies).
+-- Closing the board defers an approval, never denies it.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local icons = require("harness").config.icons

@@ -1,5 +1,3 @@
--- Approval navigation and refresh are owner-scoped; parked rows remain fully
--- visible and [a/ ]a operate on the board's own session.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")

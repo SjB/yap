@@ -1,9 +1,3 @@
--- Shared session-picker presentation: buffer state classification, the
--- agent-role lookup, the state -> icon table, and the fixed-column icon
--- prefix. The saved-session picker (harness.sessions) renders the icons, and
--- the winbar rollup classifies other sessions with the same precedence — so
--- the rule lives here once.
-
 local M = {}
 
 local state = require("harness.state")

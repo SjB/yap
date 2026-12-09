@@ -1,6 +1,4 @@
 -- yap-test: slow mock_stop_delay
--- Stopping during a slow response waits for it to finish rather than
--- discarding a partial answer; the session remains writable afterwards.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ bin = vim.env.YAP_TEST_BIN or th.BIN, model_groups = th.MOCK })
 local state = require("harness.state")

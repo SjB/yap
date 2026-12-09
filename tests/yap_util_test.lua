@@ -1,6 +1,3 @@
--- The shared cross-module helpers: blank-line trimming (the body readers all
--- trim the same way), the trailing-blank count the append paths separate
--- chunks with, the age ladder, and the one frontmatter block scan.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local util = require("harness.util")
 local frontmatter = require("harness.model.frontmatter")

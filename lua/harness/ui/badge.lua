@@ -1,10 +1,3 @@
--- Status badges for session units: one leading badge per tool region,
--- frontmatter block or finished answer, chosen by precedence and drawn as a
--- two-cell glyph in the sign column. The sign rides an extmark at the unit's
--- heading line, so it shows whether the unit is folded or open and tracks
--- edits/undo on its own. Folding triggers a resync (fold.reconcile) but does
--- not own the badge: fold.text and the sign column share the same resolver.
-
 local M = {}
 
 local structure = require("harness.model.structure")
@@ -14,10 +7,7 @@ local tool_region = structure.tool_region
 local HEAD = structure.HEAD
 local TOOL_OPEN = structure.TOOL_OPEN
 
--- Badge precedence: one leading badge per unit, the highest wins. Lower rank
--- wins; a unit that qualifies for several shows only the one that matters
--- most. An abnormal outcome always beats a guard decision, so a denied bash
--- that then errored shows the error badge, never the denial.
+-- Badge precedence (R-folding): one leading badge per unit, lowest rank wins.
 local RANK = {
   error = 1,
   timeout = 2,
@@ -76,11 +66,8 @@ local function pick_badge(cands)
   return best
 end
 
--- Exit codes carry meaning, not just "nonzero": bash reports 126 (found but
--- not executable), 127 (not found) and 128+N (killed by signal N), and the
--- Go runner reports -1 when the process itself was killed by a signal. The
--- sign glyph says which kind of failure it was; the full `[exit code N]`
--- line stays in the tool result body.
+-- Exit-code classification for the sign glyph (R-folding). The full
+-- `[exit code N]` line stays in the tool result body.
 local function exit_kind(code)
   if code and code < 0 then
     return "killed"
@@ -317,10 +304,8 @@ local function skill_candidate(p, buf, start)
   return nil
 end
 
--- MCP tools are named `mcp_<server>_<tool>` by the manager, and a lazy
--- server's loader is `mcp_<server>`: the backend reserves the prefix, so one
--- test covers every configured server and every tool a server invents at
--- runtime, with no per-server table to maintain.
+-- MCP tools and a lazy server's loader share the `mcp_` prefix (R-mcp), so
+-- one prefix match covers every configured server and runtime-invented tool.
 local MCP_PREFIX = "mcp_"
 
 local function mcp_candidate(p, buf, start)

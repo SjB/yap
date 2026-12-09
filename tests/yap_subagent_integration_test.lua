@@ -1,5 +1,4 @@
 -- yap-test: slow
--- Exercise the Go/Lua event handshake without network.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local home = vim.fn.tempname()
 vim.fn.mkdir(home, "p")

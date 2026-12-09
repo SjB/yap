@@ -1,7 +1,3 @@
--- The session picker orders rows with sessions awaiting a reply first, then
--- other open sessions, then by last activity (frontmatter `updated_at`),
--- never by the transcript's file mtime. Opening or hiding a session must not
--- move it; only a completed turn (session.touch) changes its position.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local session = require("harness.session")

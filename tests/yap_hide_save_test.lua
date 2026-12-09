@@ -1,8 +1,3 @@
--- Hiding a session must persist its in-memory text. Neovim reloads an
--- unmodified, file-backed buffer from disk when it is re-entered; if that
--- file is stale (text typed but not yet saved), the reload silently drops
--- the text. Saving the buffer when it leaves every window (BufHidden) keeps
--- the file current, so re-entering is lossless even when 'modified' is false.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

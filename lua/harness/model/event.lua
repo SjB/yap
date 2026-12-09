@@ -1,4 +1,3 @@
--- Display-only events persisted in the Markdown transcript.
 local M = {}
 
 function M.now()

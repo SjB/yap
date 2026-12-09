@@ -1,7 +1,4 @@
 -- yap-test: mock_write
--- Renaming a session means renaming its directory: the audit log and notes
--- move with the directory (they live inside it), while the display name comes
--- from the transcript filename (the title), not the directory name.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

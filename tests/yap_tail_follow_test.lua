@@ -1,4 +1,3 @@
--- Live tool tail follows only windows whose cursor is on its last line.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local audit = require("harness.client.audit")
 local state = require("harness.state")

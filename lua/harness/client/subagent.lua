@@ -1,7 +1,3 @@
--- Subagent orchestration: spawn a child session for a `subagent_request`
--- event, run it, and report its final answer back to the parent's serve
--- process. Also owns tearing down every child when a parent is unloaded.
-
 local M = {}
 
 local state = require("harness.state")

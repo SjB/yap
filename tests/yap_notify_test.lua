@@ -1,7 +1,4 @@
 -- yap-test: mock_fast
--- Turn-done notification: User YapTurnDone fires once per completed
--- send with the turn payload; the default handler toasts only for a
--- buffer the user isn't looking at. The winbar counts open sessions by state.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local state = require("harness.state")

@@ -1,9 +1,3 @@
--- Session maintenance: keep the conversation inside the context window.
---
--- :YapClear replaces old tool-result bodies with an audit-log pointer;
--- :YapCompact inserts a summary prompt, sends it, then offers to delete the
--- superseded history. Both are ordinary (undoable) buffer edits.
-
 local M = {}
 
 local state = require("harness.state")
@@ -18,11 +12,8 @@ local session = require("harness.session")
 local running = state.running
 
 --- :YapClear [keep] — replace the bodies of all but the last `keep`
---- (default 2) yap:tool regions with a placeholder; the full output
---- stays in the audit log. Headers (flattened into the model's transcript)
---- and yap:ui diffs stay. This is the one sanctioned rewrite of
---- existing lines (R-live-output-tail): the user owns the document, and clearing old
---- tool output is what keeps long sessions inside the context window.
+--- (default 2) yap:tool regions with a placeholder; headers and yap:ui diffs
+--- stay. (The sanctioned rewrite of existing lines: R-live-output-tail.)
 function M.clear(buf, keep, opts)
   buf = (buf and buf ~= 0) and buf or vim.api.nvim_get_current_buf()
   keep = keep or 2
@@ -118,11 +109,9 @@ local function compact_prompt_lines(instructions)
   return lines
 end
 
---- :YapCompact — compaction as the visible, editable recipe: insert the
---- compact prompt, send it, then offer to delete the superseded history once
---- the summary has streamed in. The summary stays a visible # @assistant turn;
---- the deletion is an ordinary (undoable) buffer edit, never a hidden archive
---- (see |yap-compact|).
+--- :YapCompact — the visible, editable recipe (R-compaction-anchor): compact
+--- prompt, send, then offer to delete the superseded history. Deletion is an
+--- ordinary (undoable) edit (see |yap-compact|).
 function M.compact(instructions)
   M.compact_buf(vim.api.nvim_get_current_buf(), instructions)
 end
@@ -170,12 +159,9 @@ function M.offer(buf)
   end)
 end
 
---- Insert a `yap:compact` cut marker immediately above the summary (the last
---- # @assistant message). The marker drops the history above it from the next
---- request while the buffer keeps the full conversation; the summary below it
---- is a normal assistant turn, so nothing is lost. This is the "keep history"
---- counterpart to delete: the request is still bounded, only the buffer keeps
---- the old text.
+--- Insert the `yap:compact` cut marker above the summary (R-compaction-anchor):
+--- it drops the history above from the next request while the buffer keeps the
+--- full text.
 function M.cut(buf)
   if not vim.api.nvim_buf_is_valid(buf) then
     return

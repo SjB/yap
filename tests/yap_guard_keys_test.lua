@@ -1,6 +1,3 @@
--- Direct row keys on the guard board: r/d run/deny the approval under the
--- cursor without opening the transient, and i is bound for every row. Rule
--- rows are informational (r/d/i are no-ops there).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")

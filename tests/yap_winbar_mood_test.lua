@@ -1,7 +1,3 @@
--- The beacon picks a random glyph each tick from a single uniform set, and
--- only changes on the spinner tick — never on a redraw or on tool elapsed
--- time. Every glyph shares one size, so the test only asserts the glyph stays
--- within the set and that the beacon roams it rather than parking on one face.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local spinner = require("harness.ui.spinner")

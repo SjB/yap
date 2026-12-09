@@ -1,5 +1,3 @@
--- Guard state and boards are per session. There is no global auto-accept mode
--- or `A`/accept-All action: each owner gets its own board and `a` state.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 vim.o.columns = 200

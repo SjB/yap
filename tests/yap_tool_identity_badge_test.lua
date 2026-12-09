@@ -1,4 +1,3 @@
--- Named tool icons are muted; tool status still takes precedence.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 yap.setup({ model_groups = th.MOCK, nerd_font = true })

@@ -1,13 +1,3 @@
--- The pre-send cost guard: at most one confirmation before a turn that would
--- be expensive, then silence for the rest of the session. It is a speed bump,
--- not a policy: the alternative is a subscription window spent on a turn
--- nobody meant to run (see R-cost-guard).
---
--- The estimate errs high on purpose. It assumes every model step re-sends the
--- whole context at the uncached input rate, which is what a tool-heavy turn
--- does and what a route that reports no cache does. Caching only ever makes
--- the real bill smaller, so a turn under the threshold is genuinely cheap.
-
 local M = {}
 
 local state = require("harness.state")

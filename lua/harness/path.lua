@@ -1,7 +1,3 @@
--- Session path resolution — one place for the cwd↔slug transform, the
--- session name (its directory), and the derived file paths. The audit log
--- and notes are fixed-name siblings of the session markdown.
-
 local M = {}
 
 local cached_home
@@ -57,17 +53,14 @@ M.dirs = {
   sessions_dir = config_home() .. "/yap/sessions",
 }
 
---- The XDG config home (see config_home above), exported so every default
---- that points into yap's config directory resolves against the real home
---- directory. A relative or unset `$HOME` must never collapse a data path
---- into the project (R-data-paths).
+--- config_home, exported so every config-directory default resolves against
+--- the real home directory (R-data-paths).
 function M.config_home()
   return config_home()
 end
 
---- Expand a data-path setting: a leading `~` resolves against home(), an
---- absolute path passes through. A relative path is refused — yap's data
---- directories must never be resolved against the project directory.
+--- Expand a data-path setting (R-data-paths): `~` — home(), absolute
+--- passes through, relative is refused.
 function M.expand(path)
   if path:sub(1, 1) == "~" then
     return vim.fs.normalize(home() .. path:sub(2))
@@ -266,11 +259,8 @@ function M.tail_buf_name(buf, label)
   return "Yap Tail: " .. (label or M.session_name(path))
 end
 
---- The directory holding a session's sidecar data (audit log and assets).
---- For a transcript under the sessions root this is the transcript's own
---- directory (the legacy layout, so sidecars still move with a directory
---- rename). For a transcript elsewhere it is the central directory the
---- frontmatter records and the buffer keeps as `yap_data_dir`.
+--- Sidecar data dir (R-session-is-file): the transcript's own dir under the
+--- sessions root, else the frontmatter-recorded `yap_data_dir`.
 function M.data_dir(buf)
   if vim.b[buf].yap_data_dir and vim.b[buf].yap_data_dir ~= "" then
     return vim.fs.normalize(vim.b[buf].yap_data_dir)
@@ -279,10 +269,7 @@ function M.data_dir(buf)
   return vim.fn.fnamemodify(path, ":h")
 end
 
---- The session's JSON Lines audit log: <data_dir>/audit.jsonl. It follows the
---- session's data directory (see data_dir), not the current working
---- directory, so a session opened from another project still writes to its
---- own log.
+--- <data_dir>/audit.jsonl (R-audit-log): follows data_dir, not cwd.
 function M.audit_path(buf)
   return M.data_dir(buf) .. "/audit.jsonl"
 end
@@ -320,13 +307,9 @@ function M.cache_dir_for(data)
   return cache_home() .. "/yap/sessions/" .. rel
 end
 
---- The session's cache folder: the regenerable counterpart to assets/, kept
---- under the XDG cache home (outside the synced sessions tree) so disposable
---- downloads, clones, build trees, transient tool logs and the sandbox's /tmp
---- writes never sync. It mirrors the session's data-dir path under
---- ~/.cache/yap/sessions, so one cache folder maps to one session. It is NOT
---- created here; the backend creates it lazily on first use. :YapDelete removes
---- it together with the session's data directory.
+--- The session's cache folder (R-frontmatter: mirrors data_dir under the XDG
+--- cache home). Not created here — the backend creates it lazily; :YapDelete
+--- removes it with the session's data dir.
 function M.cache_dir(buf)
   return M.cache_dir_for(M.data_dir(buf))
 end

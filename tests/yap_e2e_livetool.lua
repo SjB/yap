@@ -1,10 +1,4 @@
 -- yap-test: slow mock_stream
--- E2E: a running tool is visible WITHOUT streaming into the session buffer:
--- the header lands immediately, the closed tool fold shows the elapsed time,
--- and the live output stays in the tool's log file (rendered by live()),
--- never in the buffer. The result lands once, at completion. stop()
--- mid-run leaves the buffer parseable (dangling tool region repaired on
--- process exit). auto_open_live opens the tail viewer by itself.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")

@@ -1,13 +1,3 @@
--- yap text objects: operate on the buffer's structure — a whole message
--- (`# @role` message) or a display region (thinking/tool/error marker region).
---
---   im / am   inner / a message      (content without heading / whole message)
---   it / at   inner / a region       (content without markers / whole region)
---
--- so `dit` clears a thinking/tool region, `dat` removes it entirely, `cim`
--- replaces a message body while keeping its `# @role` heading, `dam` drops
--- a message wholesale.
---
 -- Standard Vim text-object recipe (:h text-object-define): the visual-mode
 -- mapping is an <expr> that brackets the range with the '[ '] marks and
 -- returns "`[o`]"; the operator-pending mapping just re-enters visual mode
@@ -53,8 +43,8 @@ local function message_range(lnum)
   return heading, nxt or (vim.fn.line("$") + 1)
 end
 
--- The same cached scan used for folding and navigation recognizes region
--- boundaries and ignores marker-looking lines inside fenced tool results.
+-- Reuses the structural parse (R-single-reader): marker-looking lines inside
+-- fenced tool results are not boundaries.
 local function region_range(lnum)
   for _, detail in ipairs(fold.parse(vim.api.nvim_get_current_buf()).regions) do
     if detail.finish and detail.start <= lnum and lnum <= detail.finish then

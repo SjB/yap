@@ -1,8 +1,3 @@
--- The pre-send cost guard and the picker's rate preview (R-cost-guard).
---
--- Pure state: no provider traffic. The price map is seeded through the same
--- JSON cache the backend writes, so this pins the decoding as well as the
--- arithmetic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = { agent = "openai/gpt-6-astra", flash = "" } })
 

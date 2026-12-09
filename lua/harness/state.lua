@@ -1,8 +1,3 @@
--- Shared mutable state for the yap harness: the per-buffer maps the winbar,
--- send/backend orchestration and session picker all read and write.
--- Centralizing them here is what lets winbar, stream, buffers and sessions
--- each live in their own module while reaching into the same tables.
-
 local M = {
   sessions = {}, -- buf -> true (every open yap session, for the global rollup)
   running = {}, -- buf -> active turn (owned by client.stream)

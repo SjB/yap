@@ -1,7 +1,3 @@
--- The skill-read badge: a `read` whose target lies under skills_dir shows a
--- book glyph in the sign column instead of no badge, so a glance shows when a
--- turn actually loaded a skill. Detection keys off the tool header's name +
--- arguments, never the result body. Pure state, no provider traffic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 -- skills_dir lives under the real home so the `~`-prefixed read path case can

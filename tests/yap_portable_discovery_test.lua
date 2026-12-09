@@ -1,7 +1,3 @@
--- The saved-session picker (sessions(), '+') lists an open portable
--- transcript while its buffer pins it: a session created next to a file or at
--- a custom path has no fixed discoverable location, so closing the buffer
--- removes it (there is no index to find it again).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 

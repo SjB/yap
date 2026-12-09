@@ -1,10 +1,3 @@
--- Auto-clear: keep a long session inside the context window by clearing old
--- tool-result bodies after a turn that leaves the conversation over budget.
--- There is no model call and no prompt: :YapClear replaces each old body with
--- a one-line audit-log pointer, so the request shrinks while the full output
--- stays reachable in the audit log (and the model can read it back if it
--- needs it). :YapCompact remains the manual, summary-based option.
-
 local M = {}
 
 local state = require("harness.state")

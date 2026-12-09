@@ -1,9 +1,3 @@
--- Panels (guard board, scratch, live tail) are plain windows, never
--- 'winfixbuf'-pinned: :e and file pickers reuse them like any other window.
--- The picker's open path is vim.api.nvim_win_set_buf (mini.pick's H.edit),
--- which raises E1513 on a pinned window — so both are asserted here. Their
--- buffers survive (hidden) and their toggles reopen them, so a stray :e or
--- pick never loses panel state.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot()
 local guard = require("harness.ui.guard")

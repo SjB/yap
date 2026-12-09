@@ -1,7 +1,3 @@
--- Session titling: generate the one-line description shown in the winbar and
--- session picker, by asking the `flash` model group to label the latest user
--- request ("user") and to summarize the whole session ("answer").
-
 local M = {}
 
 local frontmatter = require("harness.model.frontmatter")

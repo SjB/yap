@@ -1,20 +1,3 @@
--- Markdown colouring for yap session buffers: Vim's own
--- `syntax/markdown.vim`, with the tree-sitter parser left fully intact for
--- decoration renderers (touchup, render-markdown).
---
--- Why not the tree-sitter highlighter: its per-redraw parse range is
--- line('w0')..line('w$') in *buffer* rows, so with folds closed a short window
--- spans thousands of rows and the cost grows with session size — holding j/k
--- overruns the input budget. Vim's syntax engine only evaluates displayed
--- lines, and it covers inline emphasis plus embedded fence languages.
---
--- Why the parser and its injections stay: decoration renderers read the
--- parsed tree, not the highlighter. The measurements, and the alternatives that
--- were tried and rejected, are in R-presentation-hygiene (AGENTS.md).
---
--- The rest of the file repairs what the syntax engine gets wrong on a
--- transcript: unlinked groups, fences inside thinking comments, syntax sync.
-
 local M = {}
 
 -- Fence languages that get embedded syntax colouring. These all ship with

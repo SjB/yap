@@ -1,6 +1,3 @@
--- Each script runs in its own Neovim with a private home and, if requested,
--- its own loopback provider. A first-line `-- yap-test: [slow] [mock_name]`
--- declares timing-sensitive cases and their optional Python fixture.
 local MiniTest = require("mini.test")
 local TESTS = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
 local ROOT = vim.env.YAP_ROOT or vim.fn.fnamemodify(TESTS, ":h")

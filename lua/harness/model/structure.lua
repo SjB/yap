@@ -1,6 +1,3 @@
--- Shared structural parser for folding and navigation.
--- Extracted from harness.ui.fold
-
 local M = {}
 
 local util = require("harness.util")

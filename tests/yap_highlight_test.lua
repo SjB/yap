@@ -1,6 +1,3 @@
--- Markdown colouring policy: a yap session buffer is coloured by Vim's
--- markdown syntax, not the tree-sitter highlighter, and the parser keeps its
--- injections (decoration renderers read the tree, not the highlighter).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local highlight = require("harness.session.highlight")
 

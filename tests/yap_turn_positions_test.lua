@@ -1,7 +1,4 @@
 -- yap-test: slow
--- Every terminal outcome should leave a sendable transcript. Drive the wire
--- frames directly so partial output, embedded errors and the graceful-vs-hard
--- stop distinction are deterministic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local state = require("harness.state")

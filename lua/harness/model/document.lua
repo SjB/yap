@@ -1,10 +1,3 @@
--- Conversation document primitives: what a buffer would send, plus
--- appending/following streamed content. This is the buffer-is-state core.
---
--- Parsing is not here: the Go document server owns the transcript → request
--- conversion (R-single-reader), so messages() is a query rather than a Lua
--- implementation of the flatten/merge/marker rules.
-
 local M = {}
 
 local util = require("harness.util")

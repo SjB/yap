@@ -1,8 +1,3 @@
--- Hiding a clean session must not rewrite its transcript. The hide-save
--- exists only to persist unsaved text (see yap_hide_save_test.lua); a clean
--- buffer used to be re-written anyway, which re-stamped `updated_at` and
--- bumped the file mtime — so merely opening or closing a session reordered
--- the picker. Pin the mtime and assert a clean hide leaves the file alone.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

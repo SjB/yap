@@ -1,13 +1,7 @@
--- Request-only "hidden" context: transient, environment-dependent state
--- appended to the trailing user message on every send.
---
--- It is never stored in the session buffer. Changing a provider's output can
--- invalidate cross-turn prompt cache reuse because previous tails are absent
--- from the stored history. Yap ships no built-in providers.
---
--- Providers are functions returning a string (or nil/"" to contribute
--- nothing). Plugins may add providers with
--- `require("harness.model.context").register(fn[, order])`.
+-- Request-only "hidden" context, appended to the trailing user message on
+-- send and never stored in the buffer (R-request-context-tail). Providers
+-- are functions returning a string (or nil/"" to contribute nothing);
+-- plugins register them with register(fn[, order]).
 
 local M = {}
 

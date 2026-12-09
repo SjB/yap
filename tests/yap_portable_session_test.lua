@@ -1,7 +1,3 @@
--- A session transcript can live anywhere: a yap-shaped markdown file outside
--- the sessions root is adopted on open, keeps its audit log and assets in a
--- central data directory (recorded in frontmatter as `data_dir`), and does not
--- chmod the containing project directory. Ordinary markdown is not adopted.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 

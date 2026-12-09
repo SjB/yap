@@ -1,19 +1,7 @@
--- yap.nvim — the buffer is the conversation.
---
--- A yap buffer is plain markdown. Headings of the form `# @user`,
--- `# @assistant` and `# @system` delimit messages; everything between
--- headings is message content. The buffer is the ONLY state: deleting a
--- message removes it from the conversation, editing an assistant reply
--- changes what the model "said", inserting a fake reply steers it.
--- gptel semantics, Neovim native.
---
--- Sending serializes the whole buffer to the `yap` binary, which talks
--- to the provider and streams the reply back into the buffer.
---
--- This module is the facade + composition root: it re-exports the public
--- API and wires the autocmds. The implementations live in sibling modules —
--- stream (send/cancel), buffers (open/fork/adopt), sessions (pickers/live
--- tail/reveal), maintain (clear/compact), and system (system prompt).
+-- Facade + composition root: re-exports the public API and wires the
+-- autocmds. Implementations live in sibling modules — stream (send/cancel),
+-- buffers (open/fork/adopt), sessions (pickers/live tail/reveal),
+-- maintain (clear/compact), and system (system prompt).
 
 local M = {}
 

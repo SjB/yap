@@ -1,8 +1,3 @@
--- A subagent belongs to exactly the session that spawned it: recorded as a
--- single child->parent directory pointer (`subagent_parent`), never copied
--- into a fork. Both pickers nest a subagent under its one parent; a fork does
--- not inherit its source's agents, and a pre-fork agent stays under its
--- original parent only.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local session = require("harness.session")

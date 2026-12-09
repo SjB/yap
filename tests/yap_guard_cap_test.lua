@@ -1,7 +1,3 @@
--- The guard board caps its settled-history list (30 rows), but a parked
--- approval is live state and always shown first: a backlog of settled rows
--- must never hide a parked approval. History is recorded in memory for this
--- Neovim process, so the cap applies to rows accumulated since startup.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")

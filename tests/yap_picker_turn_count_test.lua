@@ -1,6 +1,3 @@
--- A session awaiting its next reply shows its completed turn count in the
--- picker, so an open-but-idle conversation reads its size at a glance. A
--- running session shows elapsed time instead; other open rows show neither.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local frontmatter = require("harness.model.frontmatter")

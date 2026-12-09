@@ -1,12 +1,3 @@
--- Right-click popup menu additions.
---
--- Menus are global: there is no buffer-local menu. The session verbs are
--- therefore defined once and revealed by a MenuPopup handler only while the
--- menu opens over a yap session buffer (vim.b[buf].yap). Each action re-checks
--- the buffer as defense in depth, so a right-click anywhere else is a no-op.
--- The visual "Explain selection" entry is intentionally global: it evaluates
--- any buffer's selection through :YapEval.
-
 local M = {}
 
 -- Flat normal-mode verbs, one top-level PopUp item each (the same shape as the

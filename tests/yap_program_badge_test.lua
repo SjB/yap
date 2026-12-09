@@ -1,9 +1,3 @@
--- Program, privileged and subagent badges in the sign column. A bash call
--- badges the program it runs (allowlisted command glyph, else a generic
--- terminal); a sudo/doas command badges the escalation above the plain
--- approval check; a `subagent` call badges the delegation. Detection keys off
--- the tool header plus the parsed tool_program event, never the result body.
--- Pure state, no provider traffic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 th.load()
 local badge = require("harness.ui.badge")

@@ -1,8 +1,3 @@
--- A transient failure being retried advertises itself with the backoff icon
--- left of the running beacon: seconds of silence before the first token
--- otherwise read as a hang. stream.lua sets state.retrying on the `retry` event
--- and clears it when the retried attempt produces its first text (or ends), so
--- the icon follows state alone.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local icons = require("harness").config.icons

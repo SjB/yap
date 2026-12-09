@@ -1,7 +1,3 @@
--- Busy beacon animation: uniform circle glyphs, a short arrival, and an
--- independent amber → coral → rose hue tween. A long tool call slows the
--- face changes without slowing the color.
-
 local M = {}
 
 local state = require("harness.state")

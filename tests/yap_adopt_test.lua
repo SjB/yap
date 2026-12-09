@@ -1,5 +1,3 @@
--- Opening a session file directly (including from a file explorer) adopts
--- it as a listed, file-backed Yap buffer with local keymaps and a live tail.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local session = require("harness.session")

@@ -1,9 +1,3 @@
--- yap session buffers carry exactly one language server: the `yap lsp`
--- client (completion, diagnostics). Any other client that attaches
--- is detached buffer-locally (not stopped, so a shared server keeps serving
--- ordinary files). This covers both directions: a markdown client that
--- attached during :edit before the buffer was marked, and one that attaches
--- later via LspAttach.
 
 local real = {
   start = vim.lsp.start,

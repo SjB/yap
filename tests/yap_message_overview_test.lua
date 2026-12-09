@@ -1,8 +1,3 @@
--- The message overview picker walks the local structural parse (not the LSP):
--- one row per `# @role` message, newest first, jumping to the message's first
--- content line — for an assistant reply that is the answer after the tool
--- calls and thinking, not the heading. The preview anchors on that same line,
--- verbatim, headed by the line range. Nothing is drawn around the excerpt.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

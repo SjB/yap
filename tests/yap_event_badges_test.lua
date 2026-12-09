@@ -1,7 +1,3 @@
--- Parser/fold badge coverage for session events: the parser still attaches a
--- cost override and a stop marker to their assistant fold, and neither is a
--- turn reading — so the heading carries no badge. Only a fork badges the
--- frontmatter fold's sign column. Pure state, no provider traffic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local fold = require("harness.ui.fold")
 local badge = require("harness.ui.badge")

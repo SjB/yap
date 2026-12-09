@@ -1,17 +1,3 @@
--- yap session persistence & picker.
---
--- A yap session is just the buffer's markdown written to a file — the
--- buffer IS the conversation, so the file is a lossless serialization.
--- Sessions live under ~/.config/yap/sessions/<cwd-slug>/ and are
--- autosaved after every completed reply. The transcript filename is the
--- session title: rename session.md with :file, :saveas or your file explorer.
--- Views show the filename title when the transcript was renamed, else the
--- generated description; an unnamed blank session appears while its buffer
--- is loaded, and an unsent prompt keeps it discoverable after unloading.
--- A scaffold-only interactive eval is hidden until edited or sent. Subagent
--- sessions belong to the conversation that spawned them: the single sessions()
--- picker nests them under their parent only while the parent is open.
-
 local view = require("harness.ui.view")
 
 local M = {}
@@ -43,11 +29,8 @@ function M.rail_prefix(rails, is_last)
   return table.concat(parts)
 end
 
---- Stamp `turns` (completed `# @assistant` replies) in the frontmatter
---- immediately before the buffer is written, so the picker's session depth
---- stays current after a turn, compaction, or hand edit. Skipped when
---- unchanged, or with no frontmatter. `updated_at` is deliberately not
---- touched here: it records the last completed turn (see touch()).
+--- Stamp `turns` before the buffer is written (R-frontmatter). Skipped
+--- when unchanged or with no frontmatter; `updated_at` is touch()'s job.
 local function stamp_turns(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local e = frontmatter.block_end(lines)
@@ -71,11 +54,8 @@ local function stamp_turns(buf)
   frontmatter.write(buf, e, fm)
 end
 
---- Stamp `updated_at` with "now": the field means "last completed turn", not
---- "last write". sync() initializes it to the creation time, and only a
---- finished turn advances it here — so merely opening, hiding, or saving a
---- session never moves it, and the picker's recency order stays stable
---- across open/close.
+--- Stamp `updated_at` (R-frontmatter: last completed turn, not last write);
+--- sync() initializes it to the creation time.
 function M.touch(buf)
   local e = frontmatter.block_end(buf)
   if not e then
@@ -472,9 +452,8 @@ function M.file_title(path)
   return base:gsub("%.md$", "")
 end
 
---- The session's permanent title: a renamed transcript's basename wins over
---- the generated description, so renaming `session.md` is the only way to give
---- a session a title that survives its next turn.
+--- Permanent title (R-frontmatter): the renamed transcript's basename wins
+--- over the generated description.
 function M.identity(path, description)
   return M.file_title(path) or (description and description ~= "" and description) or nil
 end
@@ -552,12 +531,8 @@ local function utc_epoch(s)
   return days * 86400 + h * 3600 + mi * 60 + se
 end
 
---- List saved sessions. scope = "cwd" (default) or "all" (every project
---- under the sessions root).
---- Items: { path, activity, text, model, previous?, agents }, open
---- sessions first then most-recent activity; `model`/`previous` and the agent
---- count come from the session frontmatter. Forks are top-level
---- branches; subagents nest only while their parent is open.
+--- List saved sessions (scope "cwd"|"all": R-session-is-file). Items:
+--- { path, activity, text, model, previous?, agents }.
 function M.list(scope)
   -- Candidate transcripts: { path, project }, where `project` prefixes the
   -- label only in the "all" scope so sessions from different worktrees are

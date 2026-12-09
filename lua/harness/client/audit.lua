@@ -1,19 +1,3 @@
--- The session's audit log, and the live tool tail that follows it.
---
--- Two responsibilities, kept apart:
---
---   audit.jsonl is the append-only durable record (R-audit-log): every tool
---   call, result, attachment, approval request/answer, retry, steer,
---   model change and turn journal. `append_event` writes it; `:YapClear`
---   placeholders and the guard board read it. Nothing here renders it.
---
---   The tail viewer (live()) is a plain tail of the running tool's output:
---   one unlisted buffer per session that shows a `$ command` header per bash
---   call followed by that call's streamed bytes, newest at the bottom. It is
---   never replayed from the audit log — a stopped tool leaves an empty tail,
---   and the full output lives in the tool's temp log (and, for the result,
---   in the audit log's tool_result entry).
-
 local M = {}
 
 local paths = require("harness.path")

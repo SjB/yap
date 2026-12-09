@@ -1,6 +1,3 @@
--- The session picker previews the saved file: the initial # @user message and
--- the last # @assistant answer, rendered as markdown. preview() is also the
--- shared preview used by the single sessions() picker.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local session = require("harness.session")

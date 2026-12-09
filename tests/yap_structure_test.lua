@@ -1,8 +1,3 @@
--- One document reader. Every consumer of the session markdown (the request
--- messages, :YapClear, :YapCompact's history delete, the end-of-turn repair and
--- the picker labels) derives from harness.model.structure, so a construct that
--- *looks* like structure but is quoted inside a fence or a marker region is
--- never mistaken for one.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")

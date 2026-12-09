@@ -1,7 +1,3 @@
--- Native za/zo fold opens survive streaming: the reconcile must preserve
--- a fold opened with za (not just yap's <Tab>) across structural appends,
--- while a NEW fold streamed in afterwards still adopts the view's foldlevel
--- (does not inherit the manual open).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local fold = require("harness.ui.fold")

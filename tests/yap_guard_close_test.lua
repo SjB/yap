@@ -1,7 +1,3 @@
--- Closing the guard board when it is the tab's last window must close the
--- tab (like native :q), not raise E444 "Cannot close last window". This
--- happens after :bd on the anchored session: the redirect collapses the
--- session's now-empty split, leaving the board alone in the tab.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local guard = require("harness.ui.guard")

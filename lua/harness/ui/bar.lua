@@ -1,9 +1,3 @@
--- Shared helpers for window-chrome expressions (winbar/statusline), used by
--- the guard board and the live tool tail. Both render a title plus a subject
--- on the left of a window-local 'winbar' and a shortcut line in the
--- 'statusline'; these helpers keep the %-escaping and the statusline-window
--- lookup in one place.
-
 local M = {}
 
 --- Double a literal `%` so it cannot start a statusline format item.

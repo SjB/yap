@@ -1,6 +1,3 @@
--- The guard board's inbox presents each parked approval like the live tail: a
--- muted prompt (`$ ` for bash, the tool name otherwise) and a bright command,
--- and the session as a compact [id] chip. The per-session list has no separator rows.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")

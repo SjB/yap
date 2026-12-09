@@ -1,20 +1,3 @@
--- :YapEval! — a one-shot filter over the current selection. Each call also
--- leaves a quiet, reopenable session file with its request and answer.
--- The selected lines are sent to the eval model with no tools; the returned
--- text replaces the selection in place (`!`-semantics, but asynchronous and
--- undoable like any other buffer edit).
---
--- With a linewise range (a visual selection or an explicit `:1,5`):
---   - In a yap session buffer the replacement is wrapped as a single
---     `# @assistant` message, so a selection of turns collapses to a summary.
---   - In any other buffer it is plain text, so the same command refactors a
---     function without leaving a stray heading behind.
---
--- With no range, the model's output is inserted at the cursor as new lines —
--- "generate three fake addresses" fills a fresh, empty (No Name) buffer.
---
--- :YapEval (no bang) runs a separate session in the background; see M.session.
-
 local M = {}
 
 local structure = require("harness.model.structure")

@@ -1,12 +1,3 @@
--- One read-only guard board per session. A parked approval stays visible at
--- the top; each settled decision folds independently beneath it. History is
--- in memory only. `a` toggles auto-accept for that session. Actions are
--- direct keys on the cursor row.
---
--- The description and the live counts are window chrome, not rows: they ride a
--- window-local 'winbar', and the shortcut line is the window's 'statusline',
--- so neither scrolls away however many rows the board holds.
-
 local M = {}
 
 local state = require("harness.state")

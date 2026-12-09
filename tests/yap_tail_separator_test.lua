@@ -1,6 +1,3 @@
--- The live tool tail separates consecutive commands with a horizontal rule
--- and highlights each `$ command` header, so dense streamed output reads as
--- distinct blocks.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local audit = require("harness.client.audit")
 local drawer = require("harness.ui.drawer")

@@ -1,9 +1,3 @@
--- The MCP badge: any tool the backend registers under the reserved `mcp_`
--- prefix draws the MCP mark in the sign column, so a transcript shows which
--- calls went out to a server rather than running natively. Detection keys off
--- the tool header's name alone: the manager names every tool
--- `mcp_<server>_<tool>` and a lazy server's loader `mcp_<server>`, so no
--- per-server table is involved. Pure state, no provider traffic.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 yap.setup({ model_groups = th.MOCK })

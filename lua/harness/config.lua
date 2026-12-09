@@ -1,7 +1,6 @@
 -- yap configuration: the defaults table and provider/model discovery.
--- Everything else reads the live table through
--- `require("harness").config` (which init.lua points at M.defaults), so a
--- setup() call extends this table in place and every reader sees it.
+-- setup() mutates M.defaults in place, so every `require("harness").config`
+-- reader sees the change without re-resolving.
 
 local M = {}
 

@@ -1,15 +1,6 @@
--- :checkhealth harness — diagnose the environment yap runs in: the editor, the
--- backend binary, provider settings, ripgrep, the bubblewrap sandbox, the
--- session data root, the model group and the model cache.
---
 -- collect() returns structured items ({ name, status, lines }) so the checks
 -- are testable without parsing rendered output; check() renders them through
--- vim.health. lua/harness/health.lua is the entry point :checkhealth discovers.
---
--- Every check reads only what the plugin itself reads (config.defaults,
--- harness.path, the settings file) and stays fast: the two subprocess probes
--- (`yap tools`, `bwrap … true`) have explicit timeouts, and the session walk
--- is the same one the picker uses.
+-- vim.health. (What gets checked and why: R-health-check.)
 
 local M = {}
 

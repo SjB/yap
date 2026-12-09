@@ -1,8 +1,3 @@
--- Session buffer lifecycle: create, open, adopt, fork, focus, delete and teardown.
---
--- Conversations are listed, file-backed buffers. Delegated agents remain
--- unlisted and are reachable through the session tree.
-
 local M = {}
 
 local state = require("harness.state")
@@ -413,12 +408,7 @@ end
 
 --- Load `path` into the current window, briefly clearing `winfixbuf` so a
 --- window fixed to its buffer can still be redirected by `:edit` (E1513).
----
---- The read is forced to utf-8. A session file is UTF-8, but one stray byte
---- in it (a tool result that dumped binary) makes 'fileencodings' fall back to
---- latin1, and from then on every :write re-encodes the WHOLE transcript to
---- latin1 — one 0xBF per character outside latin1. Forcing the encoding on
---- read keeps writes utf-8 and repairs the stray byte to `?` instead.
+--- The read is pinned to utf-8 (see yap_encoding_test.lua).
 local function edit_buf(path)
   local win = vim.api.nvim_get_current_win()
   local fixed = vim.wo[win].winfixbuf

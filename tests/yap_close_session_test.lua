@@ -1,13 +1,4 @@
 -- yap-test: mock_close
--- E2E: the close_session tool wipes the buffer only after the turn has fully
--- completed and the session file has been saved. The reply streams out, the
--- file is written, then the buffer is deleted — so "close the session when
--- done" works as a tool call and the conversation stays resumable from disk.
---
--- Two landing behaviors, matching native buffer deletion (yap_bd_test):
---   * closing the CURRENT session returns to the alternate listed buffer;
---   * a turn finishing in the BACKGROUND wipes the buffer quietly and leaves
---     the user where they are (no redirect, no notification).
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local state = require("harness.state")

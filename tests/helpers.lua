@@ -1,20 +1,13 @@
 -- Shared scaffolding for the test scripts beside this file.
 --
--- Every script here used to open with the same three or four lines — resolve
--- the checkout, put it on 'runtimepath', load the module and call setup() —
--- and then repeat the same buffer-text and polling idioms throughout. This is
--- that scaffolding, once.
---
--- tests/suite.lua runs each script with `dofile` in a child Neovim, so a file
--- next to it has no module name on 'runtimepath' (Neovim only searches `lua/`
--- there). Every script therefore loads this file by path:
+-- tests/suite.lua runs each script with `dofile` in a child Neovim, so a
+-- file next to it has no module name on 'runtimepath'; every script loads
+-- this by path:
 --
 --   local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
---   local yap = th.boot({ model_groups = th.MOCK })
 --
--- Loading it is itself the preamble's first step — ROOT resolved and the
--- checkout ahead of an installed copy on 'runtimepath' — so a script that
--- only needs a submodule still loads it and then requires what it needs.
+-- Loading it also resolves ROOT and puts the checkout ahead of an installed
+-- copy on 'runtimepath'.
 local M = {}
 
 --- The checkout root: $YAP_ROOT when the runner set it (tests/fast.sh and

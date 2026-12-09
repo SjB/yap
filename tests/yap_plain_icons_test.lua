@@ -1,4 +1,3 @@
--- Explicit plain-Unicode mode works even when the terminal cannot report font support.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ nerd_font = false, model_groups = th.MOCK, icons = { steer = "→" } })
 local icons = yap.config.icons

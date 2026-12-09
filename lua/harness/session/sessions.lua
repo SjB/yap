@@ -1,6 +1,3 @@
--- Session listing and navigation: the session picker, the live tool
--- tail, guard-board call reveal, and "which session owns this buffer".
-
 local M = {}
 
 local state = require("harness.state")
@@ -192,10 +189,7 @@ local function saved_session_running_sec(path)
   end
 end
 
---- Pick a session and open it. scope: "cwd" (default) or "all" (every
---- project under the sessions root). Lists saved sessions, annotates open
---- rows with a live status icon, and nests subagents while their parent is
---- open (forks are top-level branches).
+--- Pick a session and open it (scope "cwd"|"all": R-session-is-file).
 function M.sessions(scope)
   session.pick({
     scope = scope,

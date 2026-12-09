@@ -1,8 +1,3 @@
--- A stale or invalid g:statusline_winid must not move the winbar's state
--- icon out of the gutter. The winbar is a %! expression: Neovim sets
--- g:statusline_winid while it evaluates that expression and unsets it
--- afterwards, but a call path that leaves a stale id (or zero) behind must
--- fall back to the current window rather than read the gutter from window 0.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local icons = require("harness").config.icons

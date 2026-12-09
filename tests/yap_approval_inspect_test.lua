@@ -1,7 +1,4 @@
 -- yap-test: mock_approval
--- A parked approval is non-blocking: it notifies (distinctly) instead of
--- popping a modal, the guard board shows it, Inspect focuses the matching
--- tool region, and Deny (the board's answer path) continues the turn.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local chat = yap.new()

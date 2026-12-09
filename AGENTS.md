@@ -11,6 +11,13 @@ renumbering anything. Code, tests, and discussions refer to them by slug. For a 
 change, find the relevant rule, update it with the implementation, and add or adjust the
 corresponding tests; preserve the reason for the rule, not just the current mechanics.
 
+Code comments may add local clarity and may name a rule by slug to anchor a local
+choice, but they must not restate a rule's contract, and they must not carry
+project-level rationale. A durable design invariant, a deliberate trade-off, or a
+"why this changed" note belongs in the relevant `R-*` rule (or `doc/yap.txt`) or in
+the commit message — not in a code comment. If a comment is just re-explaining a rule
+or the filename, delete it.
+
 ## Running the tests
 
 Yap requires Neovim 0.11 or newer (`vim.snippet.expand`, `vim.lsp.get_clients`).
@@ -25,8 +32,9 @@ Outside the devShell, `tests/run.sh` uses `nvim` on `PATH`. Set `YAP_MINI_NVIM`
 to a mini.nvim checkout, or let the runner resolve one from nixpkgs.
 
 ```sh
-CGO_ENABLED=0 go test ./...         # Go only
-YAP_TEST_FILTER=winbar tests/run.sh # Lua cases with winbar in the name
+CGO_ENABLED=0 go test ./...                 # Go only
+YAP_TEST_FILTER=winbar tests/run.sh         # Lua cases with winbar in the name
+nvim --headless -u NONE -l tests/minitest.lua  # Lua suite only (no Go build)
 ```
 
 The shell runner builds the agent into the cache dir (`$XDG_CACHE_HOME/yap/bin/yap`)

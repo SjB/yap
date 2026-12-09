@@ -1,5 +1,3 @@
--- Winbar rendering: state, other sessions, title, centered identity and usage.
-
 local M = {}
 
 local state = require("harness.state")
@@ -191,9 +189,8 @@ local function full_description(buf)
   return full
 end
 
---- The un-truncated session title: a renamed transcript's filename (the
---- session's permanent title), else the generated description. The filename
---- is read every call, so a `:file` rename shows up without a buffer change.
+--- Un-truncated title (R-frontmatter): renamed filename else description.
+--- Read every call, so a `:file` rename shows up without a buffer change.
 local function full_title(buf)
   return session.file_title(session.display_path(buf)) or full_description(buf)
 end

@@ -1,6 +1,3 @@
--- Small presentation helpers shared by the session UI, guard board and live
--- tail. The guard owns manual folds; the tail does not.
-
 local M = {}
 
 --- Register a linked highlight group. `link = to` (not a fixed color) keeps

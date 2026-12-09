@@ -1,8 +1,4 @@
 -- yap-test: mock_write
--- A `:file`/`:saveas` rename names the transcript without re-rooting the
--- session into the current working directory: save() keeps its basename in
--- the session directory, so the write stays there and the project directory's
--- permissions are untouched.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 

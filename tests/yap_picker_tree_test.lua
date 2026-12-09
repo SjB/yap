@@ -1,6 +1,3 @@
--- The session picker tree shows each row's state: a subagent row carries its
--- own state glyph where its type glyph used to be, and the picker no longer
--- has a robot icon to configure.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 assert(yap.config.icons.agent == nil, "subagent type glyph should be gone")

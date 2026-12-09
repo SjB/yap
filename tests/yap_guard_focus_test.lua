@@ -1,5 +1,3 @@
--- Focus and navigation are scoped to the owning board. A board never mixes
--- approvals or history from another session, and an empty board still accepts `a`.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")

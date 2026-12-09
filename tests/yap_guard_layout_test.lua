@@ -1,5 +1,3 @@
--- Pending approvals stay open above a History heading. Settled calls fold
--- independently and show decision metadata while the full command is hidden.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")

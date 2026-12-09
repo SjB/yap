@@ -1,7 +1,3 @@
--- A subagent shares its parent's guard board: the child's parked approval
--- surfaces on the parent's board (with its own [id] chip) below the parent's
--- own, the board counts both, and the parent's `a` auto-accept sweeps them.
--- A subagent's settled decision also lands in the parent's history.
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 vim.o.columns = 200
