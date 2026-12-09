@@ -168,8 +168,6 @@ function M.start()
       spin_tick = spin_tick + 1
       local c = M.color()
       vim.api.nvim_set_hl(0, "YapBusySpin", { fg = c })
-      local guard = vim.api.nvim_get_hl(0, { name = "YapGuardModeBusySpin", link = false })
-      vim.api.nvim_set_hl(0, "YapGuardModeBusySpin", { fg = c, bg = guard.bg })
       vim.api.nvim_set_hl(0, "YapBusyText", { fg = c, italic = true })
       util.redraw_status() -- re-evaluates the winbar expression
       M.stop_if_idle()

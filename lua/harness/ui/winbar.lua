@@ -215,7 +215,6 @@ local function render_winbar(buf, win)
   local _, model = config.current_combo(buf)
   local title = full_title(buf)
   local icons = require("harness").config.icons
-  local nerd_font = require("harness").config.nerd_font
   local inactive = win ~= vim.api.nvim_get_current_win()
   local ok_w, width = pcall(vim.api.nvim_win_get_width, win)
   if not ok_w or not width or width <= 0 then
@@ -284,11 +283,6 @@ local function render_winbar(buf, win)
     -- keeps its state icon, so a waiting/errored/stopped/idle session stays
     -- visible at a glance from another window.
     local state_icons = {}
-    -- Without Nerd Fonts, keep the plain-Unicode indicator in its original
-    -- position. Nerd Font mode tints the primary status cell instead.
-    if state.auto_accept[buf] and not nerd_font then
-      state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
-    end
     if busy and stopped[buf] then
       -- The first stop is still unwinding. Keep the spinner visible, but
       -- distinguish cancellation from ordinary generation (even if an
@@ -368,15 +362,6 @@ local function render_winbar(buf, win)
       end
     end
 
-    if state.auto_accept[buf] and nerd_font then
-      -- Every branch appends its primary status last. Tint only that cell:
-      -- queued actions keep their own colors and the alert stays legible.
-      local primary = state_icons[#state_icons]
-      if primary then
-        primary.group = "GuardMode" .. primary.group
-      end
-    end
-
     local icon_width = width_of(state_icons)
     if gutter > 0 and icon_width <= gutter then
       local lead = math.floor((gutter - icon_width) / 2)
@@ -431,6 +416,10 @@ local function render_winbar(buf, win)
       for i, chip in ipairs(chips) do
         if i > 1 then
           island[#island + 1] = seg(" │ ", "Sep", true)
+        end
+        if i == 1 and id and state.auto_accept[buf] and icons.auto_accept ~= "" then
+          island[#island + 1] = seg(icons.auto_accept, "Guard", true)
+          island[#island + 1] = seg(" ", nil, true)
         end
         island[#island + 1] = seg(chip[1], chip[2], true)
       end
@@ -782,23 +771,6 @@ local function define_winbar_hl()
   local bar_bg = attr("WinBar", "bg") or attr("Normal", "bg")
   local inactive_bg = attr("WinBarNC", "bg") or attr("Normal", "bg")
   local fg = attr("WinBar", "fg") or attr("StatusLine", "fg")
-  -- A restrained theme-derived tint marks auto-accept without replacing the
-  -- status glyph or its foreground (including urgent approval/error colors).
-  local function tint(base, accent)
-    if not base or not accent then
-      return attr("Visual", "bg") or bg
-    end
-    local function channel(shift)
-      local a = math.floor(base / 2 ^ shift) % 256
-      local b = math.floor(accent / 2 ^ shift) % 256
-      return math.floor(a * 0.82 + b * 0.18 + 0.5)
-    end
-    return channel(16) * 65536 + channel(8) * 256 + channel(0)
-  end
-  local guard_bg = tint(bar_bg, attr("DiagnosticInfo", "fg"))
-  for _, group in ipairs({ "Busy", "BusySpin", "Idle", "Error", "Approval", "Needs" }) do
-    vim.api.nvim_set_hl(0, "YapGuardMode" .. group, { fg = attr("Yap" .. group, "fg"), bg = guard_bg })
-  end
   -- Recompute theme-owned surfaces on ColorScheme: caps use the bar's
   -- background, while padding and both counts share one opaque pill.
   vim.api.nvim_set_hl(0, "YapIslandCap", { fg = bg, bg = bar_bg })
@@ -820,6 +792,7 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandError", { fg = attr("YapError", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandApproval", { fg = attr("YapApproval", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandIdle", { fg = attr("YapIdle", "fg") or fg, bg = bg })
+  vim.api.nvim_set_hl(0, "YapIslandGuard", { fg = attr("DiagnosticInfo", "fg") or fg, bg = bg })
   -- Winbar text styles are aliases so theme colors and other attributes
   -- stay intact while the title and model stay italic and right-side items
   -- explicitly reset italics from linked theme groups.
