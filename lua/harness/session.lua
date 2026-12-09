@@ -224,11 +224,12 @@ function M.fork(buf, name, running)
   end
   local fm = frontmatter.parse(lines)
   local ending = fm and frontmatter.block_end(lines)
+  local body_start = 1
   if fm and ending then
     local created = os.date("!%Y-%m-%dT%H:%M:%SZ")
     local turns = 0
     for i = ending + 1, #lines do
-      if lines[i] == "# @assistant" then
+      if lines[i]:match("^# @assistant%s*$") then
         turns = turns + 1
       end
     end
@@ -246,14 +247,18 @@ function M.fork(buf, name, running)
     fork_fm.data_dir = vim.fn.fnamemodify(path, ":h")
     fork_fm.cache_dir = paths.cache_dir_for(fork_fm.data_dir)
     local block = frontmatter.render(fork_fm)
+    body_start = #block + 1
     vim.list_extend(block, vim.list_slice(lines, ending + 1))
     lines = block
   end
   -- A self-contained session carries its dropped photos with it: copy the
   -- source's assets folder and re-point the `file://` references at the copy.
   local src_assets = paths.assets_dir(buf)
+  local src_cache = paths.cache_dir(buf)
+  local dst_data = vim.fn.fnamemodify(path, ":h")
+  local dst_assets = dst_data .. "/assets"
+  local dst_cache = paths.cache_dir_for(dst_data)
   if vim.uv.fs_stat(src_assets) then
-    local dst_assets = vim.fn.fnamemodify(path, ":h") .. "/assets"
     paths.ensure_session_dir(dst_assets)
     local src_uri = vim.uri_from_fname(src_assets) .. "/"
     local dst_uri = vim.uri_from_fname(dst_assets) .. "/"
@@ -288,6 +293,24 @@ function M.fork(buf, name, running)
       lines[i] = l:gsub(vim.pesc(src_audit_ref), dst_audit_ref)
     end
   end
+  -- The body may still name the source's assets or cache dir by absolute
+  -- path (tool arguments, prose). Re-point those to the fork's own dirs so
+  -- the forked session writes into its own workspace: a write to the source's
+  -- dir would sit outside the fork's writable allowlist and trip the guard.
+  -- The frontmatter block is skipped — its `forked_from` must keep naming the
+  -- source.
+  local function repoint(from, to)
+    if from == to then
+      return
+    end
+    for i = body_start, #lines do
+      lines[i] = lines[i]:gsub(vim.pesc(from), function()
+        return to
+      end)
+    end
+  end
+  repoint(src_assets, dst_assets)
+  repoint(src_cache, dst_cache)
   local source = vim.uri_from_fname(vim.b[buf].yap_path)
   local marker = event.line("session_forked", "Session forked", { source = source })
   local headings = structure.scan_lines(lines).headings

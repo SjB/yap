@@ -3,6 +3,7 @@ local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.load()
 local document = require("harness.model.document")
 local structure = require("harness.model.structure")
+local frontmatter = require("harness.model.frontmatter")
 
 local tmp = vim.fn.tempname()
 vim.fn.mkdir(tmp, "p")
@@ -187,6 +188,10 @@ do
   assert(text:match("The slow answer arrives in parts%."), "summary lost: " .. text)
   assert(text:match("# @system"), "system lost: " .. text)
   assert(text:match("# @user"), "trailing user prompt lost: " .. text)
+  assert(
+    frontmatter.parse(vim.fn.readfile(vim.b[buf].yap_path)).turns == 1,
+    "compact delete kept the old turn count"
+  )
 end
 
 -- ── Queued :YapCompact end-to-end: keep history marks a cut point ─────────

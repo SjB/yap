@@ -38,6 +38,16 @@ vim.api.nvim_buf_set_lines(
   false,
   { "", "[output cleared — full output in the audit log: " .. vim.fn.fnamemodify(original_audit, ":~") .. ":1]" }
 )
+-- Plain absolute references to the source's assets and cache dirs must also
+-- follow the fork, or the forked model would write into the source's dirs
+-- (outside its own writable allowlist, tripping the guard).
+vim.api.nvim_buf_set_lines(
+  original_buf,
+  -1,
+  -1,
+  false,
+  { "", "asset " .. src_assets .. "/photo.png · cache " .. paths.cache_dir(original_buf) }
+)
 
 vim.cmd("YapFork forked")
 local fork_buf = vim.api.nvim_get_current_buf()
@@ -83,6 +93,19 @@ assert(
     and not th.lines(fork_buf):find(vim.fn.fnamemodify(original_audit, ":~"), 1, true),
   "fork did not re-point cleared placeholder at its own audit log"
 )
+local fork_assets = paths.assets_dir(fork_buf)
+local fork_cache = paths.cache_dir(fork_buf)
+assert(
+  th.lines(fork_buf):find(fork_assets .. "/photo.png", 1, true)
+    and not th.lines(fork_buf):find(src_assets, 1, true),
+  "fork did not re-point plain asset references"
+)
+assert(
+  th.lines(fork_buf):find(fork_cache, 1, true)
+    and not th.lines(fork_buf):find(paths.cache_dir(original_buf), 1, true),
+  "fork did not re-point plain cache references"
+)
+assert(frontmatter.parse(vim.fn.readfile(fork)).turns == 0, "non-running fork turn count wrong")
 local saved_items = require("harness.session").list()
 local fork_item
 for _, item in ipairs(saved_items) do
@@ -99,6 +122,11 @@ vim.api.nvim_set_current_buf(fork_buf)
 assert(vim.b[fork_buf].yap and vim.b[fork_buf].yap_model == vim.b[original_buf].yap_model, "fork not adopted")
 assert(vim.wo.winbar == "%!v:lua.require'harness'.winbar()", "fork window has no yap winbar")
 assert(frontmatter.parse(vim.fn.readfile(fork)).created_at, "fork frontmatter missing")
+local fork_about = require("harness.client.system").about(fork_buf)
+assert(
+  fork_about:find(vim.fn.fnamemodify(original, ":h"), 1, true),
+  "fork system prompt must name the parent data dir"
+)
 
 local fork_audit = paths.audit_path(fork_buf)
 assert(fork_audit ~= original_audit and vim.fn.filereadable(fork_audit) == 1, "audit not copied independently")

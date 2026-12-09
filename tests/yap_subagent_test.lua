@@ -36,6 +36,11 @@ assert(
   vim.wo.winbar == "%!v:lua.require'harness'.winbar()",
   "opened subagent has no yap winbar: " .. tostring(vim.wo.winbar)
 )
+local child_about = require("harness.client.system").about(child)
+assert(
+  child_about:find(vim.fn.fnamemodify(parent_path, ":h"), 1, true),
+  "subagent system prompt must name the parent data dir"
+)
 
 -- A subagent's parked approval flags the parent's own winbar with the guard
 -- shield: the parent is what is blocked on the decision, even though the

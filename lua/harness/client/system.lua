@@ -2,6 +2,7 @@ local M = {}
 
 local template = require("harness.client.template")
 local paths = require("harness.path")
+local frontmatter = require("harness.model.frontmatter")
 
 -- The plugin's install root, derived from this file's location on the
 -- runtimepath, so the self-help hint points at the real README/doc wherever
@@ -66,6 +67,31 @@ Use `subagent` to delegate a self-contained subtask that is large or independent
       .. "/`): Python/Lua repro scripts, analysis notes and data, generated reports, and images referenced in this conversation. They stay with the session and are synced. Use the session cache folder (`"
       .. cdir
       .. "`) for disposable inputs and output: fetched downloads, inspection clones, extracted archives, build trees, and transient logs. In every tool `/tmp` means `<cdir>/tmp` (bash's sandbox binds it over /tmp; read, write, edit, search and glob resolve it there), so a scratch file one tool writes is visible to the next and persists for the session. Edit project source in the project; do not put supporting scripts there just because the project is writable. Do not put authored supporting files in the cache just because they could be recreated."
+  end
+  -- A fork or subagent may need its parent's prior work. Name the parent's
+  -- data and cache dirs so the child can read them without guessing paths;
+  -- the child's own writes still land in the dirs named above. Only a rooted
+  -- parent is named: for a rooted session the linked directory is its data
+  -- dir, while a portable parent's link is just its transcript directory.
+  if buf then
+    local parent_dir
+    local e = frontmatter.end_line(buf)
+    if e then
+      local fm = frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, e, false))
+      if fm then
+        parent_dir = fm.forked_from or fm.subagent_parent
+      end
+    end
+    if parent_dir and parent_dir ~= "" and paths.under_sessions_root(parent_dir) then
+      about = about
+        .. "\n\nThe parent session's data dir is `"
+        .. parent_dir
+        .. "` (assets at `"
+        .. parent_dir
+        .. "/assets`), and its cache dir is `"
+        .. paths.cache_dir_for(parent_dir)
+        .. "`. You can read files there if you need the parent's prior work; keep your own writes in this session's assets/cache dirs."
+    end
   end
   return about
 end
