@@ -36,7 +36,7 @@ local function own_id(b)
 end
 local function island(id, chips)
   local body = chips and chips ~= "" and (id .. " │ " .. chips) or id
-  return icons.cap_l .. " " .. body .. " " .. icons.cap_r
+  return icons.cap_l .. "  " .. body .. " " .. icons.cap_r
 end
 assert(
   rollup_left == icons.idle .. " " .. island(own_id(buf2), icons.running .. "1 │ " .. icons.idle .. "1") .. " ",

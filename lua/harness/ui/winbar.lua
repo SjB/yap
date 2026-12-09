@@ -414,7 +414,7 @@ local function render_winbar(buf, win)
 
     if #chips > 0 then
       local guarded = state.auto_accept[buf]
-      local island = { seg(icons.cap_l, guarded and "GuardCapLeft" or "IslandCap"), seg(" ", nil, true) }
+      local island = { seg(icons.cap_l, guarded and "GuardCapLeft" or "IslandCap"), seg("  ", nil, true) }
       for i, chip in ipairs(chips) do
         if i > 1 then
           island[#island + 1] = seg(" │ ", "Sep", true)
@@ -790,9 +790,8 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandError", { fg = attr("YapError", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandApproval", { fg = attr("YapApproval", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandIdle", { fg = attr("YapIdle", "fg") or fg, bg = bg })
-  -- Auto-accept colors the existing bookends, leaving the island body and
-  -- its semantic chip colors alone. Match each window's winbar background
-  -- behind the cap; the left accent is quieter than the right one.
+  -- Auto-accept colors both existing caps alike, leaving the island body and
+  -- its semantic chip colors alone. Match each window's winbar background.
   local function dim(accent, background)
     if not accent or not background then
       return accent
@@ -803,10 +802,11 @@ local function define_winbar_hl()
     return bit.lshift(channel(16), 16) + bit.lshift(channel(8), 8) + channel(0)
   end
   local accent = attr("DiagnosticInfo", "fg") or attr("YapNeeds", "fg") or fg
-  vim.api.nvim_set_hl(0, "YapGuardCapLeft", { fg = dim(accent, bar_bg), bg = bar_bg })
-  vim.api.nvim_set_hl(0, "YapGuardCapRight", { fg = accent, bg = bar_bg })
-  vim.api.nvim_set_hl(0, "YapGuardCapLeftNC", { fg = dim(accent, inactive_bg), bg = inactive_bg })
-  vim.api.nvim_set_hl(0, "YapGuardCapRightNC", { fg = accent, bg = inactive_bg })
+  local active_cap, inactive_cap = dim(accent, bar_bg), dim(accent, inactive_bg)
+  vim.api.nvim_set_hl(0, "YapGuardCapLeft", { fg = active_cap, bg = bar_bg })
+  vim.api.nvim_set_hl(0, "YapGuardCapRight", { fg = active_cap, bg = bar_bg })
+  vim.api.nvim_set_hl(0, "YapGuardCapLeftNC", { fg = inactive_cap, bg = inactive_bg })
+  vim.api.nvim_set_hl(0, "YapGuardCapRightNC", { fg = inactive_cap, bg = inactive_bg })
   -- Winbar text styles are aliases so theme colors and other attributes
   -- stay intact while the title and model stay italic and right-side items
   -- explicitly reset italics from linked theme groups.

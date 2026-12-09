@@ -22,14 +22,15 @@ local function check(status, group)
 end
 
 local normal_bar = yap.winbar(buf)
+assert(rendered(normal_bar):find(icons.cap_l .. "  " .. id, 1, true), "island needs two cells of left padding")
 assert(normal_bar:find("%#YapIslandCap#" .. icons.cap_l, 1, true), "normal left cap missing")
 assert(normal_bar:find("%#YapIslandCap#" .. icons.cap_r, 1, true), "normal right cap missing")
 state.auto_accept[buf] = true
 check(icons.idle, "Idle")
 assert(rendered(yap.winbar(buf)) == rendered(normal_bar), "guard changed island contents or spacing")
 
--- Both caps are real single-cell Neovim highlights, not extra text. The
--- leading cap is dimmer; the trailing cap is the full accent.
+-- Both caps are real single-cell Neovim highlights, not extra text. They
+-- share the same dimmed accent in each window state.
 vim.api.nvim_set_hl(0, "WinBar", { bg = 0x202020 })
 vim.api.nvim_set_hl(0, "WinBarNC", { bg = 0x303030 })
 vim.api.nvim_set_hl(0, "DiagnosticInfo", { fg = 0x80c0a0 })
@@ -37,13 +38,14 @@ vim.api.nvim_exec_autocmds("ColorScheme", { pattern = "test-guard-bookends" })
 local left_hl = vim.api.nvim_get_hl(0, { name = "YapGuardCapLeft", link = false })
 local right_hl = vim.api.nvim_get_hl(0, { name = "YapGuardCapRight", link = false })
 assert(left_hl.fg == 0x507060 and left_hl.bg == 0x202020, "left cap not softly tinted")
-assert(right_hl.fg == 0x80c0a0 and right_hl.bg == 0x202020, "right cap not accent-colored")
+assert(right_hl.fg == left_hl.fg and right_hl.bg == left_hl.bg, "active caps differ")
 local nc_left = vim.api.nvim_get_hl(0, { name = "YapGuardCapLeftNC", link = false })
 local nc_right = vim.api.nvim_get_hl(0, { name = "YapGuardCapRightNC", link = false })
 assert(nc_left.fg == 0x587868 and nc_left.bg == 0x303030, "inactive left cap background wrong")
-assert(nc_right.fg == right_hl.fg and nc_right.bg == 0x303030, "inactive right cap background wrong")
+assert(nc_right.fg == nc_left.fg and nc_right.bg == nc_left.bg, "inactive caps differ")
 vim.cmd("vsplit")
 local other = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_width(other, 20)
 local original = vim.fn.win_getid(vim.fn.winnr("#"))
 vim.g.statusline_winid = original
 local inactive_bar = yap.winbar(buf)
@@ -82,7 +84,7 @@ state.auto_accept[buf] = nil
 local plain_off = rendered(yap.winbar(buf))
 assert(plain_on == plain_off, "plain bookends changed the layout")
 state.auto_accept[buf] = true
-assert(plain_on:find("[ " .. id .. " │ " .. icons.idle .. "1 ]", 1, true), "plain-font island spacing changed: " .. plain_on)
+assert(plain_on:find("[  " .. id .. " │ " .. icons.idle .. "1 ]", 1, true), "plain-font island spacing changed: " .. plain_on)
 vim.cmd("vsplit")
 vim.api.nvim_win_set_width(0, 12)
 local narrow = left()
