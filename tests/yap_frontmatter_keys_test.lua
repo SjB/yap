@@ -51,4 +51,127 @@ for _, k in ipairs(keys) do
   end
 end
 
+local full = frontmatter.render({
+  description = "First\r\nsecond:  ",
+  model = "m",
+  provider = "p",
+  data_dir = "/data",
+  cache_dir = "/cache",
+  agent = "worker",
+  turns = 0,
+  created_at = "created",
+  updated_at = "updated",
+  previous = { ["a/new"] = "2026-02-01", ["z/old"] = "2026-01-01" },
+  kind = "eval",
+  eval_status = "applied",
+  forked_from = "/fork",
+  subagent_parent = "/parent",
+  tools = { "search", "read" },
+  unknown = "ignored",
+})
+assert(
+  vim.deep_equal(full, {
+    "---",
+    "description: First second",
+    "model: m",
+    "provider: p",
+    "data_dir: /data",
+    "cache_dir: /cache",
+    "agent: worker",
+    "turns: 0",
+    "created_at: created",
+    "updated_at: updated",
+    "previous:",
+    "  z/old: 2026-01-01",
+    "  a/new: 2026-02-01",
+    "kind: eval",
+    "eval_status: applied",
+    "forked_from: /fork",
+    "subagent_parent: /parent",
+    "tools:",
+    "  - search",
+    "  - read",
+    "---",
+  }),
+  "render order or formatting changed: " .. vim.inspect(full)
+)
+assert(vim.deep_equal(frontmatter.parse(full).tools, { "search", "read" }))
+
+local minimal = { "---", "model: ", "provider: ", "---" }
+assert(vim.deep_equal(frontmatter.render({ model = "", provider = "" }), minimal))
+assert(
+  vim.deep_equal(
+    frontmatter.render({
+      model = "",
+      provider = "",
+      description = "",
+      data_dir = "",
+      cache_dir = "",
+      previous = {},
+      tools = {},
+    }),
+    minimal
+  ),
+  "empty optional values must be suppressed"
+)
+for _, key in ipairs({
+  "agent",
+  "turns",
+  "created_at",
+  "updated_at",
+  "kind",
+  "eval_status",
+  "forked_from",
+  "subagent_parent",
+}) do
+  local input = { model = "", provider = "", [key] = "" }
+  assert(
+    vim.deep_equal(frontmatter.render(input), {
+      "---",
+      "model: ",
+      "provider: ",
+      key .. ": ",
+      "---",
+    }),
+    key .. " must retain an empty string"
+  )
+end
+assert(not pcall(frontmatter.render, { provider = "p" }), "model remains required")
+assert(not pcall(frontmatter.render, { model = "m" }), "provider remains required")
+
+local tolerant = frontmatter.parse({
+  "---  ",
+  "model: ",
+  "provider: p   ",
+  "data_dir: ",
+  "cache_dir: ",
+  "description: raw: ",
+  "turns: invalid",
+  "previous:",
+  "  p/m: timestamp",
+  "tools: [ignored inline value]",
+  "- read  ",
+  "  - ",
+  "  - search",
+  "unknown:",
+  "  - ignored",
+  "  nested: ignored",
+  "# ignored comment",
+  "---",
+})
+assert(
+  vim.deep_equal(tolerant, {
+    model = "",
+    provider = "p",
+    data_dir = "",
+    cache_dir = "",
+    description = "raw:",
+    previous = { ["p/m"] = "timestamp" },
+    tools = { "read", "search" },
+  }),
+  "tolerant parsing changed: " .. vim.inspect(tolerant)
+)
+assert(frontmatter.parse({ "---", "tools:", "previous:", "---" }).tools == nil)
+assert(frontmatter.parse({ "---", "model: m" }) == nil, "unterminated block must not parse")
+
 print("OK frontmatter keys conformance")

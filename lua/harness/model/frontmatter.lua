@@ -18,12 +18,26 @@ local FENCE = "^%-%-%-%s*$"
 -- it stops here: finding the block must never cost a whole-transcript read.
 local SCAN_LINES = 200
 
-local function is_list_key(k)
-  return k == "tools"
-end
-
-local function is_map_key(k)
-  return k == "previous"
+local fields = {
+  { key = "description", omit_empty = true, sanitize = true },
+  { key = "model", required = true },
+  { key = "provider", required = true },
+  { key = "data_dir", omit_empty = true },
+  { key = "cache_dir", omit_empty = true },
+  { key = "agent" },
+  { key = "turns", number = true },
+  { key = "created_at" },
+  { key = "updated_at" },
+  { key = "previous" },
+  { key = "kind" },
+  { key = "eval_status" },
+  { key = "forked_from" },
+  { key = "subagent_parent" },
+  { key = "tools" },
+}
+local fields_by_key = {}
+for _, field in ipairs(fields) do
+  fields_by_key[field.key] = field
 end
 
 --- Parse frontmatter from a Lua list of lines. Returns
@@ -46,36 +60,19 @@ function M.parse(lines)
     local k, v = line:match("^(%S+):%s*(.-)%s*$")
     if k then
       list_key, map_key = nil, nil
-      if k == "provider" then
-        fm.provider = v
-      elseif k == "model" then
-        fm.model = v
-      elseif k == "data_dir" then
-        fm.data_dir = v
-      elseif k == "cache_dir" then
-        fm.cache_dir = v
-      elseif k == "created_at" then
-        fm.created_at = v
-      elseif k == "updated_at" then
-        fm.updated_at = v
-      elseif k == "kind" then
-        fm.kind = v
-      elseif k == "eval_status" then
-        fm.eval_status = v
-      elseif k == "subagent_parent" then
-        fm.subagent_parent = v
-      elseif k == "forked_from" then
-        fm.forked_from = v
-      elseif k == "turns" then
-        fm.turns = tonumber(v)
-      elseif k == "description" then
-        fm.description = v
-      elseif k == "agent" then
-        fm.agent = v
-      elseif is_list_key(k) then
+      if k == "tools" then
         list_key = k
-      elseif is_map_key(k) then
+      elseif k == "previous" then
         map_key = k
+      else
+        local field = fields_by_key[k]
+        if field then
+          if field.number then
+            fm[k] = tonumber(v)
+          else
+            fm[k] = v
+          end
+        end
       end
     elseif list_key then
       local item = line:match("^%s*%-%s*(.-)%s*$")
@@ -97,58 +94,37 @@ end
 --- returned table has no trailing blank line (see module comment).
 function M.render(fm)
   local lines = { "---" }
-  if fm.description and fm.description ~= "" then
-    lines[#lines + 1] = "description: " .. fm.description:gsub("[\r\n]+", " "):gsub(":%s*$", "")
-  end
-  lines[#lines + 1] = "model: " .. fm.model
-  lines[#lines + 1] = "provider: " .. fm.provider
-  if fm.data_dir and fm.data_dir ~= "" then
-    lines[#lines + 1] = "data_dir: " .. fm.data_dir
-  end
-  if fm.cache_dir and fm.cache_dir ~= "" then
-    lines[#lines + 1] = "cache_dir: " .. fm.cache_dir
-  end
-  if fm.agent then
-    lines[#lines + 1] = "agent: " .. fm.agent
-  end
-  if fm.turns ~= nil then
-    lines[#lines + 1] = "turns: " .. fm.turns
-  end
-  if fm.created_at then
-    lines[#lines + 1] = "created_at: " .. fm.created_at
-  end
-  if fm.updated_at then
-    lines[#lines + 1] = "updated_at: " .. fm.updated_at
-  end
-  if fm.previous and vim.tbl_count(fm.previous) > 0 then
-    local prev = {}
-    for combo, ts in pairs(fm.previous) do
-      prev[#prev + 1] = { combo = combo, ts = ts }
-    end
-    table.sort(prev, function(a, b)
-      return a.ts < b.ts
-    end)
-    lines[#lines + 1] = "previous:"
-    for _, entry in ipairs(prev) do
-      lines[#lines + 1] = "  " .. entry.combo .. ": " .. entry.ts
-    end
-  end
-  if fm.kind then
-    lines[#lines + 1] = "kind: " .. fm.kind
-  end
-  if fm.eval_status then
-    lines[#lines + 1] = "eval_status: " .. fm.eval_status
-  end
-  if fm.forked_from then
-    lines[#lines + 1] = "forked_from: " .. fm.forked_from
-  end
-  if fm.subagent_parent then
-    lines[#lines + 1] = "subagent_parent: " .. fm.subagent_parent
-  end
-  if fm.tools and #fm.tools > 0 then
-    lines[#lines + 1] = "tools:"
-    for _, t in ipairs(fm.tools) do
-      lines[#lines + 1] = "  - " .. t
+  for _, field in ipairs(fields) do
+    local key = field.key
+    local value = fm[key]
+    if key == "previous" then
+      if value and vim.tbl_count(value) > 0 then
+        local prev = {}
+        for combo, ts in pairs(value) do
+          prev[#prev + 1] = { combo = combo, ts = ts }
+        end
+        table.sort(prev, function(a, b)
+          return a.ts < b.ts
+        end)
+        lines[#lines + 1] = "previous:"
+        for _, entry in ipairs(prev) do
+          lines[#lines + 1] = "  " .. entry.combo .. ": " .. entry.ts
+        end
+      end
+    elseif key == "tools" then
+      if value and #value > 0 then
+        lines[#lines + 1] = "tools:"
+        for _, tool in ipairs(value) do
+          lines[#lines + 1] = "  - " .. tool
+        end
+      end
+    elseif field.required or (field.number and value ~= nil) or value then
+      if not field.omit_empty or value ~= "" then
+        if field.sanitize then
+          value = value:gsub("[\r\n]+", " "):gsub(":%s*$", "")
+        end
+        lines[#lines + 1] = key .. ": " .. value
+      end
     end
   end
   lines[#lines + 1] = "---"
