@@ -78,7 +78,10 @@ type didOpenParams struct {
 }
 
 type changeEvent struct {
-	Range rng    `json:"range"`
+	// Range is nil for a full-sync change (Neovim omits it when the client
+	// negotiated TextDocumentSyncKind.Full), in which case Text is the whole
+	// new document and must replace the previous text, not splice into it.
+	Range *rng   `json:"range"`
 	Text  string `json:"text"`
 }
 

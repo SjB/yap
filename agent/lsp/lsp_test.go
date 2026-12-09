@@ -20,7 +20,7 @@ func TestApplyChange(t *testing.T) {
 	text := "# @user\nhello 🚀 world\n"
 	// Insert "X" after the emoji: emoji is 2 UTF-16 units, so column 6 + 2 = 8.
 	ch := changeEvent{
-		Range: rng{Start: position{Line: 1, Character: 8}, End: position{Line: 1, Character: 8}},
+		Range: &rng{Start: position{Line: 1, Character: 8}, End: position{Line: 1, Character: 8}},
 		Text:  "X",
 	}
 	got := applyChange(text, ch)
@@ -32,11 +32,22 @@ func TestApplyChange(t *testing.T) {
 	// Range delete across lines.
 	text2 := "ab\ncd\n"
 	ch2 := changeEvent{
-		Range: rng{Start: position{Line: 0, Character: 1}, End: position{Line: 1, Character: 1}},
+		Range: &rng{Start: position{Line: 0, Character: 1}, End: position{Line: 1, Character: 1}},
 		Text:  "",
 	}
 	if got, want := applyChange(text2, ch2), "ad\n"; got != want {
 		t.Fatalf("applyChange = %q, want %q", got, want)
+	}
+}
+
+func TestApplyChangeFullSync(t *testing.T) {
+	// Full-sync didChange omits `range` (Neovim sends only `text`); the
+	// change must replace the document, not prepend it. A prepend here would
+	// grow the stored text without bound on every edit.
+	text := "# @user\nhello\n"
+	ch := changeEvent{Text: "# @user\nhello\n# @assistant\nhi\n"}
+	if got, want := applyChange(text, ch), "# @user\nhello\n# @assistant\nhi\n"; got != want {
+		t.Fatalf("applyChange full-sync = %q, want %q", got, want)
 	}
 }
 
@@ -274,7 +285,7 @@ func TestCodeActions(t *testing.T) {
 			t.Fatalf("action %d: %+v", resp.ID, actions)
 		}
 		edit := actions[0].Edit.Changes[uri][0]
-		fixed := applyChange(text, changeEvent{Range: edit.Range, Text: edit.NewText})
+		fixed := applyChange(text, changeEvent{Range: &edit.Range, Text: edit.NewText})
 		if resp.ID == 2 && !strings.Contains(fixed, "---\n# @assistant") || resp.ID == 3 && !strings.Contains(fixed, "<!-- /yap:tool -->\n# @user") {
 			t.Fatalf("action %d did not close boundary: %q", resp.ID, fixed)
 		}
@@ -406,7 +417,7 @@ func BenchmarkApplyChangeTail(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
 				ch := changeEvent{
-					Range: rng{Start: position{Line: lines - 1, Character: 0}, End: position{Line: lines - 1, Character: 0}},
+					Range: &rng{Start: position{Line: lines - 1, Character: 0}, End: position{Line: lines - 1, Character: 0}},
 					Text:  "appended\n",
 				}
 				_ = applyChange(text, ch)

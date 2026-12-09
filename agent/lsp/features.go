@@ -53,9 +53,15 @@ const sevWarning = 2
 
 // ─── Incremental text sync (UTF-16) ────────────────────────────────────────
 
-// applyChange applies one range-based content change to text, converting
-// UTF-16 character offsets to byte offsets.
+// applyChange applies one content change to text, converting UTF-16 character
+// offsets to byte offsets. A change without a range is a full-sync change: the
+// client sends the entire new document, so it replaces text wholesale rather
+// than splicing (the zero-value range would otherwise prepend the document to
+// itself on every keystroke and grow the buffer without bound).
 func applyChange(text string, ch changeEvent) string {
+	if ch.Range == nil {
+		return ch.Text
+	}
 	start := positionToByte(text, ch.Range.Start)
 	end := positionToByte(text, ch.Range.End)
 	if start < 0 {
