@@ -67,6 +67,7 @@ vim.ui.select = orig_select
 assert(captured ~= nil, "symbols() did not open a picker")
 assert(#captured.items == 6, "item count changed: " .. #captured.items)
 assert(captured.opts.prompt == "yap messages", "prompt changed")
+assert(captured.opts.format_item(captured.items[1]) == captured.items[1].name, "picker row must be the name, not the raw item table")
 
 local function item_at(line)
   for _, item in ipairs(captured.items) do

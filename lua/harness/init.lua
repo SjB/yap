@@ -205,6 +205,9 @@ function M.symbols(buf)
   end
   vim.ui.select(items, {
     prompt = "yap messages",
+    format_item = function(item)
+      return item.name
+    end,
     preview_item = function(item)
       return message_preview(buf, item)
     end,
