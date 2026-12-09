@@ -22,7 +22,8 @@ local function check(status, group)
 end
 
 local normal_bar = yap.winbar(buf)
-assert(rendered(normal_bar):find(icons.cap_l .. "  " .. id, 1, true), "island needs two cells of left padding")
+assert(rendered(normal_bar):find(icons.cap_l .. " " .. id, 1, true), "island lost its inner padding")
+assert(rendered(normal_bar):find(" " .. icons.cap_l .. " " .. id, 1, true), "island needs a leading gap")
 assert(normal_bar:find("%#YapIslandCap#" .. icons.cap_l, 1, true), "normal left cap missing")
 assert(normal_bar:find("%#YapIslandCap#" .. icons.cap_r, 1, true), "normal right cap missing")
 state.auto_accept[buf] = true
@@ -84,7 +85,7 @@ state.auto_accept[buf] = nil
 local plain_off = rendered(yap.winbar(buf))
 assert(plain_on == plain_off, "plain bookends changed the layout")
 state.auto_accept[buf] = true
-assert(plain_on:find("[  " .. id .. " │ " .. icons.idle .. "1 ]", 1, true), "plain-font island spacing changed: " .. plain_on)
+assert(plain_on:find("[ " .. id .. " │ " .. icons.idle .. "1 ]", 1, true), "plain-font island spacing changed: " .. plain_on)
 vim.cmd("vsplit")
 vim.api.nvim_win_set_width(0, 12)
 local narrow = left()

@@ -178,13 +178,15 @@ local function drawn_left()
   local left = assert(yap.winbar(target):match("^(.-)%%="))
   return vim.api.nvim_eval_statusline(left, { winid = 0, use_winbar = true, maxwidth = 200 }).str
 end
--- The state icon and rollup are the cluster; whatever follows the pad that
--- holds the description against the centered model island is not part of it.
+-- The state icon and rollup are the cluster; the closing cap ends it and
+-- the pad that holds the description against the centered model island
+-- follows. Use the cap, not a whitespace run, so a wider gap inside the
+-- cluster never reads as the pad boundary.
 local function rendered_left()
   local drawn = drawn_left()
-  local cluster = drawn:match("^(.-)%s%s%s")
-  if cluster then
-    return cluster .. " "
+  local cap_end = drawn:find(vim.pesc(icons.cap_r), 1, true)
+  if cap_end then
+    return drawn:sub(1, cap_end + #icons.cap_r - 1) .. " "
   end
   return (drawn:gsub("%s+$", " "))
 end
@@ -200,7 +202,7 @@ local function expected_rollup(running_n, waiting_n, stopped_n, error_n, idle_n)
   add(icons.stopped, stopped_n)
   add(icons.error, error_n)
   add(icons.idle, idle_n)
-  return icons.cap_l .. "  " .. table.concat(chips, " │ ") .. " " .. icons.cap_r
+  return " " .. icons.cap_l .. " " .. table.concat(chips, " │ ") .. " " .. icons.cap_r
 end
 for mask = 0, 15 do
   state.running[target] = mask % 2 == 1 and {} or nil
@@ -507,7 +509,8 @@ local island_model = vim.api.nvim_get_hl(0, { name = "YapIslandCursiveModel", li
 assert(island_model.bold, "model text should be bold inside its island")
 assert(island_model.italic, "model text should be italic inside its island")
 -- Gutter alignment: the state icon (including the running animation) stays
--- centered in the gutter while the rollup island starts at the text edge.
+-- centered in the gutter while the rollup island starts one cell past the
+-- text edge (its leading gap keeps it clear of the gutter).
 do
   local g_target = vim.api.nvim_create_buf(false, true)
   local g_other = vim.api.nvim_create_buf(false, true)
@@ -560,8 +563,8 @@ do
       state.running[g_target] = is_running and {} or nil
       local icon_col, cap_col = positions()
       assert(icon_col == math.floor((gutter_width - 1) / 2), "state icon not centered in gutter")
-      assert(cap_col == gutter_width, "rollup cap not flush after the gutter")
-      assert(cap_col - icon_col - 1 == (gutter_width == 3 and 1 or 2), "state icon spacing changed")
+      assert(cap_col == gutter_width + 1, "rollup cap not one cell off the gutter")
+      assert(cap_col - icon_col - 1 == (gutter_width == 3 and 2 or 3), "state icon spacing changed")
     end
   end
 
@@ -589,12 +592,12 @@ do
   state.awaiting[id_other] = true
   local rendered =
     vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
-  local want = icons.cap_l .. "  24-010 │ " .. icons.waiting .. "1 │ " .. icons.idle .. "1 " .. icons.cap_r
+  local want = " " .. icons.cap_l .. " 24-010 │ " .. icons.waiting .. "1 │ " .. icons.idle .. "1 " .. icons.cap_r
   assert(rendered:find(want, 1, true), "id should open the overview island: " .. rendered)
   vim.api.nvim_buf_delete(id_other, { force = true })
   local solo = vim.api.nvim_eval_statusline(yap.winbar(id_buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
   assert(
-    solo:find(icons.cap_l .. "  24-010 │ " .. icons.idle .. "1 " .. icons.cap_r, 1, true),
+    solo:find(" " .. icons.cap_l .. " 24-010 │ " .. icons.idle .. "1 " .. icons.cap_r, 1, true),
     "lone session missing from its own rollup: " .. solo
   )
   vim.api.nvim_buf_delete(id_buf, { force = true })

@@ -414,7 +414,14 @@ local function render_winbar(buf, win)
 
     if #chips > 0 then
       local guarded = state.auto_accept[buf]
-      local island = { seg(icons.cap_l, guarded and "GuardCapLeft" or "IslandCap"), seg("  ", nil, true) }
+      -- A one-cell gap on the winbar background before the cap keeps the
+      -- island clear of the gutter/state icon, then the usual one-cell inset
+      -- inside the cap. The pill itself carries no leading whitespace.
+      local island = {
+        seg(" ", "Idle"),
+        seg(icons.cap_l, guarded and "GuardCapLeft" or "IslandCap"),
+        seg(" ", nil, true),
+      }
       for i, chip in ipairs(chips) do
         if i > 1 then
           island[#island + 1] = seg(" │ ", "Sep", true)
