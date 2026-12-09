@@ -65,9 +65,6 @@ M.reveal_call = sessions.reveal_call
 M.clear = maintain.clear
 M.compact = maintain.compact
 
--- Session label (session).
-M.session_label = session.live_label
-
 -- ─── Thin delegates ───────────────────────────────────────────────────────
 
 function M.insert(name, opts)

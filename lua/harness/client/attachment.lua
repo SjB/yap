@@ -13,13 +13,6 @@ local function record(buf, fields)
   require("harness.client.audit").append_event(buf, fields)
 end
 
---- A filename safe to live in the session's assets folder: the basename kept
---- readable, stripping only the few characters that break paths or the
---- markdown reference.
-local function safe_name(path)
-  return vim.fs.basename(path):gsub("[%[%]\r\n]", "_")
-end
-
 --- The destination for `name` inside `dir`, deduped with a `-1`, `-2` … suffix
 --- when a file of that name already exists (never overwrite an earlier import).
 local function unique_dest(dir, name)
@@ -90,7 +83,8 @@ function M.attach(buf, row)
   end
   local adir = paths.assets_dir(buf)
   paths.ensure_session_dir(adir)
-  local dest = unique_dest(adir, safe_name(path))
+  -- Basename only, stripping the few characters that break paths / markdown.
+  local dest = unique_dest(adir, vim.fs.basename(path):gsub("[%[%]\r\n]", "_"))
   local out, open_err = vim.uv.fs_open(dest, "wx", 384) -- 0600; never overwrite an existing asset
   if not out then
     record(buf, { error = open_err, source = path, asset = dest, bytes = #bytes, format = ext:sub(2) })

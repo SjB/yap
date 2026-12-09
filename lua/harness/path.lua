@@ -59,23 +59,23 @@ function M.config_home()
   return config_home()
 end
 
---- Expand a data-path setting (R-data-paths): `~` — home(), absolute
---- passes through, relative is refused.
-function M.expand(path)
+--- Expand a leading `~` against the real home directory (home()); anything
+--- else is normalized and passed through. Tolerant: a hand-edited relative
+--- frontmatter value must not fail a resume.
+function M.expand_home(path)
   if path:sub(1, 1) == "~" then
     return vim.fs.normalize(home() .. path:sub(2))
   end
-  if vim.fn.isabsolutepath(path) == 1 then
-    return vim.fs.normalize(path)
-  end
-  error("yap: data path must be absolute or start with ~: " .. path)
+  return vim.fs.normalize(path)
 end
 
---- cwd → slug. The round-trip is lossy (a literal "-" in a path component
---- is indistinguishable from a separator), which is accepted: it is a
---- best-effort display conversion, not a key.
-local function cwd_slug(cwd)
-  return (vim.fs.normalize(cwd):gsub("[^%w%._-]", "-"))
+--- Expand a data-path setting (R-data-paths): `~` — home(), absolute
+--- passes through, relative is refused.
+function M.expand(path)
+  if vim.fn.isabsolutepath(path) ~= 1 and path:sub(1, 1) ~= "~" then
+    error("yap: data path must be absolute or start with ~: " .. path)
+  end
+  return M.expand_home(path)
 end
 
 --- slug → best-effort cwd. A leading "-" means the slug came from an
@@ -89,7 +89,9 @@ function M.sessions_root()
 end
 
 function M.session_dir(cwd)
-  return M.sessions_root() .. "/" .. cwd_slug(cwd)
+  -- Lossy display slug: a literal "-" in a path component is
+  -- indistinguishable from a separator (best-effort, not a key).
+  return M.sessions_root() .. "/" .. (vim.fs.normalize(cwd):gsub("[^%w%._-]", "-"))
 end
 
 --- Ensure a session directory exists and is private (0700): it holds the

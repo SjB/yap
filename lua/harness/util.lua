@@ -118,4 +118,20 @@ function M.find_or_create_buffer(name, listed, scratch)
   return b, true
 end
 
+--- Run `fn` with 'winfixbuf' cleared on `win`, then restore its prior value.
+--- The option pins a window to its buffer, so any operation that must redirect
+--- the window (`:enew`, `:edit`, `nvim_set_current_buf`) would E1513 without
+--- this. Clearing it for the span of the call lets the redirect through while
+--- a genuinely pinned window (mini.files) stays pinned after.
+function M.with_winfixbuf_off(win, fn)
+  local fixed = vim.wo[win].winfixbuf
+  vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
+  local ok, result = pcall(fn)
+  vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
+  if not ok then
+    error(result, 0)
+  end
+  return result
+end
+
 return M

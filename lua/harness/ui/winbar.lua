@@ -1,5 +1,12 @@
 local M = {}
 
+--- Set the self-evaluating yap winbar on `win` (default: current window).
+--- Single home for the `%!v:lua.require'harness'.winbar()` expression; callers
+--- decide when a window actually shows a session and needs the bar.
+function M.apply(win)
+  vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = win or 0, scope = "local" })
+end
+
 local state = require("harness.state")
 local util = require("harness.util")
 local config = require("harness.config")

@@ -1,6 +1,7 @@
 local M = {}
 
 local state = require("harness.state")
+local util = require("harness.util")
 local config = require("harness.config")
 local document = require("harness.model.document")
 local frontmatter = require("harness.model.frontmatter")
@@ -20,15 +21,6 @@ local function harness()
   return require("harness")
 end
 
---- Expand a frontmatter-recorded directory: `~` against $HOME, else normalize.
---- Tolerant of hand-edited relative values (normalize leaves them relative).
-local function expand_home(p)
-  if p:sub(1, 1) == "~" then
-    return vim.fs.normalize(vim.env.HOME .. p:sub(2))
-  end
-  return vim.fs.normalize(p)
-end
-
 -- A transcript is not code: its window drops the number columns
 -- (line_numbers = true keeps them), keeps cursorline off (read-only drawers
 -- enable it and their windows are reusable via :e and the session picker) and
@@ -45,22 +37,19 @@ end
 -- `:set`, not `:setlocal` (:h vim.wo), and would change the global default.
 local styled = {} -- window id -> window-local option values the styling replaced
 
---- The window-local options a session window wants under the current config.
-local function session_values()
+local function style_window(win)
+  local want
   if not harness().config.line_numbers then
-    return {
+    want = {
       cursorline = false,
       number = false,
       relativenumber = false,
       signcolumn = "yes:1",
       statuscolumn = "%#SignColumn# %s",
     }
+  else
+    want = { cursorline = false, signcolumn = "yes:2", statuscolumn = "" }
   end
-  return { cursorline = false, signcolumn = "yes:2", statuscolumn = "" }
-end
-
-local function style_window(win)
-  local want = session_values()
   if not styled[win] then
     local saved, inherited = {}, true
     for name in pairs(want) do
@@ -231,14 +220,13 @@ local function setup_buffer(buf)
   -- yap bar onto whichever window happens to be current. The caller that
   -- shows the buffer sets it (see eval.lua and fork()).
   if vim.api.nvim_get_current_buf() == buf then
-    vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = 0, scope = "local" })
+    winbar.apply(0)
   end
 end
 
 --- Open a new yap session buffer.
 function M.new(opts)
   opts = opts or {}
-  local win, fixed
   local buf
   if opts.hidden then
     -- A delegated agent is never shown in a window: create an unlisted,
@@ -250,12 +238,9 @@ function M.new(opts)
   else
     -- `enew` switches this window's buffer, which E1513 forbids while
     -- 'winfixbuf' is set — a mini.files explorer window pins its buffer.
-    -- Clear it for the span of this function and restore it so a pinned
-    -- window stays pinned.
-    win = vim.api.nvim_get_current_win()
-    fixed = vim.wo[win].winfixbuf
-    vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
-    vim.cmd("enew")
+    util.with_winfixbuf_off(vim.api.nvim_get_current_win(), function()
+      vim.cmd("enew")
+    end)
     buf = vim.api.nvim_get_current_buf()
   end
   if opts.system then
@@ -310,9 +295,6 @@ function M.new(opts)
   end
 
   setup_buffer(buf)
-  if not opts.hidden then
-    vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
-  end
 
   return buf
 end
@@ -343,7 +325,7 @@ local function adopt(buf, path)
   if paths.under_sessions_root(path) then
     vim.b[buf].yap_data_dir = vim.fn.fnamemodify(path, ":h")
   elseif fm and fm.data_dir and fm.data_dir ~= "" then
-    vim.b[buf].yap_data_dir = expand_home(fm.data_dir)
+    vim.b[buf].yap_data_dir = paths.expand_home(fm.data_dir)
   end
   if fm then
     if fm.provider and fm.provider ~= "" and fm.model and fm.model ~= "" then
@@ -376,11 +358,9 @@ M.adopt = adopt
 --- Switch the current window's buffer, briefly clearing `winfixbuf` so a
 --- window fixed to its buffer can still be redirected (E1513).
 local function switch_buf(buf)
-  local win = vim.api.nvim_get_current_win()
-  local fixed = vim.wo[win].winfixbuf
-  vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
-  vim.api.nvim_set_current_buf(buf)
-  vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
+  util.with_winfixbuf_off(vim.api.nvim_get_current_win(), function()
+    vim.api.nvim_set_current_buf(buf)
+  end)
 end
 
 --- Re-apply the yap winbar on the current window when it now shows a session.
@@ -390,7 +370,7 @@ end
 --- eval.lua and fork()). Every focus path lands here.
 local function apply_session_winbar(buf)
   if vim.b[buf].yap then
-    vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = 0, scope = "local" })
+    winbar.apply(0)
   end
 end
 
@@ -410,10 +390,9 @@ end
 --- window fixed to its buffer can still be redirected by `:edit` (E1513).
 --- The read is pinned to utf-8 (see yap_encoding_test.lua).
 local function edit_buf(path)
-  local win = vim.api.nvim_get_current_win()
-  local fixed = vim.wo[win].winfixbuf
-  vim.api.nvim_set_option_value("winfixbuf", false, { win = win, scope = "local" })
-  vim.cmd("edit ++enc=utf-8 " .. vim.fn.fnameescape(path))
+  util.with_winfixbuf_off(vim.api.nvim_get_current_win(), function()
+    vim.cmd("edit ++enc=utf-8 " .. vim.fn.fnameescape(path))
+  end)
   local buf = vim.api.nvim_get_current_buf()
   -- A lossy read (that stray byte became `?`) makes Vim mark the buffer
   -- 'readonly' to protect the file. Repairing it is the point here, and yap
@@ -422,7 +401,6 @@ local function edit_buf(path)
   if vim.bo[buf].readonly and vim.fn.filewritable(path) == 1 then
     vim.bo[buf].readonly = false
   end
-  vim.api.nvim_set_option_value("winfixbuf", fixed, { win = win, scope = "local" })
 end
 
 --- Fork the in-memory transcript into an independent managed session. Keep
@@ -448,7 +426,7 @@ function M.fork(name)
   vim.b[buf].yap_resume_pending = nil -- creation is a fork, not a reopen
   -- bufload may have adopted the fork while the source was still current;
   -- winbar is window/buffer-local, so set it on the now-visible fork too.
-  vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness'.winbar()", { win = 0, scope = "local" })
+  winbar.apply(0)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(buf), 0 })
   return path
 end

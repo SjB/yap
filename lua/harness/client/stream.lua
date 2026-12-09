@@ -353,30 +353,18 @@ local function handle_event(buf, ev)
 end
 -- The scratch queue and mid-turn steering live in harness.client.scratch.
 
---- The wire error code maps to a short category the notify prefixes, so an
---- auth failure, rate limit, network error and internal error read distinctly;
---- the full message still follows. Only programmatic consumers read
---- state.error_code; the human string stays errors[buf].
-local function error_category(code)
-  if code == -32001 then
-    return "authentication failed"
-  elseif code == -32002 then
-    return "rate limited"
-  elseif code == -32003 then
-    return "network error"
-  elseif code == -32004 then
-    return "context window exceeded"
-  elseif code == -32005 then
-    return "provider error"
-  elseif code == -32006 then
-    return "out of credit"
-  elseif code == -32602 then
-    return "invalid request"
-  elseif code == -32700 then
-    return "malformed request"
-  end
-  return nil
-end
+-- Wire error code → short category the notify prefixes; the full message
+-- still follows. Only programmatic consumers read state.error_code.
+local ERROR_CATEGORY = {
+  [-32001] = "authentication failed",
+  [-32002] = "rate limited",
+  [-32003] = "network error",
+  [-32004] = "context window exceeded",
+  [-32005] = "provider error",
+  [-32006] = "out of credit",
+  [-32602] = "invalid request",
+  [-32700] = "malformed request",
+}
 
 --- Remove the incomplete assistant turn and return to the prompt that
 --- started it. The extmark follows edits above the streaming reply.
@@ -435,7 +423,7 @@ local function report_error(buf, err, code)
   -- a direct follow-up in the child should still report its own error.
   local parent = vim.b[buf].yap_subagent_parent
   if not (parent and running[parent]) then
-    local category = code and error_category(code) or nil
+    local category = ERROR_CATEGORY[code]
     vim.notify("yap: " .. (category and (category .. " — ") or "") .. err, vim.log.levels.ERROR)
   end
 end

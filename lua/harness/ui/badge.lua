@@ -1,5 +1,6 @@
 local M = {}
 
+local paths = require("harness.path")
 local structure = require("harness.model.structure")
 local parse = structure.parse
 local lower_bound = structure.lower_bound
@@ -227,10 +228,7 @@ end
 --- marker. Detection keys off the tool header (name + arguments), so it uses
 --- the transcript's own record and never guesses from result content.
 local function normalize_path(p)
-  if p:sub(1, 1) == "~" then
-    p = vim.fn.expand(p)
-  end
-  return vim.fs.normalize(p):gsub("/+$", "")
+  return paths.expand_home(p):gsub("/+$", "")
 end
 
 -- The read tool accepts a trailing :START-END line range on the path; strip
