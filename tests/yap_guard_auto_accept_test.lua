@@ -84,7 +84,8 @@ vim.api.nvim_set_current_buf(chat)
 local session_bar = require("harness.ui.winbar").winbar(chat)
 local icons = yap.config.icons
 assert(session_bar:find("%#YapIslandIdle#", 1, true), "auto-accept should keep the session id")
-assert(session_bar:find("%#YapIslandGuardLatch#A%*", 1, true), "auto-accept should replace the island's closing cap")
+assert(session_bar:find("%#YapGuardCapLeft#" .. icons.cap_l, 1, true), "auto-accept should tint the left cap")
+assert(session_bar:find("%#YapGuardCapRight#" .. icons.cap_r, 1, true), "auto-accept should tint the right cap")
 assert(session_bar:find("%#YapIdle#" .. icons.idle, 1, true), "auto-accept should not change the state cell")
 
 yap.send(chat)

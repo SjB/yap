@@ -235,8 +235,9 @@ local function render_winbar(buf, win)
   local function render_seg(s, upright)
     upright = upright and s.upright ~= false
     local text
-    if s.group == "IslandCap" then
-      text = winbar_hl(s.text, inactive and "IslandCapNC" or "IslandCap")
+    if s.group == "IslandCap" or s.group == "GuardCapLeft" or s.group == "GuardCapRight" then
+      local group = s.group .. (inactive and "NC" or "")
+      text = winbar_hl(s.text, group)
     else
       local style = s.cursive and "Cursive" or (upright and s.group ~= "Sep" and "Upright" or nil)
       if s.island then
@@ -412,7 +413,8 @@ local function render_winbar(buf, win)
     end
 
     if #chips > 0 then
-      local island = { seg(icons.cap_l, "IslandCap"), seg(" ", nil, true) }
+      local guarded = state.auto_accept[buf]
+      local island = { seg(icons.cap_l, guarded and "GuardCapLeft" or "IslandCap"), seg(" ", nil, true) }
       for i, chip in ipairs(chips) do
         if i > 1 then
           island[#island + 1] = seg(" │ ", "Sep", true)
@@ -420,13 +422,7 @@ local function render_winbar(buf, win)
         island[#island + 1] = seg(chip[1], chip[2], true)
       end
       island[#island + 1] = seg(" ", nil, true)
-      -- The closing cap becomes the auto-accept latch. It takes the cap's
-      -- place rather than adding another cell beside the ID or state icon.
-      if state.auto_accept[buf] then
-        island[#island + 1] = seg("A", "GuardLatch", true)
-      else
-        island[#island + 1] = seg(icons.cap_r, "IslandCap")
-      end
+      island[#island + 1] = seg(icons.cap_r, guarded and "GuardCapRight" or "IslandCap")
       add_item(island)
     end
 
@@ -794,11 +790,23 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandError", { fg = attr("YapError", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandApproval", { fg = attr("YapApproval", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandIdle", { fg = attr("YapIdle", "fg") or fg, bg = bg })
-  vim.api.nvim_set_hl(0, "YapIslandGuardLatch", {
-    fg = attr("Normal", "bg") or bar_bg or 0x000000,
-    bg = attr("DiagnosticInfo", "fg") or attr("YapNeeds", "fg") or fg,
-    bold = true,
-  })
+  -- Auto-accept colors the existing bookends, leaving the island body and
+  -- its semantic chip colors alone. Match each window's winbar background
+  -- behind the cap; the left accent is quieter than the right one.
+  local function dim(accent, background)
+    if not accent or not background then
+      return accent
+    end
+    local function channel(shift)
+      return math.floor((bit.rshift(accent, shift) % 256 + bit.rshift(background, shift) % 256) / 2)
+    end
+    return bit.lshift(channel(16), 16) + bit.lshift(channel(8), 8) + channel(0)
+  end
+  local accent = attr("DiagnosticInfo", "fg") or attr("YapNeeds", "fg") or fg
+  vim.api.nvim_set_hl(0, "YapGuardCapLeft", { fg = dim(accent, bar_bg), bg = bar_bg })
+  vim.api.nvim_set_hl(0, "YapGuardCapRight", { fg = accent, bg = bar_bg })
+  vim.api.nvim_set_hl(0, "YapGuardCapLeftNC", { fg = dim(accent, inactive_bg), bg = inactive_bg })
+  vim.api.nvim_set_hl(0, "YapGuardCapRightNC", { fg = accent, bg = inactive_bg })
   -- Winbar text styles are aliases so theme colors and other attributes
   -- stay intact while the title and model stay italic and right-side items
   -- explicitly reset italics from linked theme groups.

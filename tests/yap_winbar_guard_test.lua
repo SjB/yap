@@ -9,34 +9,48 @@ local id = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":h:t")
 local function left()
   return assert(yap.winbar(buf):match("^(.-)%%="))
 end
+local function rendered(bar)
+  return vim.api.nvim_eval_statusline(bar, { winid = 0, use_winbar = true, maxwidth = 200 }).str
+end
 local function check(status, group)
   local bar = left()
-  local latch = "%#YapIsland# %*%#YapIslandGuardLatch#A%*"
+  assert(bar:find("%#YapGuardCapLeft#" .. icons.cap_l, 1, true), "left bookend missing: " .. bar)
+  assert(bar:find("%#YapGuardCapRight#" .. icons.cap_r, 1, true), "right bookend missing: " .. bar)
   assert(bar:find("%#YapIslandIdle#" .. id, 1, true), "session ID moved: " .. bar)
-  assert(bar:find(latch, 1, true), "island missing its closing latch: " .. bar)
   assert(bar:find("%#Yap" .. group .. "#" .. status, 1, true), "status changed: " .. bar)
-  assert(bar:find(status, 1, true) < bar:find(latch, 1, true), "status moved next to the latch: " .. bar)
-  assert(not bar:find(icons.auto_accept, 1, true), "old guard icon remains in the winbar: " .. bar)
+  assert(not bar:find(icons.auto_accept, 1, true), "guard glyph leaked into winbar: " .. bar)
 end
 
-local normal = left()
 local normal_bar = yap.winbar(buf)
-assert(normal:find("%#YapIdle#" .. icons.idle, 1, true), "idle status changed without guard")
-assert(normal:find("%#YapIslandCap#" .. icons.cap_r, 1, true), "ordinary closing cap missing")
+assert(normal_bar:find("%#YapIslandCap#" .. icons.cap_l, 1, true), "normal left cap missing")
+assert(normal_bar:find("%#YapIslandCap#" .. icons.cap_r, 1, true), "normal right cap missing")
 state.auto_accept[buf] = true
 check(icons.idle, "Idle")
-local rendered = vim.api.nvim_eval_statusline(yap.winbar(buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
-assert(rendered:find(icons.cap_l .. " " .. id .. " │ " .. icons.idle .. "1 A", 1, true), "latch spacing in rollup island: " .. rendered)
-local normal_rendered = vim.api.nvim_eval_statusline(normal_bar, { winid = 0, use_winbar = true, maxwidth = 200 }).str
-local body = normal_rendered:match(vim.pesc(icons.cap_l) .. "(.-)" .. vim.pesc(icons.cap_r))
-assert(body and rendered:find(icons.cap_l .. body .. "A", 1, true), "latch changed island contents or padding")
-assert(vim.fn.strdisplaywidth(icons.cap_r) == 1, "latch must replace a one-cell cap")
-assert(vim.fn.strdisplaywidth(rendered) == vim.fn.strdisplaywidth(normal_rendered), "latch widened the winbar")
-local latch_hl = vim.api.nvim_get_hl(0, { name = "YapIslandGuardLatch", link = false })
-assert(latch_hl.bg and latch_hl.fg and latch_hl.bold, "latch needs a contrasting background and bold text")
-vim.api.nvim_set_hl(0, "DiagnosticInfo", { fg = 0x909090 })
-vim.api.nvim_exec_autocmds("ColorScheme", { pattern = "test-guard-latch" })
-assert(vim.api.nvim_get_hl(0, { name = "YapIslandGuardLatch", link = false }).bg == 0x909090, "latch ignored colorscheme")
+assert(rendered(yap.winbar(buf)) == rendered(normal_bar), "guard changed island contents or spacing")
+
+-- Both caps are real single-cell Neovim highlights, not extra text. The
+-- leading cap is dimmer; the trailing cap is the full accent.
+vim.api.nvim_set_hl(0, "WinBar", { bg = 0x202020 })
+vim.api.nvim_set_hl(0, "WinBarNC", { bg = 0x303030 })
+vim.api.nvim_set_hl(0, "DiagnosticInfo", { fg = 0x80c0a0 })
+vim.api.nvim_exec_autocmds("ColorScheme", { pattern = "test-guard-bookends" })
+local left_hl = vim.api.nvim_get_hl(0, { name = "YapGuardCapLeft", link = false })
+local right_hl = vim.api.nvim_get_hl(0, { name = "YapGuardCapRight", link = false })
+assert(left_hl.fg == 0x507060 and left_hl.bg == 0x202020, "left cap not softly tinted")
+assert(right_hl.fg == 0x80c0a0 and right_hl.bg == 0x202020, "right cap not accent-colored")
+local nc_left = vim.api.nvim_get_hl(0, { name = "YapGuardCapLeftNC", link = false })
+local nc_right = vim.api.nvim_get_hl(0, { name = "YapGuardCapRightNC", link = false })
+assert(nc_left.fg == 0x587868 and nc_left.bg == 0x303030, "inactive left cap background wrong")
+assert(nc_right.fg == right_hl.fg and nc_right.bg == 0x303030, "inactive right cap background wrong")
+vim.cmd("vsplit")
+local other = vim.api.nvim_get_current_win()
+local original = vim.fn.win_getid(vim.fn.winnr("#"))
+vim.g.statusline_winid = original
+local inactive_bar = yap.winbar(buf)
+vim.g.statusline_winid = nil
+assert(inactive_bar:find("%#YapGuardCapLeftNC#" .. icons.cap_l, 1, true), "inactive left cap missing")
+assert(inactive_bar:find("%#YapGuardCapRightNC#" .. icons.cap_r, 1, true), "inactive right cap missing")
+vim.api.nvim_win_close(other, true)
 
 state.running[buf] = {}
 spinner.begin(buf)
@@ -56,21 +70,23 @@ state.errors[buf] = "failed"
 check(icons.error, "Error")
 state.errors[buf] = nil
 state.auto_accept[buf] = nil
-assert(not left():find("YapIslandGuardLatch", 1, true), "latch remained after auto-accept was disabled")
+assert(not left():find("YapGuardCap", 1, true), "bookends remained after auto-accept was disabled")
 state.auto_accept[buf] = true
 
--- Plain mode uses the same one-cell latch and leaves its status icon alone.
+-- The plain preset keeps the same width and cap highlights.
 yap.config.nerd_font = false
-yap.config.icons.auto_accept = "✓"
 icons.cap_l, icons.cap_r = "[", "]"
 check(icons.idle, "Idle")
-local plain_rendered = vim.api.nvim_eval_statusline(yap.winbar(buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
-assert(plain_rendered:find(icons.cap_l .. " " .. id .. " │ " .. icons.idle .. "1 A", 1, true), "plain-font island spacing changed: " .. plain_rendered)
--- In a narrow split the ID and rollup yield together; no orphan latch.
+local plain_on = rendered(yap.winbar(buf))
+state.auto_accept[buf] = nil
+local plain_off = rendered(yap.winbar(buf))
+assert(plain_on == plain_off, "plain bookends changed the layout")
+state.auto_accept[buf] = true
+assert(plain_on:find("[ " .. id .. " │ " .. icons.idle .. "1 ]", 1, true), "plain-font island spacing changed: " .. plain_on)
 vim.cmd("vsplit")
 vim.api.nvim_win_set_width(0, 12)
 local narrow = left()
-assert(not narrow:find("YapIslandGuardLatch", 1, true), "orphan latch in narrow winbar: " .. narrow)
+assert(not narrow:find("YapGuardCap", 1, true), "orphan cap in narrow winbar: " .. narrow)
 assert(narrow:find("%#YapIdle#" .. icons.idle, 1, true), "narrow winbar lost its state icon")
 vim.cmd("close")
 state.auto_accept[buf] = nil
