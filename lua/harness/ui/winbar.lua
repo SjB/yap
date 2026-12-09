@@ -285,7 +285,7 @@ local function render_winbar(buf, win)
     -- visible at a glance from another window.
     local state_icons = {}
     -- Without Nerd Fonts, keep the plain-Unicode indicator in its original
-    -- position. The shield badge follows the primary status icon below.
+    -- position. Nerd Font mode tints the primary status cell instead.
     if state.auto_accept[buf] and not nerd_font then
       state_icons[#state_icons + 1] = seg(icons.auto_accept, "Needs")
     end
@@ -369,7 +369,12 @@ local function render_winbar(buf, win)
     end
 
     if state.auto_accept[buf] and nerd_font then
-      state_icons[#state_icons + 1] = seg(icons.auto_accept, "Guard")
+      -- Every branch appends its primary status last. Tint only that cell:
+      -- queued actions keep their own colors and the alert stays legible.
+      local primary = state_icons[#state_icons]
+      if primary then
+        primary.group = "GuardMode" .. primary.group
+      end
     end
 
     local icon_width = width_of(state_icons)
@@ -753,7 +758,6 @@ local function define_winbar_hl()
     Idle = "Comment",
     Error = "DiagnosticError",
     Approval = "DiagnosticError",
-    Guard = "DiagnosticInfo",
     Needs = "DiagnosticWarn",
   }
   for name, link in pairs(links) do
@@ -778,6 +782,23 @@ local function define_winbar_hl()
   local bar_bg = attr("WinBar", "bg") or attr("Normal", "bg")
   local inactive_bg = attr("WinBarNC", "bg") or attr("Normal", "bg")
   local fg = attr("WinBar", "fg") or attr("StatusLine", "fg")
+  -- A restrained theme-derived tint marks auto-accept without replacing the
+  -- status glyph or its foreground (including urgent approval/error colors).
+  local function tint(base, accent)
+    if not base or not accent then
+      return attr("Visual", "bg") or bg
+    end
+    local function channel(shift)
+      local a = math.floor(base / 2 ^ shift) % 256
+      local b = math.floor(accent / 2 ^ shift) % 256
+      return math.floor(a * 0.82 + b * 0.18 + 0.5)
+    end
+    return channel(16) * 65536 + channel(8) * 256 + channel(0)
+  end
+  local guard_bg = tint(bar_bg, attr("DiagnosticInfo", "fg"))
+  for _, group in ipairs({ "Busy", "BusySpin", "Idle", "Error", "Approval", "Needs" }) do
+    vim.api.nvim_set_hl(0, "YapGuardMode" .. group, { fg = attr("Yap" .. group, "fg"), bg = guard_bg })
+  end
   -- Recompute theme-owned surfaces on ColorScheme: caps use the bar's
   -- background, while padding and both counts share one opaque pill.
   vim.api.nvim_set_hl(0, "YapIslandCap", { fg = bg, bg = bar_bg })
