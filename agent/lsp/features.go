@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"encoding/json"
 	"io/fs"
 	"os"
 	"path"
@@ -14,19 +13,9 @@ import (
 	"boers.email/yap/agent/config"
 	"boers.email/yap/agent/document"
 	"boers.email/yap/agent/tools"
-	"boers.email/yap/agent/utils"
 )
 
 // ─── Shared LSP result types ───────────────────────────────────────────────
-
-type symbol struct {
-	Name           string   `json:"name"`
-	Detail         string   `json:"detail,omitempty"`
-	Kind           int      `json:"kind"`
-	Range          rng      `json:"range"`
-	SelectionRange rng      `json:"selectionRange"`
-	Children       []symbol `json:"children,omitempty"`
-}
 
 type completionItem struct {
 	Label      string    `json:"label"`
@@ -50,10 +39,8 @@ type diagnostic struct {
 	Message  string `json:"message"`
 }
 
-// LSP SymbolKind / CompletionItemKind constants used here.
+// LSP CompletionItemKind constants used here.
 const (
-	symObject = 19
-
 	complKeyword  = 14
 	complFile     = 17
 	complField    = 5
@@ -120,244 +107,6 @@ func utf16ColToByte(s string, col int) int {
 		}
 	}
 	return b
-}
-
-// ─── Document symbols ──────────────────────────────────────────────────────
-
-// Symbols returns the document-symbol outline of a session transcript:
-// one symbol per message, newest first, each annotated with its turn index
-// and whether the turn errored or ran tools. The frontmatter block is not
-// part of the outline. Tool calls, thinking and other machine regions are
-// display-only and never appear in the outline, except subagent tool calls,
-// which nest under their enclosing message as children; empty messages are
-// dropped, and a turn that only ran tools and then failed names itself by its
-// error.
-func Symbols(text string) []symbol {
-	return symbolsFromDoc(document.Parse(text))
-}
-
-// symbolsFromDoc is Symbols over an already-parsed document, so a caller that
-// holds a cached parse does not re-scan the transcript.
-func symbolsFromDoc(doc *document.Document) []symbol {
-	lines := doc.Lines
-
-	// Machine regions (tool, thinking, error, …) never become symbols, and
-	// their body lines must not leak into a message's preview name. The one
-	// exception is a subagent tool call, which becomes a child of the message
-	// that invoked it.
-	hidden := machineLines(lines, doc.Regions)
-	errored := errorLines(lines, doc.Regions)
-	subagents := subagentCalls(doc)
-	erroredMsg, toolMsg := messageStates(doc)
-	total := len(doc.Headings)
-
-	var out []symbol
-	// Messages newest first: the most recent conversation sits at the top of
-	// the outline, matching how a live transcript reads bottom-up.
-	for i := len(doc.Headings) - 1; i >= 0; i-- {
-		h := doc.Headings[i]
-		next := len(lines) // exclusive 0-based end of this message
-		if i+1 < len(doc.Headings) {
-			next = doc.Headings[i+1].Line - 1
-		}
-		if next < h.Line-1 {
-			next = h.Line - 1
-		}
-		name := messageName(lines, h, hidden, errored, next)
-		children := subagents[i]
-		if name == "" && len(children) == 0 {
-			continue // empty message: nothing to navigate to
-		}
-		if name == "" {
-			name = h.Role + ": subagent"
-		}
-		out = append(out, symbol{
-			Name:           name,
-			Detail:         turnDetail(i+1, total, erroredMsg[i], toolMsg[i]),
-			Kind:           symObject,
-			Range:          regionRng(h.Line-1, next),
-			SelectionRange: regionRng(h.Line-1, h.Line),
-			Children:       children,
-		})
-	}
-	return out
-}
-
-// subagentCalls returns one child symbol per subagent tool call, grouped by
-// the index of the heading whose message contains the call. Other tool calls
-// stay display-only and are omitted.
-func subagentCalls(doc *document.Document) [][]symbol {
-	out := make([][]symbol, len(doc.Headings))
-	hi := 0
-	for _, r := range doc.Regions {
-		if r.Kind != "tool" {
-			continue
-		}
-		h := document.DecodeToolHeader(doc.Lines, r)
-		if h == nil || h.Name != "subagent" {
-			continue
-		}
-		for hi < len(doc.Headings) && doc.Headings[hi].Line <= r.Start {
-			hi++
-		}
-		idx := hi - 1
-		if idx < 0 {
-			continue // subagent before the first heading: not part of a message
-		}
-		out[idx] = append(out[idx], subagentSymbol(r, h))
-	}
-	return out
-}
-
-func subagentSymbol(r document.Region, h *document.ToolHeader) symbol {
-	start := r.Start
-	end := r.Finish
-	if end < start {
-		end = start
-	}
-	return symbol{
-		Name:           subagentName(h),
-		Kind:           symObject,
-		Range:          regionRng(start-1, end),
-		SelectionRange: regionRng(start-1, start),
-	}
-}
-
-// subagentName derives a subagent symbol's display name from its arguments,
-// mirroring the session picker's "name · task" subagent label.
-func subagentName(h *document.ToolHeader) string {
-	var args struct {
-		Name  string `json:"name"`
-		Agent string `json:"agent"` // older tool calls used a saved definition name
-		Task  string `json:"task"`
-	}
-	if h.Arguments != nil {
-		_ = json.Unmarshal(h.Arguments, &args)
-	}
-	name := args.Name
-	if name == "" {
-		name = args.Agent
-	}
-	switch {
-	case name == "" && args.Task == "":
-		return "subagent"
-	case name == "":
-		return "subagent: " + truncate(args.Task, 160)
-	case args.Task == "":
-		return name
-	default:
-		return name + " · " + truncate(args.Task, 160)
-	}
-}
-
-// messageStates returns, per heading, whether the message errored or ran
-// tools, so the outline can annotate at a glance what a turn did.
-func messageStates(doc *document.Document) (errored, ranTools []bool) {
-	errored = make([]bool, len(doc.Headings))
-	ranTools = make([]bool, len(doc.Headings))
-	hi := 0
-	for _, r := range doc.Regions {
-		for hi < len(doc.Headings) && doc.Headings[hi].Line <= r.Start {
-			hi++
-		}
-		idx := hi - 1
-		if idx < 0 || idx >= len(doc.Headings) {
-			continue
-		}
-		switch r.Kind {
-		case "error":
-			errored[idx] = true
-		case "tool":
-			ranTools[idx] = true
-		}
-	}
-	return errored, ranTools
-}
-
-// turnDetail is the outline's one-line annotation for a message: its position
-// in the conversation plus the flags that say what the turn did.
-func turnDetail(turn, total int, errored, ranTools bool) string {
-	d := "turn " + strconv.Itoa(turn) + " of " + strconv.Itoa(total)
-	var flags []string
-	if errored {
-		flags = append(flags, "errored")
-	}
-	if ranTools {
-		flags = append(flags, "tools")
-	}
-	if len(flags) > 0 {
-		d += " · " + strings.Join(flags, ", ")
-	}
-	return d
-}
-
-// machineLines marks every line inside a machine region (tool, thinking,
-// error, …). Those bodies are display-only: excluded from the symbol outline
-// and from the preview name a message symbol derives from its first visible
-// prose line.
-func machineLines(lines []string, regions []document.Region) []bool {
-	hidden := make([]bool, len(lines))
-	for _, r := range regions {
-		hi := r.Finish
-		if hi == 0 || hi > len(lines) {
-			hi = len(lines)
-		}
-		if hi < r.Start {
-			hi = r.Start
-		}
-		for ln := r.Start - 1; ln < hi && ln < len(lines); ln++ {
-			hidden[ln] = true
-		}
-	}
-	return hidden
-}
-
-// errorLines marks the body lines of error regions (between the `<!--
-// yap:error` opener and its `-->` closer). A message with no visible prose
-// names itself by the first of these, so a failed turn is still reachable.
-func errorLines(lines []string, regions []document.Region) []bool {
-	errored := make([]bool, len(lines))
-	for _, r := range regions {
-		if r.Kind != "error" {
-			continue
-		}
-		finish := r.Finish
-		if finish == 0 || finish > len(lines) {
-			finish = len(lines)
-		}
-		if finish < r.Start {
-			finish = r.Start
-		}
-		// Body only: r.Start is the 1-based opener, r.Finish the 1-based
-		// closer; the body sits strictly between them (0-based [r.Start,
-		// r.Finish-1)).
-		for ln := r.Start; ln < finish-1 && ln < len(lines); ln++ {
-			errored[ln] = true
-		}
-	}
-	return errored
-}
-
-// messageName derives a message symbol's display name from its first visible
-// prose line. A message whose body is only machine regions (a turn that ran
-// tools and then failed) falls back to the first error line; a message with no
-// content at all returns "", which the caller drops from the outline.
-func messageName(lines []string, h document.Heading, hidden, errored []bool, end int) string {
-	for i := h.Line; i < end; i++ {
-		t := strings.TrimSpace(lines[i])
-		if t == "" || strings.HasPrefix(t, "<!-- yap:") || hidden[i] {
-			continue
-		}
-		return h.Role + ": " + truncate(t, 160)
-	}
-	for i := h.Line; i < end; i++ {
-		if errored[i] {
-			if t := strings.TrimSpace(lines[i]); t != "" {
-				return h.Role + ": " + truncate(t, 160)
-			}
-		}
-	}
-	return ""
 }
 
 // ─── Completion ─────────────────────────────────────────────────────────────
@@ -852,11 +601,6 @@ func lineRng(line, start, end int) rng {
 	return rng{Start: position{Line: line, Character: start}, End: position{Line: line, Character: end}}
 }
 
-// regionRng spans whole lines, from 0-based line from through line to.
-func regionRng(from, to int) rng {
-	return rng{Start: position{Line: from}, End: position{Line: to}}
-}
-
 // pointRng is the empty range at p, an insertion point.
 func pointRng(p position) rng {
 	return rng{Start: p, End: p}
@@ -979,10 +723,6 @@ func skipDir(name string) bool {
 		return true
 	}
 	return strings.HasPrefix(name, ".")
-}
-
-func truncate(s string, n int) string {
-	return utils.CapRunes(s, n, "…")
 }
 
 func isWordChar(b byte) bool {

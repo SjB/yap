@@ -139,12 +139,12 @@ next real message.
 
 #### R-language-intelligence — Language features live in Go, editor structure in Lua
 
-The `yap lsp` server (agent/lsp) owns document symbols, completion, diagnostics and code
-actions, plus the Go-owned frontmatter field inventory and the provider/model/tool
-catalogs those features draw on. The Lua harness owns only the plumbing: starting the
-client, attaching it to `b:yap` session buffers and the per-session scratch notes (for
-`@file` completion only), never ordinary Markdown, and sending editor context (streaming
-state) over `yap/context`. Folding, text objects, navigation and their
+The `yap lsp` server (agent/lsp) owns completion, diagnostics and code actions, plus the
+Go-owned frontmatter field inventory and the provider/model/tool catalogs those features
+draw on. The Lua harness owns only the plumbing: starting the client, attaching it to
+`b:yap` session buffers and the per-session scratch notes (for `@file` completion only),
+never ordinary Markdown, and sending editor context (streaming state) over `yap/context`.
+Folding, text objects, navigation, the message overview (`symbols()`) and their
 synchronous structural parse stay in Lua; the server is optional and its failure must
 not affect editing.
 

@@ -1,7 +1,6 @@
 -- yap LSP integration: start the `yap lsp` language server and attach it to
--- managed session buffers only. The server (agent/lsp) provides document
--- symbols, completion and diagnostics; this module owns only the plumbing —
--- client lifecycle, attachment scope and editor context — none of the parsing
+-- managed session buffers only. The server (agent/lsp) provides completion
+-- and diagnostics; this module owns only the plumbing — client lifecycle, attachment scope and editor context — none of the parsing
 -- or feature logic. Folding, text objects and navigation stay local and
 -- synchronous (see AGENTS.md R-single-reader / R-language-intelligence).
 
@@ -75,6 +74,12 @@ function M.ensure()
     cmd = { c.bin, "lsp" },
     root_dir = c.sessions_dir or vim.fn.getcwd(),
     capabilities = vim.lsp.protocol.make_client_capabilities(),
+    -- The stream appends text to the tail of the transcript in rapid,
+    -- programmatic bursts. Neovim's incremental didChange diff can assert on
+    -- that pattern (neovim/neovim#33224), and the document server recomputes
+    -- diagnostics from the full text anyway, so fall back to full sync
+    -- and skip the buggy compute_diff path entirely.
+    flags = { allow_incremental_sync = false },
     init_options = {
       sessions_dir = c.sessions_dir,
       models_cache = require("harness.config").models_cache_path(),
@@ -154,8 +159,8 @@ local function attached_client(buf)
     -- The client was never started, exited, or was stopped (a crash, :LspStop,
     -- a stray detach), or this buffer lost its attach when the client was
     -- restarted. M.attach is idempotent: it (re)starts the client, attaches
-    -- this buffer and resends the editor context, so symbols, completion and
-    -- the message preview keep working without re-adopting the session.
+    -- this buffer and resends the editor context, so completion and the
+    -- message preview keep working without re-adopting the session.
     M.attach(buf)
     id = client_id
     client = id and vim.lsp.get_client_by_id(id) or nil
@@ -172,51 +177,6 @@ local function attached_client(buf)
     end
   end
   return client
-end
-
---- Ask the backend for the document-symbol outline in server order (newest
---- message first). Returns a flat list of
---- { name = string, line = number, finish = number, detail = string }
---- (1-based; finish is the symbol's last line) or nil when no client is
---- attached.
----@param buf integer
----@return {name:string, line:integer, finish:integer, detail:string}[]|nil
-function M.symbols(buf)
-  local client = attached_client(buf)
-  if not client then
-    return nil
-  end
-  local res = client:request_sync("textDocument/documentSymbol", {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
-  }, 5000, buf)
-  if type(res) ~= "table" or res.err or type(res.result) ~= "table" then
-    return nil
-  end
-  local out = {}
-  local count = vim.api.nvim_buf_line_count(buf)
-  -- Subagent tool calls are children of their message; flatten them so the
-  -- picker lists each call as its own row, not a nested tree.
-  local function add(sym)
-    local range = sym.range
-    local start = range and range.start
-    if start and type(start.line) == "number" then
-      -- LSP ranges are 0-based and end-exclusive, so the end line is already
-      -- the 1-based last line of the symbol.
-      local finish = range["end"] and range["end"].line
-      if type(finish) ~= "number" then
-        finish = start.line + 1
-      end
-      finish = math.min(math.max(finish, start.line + 1), count)
-      out[#out + 1] = { name = sym.name, line = start.line + 1, finish = finish, detail = sym.detail }
-    end
-    for _, child in ipairs(sym.children or {}) do
-      add(child)
-    end
-  end
-  for _, s in ipairs(res.result) do
-    add(s)
-  end
-  return out
 end
 
 --- Ask the backend what this buffer would send. The transcript → request

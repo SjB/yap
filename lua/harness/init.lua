@@ -32,6 +32,7 @@ local fold = require("harness.ui.fold")
 local audit = require("harness.client.audit")
 local session = require("harness.session")
 local lsp = require("harness.client.lsp")
+local structure = require("harness.model.structure")
 local util = require("harness.util")
 
 local stream = require("harness.client.stream")
@@ -101,53 +102,67 @@ function M.is_running(buf)
   return state.is_running(buf)
 end
 
--- Lines of transcript kept above and below the line a symbol is named after.
+-- Lines of transcript kept above and below the line the picker jumps to.
 local PREVIEW_CONTEXT = 4
 
---- The first line of prose inside a symbol's range: the line the server's
---- symbol name quotes. A message's range starts at its heading, but an answer
---- sits after the tool calls that produced it, so the range start is fold
---- machinery rather than the text the picker row shows. Machine regions are
---- skipped (an error body is not: a turn that only ran tools and failed names
---- itself by its error), as are yap marker lines. A symbol that starts inside
---- a machine region, or has no prose at all, anchors on its first line.
-local function named_line(lines, regions, count, line, stop)
-  local machine = {}
+-- Longest label kept for a message row; the picker clips further anyway.
+local LABEL_MAX = 160
+
+-- A yap marker opener: `<!-- yap:...` (single-line or multi-line).
+local MARKER = "^<!%-%- /?yap:"
+
+--- The first content line of a message body: the line the picker row is named
+--- after and the line it jumps to. An answer sits after the tool calls and
+--- thinking that produced it, so skipping machine regions lands the cursor on
+--- the prose, not the `# @assistant` heading or the fold machinery above it.
+---
+--- Returns a 1-based line, or nil when the message has no visible content and
+--- no error. A turn that only ran tools and then failed names itself by its
+--- first error-body line, so a failed turn stays reachable.
+local function first_content(lines, regions, start, stop)
+  local hidden, errbody = {}, {}
   for _, r in ipairs(regions) do
-    local first, last = r.start, math.min(r.finish or count, count)
-    if r.kind ~= "error" and last >= line and first <= stop then
-      for l = math.max(first, line), math.min(last, stop) do
-        machine[l] = true
+    local lo = math.max(r.start, start)
+    local hi = math.min(r.finish or stop, stop)
+    if hi >= lo then
+      for l = lo, hi do
+        hidden[l] = true
+      end
+      if r.kind == "error" then
+        -- Body only: the opener and closer are marker lines, not the message.
+        for l = lo + 1, hi - 1 do
+          errbody[l] = true
+        end
       end
     end
   end
-  if machine[line] then
-    return line
-  end
-  for l = line + 1, stop do
-    if not machine[l] and not lines[l]:match("^<!%-%- /?yap:") and lines[l]:match("%S") then
+  for l = start, stop do
+    if not hidden[l] and not lines[l]:match(MARKER) and lines[l]:match("%S") then
       return l
     end
   end
-  return line
+  for l = start, stop do
+    if errbody[l] and lines[l]:match("%S") then
+      return l
+    end
+  end
+  return nil
 end
 
---- Preview for one outline symbol: the session's own lines around the text
---- the symbol is named after, exactly as the buffer holds them, under a single
---- line naming the range. Nothing else is drawn: no marker column, no
---- line-number gutter, no dimming, no collapsed regions.
+--- Preview for one message row: the session's own lines around the line the
+--- row jumps to, exactly as the buffer holds them, under one line naming the
+--- range. Nothing else is drawn: no marker column, no line-number gutter, no
+--- dimming, no collapsed regions.
 ---
 --- A static excerpt rather than a live window on the session: the pane shows
---- the lines *above* the excerpt (a window pinned to the symbol's first line
---- cannot), and drawing it cannot touch the transcript or the session's folds.
---- Returns a |vim.ui.select()| preview table, so any picker implementing the
---- generic `preview_item` protocol renders it.
-local function symbol_preview(buf, item)
+--- the lines *above* the excerpt (a window pinned to the first line cannot),
+--- and drawing it cannot touch the transcript or the session's folds. Returns
+--- a |vim.ui.select()| preview table, so any picker implementing the generic
+--- `preview_item` protocol renders it.
+local function message_preview(buf, item)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local count = #lines
-  local line = math.min(math.max(item.line, 1), count)
-  local stop = math.min(math.max(item.finish or line, line), count)
-  local anchor = named_line(lines, require("harness.model.structure").parse(buf).regions, count, line, stop)
+  local anchor = math.min(math.max(item.line, 1), count)
   local first = math.max(1, anchor - PREVIEW_CONTEXT)
   local last = math.min(count, anchor + PREVIEW_CONTEXT)
   local where = first == last and ("line %d of %d"):format(first, count)
@@ -161,37 +176,37 @@ local function symbol_preview(buf, item)
   return { buf = pbuf, pos = { 1, 0 } }
 end
 
---- Document-symbol picker: one symbol per message, newest first, in the
---- server's order. Subagent tool calls are children of their message and are
---- flattened into the list. Generic document_symbol pickers (e.g. mini.extra)
---- re-sort by line number, which loses the newest-first order, so yap
---- presents the outline itself through |vim.ui.select|.
+--- Message overview picker: one row per `# @role` message, newest first,
+--- walking the local structural parse (R-single-reader) rather than asking the
+--- language server for document symbols. Choosing a row jumps to the message's
+--- first content line — for an assistant reply that is the answer after the
+--- tool calls, not the heading. Empty messages are dropped.
 function M.symbols(buf)
   buf = buf or vim.api.nvim_get_current_buf()
-  local syms = lsp.symbols(buf)
-  if not syms or #syms == 0 then
-    vim.notify("yap: no symbols in this buffer", vim.log.levels.WARN, { title = "yap" })
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local parsed = structure.parse(buf)
+  local headings, regions = parsed.headings, parsed.regions
+  local total = #headings
+  local items = {}
+  for h = total, 1, -1 do
+    local start = headings[h].line + 1
+    local stop = h < total and (headings[h + 1].line - 1) or #lines
+    local line = first_content(lines, regions, start, stop)
+    if line then
+      items[#items + 1] = {
+        name = headings[h].role .. ": " .. vim.fn.strcharpart(vim.trim(lines[line]), 0, LABEL_MAX),
+        line = line,
+      }
+    end
+  end
+  if #items == 0 then
+    vim.notify("yap: no messages in this buffer", vim.log.levels.WARN, { title = "yap" })
     return
   end
-  local items = {}
-  for _, sym in ipairs(syms) do
-    items[#items + 1] = {
-      name = sym.name,
-      line = sym.line,
-      finish = sym.finish,
-      detail = sym.detail,
-    }
-  end
   vim.ui.select(items, {
-    prompt = "yap symbols",
-    format_item = function(item)
-      if item.detail and item.detail ~= "" then
-        return item.name .. "  (" .. item.detail .. ")"
-      end
-      return item.name
-    end,
+    prompt = "yap messages",
     preview_item = function(item)
-      return symbol_preview(buf, item)
+      return message_preview(buf, item)
     end,
   }, function(choice)
     if choice then
@@ -663,7 +678,7 @@ function M.setup(opts)
     end
   end
 
-  -- Session buffers carry only the yap language server (symbols, completion,
+  -- Session buffers carry only the yap language server (completion and
   -- diagnostics). Any other client that attaches is detached buffer-locally,
   -- so a shared markdown server keeps serving ordinary files while its
   -- semantic-token/inlay-hint stream stays off the large session buffer.
@@ -699,8 +714,8 @@ function M.setup(opts)
       -- Detach after LspAttach completes: Neovim 0.13's Client:on_attach()
       -- re-adds the buffer to attached_buffers *after* firing LspAttach, so a
       -- synchronous detach here is silently undone and a foreign markdown
-      -- server (markdown_oxide) keeps answering documentSymbol, shadowing the
-      -- yap outline with its all-"struct" headings and racing mini.pick.
+      -- server (markdown_oxide) would keep serving the session buffer its own
+      -- completion, diagnostics and symbols.
       vim.schedule(function()
         pcall(vim.lsp.buf_detach_client, args.buf, id)
       end)

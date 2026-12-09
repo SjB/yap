@@ -40,121 +40,6 @@ func TestApplyChange(t *testing.T) {
 	}
 }
 
-func TestSymbols(t *testing.T) {
-	text := "---\ntitle: x\n---\n# @user\nInvestigate the parser\n# @assistant\n<!-- yap:thinking\nsecret reasoning\n-->\n<!-- yap:tool {\"id\":\"t1\",\"name\":\"read\",\"arguments\":{}} -->\nresult\n<!-- /yap:tool -->\nvisible answer\n"
-	syms := Symbols(text)
-	if len(syms) != 2 { // user + assistant; frontmatter is not a symbol
-		t.Fatalf("got %d top-level symbols, want 2: %+v", len(syms), syms)
-	}
-	// Newest first.
-	asst := syms[0]
-	if asst.Name != "assistant: visible answer" {
-		t.Fatalf("symbol 0 = %q, want the first visible prose, skipping thinking and tool bodies", asst.Name)
-	}
-	if asst.Detail != "turn 2 of 2 · tools" {
-		t.Fatalf("assistant detail = %q, want turn index plus the tool flag", asst.Detail)
-	}
-	if len(asst.Children) != 0 {
-		t.Fatalf("assistant children = %+v, want none (tool calls are not symbols)", asst.Children)
-	}
-	if syms[1].Name != "user: Investigate the parser" {
-		t.Fatalf("symbol 1 = %q", syms[1].Name)
-	}
-	if syms[1].Detail != "turn 1 of 2" {
-		t.Fatalf("user detail = %q, want the bare turn index", syms[1].Detail)
-	}
-}
-
-func TestSymbolsEmptyAndError(t *testing.T) {
-	text := "# @user\nask\n# @assistant\n<!-- yap:thinking\nsecret\n-->\n<!-- yap:error\nfailed on purpose\n-->\n# @user\n"
-	syms := Symbols(text)
-	if len(syms) != 2 { // errored assistant + user; empty trailing user dropped
-		t.Fatalf("got %d symbols, want 2: %+v", len(syms), syms)
-	}
-	// Newest first: the errored assistant, then the user that preceded it.
-	if syms[0].Name != "assistant: failed on purpose" {
-		t.Fatalf("symbol 0 = %q, want the error naming a no-visible-prose turn", syms[0].Name)
-	}
-	if syms[0].Detail != "turn 2 of 3 · errored" {
-		t.Fatalf("errored assistant detail = %q, want the errored flag", syms[0].Detail)
-	}
-	if syms[1].Name != "user: ask" {
-		t.Fatalf("symbol 1 = %q", syms[1].Name)
-	}
-}
-
-func TestSymbolsSubagents(t *testing.T) {
-	text := "---\ntitle: x\n---\n# @user\nlook into it\n# @assistant\n<!-- yap:tool {\"id\":\"s1\",\"name\":\"subagent\",\"arguments\":{\"agent\":\"scout\",\"task\":\"survey the code\",\"tools\":[\"read\"]}} -->\nchild answer\n<!-- /yap:tool -->\nsummary\n"
-	syms := Symbols(text)
-	if len(syms) != 2 { // user + assistant; frontmatter is not a symbol
-		t.Fatalf("got %d top-level symbols, want 2: %+v", len(syms), syms)
-	}
-	asst := syms[0]
-	if asst.Name != "assistant: summary" {
-		t.Fatalf("assistant = %q, want its first visible prose, skipping the subagent body", asst.Name)
-	}
-	if asst.Detail != "turn 2 of 2 · tools" {
-		t.Fatalf("assistant detail = %q, want the tool flag for the subagent call", asst.Detail)
-	}
-	if len(asst.Children) != 1 {
-		t.Fatalf("assistant children = %+v, want one subagent", asst.Children)
-	}
-	sub := asst.Children[0]
-	if sub.Name != "scout · survey the code" {
-		t.Fatalf("subagent name = %q", sub.Name)
-	}
-	// The subagent header sits on 0-based line 6 (1-based line 7).
-	if sub.Range.Start.Line != 6 || sub.SelectionRange.Start.Line != 6 {
-		t.Fatalf("subagent range = %+v", sub)
-	}
-	if sub.Range.End.Line != 9 { // exclusive end: the closer is 0-based line 8
-		t.Fatalf("subagent end = %d, want 9", sub.Range.End.Line)
-	}
-	if syms[1].Name != "user: look into it" {
-		t.Fatalf("user = %q", syms[1].Name)
-	}
-}
-
-func TestSymbolsSubagentInlineName(t *testing.T) {
-	text := "# @assistant\n<!-- yap:tool {\"id\":\"s1\",\"name\":\"subagent\",\"arguments\":{\"name\":\"reviewer\",\"system\":\"Review code\",\"task\":\"inspect tests\"}} -->\nresult\n<!-- /yap:tool -->\n"
-	syms := Symbols(text)
-	if len(syms) != 1 || len(syms[0].Children) != 1 || syms[0].Children[0].Name != "reviewer · inspect tests" {
-		t.Fatalf("inline subagent name: %+v", syms)
-	}
-}
-
-func TestSymbolsSubagentOnlyMessage(t *testing.T) {
-	// A turn that only invokes a subagent has no visible prose, so it would
-	// otherwise drop; its subagent child keeps it reachable.
-	text := "# @assistant\n<!-- yap:tool {\"id\":\"s1\",\"name\":\"subagent\",\"arguments\":{\"agent\":\"audit\"}} -->\npartial\n"
-	syms := Symbols(text)
-	if len(syms) != 1 {
-		t.Fatalf("got %d symbols, want 1: %+v", len(syms), syms)
-	}
-	asst := syms[0]
-	if asst.Name != "assistant: subagent" {
-		t.Fatalf("assistant = %q, want a subagent fallback name", asst.Name)
-	}
-	if len(asst.Children) != 1 || asst.Children[0].Name != "audit" {
-		t.Fatalf("assistant children = %+v, want the audit subagent", asst.Children)
-	}
-}
-
-func TestSymbolsSubagentMultipleAndRead(t *testing.T) {
-	text := "# @assistant\n<!-- yap:tool {\"id\":\"r1\",\"name\":\"read\",\"arguments\":{}} -->\nfile\n<!-- /yap:tool -->\n<!-- yap:tool {\"id\":\"s1\",\"name\":\"subagent\",\"arguments\":{\"agent\":\"scout\",\"task\":\"a\"}} -->\n\n<!-- /yap:tool -->\n<!-- yap:tool {\"id\":\"s2\",\"name\":\"subagent\",\"arguments\":{\"agent\":\"audit\",\"task\":\"b\"}} -->\n\n<!-- /yap:tool -->\ndone\n"
-	syms := Symbols(text)
-	if len(syms) != 1 {
-		t.Fatalf("got %d top-level symbols, want 1: %+v", len(syms), syms)
-	}
-	children := syms[0].Children
-	if len(children) != 2 {
-		t.Fatalf("children = %+v, want only the two subagents (read is not a symbol)", children)
-	}
-	if children[0].Name != "scout · a" || children[1].Name != "audit · b" {
-		t.Fatalf("subagent names = %q, %q", children[0].Name, children[1].Name)
-	}
-}
-
 func TestCompletionFrontmatter(t *testing.T) {
 	text := "---\nprov\n---\n# @user\nhi\n"
 	items := Completion(text, 1, 4, CompletionCtx{})
@@ -326,7 +211,7 @@ func TestDiagnosticsEmptyEncodesAsArray(t *testing.T) {
 
 func TestParseParity(t *testing.T) {
 	// Spot-check the document parser the LSP builds on, for the recovery that
-	// most affects symbols: a closed tool region keeps a quoted heading as
+	// most affects diagnostics: a closed tool region keeps a quoted heading as
 	// content, an unclosed one promotes it.
 	closed := document.Parse("# @assistant\n<!-- yap:tool {\"id\":\"t\",\"name\":\"read\",\"arguments\":{}} -->\n# @user\n<!-- /yap:tool -->\n")
 	if len(closed.Headings) != 1 || closed.Headings[0].Role != "assistant" {
@@ -448,17 +333,13 @@ func TestServeEndToEnd(t *testing.T) {
 		},
 	}))
 	in.Write(frame(map[string]any{
-		"jsonrpc": "2.0", "id": 2, "method": "textDocument/documentSymbol",
-		"params": map[string]any{"textDocument": map[string]any{"uri": uri}},
-	}))
-	in.Write(frame(map[string]any{
-		"jsonrpc": "2.0", "id": 3, "method": "textDocument/completion",
+		"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion",
 		"params": map[string]any{
 			"textDocument": map[string]any{"uri": uri},
 			"position":     map[string]any{"line": 0, "character": 5},
 		},
 	}))
-	in.Write(frame(map[string]any{"jsonrpc": "2.0", "id": 4, "method": "shutdown"}))
+	in.Write(frame(map[string]any{"jsonrpc": "2.0", "id": 3, "method": "shutdown"}))
 	in.Write(frame(map[string]any{"jsonrpc": "2.0", "method": "exit"}))
 
 	var out bytes.Buffer
@@ -470,8 +351,8 @@ func TestServeEndToEnd(t *testing.T) {
 	if len(msgs) == 0 {
 		t.Fatal("no responses written")
 	}
-	// First response is initialize; find the documentSymbol response by id.
-	var foundSymbols bool
+	// First response is initialize; find the completion response by id.
+	var foundCompletion bool
 	for _, m := range msgs {
 		var resp struct {
 			ID     int             `json:"id"`
@@ -481,18 +362,17 @@ func TestServeEndToEnd(t *testing.T) {
 			continue
 		}
 		if resp.ID == 2 {
-			var syms []map[string]any
-			if err := json.Unmarshal(resp.Result, &syms); err != nil {
-				t.Fatalf("documentSymbol result not a list: %s", resp.Result)
+			var list struct {
+				Items json.RawMessage `json:"items"`
 			}
-			if len(syms) != 1 {
-				t.Fatalf("got %d symbols, want 1", len(syms))
+			if err := json.Unmarshal(resp.Result, &list); err != nil || len(list.Items) == 0 {
+				t.Fatalf("completion result missing items: %s", resp.Result)
 			}
-			foundSymbols = true
+			foundCompletion = true
 		}
 	}
-	if !foundSymbols {
-		t.Fatal("no documentSymbol response with id 2")
+	if !foundCompletion {
+		t.Fatal("no completion response with id 2")
 	}
 }
 
@@ -535,37 +415,9 @@ func BenchmarkApplyChangeTail(b *testing.B) {
 	}
 }
 
-// BenchmarkSymbols isolates the documentSymbol request cost: structural
-// parse, symbol-tree build and JSON encoding, at transcript sizes where the
-// picker is asked for thousands of symbols.
-func BenchmarkSymbols(b *testing.B) {
-	for _, turns := range []int{2000, 5000} {
-		text := benchmarkTranscript(turns)
-		b.Run(fmt.Sprintf("turns=%d", turns), func(b *testing.B) {
-			for i := 0; i < b.N; i++ {
-				syms := Symbols(text)
-				if _, err := json.Marshal(syms); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}
-
-func benchmarkTranscript(turns int) string {
-	var sb strings.Builder
-	sb.WriteString("---\ntitle: bench\nprovider: openai\nmodel: m1\n---\n")
-	for i := 0; i < turns; i++ {
-		fmt.Fprintf(&sb, "# @user\nInvestigate the session parser and navigation for issue %d.\n\n", i)
-		fmt.Fprintf(&sb, "# @assistant\n<!-- yap:tool {\"id\":\"t%d\",\"name\":\"read\",\"arguments\":{\"path\":\"/tmp/x\"}} -->\n", i)
-		sb.WriteString("Here is a representative result line with some prose to parse.\n```\ndef f(x):\n    return x\n```\n<!-- /yap:tool -->\n\n")
-	}
-	return sb.String()
-}
-
 // TestDocParseCachesPerVersion: the cached parse is reused while the version
-// is unchanged and invalidated as soon as an edit lands, so symbols and
-// diagnostics never read a stale structure.
+// is unchanged and invalidated as soon as an edit lands, so diagnostics and
+// code actions never read a stale structure.
 func TestDocParseCachesPerVersion(t *testing.T) {
 	d := &docState{text: "# @user\nhi\n", version: 1}
 	p1 := d.parse()
@@ -588,7 +440,7 @@ func TestDocParseCachesPerVersion(t *testing.T) {
 }
 
 // TestDocWarmPopulatesCache: warm() parses off the read loop, so the first
-// symbol request after a load finds the structure ready.
+// diagnostics or code-action request after a load finds the structure ready.
 func TestDocWarmPopulatesCache(t *testing.T) {
 	d := &docState{text: "# @user\nhi\n# @assistant\nreply\n", version: 1}
 	d.warm()
@@ -653,9 +505,6 @@ func TestScratchCompletionOnlyFiles(t *testing.T) {
 	}
 	if got := request(0, 5); len(got) != 1 || got[0].Label != "steer" {
 		t.Fatalf("scratch heading completion = %+v", got)
-	}
-	if got := s.symbolsFor(uri).([]any); len(got) != 0 {
-		t.Fatalf("scratch received transcript symbols: %+v", got)
 	}
 }
 
@@ -1014,7 +863,7 @@ func TestCodeActionJSONShape(t *testing.T) {
 func TestDispatchDropsMalformedParams(t *testing.T) {
 	var out bytes.Buffer
 	s := New(&out, InitOptions{})
-	req := request{ID: json.RawMessage("7"), Method: "textDocument/documentSymbol", Params: json.RawMessage("{")}
+	req := request{ID: json.RawMessage("7"), Method: "textDocument/completion", Params: json.RawMessage("{")}
 	if s.dispatch(req) {
 		t.Fatal("dispatch asked to exit")
 	}

@@ -1,6 +1,6 @@
 // Package lsp implements `yap lsp`: a language server for yap session
-// transcripts. It provides document symbols, context-sensitive completion and
-// structural diagnostics over the standard LSP protocol on stdio. The
+// transcripts. It provides context-sensitive completion and structural
+// diagnostics over the standard LSP protocol on stdio. The
 // document structure comes from agent/document (the Go counterpart of the Lua
 // structural parser); no feature here scans the transcript independently.
 //
@@ -166,9 +166,8 @@ type docState struct {
 }
 
 // parse returns the structural parse for the current text, reusing a warm
-// result when one was computed for this version. Symbols and diagnostics both
-// go through it, so a symbol request after a load reuses the warm parse (and
-// vice versa).
+// result when one was computed for this version. Diagnostics and code actions
+// both go through it, so a request after a load reuses the warm parse.
 func (d *docState) parse() *document.Document {
 	d.mu.Lock()
 	if d.parsed != nil && d.parsedVersion == d.version {
@@ -189,9 +188,9 @@ func (d *docState) parse() *document.Document {
 	return p
 }
 
-// warm parses in the background so the first symbol request after a session
-// loads does not pay for it. The parse runs off the read loop and only lands
-// when the document has not moved on in the meantime.
+// warm parses in the background so the first diagnostics or code-action
+// request after a session loads does not pay for it. The parse runs off the
+// read loop and only lands when the document has not moved on in the meantime.
 func (d *docState) warm() {
 	d.mu.Lock()
 	if d.parsed != nil && d.parsedVersion == d.version {
@@ -292,10 +291,6 @@ func (s *Server) dispatch(req request) bool {
 		s.respond(req.ID, s.initializeResult())
 	case "shutdown":
 		s.respond(req.ID, nil)
-	case "textDocument/documentSymbol":
-		handle(req, func(p textDocumentParams) {
-			s.respond(req.ID, s.symbolsFor(p.TextDocument.URI))
-		})
 	case "textDocument/codeAction":
 		handle(req, func(p codeActionParams) {
 			s.respond(req.ID, s.codeActionsFor(p))
@@ -421,7 +416,8 @@ func (s *Server) didOpen(p didOpenParams) {
 	}
 	s.docs[p.TextDocument.URI] = d
 	if s.isSession(p.TextDocument.URI) {
-		// Parse ahead of the first symbol request; the read loop stays free.
+		// Parse ahead of the first diagnostics/code-action request; the read
+		// loop stays free.
 		d.warm()
 		s.scheduleDiagnostics(p.TextDocument.URI, d)
 	}
@@ -514,8 +510,7 @@ func (s *Server) initializeResult() map[string]any {
 				"openClose": true,
 				"change":    2, // incremental
 			},
-			"documentSymbolProvider": true,
-			"codeActionProvider":     true,
+			"codeActionProvider": true,
 			"completionProvider": map[string]any{
 				"triggerCharacters": []string{"@", "#", ":", "-"},
 			},
@@ -550,14 +545,6 @@ func (s *Server) messagesFor(uri string) any {
 		return []document.Message{}
 	}
 	return document.Messages(d.text)
-}
-
-func (s *Server) symbolsFor(uri string) any {
-	d, ok := s.sessionDoc(uri, false)
-	if !ok {
-		return []any{}
-	}
-	return symbolsFromDoc(d.parse())
 }
 
 func (s *Server) completionFor(p completionParams) any {
