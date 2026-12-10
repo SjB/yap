@@ -9,6 +9,7 @@ local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local icons = require("harness").config.icons
 local state = require("harness.state")
+vim.o.columns = 200
 
 local buf = yap.new({ provider = "mock", model = "m1" })
 local other = vim.api.nvim_create_buf(false, true)
@@ -30,10 +31,12 @@ assert(rendered:sub(ls + #l + 1, ls + #l + #id) == id, "id is not the island's f
 assert(rendered:find(" │ ", ls + #l, true), "chips not divided by │: " .. rendered)
 assert(not rendered:sub(ls, rs):find("  ", 1, true), "double spacing inside the island: " .. rendered)
 
--- Auto-accept recolors the caps, never the interior spacing.
+-- Auto-accept adds a label outside the island, never changing its interior.
 state.auto_accept[buf] = true
 local guarded =
   vim.api.nvim_eval_statusline(yap.winbar(buf), { winid = 0, use_winbar = true, maxwidth = 200 }).str
-assert(guarded == rendered, "auto-accept changed the island layout")
+local gs = assert(guarded:find(l, 1, true))
+local ge = assert(guarded:find(r, gs, true))
+assert(guarded:sub(gs, ge + #r - 1) == rendered:sub(ls, rs + #r - 1), "auto-accept changed the island layout")
 
 print("OK winbar_island")

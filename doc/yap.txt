@@ -904,11 +904,10 @@ instead.
 
 A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). When
-session auto-accept is on (|yap-guard-board|), the overview island keeps
-its usual caps but colors both with the same subdued accent, whether
-auto-accept is on or off. Without Nerd Fonts, `[` and `]` receive the same
-color. The state icon and its color remain
-unchanged, including pending approvals.
+session auto-accept is on (|yap-guard-board|), a muted middot and a bold,
+info-tinted `auto-approval` badge trail the overview island in the active
+window only. The caps, state icon, and their colors remain unchanged,
+including pending approvals.
 The other icons beside the state show a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
 appears while the backend waits out a transient failure before retrying the

@@ -239,7 +239,7 @@ local function render_winbar(buf, win)
   local function render_seg(s, upright)
     upright = upright and s.upright ~= false
     local text
-    if s.group == "IslandCap" or s.group == "GuardCapLeft" or s.group == "GuardCapRight" then
+    if s.group == "IslandCap" then
       local group = s.group .. (inactive and "NC" or "")
       text = winbar_hl(s.text, group)
     else
@@ -417,12 +417,11 @@ local function render_winbar(buf, win)
     end
 
     if #chips > 0 then
-      local guarded = state.auto_accept[buf]
       -- The cap sits flush at the text edge; the usual one-cell inset inside
       -- it separates it from the first chip. The pill carries no leading
       -- whitespace.
       local island = {
-        seg(icons.cap_l, guarded and "GuardCapLeft" or "IslandCap"),
+        seg(icons.cap_l, "IslandCap"),
         seg(" ", nil, true),
       }
       for i, chip in ipairs(chips) do
@@ -432,8 +431,15 @@ local function render_winbar(buf, win)
         island[#island + 1] = seg(chip[1], chip[2], true)
       end
       island[#island + 1] = seg(" ", nil, true)
-      island[#island + 1] = seg(icons.cap_r, guarded and "GuardCapRight" or "IslandCap")
+      island[#island + 1] = seg(icons.cap_r, "IslandCap")
       add_item(island)
+
+      -- Auto-accept is a mode flag, not a state: a muted middot separates the
+      -- island from a bold, info-tinted badge. It trails the island so it
+      -- yields with it in the narrowest splits.
+      if not inactive and state.auto_accept[buf] then
+        add_item({ seg("auto-approval", "Auto") }, " · ")
+      end
     end
 
     if has_item then
@@ -800,23 +806,12 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandError", { fg = attr("YapError", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandApproval", { fg = attr("YapApproval", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandIdle", { fg = attr("YapIdle", "fg") or fg, bg = bg })
-  -- Auto-accept colors both existing caps alike, leaving the island body and
-  -- its semantic chip colors alone. Match each window's winbar background.
-  local function dim(accent, background)
-    if not accent or not background then
-      return accent
-    end
-    local function channel(shift)
-      return math.floor((bit.rshift(accent, shift) % 256 + bit.rshift(background, shift) % 256) / 2)
-    end
-    return bit.lshift(channel(16), 16) + bit.lshift(channel(8), 8) + channel(0)
-  end
-  local accent = attr("DiagnosticInfo", "fg") or attr("YapNeeds", "fg") or fg
-  local active_cap, inactive_cap = dim(accent, bar_bg), dim(accent, inactive_bg)
-  vim.api.nvim_set_hl(0, "YapGuardCapLeft", { fg = active_cap, bg = bar_bg })
-  vim.api.nvim_set_hl(0, "YapGuardCapRight", { fg = active_cap, bg = bar_bg })
-  vim.api.nvim_set_hl(0, "YapGuardCapLeftNC", { fg = inactive_cap, bg = inactive_bg })
-  vim.api.nvim_set_hl(0, "YapGuardCapRightNC", { fg = inactive_cap, bg = inactive_bg })
+  -- A bold info-colored label distinguishes the mode from session state.
+  vim.api.nvim_set_hl(0, "YapAuto", {
+    default = true,
+    fg = attr("DiagnosticInfo", "fg") or fg,
+    bold = true,
+  })
   -- Winbar text styles are aliases so theme colors and other attributes
   -- stay intact while the title and model stay italic and right-side items
   -- explicitly reset italics from linked theme groups.
