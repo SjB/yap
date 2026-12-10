@@ -80,12 +80,7 @@ Rules:
 - Example: "Add an MCP tool", "Fix fold lag on streaming"
 
 Return only the title.]]
-    for _, message in ipairs(title_input) do
-      if message.role == "user" then
-        content = message.content
-        break
-      end
-    end
+    content = title_input[1] and title_input[1].content
     if not content or content == "" then
       return
     end

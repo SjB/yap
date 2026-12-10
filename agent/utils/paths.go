@@ -31,12 +31,8 @@ func ResolvePath(p string) (string, error) {
 			}
 			return filepath.Join(append([]string{resolved}, tail...)...), nil
 		}
-		parent := filepath.Dir(prefix)
-		if parent == prefix { // reached the root; nothing resolves
-			return abs, nil
-		}
 		tail = append([]string{filepath.Base(prefix)}, tail...)
-		prefix = parent
+		prefix = filepath.Dir(prefix)
 	}
 }
 

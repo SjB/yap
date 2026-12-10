@@ -237,8 +237,7 @@ func frontmatterEnd(lines []string) int {
 }
 
 func markerKind(line string) string {
-	if m := markerKindRe.FindStringSubmatch(line); m != nil {
-		return m[1]
-	}
-	return "comment"
+	// markerKind is only called on lines that already matched commentOpenRe
+	// (`^<!--.*yap:[A-Za-z]+\s*$`), so the capture below always matches.
+	return markerKindRe.FindStringSubmatch(line)[1]
 }

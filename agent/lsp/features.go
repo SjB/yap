@@ -431,10 +431,7 @@ func roleCompletion(cur string, char, line int) ([]completionItem, bool) {
 	if char < len("# @") || !allLetters(rest) {
 		return nil, false
 	}
-	partial := ""
-	if char-len("# @") <= len(rest) {
-		partial = rest[:char-len("# @")]
-	}
+	partial := rest[:char-len("# @")]
 	r := lineRng(line, len("# @"), len("# @")+len(rest))
 	var out []completionItem
 	for _, role := range roles {

@@ -12,13 +12,6 @@ local mark_changed = structure.mark_changed
 local lower_bound = structure.lower_bound
 local tool_region = structure.tool_region
 
--- The three view levels, bound to <leader>1..3 (R-folding).
-M.views = {
-  { key = "1", label = "agent output folded" },
-  { key = "2", label = "tools & thinking folded" },
-  { key = "3", label = "everything open" },
-}
-
 -- ─── identity, intent and projection ───────────────────────────────────────
 
 local anchors = vim.api.nvim_create_namespace("yap.fold.regions")
@@ -103,7 +96,7 @@ local function state(buf)
   if s then
     return s
   end
-  s = { records = {}, windows = {}, default_view = 2, streaming = false }
+  s = { records = {}, windows = {}, default_view = 2 }
   sessions[buf] = s
   vim.api.nvim_buf_attach(buf, false, {
     on_lines = function(...)
@@ -518,7 +511,6 @@ function M.before_change(buf, skip)
   if not s then
     return
   end
-  s.streaming = skip == true
   if skip == true then
     local lastline = vim.api.nvim_buf_line_count(buf)
     for win, w in pairs(s.windows) do
@@ -539,7 +531,6 @@ end
 function M.after_append(buf, incremental)
   local s = sessions[buf]
   if s then
-    s.streaming = false
     if s.projected_tick ~= vim.api.nvim_buf_get_changedtick(buf) then
       M.reconcile(buf, false, incremental)
     end

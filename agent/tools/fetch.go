@@ -64,9 +64,6 @@ func fetchRaw(rawURL string) (status int, statusText, contentType string, finalU
 		return 0, "", "", nil, nil, err
 	}
 	finalURL = resp.Request.URL
-	if finalURL == nil {
-		finalURL, _ = url.Parse(rawURL)
-	}
 	return resp.StatusCode, resp.Status, resp.Header.Get("Content-Type"), finalURL, body, nil
 }
 

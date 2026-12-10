@@ -64,11 +64,9 @@ func SlimArgs(name, argsJSON string) (args any, ok bool) {
 		if err := json.Unmarshal(a.Path, &path); err != nil {
 			return nil, false
 		}
-		// str decodes an optional JSON string field, "" when absent.
+		// str decodes a JSON string field; the loop below guarantees it is
+		// non-nil before str is called.
 		str := func(r json.RawMessage) (string, error) {
-			if r == nil {
-				return "", nil
-			}
 			var s string
 			if err := json.Unmarshal(r, &s); err != nil {
 				return "", err

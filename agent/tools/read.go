@@ -53,9 +53,6 @@ func init() {
 				// the window, and the offset in the note must be where the
 				// returned text actually ends.
 				last = start + strings.Count(text, "\n") + 1
-				if last > end {
-					last = end
-				}
 				truncated = true
 			}
 			switch {

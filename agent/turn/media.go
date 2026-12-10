@@ -26,8 +26,10 @@ func userParts(text string) ([]llm.Part, error) {
 			parts = append(parts, llm.Part{Type: llm.PartText, Text: text[start:match[0]]})
 		}
 		uri := text[match[4]:match[5]]
+		// The regexp above already fixes the file:/// prefix, so Parse only
+		// percent-decodes the path (and rejects a malformed escape).
 		u, err := url.Parse(uri)
-		if err != nil || u.Scheme != "file" || u.Host != "" || u.Path == "" {
+		if err != nil {
 			return nil, fmt.Errorf("invalid image reference %q", uri)
 		}
 		f, err := os.Open(u.Path)
@@ -35,12 +37,9 @@ func userParts(text string) ([]llm.Part, error) {
 			return nil, fmt.Errorf("open image %q: %w", u.Path, err)
 		}
 		data, readErr := io.ReadAll(io.LimitReader(f, maxImageBytes+1))
-		closeErr := f.Close()
+		_ = f.Close() // read-only: close has nothing to flush
 		if readErr != nil {
 			return nil, fmt.Errorf("read image %q: %w", u.Path, readErr)
-		}
-		if closeErr != nil {
-			return nil, fmt.Errorf("close image %q: %w", u.Path, closeErr)
 		}
 		if len(data) > maxImageBytes {
 			return nil, fmt.Errorf("image %q exceeds 10 MiB", u.Path)

@@ -76,7 +76,6 @@ local function new_ctx()
     tool_durations = {},
     tool_outcomes = {},
     tool_programs = {},
-    region = nil, -- "tool" while a yap:tool region is open, else nil
     fence = nil, -- { char, n } while inside a fenced code block
     comment = nil, -- { kind, region? } while inside a multi-line marker
     comment_i = nil, -- index of comment.region in regions (or nil)
@@ -100,7 +99,6 @@ local function open_tool(ctx, i, line)
   local d = { kind = "tool", start = i }
   ctx.regions[#ctx.regions + 1] = d
   ctx.tool, ctx.tool_i = d, #ctx.regions
-  ctx.region = "tool"
   if line:find("-->", 1, true) then
     d.header_finish = i
   else
@@ -231,7 +229,6 @@ local function step(ctx, i, line)
         -- An unterminated multi-line header is malformed: bound the region
         -- here so it cannot swallow the rest of the conversation.
         end_tool(ctx, i - 1)
-        ctx.region = nil
       else
         ctx.comment.region.finish = i - 1
       end
@@ -245,7 +242,6 @@ local function step(ctx, i, line)
     -- heading so view() can bound the region only when it never closes.
     if line:match(TOOL_CLOSE) then
       end_tool(ctx, i)
-      ctx.region = nil
     elseif line:match(TOOL_OPEN) then
       -- A second opener while a region is open means the first was never
       -- closed (the backend never nests them): bound it at its first inner
@@ -299,8 +295,7 @@ local function step(ctx, i, line)
       ctx.fence = { char = c, n = n }
     elseif line:match(HEAD) then
       ctx.headings[#ctx.headings + 1] = { role = line:match(HEAD), line = i }
-      ctx.region = nil
-    elseif line:match(TOOL_OPEN) and ctx.region ~= "tool" then
+    elseif line:match(TOOL_OPEN) then
       open_tool(ctx, i, line)
     elseif line:match(COMMENT_OPEN) and not line:match("%-%->") then
       local kind = line:match("yap:(%a+)") or "comment"
@@ -310,7 +305,6 @@ local function step(ctx, i, line)
       ctx.comment_i = #ctx.regions
     elseif line:match(TOOL_CLOSE) then
       end_tool(ctx, i)
-      ctx.region = nil
     end
     -- else: plain content line
   end
@@ -328,7 +322,6 @@ local function snapshot(ctx)
     tool_durations_n = #ctx.tool_durations,
     tool_outcomes_n = #ctx.tool_outcomes,
     tool_programs_n = #ctx.tool_programs,
-    region = ctx.region,
     fence = ctx.fence and { char = ctx.fence.char, n = ctx.fence.n } or nil,
     comment_kind = ctx.comment and ctx.comment.kind or nil,
     comment_i = ctx.comment and ctx.comment_i or nil,
@@ -367,7 +360,6 @@ local function restore(ctx, cp)
   for i = #ctx.tool_programs, cp.tool_programs_n + 1, -1 do
     ctx.tool_programs[i] = nil
   end
-  ctx.region = cp.region
   ctx.fence = cp.fence
   if cp.comment_kind then
     ctx.comment = { kind = cp.comment_kind }
@@ -750,13 +742,9 @@ function M.tool_regions(buf)
         body_finish = body_finish - 1
       end
       out[#out + 1] = {
-        start = r.start,
-        header_finish = r.header_finish,
         body_start = body_start,
         body_finish = body_finish,
-        finish = finish,
         id = h and h.id or nil,
-        open = r.finish == nil or r.unclosed == true,
       }
     end
   end
@@ -863,8 +851,6 @@ end
 M.HEAD = HEAD
 M.MARKER_LINE = MARKER_LINE
 M.TOOL_OPEN = TOOL_OPEN
-M.TOOL_CLOSE = TOOL_CLOSE
-M.COMMENT_OPEN = COMMENT_OPEN
 M.fence_run = fence_run
 
 return M

@@ -229,17 +229,13 @@ func flattenArgs(raw json.RawMessage) string {
 	}
 	if raw[0] == '"' {
 		var s string
-		if json.Unmarshal(raw, &s) == nil {
-			return s
-		}
-		return "{}"
+		_ = json.Unmarshal(raw, &s) // valid JSON string here
+		return s
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var v any
-	if dec.Decode(&v) != nil {
-		return "{}"
-	}
+	_ = dec.Decode(&v) // valid JSON value here
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

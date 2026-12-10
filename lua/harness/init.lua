@@ -10,7 +10,6 @@ local config = require("harness.config")
 local state = require("harness.state")
 local frontmatter = require("harness.model.frontmatter")
 local winbar = require("harness.ui.winbar")
-local drawer = require("harness.ui.drawer")
 local scratchmod = require("harness.client.scratch")
 local describe = require("harness.client.describe")
 local subagent = require("harness.client.subagent")
@@ -253,7 +252,6 @@ function M.show_keymaps(buf)
   end
   table.sort(order)
 
-  local MODE_ORDER = { "n", "i", "x", "o" }
   local function mode_string(a, b)
     local set = {}
     for _, m in ipairs(a) do
@@ -265,7 +263,7 @@ function M.show_keymaps(buf)
       end
     end
     local out = {}
-    for _, m in ipairs(MODE_ORDER) do
+    for _, m in ipairs(modes) do
       if set[m] then
         out[#out + 1] = m
       end

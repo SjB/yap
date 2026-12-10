@@ -13,9 +13,11 @@ import (
 // Each outstanding delegation owns its reply channel and its progress
 // channel. The serve stdin reader dispatches by ID, so late and out-of-order
 // replies cannot reach another call, and one delegation's liveness signals
-// never leak into another.
-var SubagentReplies = make(map[string]chan SubagentReply)
-var SubagentProgresses = make(map[string]chan SubagentProgress)
+// never leak into another. These maps are installed by serve; nil means no
+// serve process is present (yap send, unit tests), in which case the subagent
+// tool fails fast instead of waiting for a reply that can never arrive.
+var SubagentReplies map[string]chan SubagentReply
+var SubagentProgresses map[string]chan SubagentProgress
 var subagentMu sync.Mutex
 
 // SubagentStop is installed by serve as a buffered token channel. A graceful
