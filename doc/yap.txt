@@ -1204,7 +1204,9 @@ Configured MCP servers (see the `mcp` block in |yap-configuration|) add their
 tools at runtime, named `mcp_<server>_<tool>`; they are discovered each turn
 and are not part of this compiled-in list.
 
-Independent read-only calls in one round run concurrently, up to four.
+Independent read-only calls in one round run concurrently, up to four, as do
+subagent delegations (with each other and with read-only calls) — but never
+alongside write/bash, since children may write concurrently.
 
 A subagent is a separate session: it gets its own context, may run a different
 model, and returns only its answer to the parent. The calling model chooses

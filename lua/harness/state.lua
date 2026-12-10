@@ -17,10 +17,10 @@ local M = {
   compact_queued = {}, -- buf -> instructions (a :YapCompact queued to run after the turn)
   subagent_children = {}, -- parent buf -> { request id -> child buf } (running subagents)
   subagent_done = {}, -- child buf -> function(success) to report its result
-  subagent_since = {}, -- parent buf -> uv.now() ms (start of the current child phase)
-  subagent_phase = {}, -- parent buf -> "status|detail" key (detect a phase change)
-  subagent_pending = {}, -- parent buf -> partial mirrored tail line from a child
-  subagent_last_signal = {}, -- parent buf -> uv.now() ms (throttle the progress signal)
+  subagent_since = {}, -- parent buf -> { child id -> uv.now() ms } (start of a child phase)
+  subagent_phase = {}, -- parent buf -> { child id -> "status|detail" key }
+  subagent_pending = {}, -- parent buf -> { child id -> partial mirrored tail line }
+  subagent_last_signal = {}, -- parent buf -> { child id -> uv.now() ms } (throttle the progress signal)
   pending_approvals = {}, -- session buf -> approval_request awaiting an explicit answer
   last_tool_call = {}, -- session buf -> { id, occurrence } of the most recent tool call
   tool_call_counts = {}, -- session buf -> { [tool call id] = occurrences }

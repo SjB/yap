@@ -787,16 +787,10 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		// signatures, thought signatures, reasoning_content) intact — then
 		// execute each call and append native tool-result messages.
 		messages = append(messages, t.responseMessages...)
-		// Only an entire read-only round can run concurrently. Collect before
-		// emitting regions so Markdown, audit IDs and native results stay in
-		// model call order regardless of completion order.
-		parallel := len(t.calls) > 1
-		for _, call := range t.calls {
-			if !parallelTools[call.Name] || !allowedTool(call.Name, req.Tools) || tools.Match(call.Name, call.Input) != "" {
-				parallel = false
-				break
-			}
-		}
+		// Only an entire read-only (or delegation) round can run concurrently.
+		// Collect before emitting regions so Markdown, audit IDs and native
+		// results stay in model call order regardless of completion order.
+		parallel := isParallelRound(t.calls, req.Tools)
 		results := make([]taskResult, len(t.calls))
 		if parallel {
 			var wg sync.WaitGroup

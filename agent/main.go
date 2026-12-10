@@ -229,7 +229,7 @@ func emitTerminal(err error) {
 func serve(in io.Reader, out io.Writer) error {
 	tools.SubagentReplies = make(map[string]chan tools.SubagentReply)
 	tools.SubagentProgresses = make(map[string]chan tools.SubagentProgress)
-	tools.SubagentStop = make(chan struct{}, 1)
+	tools.NewSubagentStop()
 	wire.ApprovalReplies = make(chan wire.ApprovalReply, 1)
 	defer func() {
 		tools.SubagentReplies = nil
@@ -327,13 +327,8 @@ func serve(in io.Reader, out io.Writer) error {
 					stopMu.Lock()
 					stopRequested = true
 					stopMu.Unlock()
-					// Unblock a waiting delegation: the frontend stops the child
-					// on cancel, so the parent need not wait for the child's
-					// result frame to end its turn.
-					select {
-					case tools.SubagentStop <- struct{}{}:
-					default:
-					}
+					// Unblock every waiting delegation on cancel.
+					tools.BroadcastSubagentStop()
 					continue
 				}
 			}
@@ -374,13 +369,8 @@ func serve(in io.Reader, out io.Writer) error {
 				defer stopMu.Unlock()
 				return stopRequested
 			}
-			// Discard a stop token left by a cancel that arrived while no
-			// delegation was waiting (e.g. between turns), so it cannot abort
-			// the first delegation of the next turn.
-			select {
-			case <-tools.SubagentStop:
-			default:
-			}
+			// Fresh stop channel per turn.
+			tools.NewSubagentStop()
 			err = turn.RunCached(context.Background(), req.Provider, req.Model, req.Request, wire.TextWriter(), queue.poll, shouldStop, &native)
 			updateMu.Lock()
 			if updateCh == ch {

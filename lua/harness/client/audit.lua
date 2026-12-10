@@ -331,25 +331,31 @@ end
 
 --- Append mirrored subagent output to the parent's tail. Subagent output has
 --- no temp log of its own, so its partial-line buffer lives in
---- state.subagent_pending[buf] rather than a live_logs entry; the line
---- buffering is otherwise identical to tool_output.
-function M.append_tail(buf, delta)
+--- state.subagent_pending[buf][id] (per child) rather than a live_logs entry;
+--- the line buffering is otherwise identical to tool_output.
+function M.append_tail(buf, id, delta)
   local t = tails[buf]
   if not t then
     return
   end
-  local pending = state.subagent_pending[buf] or ""
+  local by_id = state.subagent_pending[buf] or {}
+  state.subagent_pending[buf] = by_id
+  local pending = by_id[id] or ""
   local text = pending .. delta
   local lines = vim.split(text, "\n", { plain = true })
-  state.subagent_pending[buf] = table.remove(lines)
+  by_id[id] = table.remove(lines)
   append_lines(t, lines)
 end
 
 --- Emit any unterminated mirrored tail line when a child finishes.
-function M.flush_tail(buf)
-  local pending = state.subagent_pending[buf]
+function M.flush_tail(buf, id)
+  local by_id = state.subagent_pending[buf]
+  if not by_id then
+    return
+  end
+  local pending = by_id[id]
   if pending and pending ~= "" then
-    state.subagent_pending[buf] = ""
+    by_id[id] = ""
     local t = tails[buf]
     if t then
       append_lines(t, { pending })

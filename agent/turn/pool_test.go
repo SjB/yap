@@ -2,6 +2,7 @@ package turn
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"boers.email/yap/agent/internal/testutil"
+	"boers.email/yap/agent/llm"
 )
 
 func TestReadOnlyCallsRunTogether(t *testing.T) {
@@ -46,5 +48,26 @@ func TestReadOnlyCallsRunTogether(t *testing.T) {
 	}
 	if arrivals.Load() != 2 || strings.Contains(out.String(), "timed out") {
 		t.Fatalf("not concurrent: %s", out.String())
+	}
+}
+
+func TestIsParallelRound(t *testing.T) {
+	sub := func(id string) llm.ToolCall {
+		return llm.ToolCall{ID: id, Name: "subagent", Input: json.RawMessage(`{"system":"s","task":"t","tools":["read"]}`)}
+	}
+	read := llm.ToolCall{ID: "r", Name: "read", Input: json.RawMessage(`{"file_path":"/x"}`)}
+	bash := llm.ToolCall{ID: "b", Name: "bash", Input: json.RawMessage(`{"command":"true"}`)}
+
+	if !isParallelRound([]llm.ToolCall{sub("s1"), sub("s2")}, nil) {
+		t.Fatal("two subagent calls should run together")
+	}
+	if !isParallelRound([]llm.ToolCall{sub("s1"), read}, nil) {
+		t.Fatal("a subagent and a read should run together")
+	}
+	if isParallelRound([]llm.ToolCall{sub("s1"), bash}, nil) {
+		t.Fatal("a subagent and a write tool must stay sequential")
+	}
+	if isParallelRound([]llm.ToolCall{sub("s1")}, nil) {
+		t.Fatal("a single call is not a parallel round")
 	}
 }

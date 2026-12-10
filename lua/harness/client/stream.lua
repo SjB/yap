@@ -216,20 +216,26 @@ local function relay_subagent(buf, status, detail, delta)
   if not parent or not id or not vim.api.nvim_buf_is_valid(parent) then
     return
   end
+  local since_map = state.subagent_since[parent] or {}
+  state.subagent_since[parent] = since_map
+  local phase_map = state.subagent_phase[parent] or {}
+  state.subagent_phase[parent] = phase_map
+  local signal_map = state.subagent_last_signal[parent] or {}
+  state.subagent_last_signal[parent] = signal_map
   -- 1. Tail mirror (unthrottled: every byte of child output).
   if delta and delta ~= "" then
-    audit.append_tail(parent, delta)
+    audit.append_tail(parent, id, delta)
   end
   local now = vim.uv.now()
   -- 2. Winbar phase (throttled for per-token text; skipped for output bytes,
   --    which carry no phase change).
-  if status ~= "output" and not (status == "text" and now - (state.subagent_last_signal[parent] or 0) < 1000) then
+  if status ~= "output" and not (status == "text" and now - (signal_map[id] or 0) < 1000) then
     local key = status .. "|" .. (detail or "")
-    if state.subagent_phase[parent] ~= key then
-      state.subagent_phase[parent] = key
-      state.subagent_since[parent] = now
+    if phase_map[id] ~= key then
+      phase_map[id] = key
+      since_map[id] = now
     end
-    local since = state.subagent_since[parent] or now
+    local since = since_map[id] or now
     local label
     if status == "approval" then
       label = "subagent · awaiting approval"
@@ -245,10 +251,10 @@ local function relay_subagent(buf, status, detail, delta)
   end
   -- 3. Liveness signal to the parent's serve process (throttled to 1s; an
   --    approval wait is signalled immediately so the clock suspends).
-  if status ~= "approval" and now - (state.subagent_last_signal[parent] or 0) < 1000 then
+  if status ~= "approval" and now - (signal_map[id] or 0) < 1000 then
     return
   end
-  state.subagent_last_signal[parent] = now
+  signal_map[id] = now
   local process = servers[parent]
   if process then
     process:write(vim.json.encode({ type = "subagent_progress", id = id, status = status }) .. "\n")

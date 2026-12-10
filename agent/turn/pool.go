@@ -15,7 +15,29 @@ var parallelTools = map[string]bool{
 	"fetch": true, "models": true, "sessions": true,
 }
 
+var delegatingTools = map[string]bool{
+	"subagent": true,
+}
+
 const maxConcurrentTasks = 4
+
+func isParallelRound(calls []llm.ToolCall, allowed *[]string) bool {
+	if len(calls) <= 1 {
+		return false
+	}
+	for _, call := range calls {
+		if !parallelTools[call.Name] && !delegatingTools[call.Name] {
+			return false
+		}
+		if !allowedTool(call.Name, allowed) {
+			return false
+		}
+		if tools.Match(call.Name, call.Input) != "" {
+			return false
+		}
+	}
+	return true
+}
 
 type taskResult struct {
 	result, ui string

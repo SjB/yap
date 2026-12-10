@@ -20,12 +20,36 @@ var SubagentReplies map[string]chan SubagentReply
 var SubagentProgresses map[string]chan SubagentProgress
 var subagentMu sync.Mutex
 
-// SubagentStop is installed by serve as a buffered token channel. A graceful
-// turn cancel sends one token here, so a delegation waiting on a child aborts
-// its wait immediately instead of blocking until the child's result frame
-// arrives. Reading a nil channel blocks forever, which is correct when no
-// serve process is installed (yap send, unit tests).
+// SubagentStop is closed by a graceful turn cancel to abort every waiting
+// delegation. A nil channel blocks forever, which is correct when no serve
+// process is installed (yap send, unit tests).
 var SubagentStop chan struct{}
+var subagentStopMu sync.Mutex
+
+// NewSubagentStop installs a fresh stop channel for a new turn.
+func NewSubagentStop() {
+	subagentStopMu.Lock()
+	SubagentStop = make(chan struct{})
+	subagentStopMu.Unlock()
+}
+
+// BroadcastSubagentStop closes the current stop channel and installs a fresh one.
+func BroadcastSubagentStop() {
+	subagentStopMu.Lock()
+	ch := SubagentStop
+	SubagentStop = make(chan struct{})
+	subagentStopMu.Unlock()
+	if ch != nil {
+		close(ch)
+	}
+}
+
+// SubagentStopChan returns the current stop channel.
+func SubagentStopChan() <-chan struct{} {
+	subagentStopMu.Lock()
+	defer subagentStopMu.Unlock()
+	return SubagentStop
+}
 
 func DeliverSubagentReply(reply SubagentReply) {
 	subagentMu.Lock()
@@ -98,6 +122,7 @@ func init() {
 			return "", "", fmt.Errorf("subagent requires a system prompt")
 		}
 		id := fmt.Sprintf("%d", subagentID.Add(1))
+		stop := SubagentStopChan()
 		ch := make(chan SubagentReply, 2)
 		pch := make(chan SubagentProgress, 16)
 		subagentMu.Lock()
@@ -165,7 +190,7 @@ func init() {
 			case <-wire.TurnContext().Done():
 				// Hard cancellation (backend shutdown).
 				return "", "", fmt.Errorf("subagent cancelled;%s", link())
-			case <-SubagentStop:
+			case <-stop:
 				// Graceful stop: the frontend is stopping the child, so stop
 				// waiting and let the turn end as cancelled.
 				return "", "", fmt.Errorf("subagent cancelled;%s", link())

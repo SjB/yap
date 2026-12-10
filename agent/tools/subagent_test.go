@@ -182,3 +182,41 @@ func TestSubagentSystemForwarded(t *testing.T) {
 		t.Fatalf("inline system/name not forwarded to the request event: %q", ev)
 	}
 }
+
+func TestSubagentStopBroadcast(t *testing.T) {
+	restore := resetSubagentGlobals()
+	defer restore()
+	NewSubagentStop()
+	defer func() { SubagentStop = nil }()
+	subagentWait = 2 * time.Second
+	subagentInactivityWait = 2 * time.Second
+	tool, _ := Get("subagent")
+	done := make(chan error, 2)
+	for _, args := range []string{
+		`{"system":"A","task":"t","tools":["read"]}`,
+		`{"system":"B","task":"t","tools":["read"]}`,
+	} {
+		go func(args string) {
+			_, _, err := tool.Run([]byte(args))
+			done <- err
+		}(args)
+	}
+	// Wait for both delegations to register, then broadcast the stop.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		subagentMu.Lock()
+		n := len(SubagentReplies)
+		subagentMu.Unlock()
+		if n == 2 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	BroadcastSubagentStop()
+	for i := 0; i < 2; i++ {
+		err := <-done
+		if err == nil || !strings.Contains(err.Error(), "cancelled") {
+			t.Fatalf("expected cancel, got %v", err)
+		}
+	}
+}

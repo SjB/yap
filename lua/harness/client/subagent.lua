@@ -25,15 +25,22 @@ local function subagent_result(parent, id, child, child_path, reply)
       children[id] = nil
       if next(children) == nil then
         subagent_children[parent] = nil
+        state.live[parent] = nil
       end
     end
-    -- The child is done: clear the parent's child-activity status and flush
-    -- any partial mirrored tail line.
-    state.live[parent] = nil
-    state.subagent_since[parent] = nil
-    state.subagent_phase[parent] = nil
-    state.subagent_last_signal[parent] = nil
-    audit.flush_tail(parent)
+    -- The child is done: drop its per-child activity state and flush any
+    -- partial mirrored tail line. Other children keep running, so the
+    -- parent's shared live badge clears only when the last child finishes.
+    for _, key in ipairs({ "subagent_since", "subagent_phase", "subagent_last_signal" }) do
+      local by_parent = state[key][parent]
+      if by_parent then
+        by_parent[id] = nil
+        if next(by_parent) == nil then
+          state[key][parent] = nil
+        end
+      end
+    end
+    audit.flush_tail(parent, id)
     local result = "error: " .. (errors[child] or "subagent stopped without a result")
     if success then
       -- Reuse the transcript parser for headings and marker regions, including
@@ -136,10 +143,18 @@ function M.start(parent, ev)
   local children = subagent_children[parent] or {}
   children[ev.id] = child
   subagent_children[parent] = children
-  state.subagent_since[parent] = vim.uv.now()
-  state.subagent_phase[parent] = nil
-  state.subagent_pending[parent] = ""
-  state.subagent_last_signal[parent] = 0
+  local since = state.subagent_since[parent] or {}
+  state.subagent_since[parent] = since
+  local phase = state.subagent_phase[parent] or {}
+  state.subagent_phase[parent] = phase
+  local pending = state.subagent_pending[parent] or {}
+  state.subagent_pending[parent] = pending
+  local signal = state.subagent_last_signal[parent] or {}
+  state.subagent_last_signal[parent] = signal
+  since[ev.id] = vim.uv.now()
+  phase[ev.id] = nil
+  pending[ev.id] = ""
+  signal[ev.id] = 0
   subagent_done[child] = subagent_result(parent, ev.id, child, child_path, reply)
   harness().send(child)
 end
