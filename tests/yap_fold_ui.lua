@@ -275,28 +275,27 @@ append(ready)
 ]], { "<!", "PREFIX_HIDDEN" }, nil, { part })
   end
 
-  -- Guard decisions stream after the tool closer and update its closed
+  -- Guard decisions stream inside the tool region and update its closed
   -- label's sign-column badge.
   check([[
 fresh()
-append('<!-- yap:tool {"id":"a","name":"bash"} -->\nGUARDED_RESULT\n<!-- /yap:tool -->\n\n')
+append('<!-- yap:tool {"id":"a","name":"bash"} -->\nGUARDED_RESULT\n')
 ]], { "GUARDED_RESULT", "󰄬" }, { "tool: bash" })
   check([[
 append('<!-- yap:event {"type":"guard_decision","outcome":"auto-approved",')
 ]], { "GUARDED_RESULT", "󰄬" })
   check([[
-append('"ts":"2025-09-29T19:22:33.125Z"} -->\n\n')
+append('"ts":"2025-09-29T19:22:33.125Z"} -->\n<!-- /yap:tool -->\n\n')
 ]], { "GUARDED_RESULT", "<!-- yap:event" }, { "󰄬a", "tool: bash", "2025-09-29 19:22:33 UTC" })
   check([[
 append([=[<!-- yap:tool {"id":"b","name":"read"} -->
 ```
 <!-- yap:event {"type":"guard_decision","outcome":"approved"} -->
 ```
-<!-- /yap:tool -->
-
 <!-- yap:event {"type":"guard_decision","outcome":"denied"} -->
 <!-- yap:event {"type":"guard_decision","outcome":"timeout"} -->
 <!-- yap:event {"type":"guard_decision","outcome":"denied"} -->
+<!-- /yap:tool -->
 
 ]=])
 local tools = require('harness.model.structure').parse(buf).regions

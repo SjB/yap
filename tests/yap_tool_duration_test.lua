@@ -22,8 +22,8 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "",
   '<!-- yap:tool {"id":"b1","name":"bash","arguments":{}} -->',
   "ok result",
-  "<!-- /yap:tool -->",
   '<!-- yap:event {"type":"tool_duration","name":"bash","ms":42000} -->',
+  "<!-- /yap:tool -->",
   "",
 })
 
@@ -34,7 +34,7 @@ assert(d.tool_start == 3 and d.ms == 42000, vim.inspect(d))
 
 -- The duration marker folds into the tool, so it is not visible prose.
 local tool = p.regions[1]
-assert(tool.kind == "tool" and tool.fold_finish == 6, "tool fold did not grow: " .. vim.inspect(tool))
+assert(tool.kind == "tool" and tool.finish == 6, "tool fold did not cover its event: " .. vim.inspect(tool))
 
 -- The closed tool fold shows the duration next to the tool name.
 assert(flat(fold.text(3, 6)) == "▸ tool: bash · 42s", "foldtext: " .. vim.inspect(fold.text(3, 6)))
@@ -45,8 +45,8 @@ vim.api.nvim_set_current_buf(minutes)
 vim.api.nvim_buf_set_lines(minutes, 0, -1, false, {
   '<!-- yap:tool {"id":"b2","name":"bash"} -->',
   "r",
-  "<!-- /yap:tool -->",
   '<!-- yap:event {"type":"tool_duration","name":"bash","ms":65000} -->',
+  "<!-- /yap:tool -->",
 })
 assert(flat(fold.text(1, 4)) == "▸ tool: bash · 1m 05s (4 lines)", "foldtext: " .. vim.inspect(fold.text(1, 4)))
 

@@ -176,8 +176,8 @@ function M.new_session_path(dir, name)
 end
 
 --- Whether a transcript lives under yap's sessions root. Transcripts inside
---- the root keep their sidecars beside them (the legacy layout); transcripts
---- elsewhere use a central data directory recorded in the frontmatter.
+--- the root keep their sidecars beside them; transcripts elsewhere use a
+--- central data directory recorded in the frontmatter.
 function M.under_sessions_root(path)
   local root = M.sessions_root()
   return path:sub(1, #root + 1) == root .. "/"
@@ -261,14 +261,9 @@ function M.tail_buf_name(buf, label)
   return "Yap Tail: " .. (label or M.session_name(path))
 end
 
---- Sidecar data dir (R-session-is-file): the transcript's own dir under the
---- sessions root, else the frontmatter-recorded `yap_data_dir`.
+--- Sidecar data dir (R-session-is-file): the recorded `yap_data_dir`.
 function M.data_dir(buf)
-  if vim.b[buf].yap_data_dir and vim.b[buf].yap_data_dir ~= "" then
-    return vim.fs.normalize(vim.b[buf].yap_data_dir)
-  end
-  local path = M.session_path(buf) or vim.api.nvim_buf_get_name(buf)
-  return vim.fn.fnamemodify(path, ":h")
+  return vim.fs.normalize(vim.b[buf].yap_data_dir)
 end
 
 --- <data_dir>/audit.jsonl (R-audit-log): follows data_dir, not cwd.

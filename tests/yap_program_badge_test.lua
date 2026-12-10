@@ -8,7 +8,7 @@ assert(nerd == true, "test assumes the nerd-font default")
 
 -- Build a one-tool-region buffer: the tool_program event sits inside the
 -- region (between the result and the closer, as the backend emits it), and
--- optional trailer lines (guard decision, outcome) follow the closer.
+-- optional trailer lines (guard decision, outcome) also precede the closer.
 local function bash_sign(command, progs, priv, trailer)
   local lines = {
     ('<!-- yap:tool {"id":"b","name":"bash","arguments":{"command":"%s"}} -->'):format(command),
@@ -17,11 +17,11 @@ local function bash_sign(command, progs, priv, trailer)
       vim.json.encode(progs),
       tostring(priv)
     ),
-    "<!-- /yap:tool -->",
   }
   if trailer then
     vim.list_extend(lines, trailer)
   end
+  lines[#lines + 1] = "<!-- /yap:tool -->"
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_set_current_buf(buf)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -31,7 +31,7 @@ end
 
 local function sign(buf, p)
   local r = p.regions[1]
-  return badge.sign(buf, r.start, r.fold_finish or r.finish or vim.api.nvim_buf_line_count(buf))
+  return badge.sign(buf, r.start, r.finish or vim.api.nvim_buf_line_count(buf))
 end
 
 -- The parser keys the tool_program event to its tool and keeps the payload.

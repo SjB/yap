@@ -76,7 +76,6 @@ local function new_ctx()
     tool_durations = {},
     tool_outcomes = {},
     tool_programs = {},
-    guard_tool = nil, -- start of the just-closed tool, before any other content
     region = nil, -- "tool" while a yap:tool region is open, else nil
     fence = nil, -- { char, n } while inside a fenced code block
     comment = nil, -- { kind, region? } while inside a multi-line marker
@@ -117,15 +116,12 @@ local function step(ctx, i, line)
     local ok, ev = pcall(vim.json.decode, json)
     if ok and type(ev) == "table" and type(ev.type) == "string" then
       local ts = type(ev.ts) == "string" and ev.ts:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d") or nil
-      -- Tool events may trail the closer (legacy transcripts) or sit inside
-      -- the region just before it (current transcripts); both key to the
-      -- tool's start line, via the just-closed tool when trailing and the
-      -- open tool when inside.
-      local tool_start = ctx.tool and ctx.tool.start or ctx.guard_tool
+      -- Tool events sit inside their tool region, just before the closer,
+      -- and key to the open tool's start line.
+      local tool_start = ctx.tool and ctx.tool.start
       if ev.type == "guard_decision" and type(ev.outcome) == "string" then
-        -- A guard decision trails its tool's closer (legacy) or sits inside
-        -- the region (current). Keep the trailing tool armed so a run of
-        -- consecutive decisions all share it.
+        -- A guard decision sits inside its tool region, just before the
+        -- closer.
         ctx.guard_decisions[#ctx.guard_decisions + 1] = {
           line = i,
           tool_start = tool_start,
@@ -166,7 +162,6 @@ local function step(ctx, i, line)
         -- log has the full turn_end record. The marker is also a single-line
         -- display region, so the collapsed views fold it away like the other
         -- top-level notes while the event still feeds the heading badge.
-        ctx.guard_tool = nil
         ctx.regions[#ctx.regions + 1] = { kind = "turn_reading", start = i, finish = i }
         ctx.events[#ctx.events + 1] = {
           line = i,
@@ -184,7 +179,6 @@ local function step(ctx, i, line)
         -- attach_assistant read. The marker itself is also a display region,
         -- so the collapsed views (levels 1 and 2) fold it away while level 3
         -- (everything open) still shows it.
-        ctx.guard_tool = nil
         ctx.regions[#ctx.regions + 1] = { kind = "prelude", start = i, finish = i }
         if ev.resumed then
           ctx.events[#ctx.events + 1] = { line = i, kind = "session_resumed", ts = ts }
@@ -204,18 +198,13 @@ local function step(ctx, i, line)
         -- prelude they are not expanded: each stays a single event, which
         -- `session_forked` needs for the frontmatter badge and the others
         -- keep for symmetry.
-        ctx.guard_tool = nil
         ctx.regions[#ctx.regions + 1] = { kind = ev.type, start = i, finish = i }
         ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
       else
         ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
-        ctx.guard_tool = nil -- a non-guard event breaks the trailing run
       end
       return
     end
-  end
-  if ctx.guard_tool and not line:match("^%s*$") then
-    ctx.guard_tool = nil
   end
   if ctx.fence then
     local c, n, tail = fence_run(line)
@@ -255,7 +244,6 @@ local function step(ctx, i, line)
     -- is tool *content* (a model quoting a heading), recorded as an inner
     -- heading so view() can bound the region only when it never closes.
     if line:match(TOOL_CLOSE) then
-      ctx.guard_tool = ctx.tool.start
       end_tool(ctx, i)
       ctx.region = nil
     elseif line:match(TOOL_OPEN) then
@@ -340,7 +328,6 @@ local function snapshot(ctx)
     tool_durations_n = #ctx.tool_durations,
     tool_outcomes_n = #ctx.tool_outcomes,
     tool_programs_n = #ctx.tool_programs,
-    guard_tool = ctx.guard_tool,
     region = ctx.region,
     fence = ctx.fence and { char = ctx.fence.char, n = ctx.fence.n } or nil,
     comment_kind = ctx.comment and ctx.comment.kind or nil,
@@ -380,7 +367,6 @@ local function restore(ctx, cp)
   for i = #ctx.tool_programs, cp.tool_programs_n + 1, -1 do
     ctx.tool_programs[i] = nil
   end
-  ctx.guard_tool = cp.guard_tool
   ctx.region = cp.region
   ctx.fence = cp.fence
   if cp.comment_kind then
@@ -446,36 +432,6 @@ end
 -- content — a model quoting `# @user` inside a tool result must not split the
 -- message (R-markers-not-sent: the result is ordinary transcript text).
 local function view(ctx, count, fm_end)
-  -- Guard decisions and durations trail their tool's closer and belong to its
-  -- fold: extend the tool's fold extent so those markers hide with the tool
-  -- instead of lingering as visible prose. Recompute from scratch every call
-  -- so a tail edit that adds, changes or drops one is reflected.
-  for _, r in ipairs(ctx.regions) do
-    if r.kind == "tool" then
-      r.fold_finish = nil
-    end
-  end
-  local function extend_tool_folds(list)
-    local ri = 1
-    for _, d in ipairs(list) do
-      -- An event whose tool region is gone (a hand edit or undo that dropped
-      -- the opener while its trailing markers stayed) has no tool_start; it
-      -- has nothing to extend.
-      if d.tool_start then
-        while ri <= #ctx.regions and ctx.regions[ri].start < d.tool_start do
-          ri = ri + 1
-        end
-        local r = ctx.regions[ri]
-        if r and r.start == d.tool_start then
-          r.fold_finish = math.max(r.fold_finish or r.finish or 0, d.line)
-        end
-      end
-    end
-  end
-  extend_tool_folds(ctx.guard_decisions)
-  extend_tool_folds(ctx.tool_durations)
-  extend_tool_folds(ctx.tool_outcomes)
-  extend_tool_folds(ctx.tool_programs)
   attach_assistant(ctx)
   local open
   for i = #ctx.regions, 1, -1 do
@@ -704,10 +660,9 @@ end
 --- The structural units a buffer folds and badges: the frontmatter block,
 --- then headings and display regions merged in line order. Each unit is
 --- `{ kind = "message:<role>" | "region:<kind>", start, finish }`; `finish`
---- is the unit's last line (regions use their extended tool fold when guard
---- decisions, durations or outcomes trail the closer). One producer for both
---- folding (extmark anchors) and the sign-column badges, so they can never
---- disagree about a unit's span.
+--- is the unit's last line. One producer for both folding (extmark anchors)
+--- and the sign-column badges, so they can never disagree about a unit's
+--- span.
 function M.units(p)
   local out = {}
   if p.frontmatter then
@@ -729,7 +684,7 @@ function M.units(p)
       out[#out + 1] = {
         kind = "region:" .. r[ri].kind,
         start = r[ri].start,
-        finish = r[ri].fold_finish or r[ri].finish or p.count,
+        finish = r[ri].finish or p.count,
       }
       ri = ri + 1
     end

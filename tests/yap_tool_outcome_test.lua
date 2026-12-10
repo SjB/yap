@@ -29,20 +29,20 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "out",
   "[exit code 7]",
   "```",
-  "<!-- /yap:tool -->",
   '<!-- yap:event {"type":"tool_outcome","outcome":"exit","code":7} -->',
+  "<!-- /yap:tool -->",
   "",
   '<!-- yap:tool {"id":"r","name":"read","arguments":{"path":"/f"}} -->',
   "```",
   "content",
   "```",
-  "<!-- /yap:tool -->",
   '<!-- yap:event {"type":"tool_outcome","outcome":"timeout"} -->',
+  "<!-- /yap:tool -->",
   "",
   '<!-- yap:tool {"id":"x","name":"broken","arguments":{"command":"y"}} -->',
   "error: boom",
-  "<!-- /yap:tool -->",
   '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->',
+  "<!-- /yap:tool -->",
   "",
 })
 
@@ -73,19 +73,19 @@ assert(by_outcome.error, "error outcome missing")
 -- A nonzero exit badges its fold's sign column as a warning, and the marker
 -- folds into the tool region.
 local bash = region_by_name(p, "bash")
-assert(bash and bash.fold_finish >= by_outcome.exit.line, "exit marker not folded into bash tool")
-local bash_sign = badge.sign(buf, bash.start, bash.fold_finish)
+assert(bash and bash.finish >= by_outcome.exit.line, "exit marker not folded into bash tool")
+local bash_sign = badge.sign(buf, bash.start, bash.finish)
 assert(bash_sign and bash_sign.text == "󰀨" and bash_sign.hl == "YapBadgeWarn", vim.inspect(bash_sign))
 
 -- A timeout is an error-severity badge.
 local read = region_by_name(p, "read")
-local read_sign = badge.sign(buf, read.start, read.fold_finish)
+local read_sign = badge.sign(buf, read.start, read.finish)
 assert(read_sign and read_sign.text == "󰗎" and read_sign.hl == "YapBadgeError", vim.inspect(read_sign))
 
 -- A tool error is an error-severity badge.
 local errored = region_by_name(p, "broken")
 assert(errored, "broken region missing")
-local error_sign = badge.sign(buf, errored.start, errored.fold_finish)
+local error_sign = badge.sign(buf, errored.start, errored.finish)
 assert(error_sign and error_sign.text == "󰅙" and error_sign.hl == "YapBadgeError", vim.inspect(error_sign))
 
 -- An edit's display diff counts added/removed lines as colored chunks
@@ -133,8 +133,8 @@ local function exit_sign(code, name)
   vim.api.nvim_buf_set_lines(b, 0, -1, false, {
     '<!-- yap:tool {"id":"x","name":"' .. name .. '","arguments":{"command":"y"}} -->',
     "content",
-    "<!-- /yap:tool -->",
     '<!-- yap:event {"type":"tool_outcome","outcome":"exit","code":' .. code .. "} -->",
+    "<!-- /yap:tool -->",
     "",
   })
   local p = structure.parse(b)

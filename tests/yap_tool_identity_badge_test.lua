@@ -8,12 +8,12 @@ local function sign_for(name, outcome)
   local lines = {
     ('<!-- yap:tool {"id":"t","name":"%s","arguments":{}} -->'):format(name),
     "result",
-    "<!-- /yap:tool -->",
   }
   if outcome then
     lines[#lines + 1] = '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->'
     lines[#lines + 1] = ""
   end
+  lines[#lines + 1] = "<!-- /yap:tool -->"
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   return badge.sign(buf, 1, #lines)
 end

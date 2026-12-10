@@ -15,16 +15,17 @@ local function header(id, args)
 end
 
 -- Build a one-tool-region buffer and return its badge. `trailer` lines sit
--- after the closer (a tool_outcome event), mirroring a real transcript.
+-- inside the region, before the closer (a tool_outcome event), mirroring a
+-- real transcript.
 local function sign_for(header_line, trailer)
   local lines = {
     header_line,
     "result",
-    "<!-- /yap:tool -->",
   }
   if trailer then
     vim.list_extend(lines, trailer)
   end
+  vim.list_extend(lines, { "<!-- /yap:tool -->", "" })
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_set_current_buf(buf)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -60,7 +61,7 @@ assert(not_read == nil, vim.inspect(not_read))
 -- shows the error glyph, not the book.
 local errored = sign_for(
   header("e", '{"file_path":"' .. skills_dir .. '/cal.md"}'),
-  { '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->', "" }
+  { '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->' }
 )
 assert(errored and errored.text == "󰅙" and errored.hl == "YapBadgeError", vim.inspect(errored))
 

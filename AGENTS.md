@@ -110,6 +110,7 @@ a bash call's program trail (the command names it runs, and whether any is reach
 through sudo/doas) sit inside the tool region, between the result and the closer, so they
 fold with it and badge the sign column once the tool has finished. Each keys to the
 tool's start line. Auto-approval is recorded per decision, not per mode toggle.
+Trailing tool-event markers from older sessions are not supported.
 
 A reopened session records its first send. Between-turn model and cwd changes compare
 against the previous dispatch, including a model switch that took effect mid-turn.
@@ -357,6 +358,9 @@ mirrors it under the XDG cache home for regenerable scratch), `forked_from`,
 `subagent_parent`, and, for one-shot
 eval records, `kind` and `eval_status` (`kind: eval` marks the transcript for picker and
 overview exclusion; `eval_status` records whether its output was applied).
+
+Sessions must initialize `yap_data_dir` before accessing sidecars. Portable transcripts
+must record `data_dir`; a missing value is not inferred from the transcript's location.
 
 yap writes the model fields only on `:Yap` and change_model() — never during a send, so
 the append-only rule holds (R-blank-lines) — and stamps `updated_at` only when a turn

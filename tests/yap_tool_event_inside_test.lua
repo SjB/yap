@@ -49,10 +49,10 @@ assert(p.tool_durations[1].ms == 42000)
 assert(#p.guard_decisions == 1 and p.guard_decisions[1].tool_start == g.start, vim.inspect(p.guard_decisions))
 assert(p.guard_decisions[1].outcome == "denied")
 
--- The region's own closer already covers the events: no fold_finish extension.
-assert(o.finish == 6 and o.fold_finish == 6, vim.inspect(o))
-assert(d.finish == 11 and d.fold_finish == 11, vim.inspect(d))
-assert(g.finish == 16 and g.fold_finish == 16, vim.inspect(g))
+-- The region's own closer covers its events.
+assert(o.finish == 6, vim.inspect(o))
+assert(d.finish == 11, vim.inspect(d))
+assert(g.finish == 16, vim.inspect(g))
 
 -- Badges resolve from the inside events.
 local os = badge.sign(buf, o.start, o.finish)

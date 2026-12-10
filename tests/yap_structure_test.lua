@@ -179,9 +179,8 @@ local slice = {
 }
 assert(session.task(slice) == "the real task", "fenced heading leaked into the task label")
 
--- 7. A tool event that cannot key to a region has no tool_start (here: a
--- guard decision after a prelude cleared the trailing tool, as a hand edit or
--- undo can leave it). Parsing must not crash on the nil comparison.
+-- 7. An orphaned tool event left by a hand edit or undo has no tool_start.
+-- Parsing must not crash when there is no open tool region.
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "# @assistant",
   "",
