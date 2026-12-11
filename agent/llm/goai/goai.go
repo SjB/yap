@@ -334,14 +334,9 @@ func mergeProviderOptions(authOptions, options map[string]any) map[string]any {
 	return merged
 }
 
-// routeMessages splits the system prompt from the turn messages for one
-// provider. OpenAI keeps the system prompt in the message array: the Responses
-// API prompt-caches the `input` array but bills top-level `instructions` at
-// the uncached rate on every request (Sol/Astra models append them after
-// input, beyond cache breakpoints), so the fork's convertToResponsesInput
-// emits it as a leading `developer` message. Every other provider receives the
-// system prompt as the top-level system field, which is where those backends
-// read it.
+// routeMessages keeps the system prompt in the message array for OpenAI (the
+// Responses API caches `input` but bills top-level `instructions` uncached),
+// and moves it to the top-level system field for every other provider.
 func routeMessages(name string, msgs []llm.Message) (system []string, rest []provider.Message) {
 	rest = make([]provider.Message, 0, len(msgs))
 	for _, msg := range msgs {
@@ -404,12 +399,8 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 		opts = append(opts, sdk.WithPromptCaching(true), sdk.WithCacheTTL("1h"))
 	}
 	provOpts := mergeProviderOptions(m.authOptions, m.options)
-	// OpenAI prompt caching on models before GPT-5.6 routes requests by a
-	// hash of the prompt prefix; a stable prompt_cache_key keeps the steps of
-	// one conversation on the same cache machine. Without it the cache
-	// location can flip between steps (identical prefixes hitting different
-	// machines), which reads as cache_read flapping 0 <-> full. The fork maps
-	// this key straight onto the Responses `prompt_cache_key` field.
+	// OpenAI routes pre-GPT-5.6 prompt cache by prefix hash, so a stable
+	// prompt_cache_key keeps one conversation on the same cache machine.
 	if m.name == "openai" && params.PromptCacheKey != "" {
 		if provOpts == nil {
 			provOpts = map[string]any{}

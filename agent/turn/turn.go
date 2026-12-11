@@ -145,15 +145,10 @@ func appendContextTail(msgs []document.Message, tail string) []document.Message 
 	return append(msgs, document.Message{Role: "user", Content: tail})
 }
 
-// normalizeMessages strips provider-specific parts and metadata from an
-// accumulated native history so the array can cross a provider boundary.
-// Reasoning parts are opaque per-provider blobs — OpenAI encrypted_content,
-// Anthropic thought signatures, DeepSeek reasoning_content — that a different
-// provider either rejects or misreads (DeepSeek, for one, hard-fails with
-// "reasoning_content must be passed back"), so they are dropped and the next
-// model re-reasons from the visible content. Text, tool calls and tool results
-// are provider-neutral and survive; the per-part/per-message provider metadata
-// only the originating provider understands is dropped with them.
+// normalizeMessages drops reasoning parts and per-provider metadata so a
+// native history can cross a provider boundary. Reasoning blobs are opaque to
+// other providers (DeepSeek hard-fails on foreign reasoning_content); the next
+// model re-reasons from the surviving text, tool calls and results.
 func normalizeMessages(msgs []llm.Message) []llm.Message {
 	out := make([]llm.Message, 0, len(msgs))
 	for _, m := range msgs {
@@ -172,41 +167,6 @@ func normalizeMessages(msgs []llm.Message) []llm.Message {
 		out = append(out, llm.Message{Role: m.Role, Content: content})
 	}
 	return out
-}
-
-// debugCache, set via YAP_DEBUG_CACHE=1, adds per-step prefix_hash/full_hash
-// fields to the usage audit events. They fingerprint the visible message
-// content so a cache miss can be traced to a specific message changing.
-var debugCache = os.Getenv("YAP_DEBUG_CACHE") == "1"
-
-// hashMessages fingerprints the visible content of a message array (role,
-// text, tool calls, tool results). It deliberately skips reasoning parts and
-// provider metadata so it tracks the content that must round-trip across a
-// cache prefix. Used only for the per-step prefix_hash/full_hash audit fields.
-func hashMessages(msgs []llm.Message) string {
-	h := fnv.New64a()
-	for _, m := range msgs {
-		io.WriteString(h, string(m.Role))
-		io.WriteString(h, "\x00")
-		for _, p := range m.Content {
-			if p.Type == llm.PartReasoning {
-				continue
-			}
-			io.WriteString(h, string(p.Type))
-			io.WriteString(h, "\x00")
-			io.WriteString(h, p.Text)
-			io.WriteString(h, "\x00")
-			io.WriteString(h, p.ToolCallID)
-			io.WriteString(h, "\x00")
-			io.WriteString(h, p.ToolName)
-			io.WriteString(h, "\x00")
-			h.Write(p.ToolInput)
-			io.WriteString(h, "\x00")
-			io.WriteString(h, p.ToolOutput)
-			io.WriteString(h, "\x00")
-		}
-	}
-	return fmt.Sprintf("%016x", h.Sum64())
 }
 
 // ─── Agent loop ──────────────────────────────────────────────────────────────
@@ -509,13 +469,9 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	utils.SetCacheBase(req.CacheDir)
 	utils.SetSessionsRoot(req.SessionsDir)
 	syncMCPTools(ctx, cfg.MCP)
-	// promptCacheKey is a stable per-session routing hint for OpenAI prompt
-	// caching. On models before GPT-5.6 (e.g. gpt-6.1-sol) OpenAI routes cache
-	// requests by a hash of the prompt prefix; a stable key keeps the steps of
-	// one conversation on the same cache machine so the growing transcript
-	// prefix is actually reused. Derived from the session folder (via the
-	// assets/cache dirs), so it is identical across all steps and turns of the
-	// session, and absent for a one-shot `yap send` (no session to pin).
+	// promptCacheKey pins one session's OpenAI prompt-cache entries to the
+	// same machine (pre-GPT-5.6 routes cache by prefix hash). Derived from the
+	// session folder; empty for one-shot `yap send`.
 	var promptCacheKey string
 	if req.AssetsDir != "" || req.CacheDir != "" {
 		base := req.AssetsDir
@@ -617,12 +573,6 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		messages = append(append(make([]llm.Message, 0, len(native)+len(tailMsgs)), native...), tailMsgs...)
 	}
-	// baseMsgCount is the size of the stable prefix (system + transcript, or
-	// replayed native history) before this turn's steps append to it. The
-	// per-step prefix_hash below is a fingerprint of exactly that prefix; a
-	// changing hash across steps of one turn means the stable prefix is being
-	// mutated, which is what breaks prompt caching.
-	baseMsgCount := len(messages)
 	var totPrompt, totCompletion int
 	var totReasoning int
 	var totCacheRead, totCacheWrite int
@@ -832,12 +782,6 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			m["step_reasoning"] = t.reasoning
 			m["step_cache_read"] = t.cacheRead
 			m["step_cache_write"] = t.cacheWrite
-			if debugCache {
-				if baseMsgCount > 0 && baseMsgCount <= len(messages) {
-					m["prefix_hash"] = hashMessages(messages[:baseMsgCount])
-				}
-				m["full_hash"] = hashMessages(messages)
-			}
 			wire.EmitEvent(m)
 		}
 		if t.outWrote {

@@ -65,18 +65,13 @@ type Tool struct {
 type Usage struct {
 	PromptTokens     int
 	CompletionTokens int
-	// ReasoningTokens is the hidden thinking portion of the response: a
-	// subset of CompletionTokens for every provider (OpenAI and Anthropic
-	// already include it in output_tokens; Google reports it separately and
-	// toLLMUsage folds it into CompletionTokens). It is what subscription
-	// plan limits — ChatGPT's weekly reasoning allowance — meter, so it is
-	// surfaced on its own rather than folded away.
+	// ReasoningTokens is the hidden thinking portion of the response; it is a
+	// subset of CompletionTokens and is what subscription reasoning limits
+	// (ChatGPT's weekly allowance) meter, so it is surfaced separately.
 	ReasoningTokens int
-	// CacheReadTokens and CacheWriteTokens are the cached-input portions:
-	// tokens served from the provider's prompt cache, and (Anthropic only)
-	// tokens written to a new cache entry. PromptTokens already excludes
-	// both for every provider, so the full prompt the model saw is
-	// PromptTokens + CacheReadTokens + CacheWriteTokens.
+	// CacheReadTokens / CacheWriteTokens are tokens served from / written to
+	// the provider's prompt cache. PromptTokens excludes both, so the full
+	// prompt the model saw is PromptTokens + CacheReadTokens + CacheWriteTokens.
 	CacheReadTokens  int
 	CacheWriteTokens int
 }
@@ -112,10 +107,8 @@ type Result struct {
 type Params struct {
 	Messages []Message
 	Tools    []Tool
-	// PromptCacheKey is a stable per-conversation routing hint for the
-	// provider's prompt cache. OpenAI uses it on models before GPT-5.6 to keep
-	// one conversation's steps on the same inference machine, so the growing
-	// transcript prefix actually reuses cached KV state. Empty means omit.
+	// PromptCacheKey pins one conversation's prompt-cache entries to the same
+	// machine (OpenAI pre-GPT-5.6 routes cache by prefix hash). Empty omits it.
 	PromptCacheKey string
 }
 
