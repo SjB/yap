@@ -60,6 +60,12 @@
     "cache_read": 0.25,
     "context": 1048576
   },
+  "aiand/deepseek-ai/deepseek-v4-pro-0813": {
+    "input": 1,
+    "output": 2.5,
+    "cache_read": 0.25,
+    "context": 1048576
+  },
   "aiand/deepseek-ai/deepseek-v4.1-flash": {
     "input": 0.3,
     "output": 0.6,
@@ -94,6 +100,12 @@
     "input": 3,
     "output": 12.5,
     "cache_read": 0.5,
+    "context": 1048576
+  },
+  "aiand/moonshotai/kimi-k3.1-pro": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "aiand/motif-technologies/motif-3": {
@@ -1978,6 +1990,11 @@
     "cache_read": 0.275,
     "context": 200000
   },
+  "azure/us-gov/gpt-4-turbo": {
+    "input": 12.5,
+    "output": 37.5,
+    "context": 128000
+  },
   "azure/us-gov/gpt-4.1": {
     "input": 2.75,
     "output": 11,
@@ -1994,6 +2011,23 @@
     "input": 3.438,
     "output": 13.75,
     "cache_read": 1.719,
+    "context": 128000
+  },
+  "azure/us-gov/gpt-4o-2024-05-13": {
+    "input": 6.25,
+    "output": 18.75,
+    "context": 128000
+  },
+  "azure/us-gov/gpt-4o-2024-11-20": {
+    "input": 3.438,
+    "output": 13.75,
+    "cache_read": 1.719,
+    "context": 128000
+  },
+  "azure/us-gov/gpt-4o-mini": {
+    "input": 0.207,
+    "output": 0.825,
+    "cache_read": 0.104,
     "context": 128000
   },
   "azure/us-gov/gpt-5.1": {
@@ -2024,6 +2058,12 @@
     "context": 922000
   },
   "azure/us-gov/o3-mini": {
+    "input": 1.513,
+    "output": 6.05,
+    "cache_read": 0.757,
+    "context": 200000
+  },
+  "azure/us-gov/o3-mini-2025-01-31": {
     "input": 1.513,
     "output": 6.05,
     "cache_read": 0.757,
@@ -2509,6 +2549,11 @@
     "cache_read": 0.02,
     "context": 256000
   },
+  "azure_ai/MAI-Code-2-Flash": {
+    "input": 0.05,
+    "output": 0.25,
+    "cache_read": 0.005
+  },
   "azure_ai/MAI-Cyber-1-Flash": {
     "input": 0.6,
     "output": 3.5,
@@ -2742,6 +2787,16 @@
     "cache_read": 0.006,
     "context": 1000000
   },
+  "azure_ai/eu/grok-4-1-fast-non-reasoning": {
+    "input": 0.22,
+    "output": 0.55,
+    "context": 128000
+  },
+  "azure_ai/eu/grok-4-1-fast-reasoning": {
+    "input": 0.22,
+    "output": 0.55,
+    "context": 128000
+  },
   "azure_ai/gpt-5.4": {
     "input": 2.5,
     "output": 15,
@@ -2796,6 +2851,48 @@
     "cache_read": 0.5,
     "context": 922000
   },
+  "azure_ai/gpt-5.6-luna": {
+    "input": 0.2,
+    "output": 1.2,
+    "cache_read": 0.02,
+    "cache_write": 0.25,
+    "context": 922000
+  },
+  "azure_ai/gpt-5.6-luna-2026-07-09": {
+    "input": 0.2,
+    "output": 1.2,
+    "cache_read": 0.02,
+    "cache_write": 0.25,
+    "context": 922000
+  },
+  "azure_ai/gpt-5.6-sol": {
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.4,
+    "cache_write": 5,
+    "context": 922000
+  },
+  "azure_ai/gpt-5.6-sol-2026-07-09": {
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.4,
+    "cache_write": 5,
+    "context": 922000
+  },
+  "azure_ai/gpt-5.6-terra": {
+    "input": 2,
+    "output": 12,
+    "cache_read": 0.2,
+    "cache_write": 2.5,
+    "context": 922000
+  },
+  "azure_ai/gpt-5.6-terra-2026-07-09": {
+    "input": 2,
+    "output": 12,
+    "cache_read": 0.2,
+    "cache_write": 2.5,
+    "context": 922000
+  },
   "azure_ai/gpt-6-astra": {
     "input": 10,
     "output": 50,
@@ -2829,6 +2926,20 @@
     "output": 5,
     "cache_read": 0.05,
     "cache_write": 1.25,
+    "context": 922000
+  },
+  "azure_ai/gpt-6.2-astra": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.4,
+    "cache_write": 10,
+    "context": 922000
+  },
+  "azure_ai/gpt-6.2-sol": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.1,
+    "cache_write": 2.5,
     "context": 922000
   },
   "azure_ai/gpt-chat-latest": {
@@ -2936,6 +3047,12 @@
     "cache_read": 0.19,
     "context": 262144
   },
+  "azure_ai/kimi-k3.1-pro": {
+    "input": 2.3,
+    "output": 11.5,
+    "cache_read": 0.23,
+    "context": 1000000
+  },
   "azure_ai/ministral-3b": {
     "input": 0.04,
     "output": 0.04,
@@ -2949,6 +3066,7 @@
   "azure_ai/mistral-large-4-latest": {
     "input": 0.7,
     "output": 2.1,
+    "cache_read": 0.07,
     "context": 1048576
   },
   "azure_ai/mistral-large-latest": {
@@ -2985,6 +3103,16 @@
     "input": 0.14,
     "output": 0,
     "context": 200000
+  },
+  "azure_ai/us/grok-4-1-fast-non-reasoning": {
+    "input": 0.22,
+    "output": 0.55,
+    "context": 128000
+  },
+  "azure_ai/us/grok-4-1-fast-reasoning": {
+    "input": 0.22,
+    "output": 0.55,
+    "context": 128000
   },
   "baseten/MiniMaxAI/MiniMax-M2.5": {
     "input": 0.3,
@@ -3166,6 +3294,41 @@
     "cache_read": 0.03,
     "context": 1048576
   },
+  "baseten/zai-org/GLM-5.4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.18,
+    "context": 1048576
+  },
+  "bedrock/ap-east-2/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.36,
+    "output": 3.01,
+    "context": 1000000
+  },
+  "bedrock/ap-northeast-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.396,
+    "output": 3.311,
+    "cache_read": 0.099,
+    "context": 1000000
+  },
+  "bedrock/ap-northeast-1/amazon.nova-lite-v1:0": {
+    "input": 0.072,
+    "output": 0.288,
+    "cache_read": 0.018,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-1/amazon.nova-micro-v1:0": {
+    "input": 0.042,
+    "output": 0.168,
+    "cache_read": 0.0105,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/amazon.nova-pro-v1:0": {
+    "input": 0.96,
+    "output": 3.84,
+    "cache_read": 0.24,
+    "context": 300000
+  },
   "bedrock/ap-northeast-1/anthropic.claude-instant-v1": {
     "input": 2.23,
     "output": 7.55,
@@ -3181,10 +3344,52 @@
     "output": 24,
     "context": 100000
   },
+  "bedrock/ap-northeast-1/apac.amazon.nova-lite-v1:0": {
+    "input": 0.072,
+    "output": 0.288,
+    "cache_read": 0.018,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-1/apac.amazon.nova-pro-v1:0": {
+    "input": 0.96,
+    "output": 3.84,
+    "cache_read": 0.24,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-1/deepseek.v3-v1:0": {
+    "input": 0.7017,
+    "output": 2.0324,
+    "context": 128000
+  },
   "bedrock/ap-northeast-1/deepseek.v3.2": {
     "input": 0.74,
     "output": 2.22,
     "context": 156000
+  },
+  "bedrock/ap-northeast-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.36,
+    "output": 3.01,
+    "context": 1000000
+  },
+  "bedrock/ap-northeast-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.35,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/google.gemma-3-27b-it": {
+    "input": 0.28,
+    "output": 0.46,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.1,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.45,
+    "context": 1000000
   },
   "bedrock/ap-northeast-1/minimax.minimax-m2.1": {
     "input": 0.36,
@@ -3196,6 +3401,36 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/ap-northeast-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock/ap-northeast-1/mistral.magistral-small-2509": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 256000
+  },
   "bedrock/ap-northeast-1/mistral.voxtral-mini-3b-2507": {
     "input": 0.05,
     "output": 0.05,
@@ -3206,6 +3441,11 @@
     "output": 0.36,
     "context": 32768
   },
+  "bedrock/ap-northeast-1/moonshot.kimi-k2-thinking": {
+    "input": 0.73,
+    "output": 3.03,
+    "context": 256000
+  },
   "bedrock/ap-northeast-1/moonshotai.kimi-k2-thinking": {
     "input": 0.73,
     "output": 3.03,
@@ -3214,6 +3454,61 @@
   "bedrock/ap-northeast-1/moonshotai.kimi-k2.5": {
     "input": 0.72,
     "output": 3.6,
+    "context": 262144
+  },
+  "bedrock/ap-northeast-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.29,
+    "context": 256000
+  },
+  "bedrock/ap-northeast-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/ap-northeast-1/openai.gpt-oss-120b-1:0": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/openai.gpt-oss-20b-1:0": {
+    "input": 0.08,
+    "output": 0.36,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-1/qwen.qwen3-235b-a22b-2507-v1:0": {
+    "input": 0.27,
+    "output": 1.06,
+    "context": 262144
+  },
+  "bedrock/ap-northeast-1/qwen.qwen3-32b-v1:0": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 32768
+  },
+  "bedrock/ap-northeast-1/qwen.qwen3-coder-480b-a35b-v1:0": {
+    "input": 0.54,
+    "output": 2.18,
     "context": 262144
   },
   "bedrock/ap-northeast-1/qwen.qwen3-coder-next": {
@@ -3226,10 +3521,125 @@
     "output": 1.45,
     "context": 262144
   },
+  "bedrock/ap-northeast-1/qwen.qwen3-vl-235b-a22b": {
+    "input": 0.64,
+    "output": 3.22,
+    "context": 256000
+  },
+  "bedrock/ap-northeast-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/ap-northeast-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/ap-northeast-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/ap-northeast-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/ap-northeast-2/amazon.nova-lite-v1:0": {
+    "input": 0.071,
+    "output": 0.284,
+    "cache_read": 0.0177,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-2/amazon.nova-micro-v1:0": {
+    "input": 0.041,
+    "output": 0.164,
+    "cache_read": 0.0103,
+    "context": 128000
+  },
+  "bedrock/ap-northeast-2/amazon.nova-pro-v1:0": {
+    "input": 0.95,
+    "output": 3.8,
+    "cache_read": 0.2375,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-2/apac.amazon.nova-lite-v1:0": {
+    "input": 0.071,
+    "output": 0.284,
+    "cache_read": 0.0177,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-2/apac.amazon.nova-pro-v1:0": {
+    "input": 0.95,
+    "output": 3.8,
+    "cache_read": 0.2375,
+    "context": 300000
+  },
+  "bedrock/ap-northeast-2/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.36,
+    "output": 2.96,
+    "context": 1000000
+  },
+  "bedrock/ap-south-1/amazon.nova-lite-v1:0": {
+    "input": 0.071,
+    "output": 0.284,
+    "cache_read": 0.0177,
+    "context": 300000
+  },
+  "bedrock/ap-south-1/amazon.nova-micro-v1:0": {
+    "input": 0.041,
+    "output": 0.164,
+    "cache_read": 0.0103,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/amazon.nova-pro-v1:0": {
+    "input": 0.94,
+    "output": 3.76,
+    "cache_read": 0.235,
+    "context": 300000
+  },
+  "bedrock/ap-south-1/apac.amazon.nova-lite-v1:0": {
+    "input": 0.071,
+    "output": 0.284,
+    "cache_read": 0.0177,
+    "context": 300000
+  },
+  "bedrock/ap-south-1/apac.amazon.nova-pro-v1:0": {
+    "input": 0.94,
+    "output": 3.76,
+    "cache_read": 0.235,
+    "context": 300000
+  },
+  "bedrock/ap-south-1/deepseek.v3-v1:0": {
+    "input": 0.6824,
+    "output": 1.9767,
+    "context": 128000
+  },
   "bedrock/ap-south-1/deepseek.v3.2": {
     "input": 0.74,
     "output": 2.22,
     "context": 156000
+  },
+  "bedrock/ap-south-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.35,
+    "output": 2.95,
+    "context": 1000000
+  },
+  "bedrock/ap-south-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.34,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/google.gemma-3-27b-it": {
+    "input": 0.27,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.09,
+    "context": 128000
   },
   "bedrock/ap-south-1/meta.llama3-70b-instruct-v1:0": {
     "input": 3.18,
@@ -3241,6 +3651,11 @@
     "output": 0.72,
     "context": 8192
   },
+  "bedrock/ap-south-1/minimax.minimax-m2": {
+    "input": 0.35,
+    "output": 1.41,
+    "context": 1000000
+  },
   "bedrock/ap-south-1/minimax.minimax-m2.1": {
     "input": 0.36,
     "output": 1.44,
@@ -3251,6 +3666,66 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/ap-south-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock/ap-south-1/mistral.magistral-small-2509": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/mistral.mistral-7b-instruct-v0:2": {
+    "input": 0.18,
+    "output": 0.24,
+    "context": 32000
+  },
+  "bedrock/ap-south-1/mistral.mistral-large-2402-v1:0": {
+    "input": 4.8,
+    "output": 14.4,
+    "context": 32000
+  },
+  "bedrock/ap-south-1/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 256000
+  },
+  "bedrock/ap-south-1/mistral.mixtral-8x7b-instruct-v0:1": {
+    "input": 0.54,
+    "output": 0.84,
+    "context": 32000
+  },
+  "bedrock/ap-south-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock/ap-south-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.35,
+    "context": 32768
+  },
+  "bedrock/ap-south-1/moonshot.kimi-k2-thinking": {
+    "input": 0.71,
+    "output": 2.94,
+    "context": 256000
+  },
   "bedrock/ap-south-1/moonshotai.kimi-k2-thinking": {
     "input": 0.71,
     "output": 2.94,
@@ -3259,6 +3734,61 @@
   "bedrock/ap-south-1/moonshotai.kimi-k2.5": {
     "input": 0.72,
     "output": 3.6,
+    "context": 262144
+  },
+  "bedrock/ap-south-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.71,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 256000
+  },
+  "bedrock/ap-south-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.27,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/ap-south-1/openai.gpt-oss-120b-1:0": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/openai.gpt-oss-20b-1:0": {
+    "input": 0.08,
+    "output": 0.35,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock/ap-south-1/qwen.qwen3-235b-a22b-2507-v1:0": {
+    "input": 0.26,
+    "output": 1.04,
+    "context": 262144
+  },
+  "bedrock/ap-south-1/qwen.qwen3-32b-v1:0": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 32768
+  },
+  "bedrock/ap-south-1/qwen.qwen3-coder-480b-a35b-v1:0": {
+    "input": 0.53,
+    "output": 2.12,
     "context": 262144
   },
   "bedrock/ap-south-1/qwen.qwen3-coder-next": {
@@ -3271,10 +3801,123 @@
     "output": 1.41,
     "context": 262144
   },
+  "bedrock/ap-south-1/qwen.qwen3-vl-235b-a22b": {
+    "input": 0.62,
+    "output": 3.13,
+    "context": 256000
+  },
+  "bedrock/ap-south-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/ap-south-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/ap-south-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/ap-south-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/ap-southeast-1/amazon.nova-lite-v1:0": {
+    "input": 0.081,
+    "output": 0.324,
+    "cache_read": 0.0203,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-1/amazon.nova-micro-v1:0": {
+    "input": 0.047,
+    "output": 0.188,
+    "cache_read": 0.0118,
+    "context": 128000
+  },
+  "bedrock/ap-southeast-1/amazon.nova-pro-v1:0": {
+    "input": 1.08,
+    "output": 4.32,
+    "cache_read": 0.27,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-1/apac.amazon.nova-lite-v1:0": {
+    "input": 0.081,
+    "output": 0.324,
+    "cache_read": 0.0203,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-1/apac.amazon.nova-pro-v1:0": {
+    "input": 1.08,
+    "output": 4.32,
+    "cache_read": 0.27,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.41,
+    "output": 3.39,
+    "context": 1000000
+  },
+  "bedrock/ap-southeast-2/amazon.nova-lite-v1:0": {
+    "input": 0.063,
+    "output": 0.252,
+    "cache_read": 0.0158,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-2/amazon.nova-micro-v1:0": {
+    "input": 0.037,
+    "output": 0.148,
+    "cache_read": 0.0093,
+    "context": 128000
+  },
+  "bedrock/ap-southeast-2/amazon.nova-pro-v1:0": {
+    "input": 0.84,
+    "output": 3.36,
+    "cache_read": 0.21,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-2/deepseek.v3.2": {
+    "input": 0.64,
+    "output": 1.91,
+    "context": 156000
+  },
+  "bedrock/ap-southeast-2/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.32,
+    "output": 2.63,
+    "context": 1000000
+  },
+  "bedrock/ap-southeast-2/minimax.minimax-m2.1": {
+    "input": 0.31,
+    "output": 1.24,
+    "context": 196000
+  },
   "bedrock/ap-southeast-2/minimax.minimax-m2.5": {
     "input": 0.31,
     "output": 1.24,
     "context": 196000
+  },
+  "bedrock/ap-southeast-2/mistral.devstral-2-123b": {
+    "input": 0.41,
+    "output": 2.06,
+    "context": 256000
+  },
+  "bedrock/ap-southeast-2/mistral.mistral-7b-instruct-v0:2": {
+    "input": 0.2,
+    "output": 0.26,
+    "context": 32000
+  },
+  "bedrock/ap-southeast-2/mistral.mistral-large-2402-v1:0": {
+    "input": 5.2,
+    "output": 15.6,
+    "context": 32000
+  },
+  "bedrock/ap-southeast-2/mistral.mixtral-8x7b-instruct-v0:1": {
+    "input": 0.59,
+    "output": 0.91,
+    "context": 32000
   },
   "bedrock/ap-southeast-2/mistral.voxtral-mini-3b-2507": {
     "input": 0.0412,
@@ -3286,15 +3929,60 @@
     "output": 0.309,
     "context": 32768
   },
+  "bedrock/ap-southeast-2/moonshotai.kimi-k2.5": {
+    "input": 0.62,
+    "output": 3.09,
+    "context": 262144
+  },
+  "bedrock/ap-southeast-2/nvidia.nemotron-super-3-120b": {
+    "input": 0.15,
+    "output": 0.67,
+    "context": 256000
+  },
+  "bedrock/ap-southeast-2/qwen.qwen3-coder-next": {
+    "input": 0.52,
+    "output": 1.24,
+    "context": 256000
+  },
   "bedrock/ap-southeast-2/qwen.qwen3-next-80b-a3b": {
     "input": 0.1545,
     "output": 1.236,
     "context": 262144
   },
+  "bedrock/ap-southeast-2/writer.palmyra-vision-7b": {
+    "input": 0.15,
+    "output": 0.62,
+    "context": 4096
+  },
+  "bedrock/ap-southeast-2/zai.glm-4.7": {
+    "input": 0.62,
+    "output": 2.27,
+    "context": 203000
+  },
+  "bedrock/ap-southeast-2/zai.glm-4.7-flash": {
+    "input": 0.07,
+    "output": 0.41,
+    "context": 203000
+  },
+  "bedrock/ap-southeast-2/zai.glm-5": {
+    "input": 1.03,
+    "output": 3.3,
+    "context": 200000
+  },
+  "bedrock/ap-southeast-3/deepseek.v3-v1:0": {
+    "input": 0.6,
+    "output": 1.74,
+    "context": 128000
+  },
   "bedrock/ap-southeast-3/deepseek.v3.2": {
     "input": 0.74,
     "output": 2.22,
     "context": 156000
+  },
+  "bedrock/ap-southeast-3/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.32,
+    "output": 2.64,
+    "context": 1000000
   },
   "bedrock/ap-southeast-3/minimax.minimax-m2.1": {
     "input": 0.36,
@@ -3306,15 +3994,137 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/ap-southeast-3/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
   "bedrock/ap-southeast-3/moonshotai.kimi-k2.5": {
     "input": 0.72,
     "output": 3.6,
+    "context": 262144
+  },
+  "bedrock/ap-southeast-3/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/ap-southeast-3/openai.gpt-oss-120b-1:0": {
+    "input": 0.16,
+    "output": 0.62,
+    "context": 128000
+  },
+  "bedrock/ap-southeast-3/openai.gpt-oss-20b-1:0": {
+    "input": 0.07,
+    "output": 0.31,
+    "context": 128000
+  },
+  "bedrock/ap-southeast-3/qwen.qwen3-235b-a22b-2507-v1:0": {
+    "input": 0.23,
+    "output": 0.91,
+    "context": 262144
+  },
+  "bedrock/ap-southeast-3/qwen.qwen3-32b-v1:0": {
+    "input": 0.16,
+    "output": 0.62,
+    "context": 32768
+  },
+  "bedrock/ap-southeast-3/qwen.qwen3-coder-480b-a35b-v1:0": {
+    "input": 0.47,
+    "output": 1.87,
     "context": 262144
   },
   "bedrock/ap-southeast-3/qwen.qwen3-coder-next": {
     "input": 0.6,
     "output": 1.44,
     "context": 262144
+  },
+  "bedrock/ap-southeast-3/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/ap-southeast-3/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/ap-southeast-3/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/ap-southeast-3/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/ap-southeast-4/amazon.nova-lite-v1:0": {
+    "input": 0.065,
+    "output": 0.26,
+    "cache_read": 0.0163,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-4/amazon.nova-pro-v1:0": {
+    "input": 0.87,
+    "output": 3.48,
+    "cache_read": 0.2175,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-4/apac.amazon.nova-pro-v1:0": {
+    "input": 0.87,
+    "output": 3.48,
+    "cache_read": 0.2175,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-4/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.33,
+    "output": 2.71,
+    "context": 1000000
+  },
+  "bedrock/ap-southeast-5/amazon.nova-lite-v1:0": {
+    "input": 0.072,
+    "output": 0.288,
+    "cache_read": 0.018,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-5/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.41,
+    "output": 3.39,
+    "context": 1000000
+  },
+  "bedrock/ap-southeast-6/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.32,
+    "output": 2.63,
+    "context": 1000000
+  },
+  "bedrock/ap-southeast-7/amazon.nova-lite-v1:0": {
+    "input": 0.072,
+    "output": 0.288,
+    "cache_read": 0.018,
+    "context": 300000
+  },
+  "bedrock/ap-southeast-7/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.41,
+    "output": 3.39,
+    "context": 1000000
+  },
+  "bedrock/ca-central-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.352,
+    "output": 2.97,
+    "cache_read": 0.088,
+    "context": 1000000
+  },
+  "bedrock/ca-central-1/amazon.nova-lite-v1:0": {
+    "input": 0.064,
+    "output": 0.256,
+    "cache_read": 0.016,
+    "context": 300000
+  },
+  "bedrock/ca-central-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.32,
+    "output": 2.67,
+    "context": 1000000
   },
   "bedrock/ca-central-1/meta.llama3-70b-instruct-v1:0": {
     "input": 3.05,
@@ -3325,6 +4135,32 @@
     "input": 0.35,
     "output": 0.69,
     "context": 8192
+  },
+  "bedrock/ca-central-1/mistral.mistral-7b-instruct-v0:2": {
+    "input": 0.17,
+    "output": 0.23,
+    "context": 32000
+  },
+  "bedrock/ca-central-1/mistral.mistral-large-2402-v1:0": {
+    "input": 4.6,
+    "output": 13.8,
+    "context": 32000
+  },
+  "bedrock/ca-central-1/mistral.mixtral-8x7b-instruct-v0:1": {
+    "input": 0.52,
+    "output": 0.81,
+    "context": 32000
+  },
+  "bedrock/ca-west-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.374,
+    "output": 3.091,
+    "cache_read": 0.0935,
+    "context": 1000000
+  },
+  "bedrock/ca-west-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.34,
+    "output": 2.81,
+    "context": 1000000
   },
   "bedrock/claude_platform/claude-fable-5": {
     "input": 10,
@@ -3431,6 +4267,30 @@
     "cache_write": 2.5,
     "context": 1000000
   },
+  "bedrock/eu-central-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.429,
+    "output": 3.597,
+    "cache_read": 0.1073,
+    "context": 1000000
+  },
+  "bedrock/eu-central-1/amazon.nova-lite-v1:0": {
+    "input": 0.078,
+    "output": 0.312,
+    "cache_read": 0.0195,
+    "context": 300000
+  },
+  "bedrock/eu-central-1/amazon.nova-micro-v1:0": {
+    "input": 0.046,
+    "output": 0.184,
+    "cache_read": 0.0115,
+    "context": 128000
+  },
+  "bedrock/eu-central-1/amazon.nova-pro-v1:0": {
+    "input": 1.05,
+    "output": 4.2,
+    "cache_read": 0.2625,
+    "context": 300000
+  },
   "bedrock/eu-central-1/anthropic.claude-instant-v1": {
     "input": 2.48,
     "output": 8.38,
@@ -3446,6 +4306,26 @@
     "output": 24,
     "context": 100000
   },
+  "bedrock/eu-central-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock/eu-central-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.39,
+    "output": 3.27,
+    "context": 1000000
+  },
+  "bedrock/eu-central-1/meta.llama3-2-1b-instruct-v1:0": {
+    "input": 0.13,
+    "output": 0.13,
+    "context": 128000
+  },
+  "bedrock/eu-central-1/meta.llama3-2-3b-instruct-v1:0": {
+    "input": 0.19,
+    "output": 0.19,
+    "context": 128000
+  },
   "bedrock/eu-central-1/minimax.minimax-m2.1": {
     "input": 0.36,
     "output": 1.44,
@@ -3456,15 +4336,123 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/eu-central-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock/eu-central-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 262144
+  },
+  "bedrock/eu-central-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/eu-central-1/openai.gpt-oss-120b-1:0": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 128000
+  },
+  "bedrock/eu-central-1/openai.gpt-oss-20b-1:0": {
+    "input": 0.09,
+    "output": 0.4,
+    "context": 128000
+  },
+  "bedrock/eu-central-1/qwen.qwen3-235b-a22b-2507-v1:0": {
+    "input": 0.29,
+    "output": 1.16,
+    "context": 262144
+  },
+  "bedrock/eu-central-1/qwen.qwen3-32b-v1:0": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 32768
+  },
   "bedrock/eu-central-1/qwen.qwen3-coder-next": {
     "input": 0.6,
     "output": 1.44,
     "context": 262144
   },
+  "bedrock/eu-central-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/eu-central-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/eu-central-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/eu-central-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/eu-north-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.363,
+    "output": 2.992,
+    "cache_read": 0.0908,
+    "context": 1000000
+  },
+  "bedrock/eu-north-1/amazon.nova-lite-v1:0": {
+    "input": 0.065,
+    "output": 0.26,
+    "cache_read": 0.0163,
+    "context": 300000
+  },
+  "bedrock/eu-north-1/amazon.nova-micro-v1:0": {
+    "input": 0.038,
+    "output": 0.152,
+    "cache_read": 0.0095,
+    "context": 128000
+  },
+  "bedrock/eu-north-1/amazon.nova-pro-v1:0": {
+    "input": 0.87,
+    "output": 3.48,
+    "cache_read": 0.2175,
+    "context": 300000
+  },
   "bedrock/eu-north-1/deepseek.v3.2": {
     "input": 0.74,
     "output": 2.22,
     "context": 156000
+  },
+  "bedrock/eu-north-1/eu.amazon.nova-2-lite-v1:0": {
+    "input": 0.363,
+    "output": 2.992,
+    "cache_read": 0.0908,
+    "context": 1000000
+  },
+  "bedrock/eu-north-1/eu.amazon.nova-lite-v1:0": {
+    "input": 0.065,
+    "output": 0.26,
+    "cache_read": 0.0163,
+    "context": 300000
+  },
+  "bedrock/eu-north-1/eu.amazon.nova-micro-v1:0": {
+    "input": 0.038,
+    "output": 0.152,
+    "cache_read": 0.0095,
+    "context": 128000
+  },
+  "bedrock/eu-north-1/eu.amazon.nova-pro-v1:0": {
+    "input": 0.87,
+    "output": 3.48,
+    "cache_read": 0.2175,
+    "context": 300000
+  },
+  "bedrock/eu-north-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.33,
+    "output": 2.72,
+    "context": 1000000
   },
   "bedrock/eu-north-1/minimax.minimax-m2.1": {
     "input": 0.36,
@@ -3476,10 +4464,123 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/eu-north-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
   "bedrock/eu-north-1/moonshotai.kimi-k2.5": {
     "input": 0.72,
     "output": 3.6,
     "context": 262144
+  },
+  "bedrock/eu-north-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/eu-north-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock/eu-north-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/eu-north-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/eu-north-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/eu-north-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/eu-south-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.528,
+    "output": 4.411,
+    "cache_read": 0.132,
+    "context": 1000000
+  },
+  "bedrock/eu-south-1/amazon.nova-lite-v1:0": {
+    "input": 0.096,
+    "output": 0.384,
+    "cache_read": 0.024,
+    "context": 300000
+  },
+  "bedrock/eu-south-1/amazon.nova-micro-v1:0": {
+    "input": 0.056,
+    "output": 0.224,
+    "cache_read": 0.014,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/amazon.nova-pro-v1:0": {
+    "input": 1.28,
+    "output": 5.21,
+    "cache_read": 0.32,
+    "context": 300000
+  },
+  "bedrock/eu-south-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock/eu-south-1/eu.amazon.nova-2-lite-v1:0": {
+    "input": 0.528,
+    "output": 4.411,
+    "cache_read": 0.132,
+    "context": 1000000
+  },
+  "bedrock/eu-south-1/eu.amazon.nova-lite-v1:0": {
+    "input": 0.096,
+    "output": 0.384,
+    "cache_read": 0.024,
+    "context": 300000
+  },
+  "bedrock/eu-south-1/eu.amazon.nova-micro-v1:0": {
+    "input": 0.056,
+    "output": 0.224,
+    "cache_read": 0.014,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/eu.amazon.nova-pro-v1:0": {
+    "input": 1.28,
+    "output": 5.21,
+    "cache_read": 0.32,
+    "context": 300000
+  },
+  "bedrock/eu-south-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.481,
+    "output": 4.1,
+    "context": 1000000
+  },
+  "bedrock/eu-south-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.34,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/google.gemma-3-27b-it": {
+    "input": 0.27,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.09,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/minimax.minimax-m2": {
+    "input": 0.35,
+    "output": 1.41,
+    "context": 1000000
   },
   "bedrock/eu-south-1/minimax.minimax-m2.1": {
     "input": 0.36,
@@ -3491,10 +4592,271 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/eu-south-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock/eu-south-1/mistral.magistral-small-2509": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.23,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock/eu-south-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.35,
+    "context": 32768
+  },
+  "bedrock/eu-south-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 262144
+  },
+  "bedrock/eu-south-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.23,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 256000
+  },
+  "bedrock/eu-south-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.27,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/eu-south-1/openai.gpt-oss-120b-1:0": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/openai.gpt-oss-20b-1:0": {
+    "input": 0.09,
+    "output": 0.4,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock/eu-south-1/qwen.qwen3-235b-a22b-2507-v1:0": {
+    "input": 0.29,
+    "output": 1.16,
+    "context": 262144
+  },
+  "bedrock/eu-south-1/qwen.qwen3-32b-v1:0": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 32768
+  },
   "bedrock/eu-south-1/qwen.qwen3-coder-next": {
     "input": 0.6,
     "output": 1.44,
     "context": 262144
+  },
+  "bedrock/eu-south-1/qwen.qwen3-vl-235b-a22b": {
+    "input": 0.62,
+    "output": 3.12,
+    "context": 256000
+  },
+  "bedrock/eu-south-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/eu-south-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/eu-south-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/eu-south-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/eu-south-2/amazon.nova-2-lite-v1:0": {
+    "input": 0.363,
+    "output": 3.205,
+    "cache_read": 0.0908,
+    "context": 1000000
+  },
+  "bedrock/eu-south-2/amazon.nova-lite-v1:0": {
+    "input": 0.066,
+    "output": 0.264,
+    "cache_read": 0.0165,
+    "context": 300000
+  },
+  "bedrock/eu-south-2/amazon.nova-micro-v1:0": {
+    "input": 0.039,
+    "output": 0.156,
+    "cache_read": 0.0098,
+    "context": 128000
+  },
+  "bedrock/eu-south-2/amazon.nova-pro-v1:0": {
+    "input": 0.88,
+    "output": 3.52,
+    "cache_read": 0.22,
+    "context": 300000
+  },
+  "bedrock/eu-south-2/eu.amazon.nova-2-lite-v1:0": {
+    "input": 0.363,
+    "output": 3.205,
+    "cache_read": 0.0908,
+    "context": 1000000
+  },
+  "bedrock/eu-south-2/eu.amazon.nova-lite-v1:0": {
+    "input": 0.066,
+    "output": 0.264,
+    "cache_read": 0.0165,
+    "context": 300000
+  },
+  "bedrock/eu-south-2/eu.amazon.nova-micro-v1:0": {
+    "input": 0.039,
+    "output": 0.156,
+    "cache_read": 0.0098,
+    "context": 128000
+  },
+  "bedrock/eu-south-2/eu.amazon.nova-pro-v1:0": {
+    "input": 0.88,
+    "output": 3.52,
+    "cache_read": 0.22,
+    "context": 300000
+  },
+  "bedrock/eu-south-2/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.33,
+    "output": 2.75,
+    "context": 1000000
+  },
+  "bedrock/eu-west-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.374,
+    "output": 3.157,
+    "cache_read": 0.0935,
+    "context": 1000000
+  },
+  "bedrock/eu-west-1/amazon.nova-lite-v1:0": {
+    "input": 0.069,
+    "output": 0.276,
+    "cache_read": 0.0172,
+    "context": 300000
+  },
+  "bedrock/eu-west-1/amazon.nova-micro-v1:0": {
+    "input": 0.04,
+    "output": 0.16,
+    "cache_read": 0.01,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/amazon.nova-pro-v1:0": {
+    "input": 0.92,
+    "output": 3.68,
+    "cache_read": 0.23,
+    "context": 300000
+  },
+  "bedrock/eu-west-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock/eu-west-1/eu.amazon.nova-2-lite-v1:0": {
+    "input": 0.374,
+    "output": 3.157,
+    "cache_read": 0.0935,
+    "context": 1000000
+  },
+  "bedrock/eu-west-1/eu.amazon.nova-lite-v1:0": {
+    "input": 0.069,
+    "output": 0.276,
+    "cache_read": 0.0172,
+    "context": 300000
+  },
+  "bedrock/eu-west-1/eu.amazon.nova-micro-v1:0": {
+    "input": 0.04,
+    "output": 0.16,
+    "cache_read": 0.01,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/eu.amazon.nova-pro-v1:0": {
+    "input": 0.92,
+    "output": 3.68,
+    "cache_read": 0.23,
+    "context": 300000
+  },
+  "bedrock/eu-west-1/eu.meta.llama3-2-1b-instruct-v1:0": {
+    "input": 0.11,
+    "output": 0.11,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/eu.meta.llama3-2-3b-instruct-v1:0": {
+    "input": 0.17,
+    "output": 0.17,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.34,
+    "output": 2.87,
+    "context": 1000000
+  },
+  "bedrock/eu-west-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.34,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/google.gemma-3-27b-it": {
+    "input": 0.27,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.09,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/meta.llama3-2-1b-instruct-v1:0": {
+    "input": 0.11,
+    "output": 0.11,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/meta.llama3-2-3b-instruct-v1:0": {
+    "input": 0.17,
+    "output": 0.17,
+    "context": 128000
   },
   "bedrock/eu-west-1/meta.llama3-70b-instruct-v1:0": {
     "input": 2.86,
@@ -3506,6 +4868,11 @@
     "output": 0.65,
     "context": 8192
   },
+  "bedrock/eu-west-1/minimax.minimax-m2": {
+    "input": 0.35,
+    "output": 1.41,
+    "context": 1000000
+  },
   "bedrock/eu-west-1/minimax.minimax-m2.1": {
     "input": 0.36,
     "output": 1.44,
@@ -3515,6 +4882,106 @@
     "input": 0.36,
     "output": 1.44,
     "context": 196000
+  },
+  "bedrock/eu-west-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock/eu-west-1/mistral.magistral-small-2509": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.23,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/mistral.mistral-7b-instruct-v0:2": {
+    "input": 0.16,
+    "output": 0.22,
+    "context": 32000
+  },
+  "bedrock/eu-west-1/mistral.mistral-large-2402-v1:0": {
+    "input": 4.3,
+    "output": 13,
+    "context": 32000
+  },
+  "bedrock/eu-west-1/mistral.mixtral-8x7b-instruct-v0:1": {
+    "input": 0.49,
+    "output": 0.76,
+    "context": 32000
+  },
+  "bedrock/eu-west-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock/eu-west-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.35,
+    "context": 32768
+  },
+  "bedrock/eu-west-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 262144
+  },
+  "bedrock/eu-west-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.23,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 256000
+  },
+  "bedrock/eu-west-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.27,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/eu-west-1/openai.gpt-oss-120b-1:0": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/openai.gpt-oss-20b-1:0": {
+    "input": 0.08,
+    "output": 0.35,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock/eu-west-1/qwen.qwen3-32b-v1:0": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 32768
   },
   "bedrock/eu-west-1/qwen.qwen3-coder-next": {
     "input": 0.6,
@@ -3526,6 +4993,76 @@
     "output": 1.41,
     "context": 262144
   },
+  "bedrock/eu-west-1/qwen.qwen3-vl-235b-a22b": {
+    "input": 0.62,
+    "output": 3.12,
+    "context": 256000
+  },
+  "bedrock/eu-west-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/eu-west-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/eu-west-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/eu-west-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/eu-west-2/amazon.nova-lite-v1:0": {
+    "input": 0.084,
+    "output": 0.336,
+    "context": 300000
+  },
+  "bedrock/eu-west-2/amazon.nova-micro-v1:0": {
+    "input": 0.049,
+    "output": 0.196,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/amazon.nova-pro-v1:0": {
+    "input": 1.13,
+    "output": 4.52,
+    "context": 300000
+  },
+  "bedrock/eu-west-2/deepseek.v3-v1:0": {
+    "input": 0.9,
+    "output": 2.6069,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/deepseek.v3.2": {
+    "input": 0.961,
+    "output": 2.8675,
+    "context": 156000
+  },
+  "bedrock/eu-west-2/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.42,
+    "output": 3.52,
+    "context": 1000000
+  },
+  "bedrock/eu-west-2/google.gemma-3-12b-it": {
+    "input": 0.14,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/google.gemma-3-27b-it": {
+    "input": 0.36,
+    "output": 0.59,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/google.gemma-3-4b-it": {
+    "input": 0.06,
+    "output": 0.12,
+    "context": 128000
+  },
   "bedrock/eu-west-2/meta.llama3-70b-instruct-v1:0": {
     "input": 3.45,
     "output": 4.55,
@@ -3535,6 +5072,11 @@
     "input": 0.39,
     "output": 0.78,
     "context": 8192
+  },
+  "bedrock/eu-west-2/minimax.minimax-m2": {
+    "input": 0.47,
+    "output": 1.86,
+    "context": 1000000
   },
   "bedrock/eu-west-2/minimax.minimax-m2.1": {
     "input": 0.47,
@@ -3546,6 +5088,46 @@
     "output": 1.86,
     "context": 196000
   },
+  "bedrock/eu-west-2/mistral.devstral-2-123b": {
+    "input": 0.62,
+    "output": 3.1,
+    "context": 256000
+  },
+  "bedrock/eu-west-2/mistral.magistral-small-2509": {
+    "input": 0.78,
+    "output": 2.33,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/mistral.ministral-3-14b-instruct": {
+    "input": 0.31,
+    "output": 0.31,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/mistral.ministral-3-3b-instruct": {
+    "input": 0.16,
+    "output": 0.16,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/mistral.ministral-3-8b-instruct": {
+    "input": 0.23,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/mistral.mistral-7b-instruct-v0:2": {
+    "input": 0.2,
+    "output": 0.26,
+    "context": 32000
+  },
+  "bedrock/eu-west-2/mistral.mistral-large-2402-v1:0": {
+    "input": 5.2,
+    "output": 15.6,
+    "context": 32000
+  },
+  "bedrock/eu-west-2/mistral.mixtral-8x7b-instruct-v0:1": {
+    "input": 0.59,
+    "output": 0.91,
+    "context": 32000
+  },
   "bedrock/eu-west-2/mistral.voxtral-mini-3b-2507": {
     "input": 0.06,
     "output": 0.06,
@@ -3556,10 +5138,65 @@
     "output": 0.47,
     "context": 32768
   },
+  "bedrock/eu-west-2/moonshotai.kimi-k2.5": {
+    "input": 0.93,
+    "output": 4.65,
+    "context": 262144
+  },
+  "bedrock/eu-west-2/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.31,
+    "output": 0.93,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/nvidia.nemotron-nano-3-30b": {
+    "input": 0.09,
+    "output": 0.37,
+    "context": 256000
+  },
+  "bedrock/eu-west-2/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.09,
+    "output": 0.36,
+    "context": 128000
+  },
   "bedrock/eu-west-2/nvidia.nemotron-super-3-120b": {
     "input": 0.23,
     "output": 1.01,
     "context": 256000
+  },
+  "bedrock/eu-west-2/openai.gpt-oss-120b-1:0": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/openai.gpt-oss-20b-1:0": {
+    "input": 0.11,
+    "output": 0.47,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/openai.gpt-oss-safeguard-120b": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/openai.gpt-oss-safeguard-20b": {
+    "input": 0.11,
+    "output": 0.31,
+    "context": 128000
+  },
+  "bedrock/eu-west-2/qwen.qwen3-235b-a22b-2507-v1:0": {
+    "input": 0.34,
+    "output": 1.37,
+    "context": 262144
+  },
+  "bedrock/eu-west-2/qwen.qwen3-32b-v1:0": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 32768
+  },
+  "bedrock/eu-west-2/qwen.qwen3-coder-480b-a35b-v1:0": {
+    "input": 0.7,
+    "output": 2.79,
+    "context": 262144
   },
   "bedrock/eu-west-2/qwen.qwen3-coder-next": {
     "input": 0.78,
@@ -3570,6 +5207,99 @@
     "input": 0.23,
     "output": 1.86,
     "context": 262144
+  },
+  "bedrock/eu-west-2/qwen.qwen3-vl-235b-a22b": {
+    "input": 0.82,
+    "output": 4.12,
+    "context": 256000
+  },
+  "bedrock/eu-west-2/writer.palmyra-vision-7b": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 4096
+  },
+  "bedrock/eu-west-2/zai.glm-4.7": {
+    "input": 0.93,
+    "output": 3.41,
+    "context": 203000
+  },
+  "bedrock/eu-west-2/zai.glm-4.7-flash": {
+    "input": 0.11,
+    "output": 0.62,
+    "context": 203000
+  },
+  "bedrock/eu-west-2/zai.glm-5": {
+    "input": 1.55,
+    "output": 4.96,
+    "context": 200000
+  },
+  "bedrock/eu-west-3/amazon.nova-2-lite-v1:0": {
+    "input": 0.484,
+    "output": 4.059,
+    "cache_read": 0.121,
+    "context": 1000000
+  },
+  "bedrock/eu-west-3/amazon.nova-lite-v1:0": {
+    "input": 0.088,
+    "output": 0.352,
+    "cache_read": 0.022,
+    "context": 300000
+  },
+  "bedrock/eu-west-3/amazon.nova-micro-v1:0": {
+    "input": 0.052,
+    "output": 0.208,
+    "cache_read": 0.013,
+    "context": 128000
+  },
+  "bedrock/eu-west-3/amazon.nova-pro-v1:0": {
+    "input": 1.18,
+    "output": 4.72,
+    "cache_read": 0.295,
+    "context": 300000
+  },
+  "bedrock/eu-west-3/eu.amazon.nova-2-lite-v1:0": {
+    "input": 0.484,
+    "output": 4.059,
+    "cache_read": 0.121,
+    "context": 1000000
+  },
+  "bedrock/eu-west-3/eu.amazon.nova-lite-v1:0": {
+    "input": 0.088,
+    "output": 0.352,
+    "cache_read": 0.022,
+    "context": 300000
+  },
+  "bedrock/eu-west-3/eu.amazon.nova-micro-v1:0": {
+    "input": 0.052,
+    "output": 0.208,
+    "cache_read": 0.013,
+    "context": 128000
+  },
+  "bedrock/eu-west-3/eu.amazon.nova-pro-v1:0": {
+    "input": 1.18,
+    "output": 4.72,
+    "cache_read": 0.295,
+    "context": 300000
+  },
+  "bedrock/eu-west-3/eu.meta.llama3-2-3b-instruct-v1:0": {
+    "input": 0.2,
+    "output": 0.2,
+    "context": 128000
+  },
+  "bedrock/eu-west-3/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.44,
+    "output": 3.69,
+    "context": 1000000
+  },
+  "bedrock/eu-west-3/meta.llama3-2-1b-instruct-v1:0": {
+    "input": 0.13,
+    "output": 0.13,
+    "context": 128000
+  },
+  "bedrock/eu-west-3/meta.llama3-2-3b-instruct-v1:0": {
+    "input": 0.2,
+    "output": 0.2,
+    "context": 128000
   },
   "bedrock/eu-west-3/mistral.mistral-7b-instruct-v0:2": {
     "input": 0.2,
@@ -3585,6 +5315,41 @@
     "input": 0.59,
     "output": 0.91,
     "context": 32000
+  },
+  "bedrock/il-central-1/amazon.nova-lite-v1:0": {
+    "input": 0.075,
+    "output": 0.3,
+    "cache_read": 0.0188,
+    "context": 300000
+  },
+  "bedrock/il-central-1/amazon.nova-micro-v1:0": {
+    "input": 0.044,
+    "output": 0.176,
+    "cache_read": 0.011,
+    "context": 128000
+  },
+  "bedrock/il-central-1/amazon.nova-pro-v1:0": {
+    "input": 1,
+    "output": 4,
+    "cache_read": 0.25,
+    "context": 300000
+  },
+  "bedrock/il-central-1/apac.amazon.nova-lite-v1:0": {
+    "input": 0.075,
+    "output": 0.3,
+    "cache_read": 0.0188,
+    "context": 300000
+  },
+  "bedrock/il-central-1/apac.amazon.nova-pro-v1:0": {
+    "input": 1,
+    "output": 4,
+    "cache_read": 0.25,
+    "context": 300000
+  },
+  "bedrock/il-central-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.38,
+    "output": 3.13,
+    "context": 1000000
   },
   "bedrock/invoke/anthropic.claude-3-5-sonnet-20240620-v1:0": {
     "input": 3,
@@ -3606,13 +5371,6 @@
     "cache_read": 0.11,
     "cache_write": 1.375,
     "context": 200000
-  },
-  "bedrock/mantle/anthropic.claude-haiku-5-5": {
-    "input": 0.11,
-    "output": 0.55,
-    "cache_read": 0.011,
-    "cache_write": 0.1375,
-    "context": 1000000
   },
   "bedrock/mantle/anthropic.claude-mythos-5": {
     "input": 11,
@@ -3656,12 +5414,29 @@
     "cache_write": 2.75,
     "context": 1000000
   },
-  "bedrock/mantle/anthropic.claude-sonnet-5-5": {
-    "input": 2.2,
-    "output": 11,
-    "cache_read": 0.11,
-    "cache_write": 2.75,
-    "context": 1000000
+  "bedrock/me-central-1/amazon.nova-lite-v1:0": {
+    "input": 0.06,
+    "output": 0.24,
+    "cache_read": 0.015,
+    "context": 300000
+  },
+  "bedrock/me-central-1/amazon.nova-micro-v1:0": {
+    "input": 0.035,
+    "output": 0.14,
+    "cache_read": 0.0088,
+    "context": 128000
+  },
+  "bedrock/me-central-1/amazon.nova-pro-v1:0": {
+    "input": 0.8,
+    "output": 3.2,
+    "cache_read": 0.2,
+    "context": 300000
+  },
+  "bedrock/me-central-1/apac.amazon.nova-pro-v1:0": {
+    "input": 0.8,
+    "output": 3.2,
+    "cache_read": 0.2,
+    "context": 300000
   },
   "bedrock/moonshotai.kimi-k2-thinking": {
     "input": 0.6,
@@ -3678,6 +5453,21 @@
     "output": 2.22,
     "context": 156000
   },
+  "bedrock/sa-east-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.35,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/google.gemma-3-27b-it": {
+    "input": 0.28,
+    "output": 0.46,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.1,
+    "context": 128000
+  },
   "bedrock/sa-east-1/meta.llama3-70b-instruct-v1:0": {
     "input": 4.45,
     "output": 5.88,
@@ -3687,6 +5477,11 @@
     "input": 0.5,
     "output": 1.01,
     "context": 8192
+  },
+  "bedrock/sa-east-1/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.45,
+    "context": 1000000
   },
   "bedrock/sa-east-1/minimax.minimax-m2.1": {
     "input": 0.36,
@@ -3698,6 +5493,66 @@
     "output": 1.44,
     "context": 196000
   },
+  "bedrock/sa-east-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock/sa-east-1/mistral.magistral-small-2509": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/mistral.mistral-7b-instruct-v0:2": {
+    "input": 0.25,
+    "output": 0.34,
+    "context": 32000
+  },
+  "bedrock/sa-east-1/mistral.mistral-large-2402-v1:0": {
+    "input": 6.7,
+    "output": 20.2,
+    "context": 32000
+  },
+  "bedrock/sa-east-1/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 256000
+  },
+  "bedrock/sa-east-1/mistral.mixtral-8x7b-instruct-v0:1": {
+    "input": 0.76,
+    "output": 1.18,
+    "context": 32000
+  },
+  "bedrock/sa-east-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock/sa-east-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.36,
+    "context": 32768
+  },
+  "bedrock/sa-east-1/moonshot.kimi-k2-thinking": {
+    "input": 0.73,
+    "output": 3.03,
+    "context": 256000
+  },
   "bedrock/sa-east-1/moonshotai.kimi-k2-thinking": {
     "input": 0.73,
     "output": 3.03,
@@ -3708,6 +5563,51 @@
     "output": 3.6,
     "context": 262144
   },
+  "bedrock/sa-east-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.29,
+    "context": 256000
+  },
+  "bedrock/sa-east-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock/sa-east-1/openai.gpt-oss-120b-1:0": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/openai.gpt-oss-20b-1:0": {
+    "input": 0.08,
+    "output": 0.36,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock/sa-east-1/qwen.qwen3-32b-v1:0": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 32768
+  },
   "bedrock/sa-east-1/qwen.qwen3-coder-next": {
     "input": 0.6,
     "output": 1.44,
@@ -3717,6 +5617,55 @@
     "input": 0.18,
     "output": 1.45,
     "context": 262144
+  },
+  "bedrock/sa-east-1/qwen.qwen3-vl-235b-a22b": {
+    "input": 0.64,
+    "output": 3.22,
+    "context": 256000
+  },
+  "bedrock/sa-east-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock/sa-east-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock/sa-east-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock/sa-east-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock/us-east-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.33,
+    "output": 2.75,
+    "cache_read": 0.0825,
+    "context": 1000000
+  },
+  "bedrock/us-east-1/amazon.nova-lite-v1:0": {
+    "input": 0.06,
+    "output": 0.24,
+    "cache_read": 0.015,
+    "context": 300000
+  },
+  "bedrock/us-east-1/amazon.nova-micro-v1:0": {
+    "input": 0.035,
+    "output": 0.14,
+    "cache_read": 0.0088,
+    "context": 128000
+  },
+  "bedrock/us-east-1/amazon.nova-pro-v1:0": {
+    "input": 0.8,
+    "output": 3.2,
+    "cache_read": 0.2,
+    "context": 300000
   },
   "bedrock/us-east-1/anthropic.claude-instant-v1": {
     "input": 0.8,
@@ -3792,6 +5741,30 @@
     "input": 1,
     "output": 3.2,
     "context": 200000
+  },
+  "bedrock/us-east-2/amazon.nova-2-lite-v1:0": {
+    "input": 0.33,
+    "output": 2.75,
+    "cache_read": 0.0825,
+    "context": 1000000
+  },
+  "bedrock/us-east-2/amazon.nova-lite-v1:0": {
+    "input": 0.06,
+    "output": 0.24,
+    "cache_read": 0.015,
+    "context": 300000
+  },
+  "bedrock/us-east-2/amazon.nova-micro-v1:0": {
+    "input": 0.035,
+    "output": 0.14,
+    "cache_read": 0.0088,
+    "context": 128000
+  },
+  "bedrock/us-east-2/amazon.nova-pro-v1:0": {
+    "input": 0.8,
+    "output": 3.2,
+    "cache_read": 0.2,
+    "context": 300000
   },
   "bedrock/us-east-2/deepseek.v3.2": {
     "input": 0.62,
@@ -4115,12 +6088,12 @@
   "bedrock/us-gov-west-1/meta.llama3-70b-instruct-v1:0": {
     "input": 2.65,
     "output": 3.5,
-    "context": 8000
+    "context": 8192
   },
   "bedrock/us-gov-west-1/meta.llama3-8b-instruct-v1:0": {
     "input": 0.3,
     "output": 0.6,
-    "context": 8000
+    "context": 8192
   },
   "bedrock/us-gov-west-1/moonshotai.kimi-k3": {
     "input": 3.96,
@@ -4159,6 +6132,27 @@
     "output": 0.36,
     "context": 128000
   },
+  "bedrock/us-west-1/amazon.nova-2-lite-v1:0": {
+    "input": 0.429,
+    "output": 3.351,
+    "cache_read": 0.1073,
+    "context": 1000000
+  },
+  "bedrock/us-west-1/amazon.nova-lite-v1:0": {
+    "input": 0.077,
+    "output": 0.308,
+    "context": 300000
+  },
+  "bedrock/us-west-1/amazon.nova-pro-v1:0": {
+    "input": 1.03,
+    "output": 4.12,
+    "context": 300000
+  },
+  "bedrock/us-west-1/global.amazon.nova-2-lite-v1:0": {
+    "input": 0.39,
+    "output": 3.21,
+    "context": 1000000
+  },
   "bedrock/us-west-1/meta.llama3-70b-instruct-v1:0": {
     "input": 2.65,
     "output": 3.5,
@@ -4168,6 +6162,46 @@
     "input": 0.3,
     "output": 0.6,
     "context": 8192
+  },
+  "bedrock/us-west-1/us.amazon.nova-2-lite-v1:0": {
+    "input": 0.429,
+    "output": 3.351,
+    "cache_read": 0.1073,
+    "context": 1000000
+  },
+  "bedrock/us-west-1/us.amazon.nova-lite-v1:0": {
+    "input": 0.077,
+    "output": 0.308,
+    "context": 300000
+  },
+  "bedrock/us-west-1/us.amazon.nova-pro-v1:0": {
+    "input": 1.03,
+    "output": 4.12,
+    "context": 300000
+  },
+  "bedrock/us-west-2/amazon.nova-2-lite-v1:0": {
+    "input": 0.33,
+    "output": 2.75,
+    "cache_read": 0.0825,
+    "context": 1000000
+  },
+  "bedrock/us-west-2/amazon.nova-lite-v1:0": {
+    "input": 0.06,
+    "output": 0.24,
+    "cache_read": 0.015,
+    "context": 300000
+  },
+  "bedrock/us-west-2/amazon.nova-micro-v1:0": {
+    "input": 0.035,
+    "output": 0.14,
+    "cache_read": 0.0088,
+    "context": 128000
+  },
+  "bedrock/us-west-2/amazon.nova-pro-v1:0": {
+    "input": 0.8,
+    "output": 3.2,
+    "cache_read": 0.2,
+    "context": 300000
   },
   "bedrock/us-west-2/anthropic.claude-instant-v1": {
     "input": 0.8,
@@ -4311,6 +6345,741 @@
     "cache_write": 2.75,
     "context": 1000000
   },
+  "bedrock_mantle/ap-northeast-1/deepseek.v3.1": {
+    "input": 0.7017,
+    "output": 2.0324,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock_mantle/ap-northeast-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.35,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/google.gemma-3-27b-it": {
+    "input": 0.28,
+    "output": 0.46,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.1,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.45,
+    "context": 1000000
+  },
+  "bedrock_mantle/ap-northeast-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-northeast-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.magistral-small-2509": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-northeast-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.36,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-northeast-1/moonshotai.kimi-k2-thinking": {
+    "input": 0.73,
+    "output": 3.03,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.29,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-northeast-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/openai.gpt-oss-120b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-northeast-1/openai.gpt-oss-20b": {
+    "input": 0.08,
+    "output": 0.36,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-northeast-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-northeast-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.24,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.27,
+    "output": 1.06,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-32b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 32000
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-coder-480b-a35b-instruct": {
+    "input": 0.54,
+    "output": 2.18,
+    "context": 262144
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.64,
+    "output": 3.22,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-northeast-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/ap-northeast-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-northeast-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-northeast-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock_mantle/ap-south-1/deepseek.v3.1": {
+    "input": 0.6824,
+    "output": 1.9767,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock_mantle/ap-south-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.34,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/google.gemma-3-27b-it": {
+    "input": 0.27,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.09,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/minimax.minimax-m2": {
+    "input": 0.35,
+    "output": 1.41,
+    "context": 1000000
+  },
+  "bedrock_mantle/ap-south-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-south-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-south-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/mistral.magistral-small-2509": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-south-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.35,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-south-1/moonshotai.kimi-k2-thinking": {
+    "input": 0.71,
+    "output": 2.94,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.71,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.27,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-south-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/openai.gpt-oss-120b": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-south-1/openai.gpt-oss-20b": {
+    "input": 0.08,
+    "output": 0.35,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-south-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-south-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.24,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.26,
+    "output": 1.04,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-32b": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 32000
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.18,
+    "output": 0.71,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-coder-480b-a35b-instruct": {
+    "input": 0.53,
+    "output": 2.12,
+    "context": 262144
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.62,
+    "output": 3.13,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-south-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/ap-south-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-south-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-south-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock_mantle/ap-southeast-2/deepseek.v3.1": {
+    "input": 0.5974,
+    "output": 1.7304,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/deepseek.v3.2": {
+    "input": 0.64,
+    "output": 1.91,
+    "context": 156000
+  },
+  "bedrock_mantle/ap-southeast-2/google.gemma-3-12b-it": {
+    "input": 0.0927,
+    "output": 0.2987,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/google.gemma-3-27b-it": {
+    "input": 0.2369,
+    "output": 0.3914,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/google.gemma-3-4b-it": {
+    "input": 0.0412,
+    "output": 0.0824,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/minimax.minimax-m2": {
+    "input": 0.309,
+    "output": 1.236,
+    "context": 1000000
+  },
+  "bedrock_mantle/ap-southeast-2/minimax.minimax-m2.1": {
+    "input": 0.31,
+    "output": 1.24,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-southeast-2/minimax.minimax-m2.5": {
+    "input": 0.31,
+    "output": 1.24,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.devstral-2-123b": {
+    "input": 0.41,
+    "output": 2.06,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.magistral-small-2509": {
+    "input": 0.515,
+    "output": 1.545,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.ministral-3-14b-instruct": {
+    "input": 0.206,
+    "output": 0.206,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.ministral-3-3b-instruct": {
+    "input": 0.103,
+    "output": 0.103,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.ministral-3-8b-instruct": {
+    "input": 0.1545,
+    "output": 0.1545,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.515,
+    "output": 1.545,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.voxtral-mini-3b-2507": {
+    "input": 0.0412,
+    "output": 0.0412,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-southeast-2/mistral.voxtral-small-24b-2507": {
+    "input": 0.103,
+    "output": 0.309,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-southeast-2/moonshotai.kimi-k2-thinking": {
+    "input": 0.618,
+    "output": 2.575,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/moonshotai.kimi-k2.5": {
+    "input": 0.62,
+    "output": 3.09,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.206,
+    "output": 0.618,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/nvidia.nemotron-nano-3-30b": {
+    "input": 0.0618,
+    "output": 0.2472,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.0618,
+    "output": 0.2369,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-2/nvidia.nemotron-super-3-120b": {
+    "input": 0.15,
+    "output": 0.67,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/openai.gpt-oss-120b": {
+    "input": 0.1545,
+    "output": 0.618,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-2/openai.gpt-oss-20b": {
+    "input": 0.0721,
+    "output": 0.309,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-2/openai.gpt-oss-safeguard-120b": {
+    "input": 0.1545,
+    "output": 0.618,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-2/openai.gpt-oss-safeguard-20b": {
+    "input": 0.0721,
+    "output": 0.206,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.2266,
+    "output": 0.9064,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-32b": {
+    "input": 0.1545,
+    "output": 0.618,
+    "context": 32000
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.1545,
+    "output": 0.618,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-coder-480b-a35b-instruct": {
+    "input": 0.4635,
+    "output": 1.854,
+    "context": 262144
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-coder-next": {
+    "input": 0.52,
+    "output": 1.24,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.1442,
+    "output": 1.236,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.5459,
+    "output": 2.7398,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-2/writer.palmyra-vision-7b": {
+    "input": 0.15,
+    "output": 0.62,
+    "context": 4096
+  },
+  "bedrock_mantle/ap-southeast-2/zai.glm-4.7": {
+    "input": 0.62,
+    "output": 2.27,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-southeast-2/zai.glm-4.7-flash": {
+    "input": 0.07,
+    "output": 0.41,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-southeast-2/zai.glm-5": {
+    "input": 1.03,
+    "output": 3.3,
+    "context": 200000
+  },
+  "bedrock_mantle/ap-southeast-3/deepseek.v3.1": {
+    "input": 0.6,
+    "output": 1.74,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock_mantle/ap-southeast-3/google.gemma-3-12b-it": {
+    "input": 0.108,
+    "output": 0.348,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/google.gemma-3-27b-it": {
+    "input": 0.276,
+    "output": 0.456,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/google.gemma-3-4b-it": {
+    "input": 0.048,
+    "output": 0.096,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 1000000
+  },
+  "bedrock_mantle/ap-southeast-3/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-southeast-3/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.magistral-small-2509": {
+    "input": 0.6,
+    "output": 1.8,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.voxtral-mini-3b-2507": {
+    "input": 0.048,
+    "output": 0.048,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-southeast-3/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.36,
+    "context": 32768
+  },
+  "bedrock_mantle/ap-southeast-3/moonshotai.kimi-k2-thinking": {
+    "input": 0.72,
+    "output": 3,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.72,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/nvidia.nemotron-nano-3-30b": {
+    "input": 0.072,
+    "output": 0.288,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.072,
+    "output": 0.276,
+    "context": 128000
+  },
+  "bedrock_mantle/ap-southeast-3/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/openai.gpt-oss-120b": {
+    "input": 0.16,
+    "output": 0.62,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-3/openai.gpt-oss-20b": {
+    "input": 0.07,
+    "output": 0.31,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-3/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-3/openai.gpt-oss-safeguard-20b": {
+    "input": 0.084,
+    "output": 0.24,
+    "context": 131072
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.23,
+    "output": 0.91,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-32b": {
+    "input": 0.16,
+    "output": 0.62,
+    "context": 32000
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.16,
+    "output": 0.62,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-coder-480b-a35b-instruct": {
+    "input": 0.47,
+    "output": 1.87,
+    "context": 262144
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.636,
+    "output": 3.192,
+    "context": 256000
+  },
+  "bedrock_mantle/ap-southeast-3/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/ap-southeast-3/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-southeast-3/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/ap-southeast-3/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
   "bedrock_mantle/deepseek.v3.1": {
     "input": 0.58,
     "output": 1.68,
@@ -4320,6 +7089,781 @@
     "input": 0.62,
     "output": 1.85,
     "context": 156000
+  },
+  "bedrock_mantle/eu-central-1/google.gemma-3-12b-it": {
+    "input": 0.108,
+    "output": 0.348,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/google.gemma-3-27b-it": {
+    "input": 0.276,
+    "output": 0.456,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/google.gemma-3-4b-it": {
+    "input": 0.048,
+    "output": 0.096,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/google.gemma-4-26b-a4b": {
+    "input": 0.156,
+    "output": 0.48,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/google.gemma-4-31b": {
+    "input": 0.168,
+    "output": 0.48,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/google.gemma-4-e2b": {
+    "input": 0.048,
+    "output": 0.096,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 1000000
+  },
+  "bedrock_mantle/eu-central-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-central-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-central-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/mistral.magistral-small-2509": {
+    "input": 0.6,
+    "output": 1.8,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.048,
+    "output": 0.048,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-central-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.36,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-central-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.72,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.072,
+    "output": 0.288,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.072,
+    "output": 0.276,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-central-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/openai.gpt-oss-120b": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-central-1/openai.gpt-oss-20b": {
+    "input": 0.09,
+    "output": 0.4,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-central-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-central-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.084,
+    "output": 0.24,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-central-1/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.29,
+    "output": 1.16,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/qwen.qwen3-32b": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 32000
+  },
+  "bedrock_mantle/eu-central-1/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.636,
+    "output": 3.192,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-central-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/eu-central-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-north-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock_mantle/eu-north-1/google.gemma-3-12b-it": {
+    "input": 0.108,
+    "output": 0.348,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/google.gemma-3-27b-it": {
+    "input": 0.276,
+    "output": 0.456,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/google.gemma-3-4b-it": {
+    "input": 0.048,
+    "output": 0.096,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 1000000
+  },
+  "bedrock_mantle/eu-north-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-north-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-north-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/mistral.magistral-small-2509": {
+    "input": 0.6,
+    "output": 1.8,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.048,
+    "output": 0.048,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-north-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.36,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-north-1/moonshotai.kimi-k2-thinking": {
+    "input": 0.72,
+    "output": 3,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.72,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.072,
+    "output": 0.288,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.072,
+    "output": 0.276,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-north-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-north-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.084,
+    "output": 0.24,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-north-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.636,
+    "output": 3.192,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-north-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/eu-north-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-north-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-north-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
+  "bedrock_mantle/eu-south-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.34,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/google.gemma-3-27b-it": {
+    "input": 0.27,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.09,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/minimax.minimax-m2": {
+    "input": 0.35,
+    "output": 1.41,
+    "context": 1000000
+  },
+  "bedrock_mantle/eu-south-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-south-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-south-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/mistral.magistral-small-2509": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.23,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-south-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.35,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-south-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.23,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.27,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-south-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/openai.gpt-oss-120b": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-south-1/openai.gpt-oss-20b": {
+    "input": 0.09,
+    "output": 0.4,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-south-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-south-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.23,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-south-1/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.29,
+    "output": 1.16,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/qwen.qwen3-32b": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 32000
+  },
+  "bedrock_mantle/eu-south-1/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.2,
+    "output": 0.79,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.62,
+    "output": 3.12,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-south-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/eu-south-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-west-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.34,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/google.gemma-3-27b-it": {
+    "input": 0.27,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.09,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/minimax.minimax-m2": {
+    "input": 0.35,
+    "output": 1.41,
+    "context": 1000000
+  },
+  "bedrock_mantle/eu-west-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-west-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-west-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/mistral.magistral-small-2509": {
+    "input": 0.59,
+    "output": 1.76,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.23,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-west-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.35,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-west-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.23,
+    "output": 0.7,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.27,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/openai.gpt-oss-120b": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-1/openai.gpt-oss-20b": {
+    "input": 0.08,
+    "output": 0.35,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.23,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-1/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.264,
+    "output": 1.056,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/qwen.qwen3-32b": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 32000
+  },
+  "bedrock_mantle/eu-west-1/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.18,
+    "output": 0.7,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.62,
+    "output": 3.12,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/eu-west-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-west-2/deepseek.v3.1": {
+    "input": 0.9,
+    "output": 2.6069,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/deepseek.v3.2": {
+    "input": 0.961,
+    "output": 2.8675,
+    "context": 156000
+  },
+  "bedrock_mantle/eu-west-2/google.gemma-3-12b-it": {
+    "input": 0.14,
+    "output": 0.45,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/google.gemma-3-27b-it": {
+    "input": 0.36,
+    "output": 0.59,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/google.gemma-3-4b-it": {
+    "input": 0.06,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/minimax.minimax-m2": {
+    "input": 0.47,
+    "output": 1.86,
+    "context": 1000000
+  },
+  "bedrock_mantle/eu-west-2/minimax.minimax-m2.1": {
+    "input": 0.47,
+    "output": 1.86,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-west-2/minimax.minimax-m2.5": {
+    "input": 0.47,
+    "output": 1.86,
+    "context": 196000
+  },
+  "bedrock_mantle/eu-west-2/mistral.devstral-2-123b": {
+    "input": 0.62,
+    "output": 3.1,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/mistral.magistral-small-2509": {
+    "input": 0.78,
+    "output": 2.33,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/mistral.ministral-3-14b-instruct": {
+    "input": 0.31,
+    "output": 0.31,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/mistral.ministral-3-3b-instruct": {
+    "input": 0.16,
+    "output": 0.16,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/mistral.ministral-3-8b-instruct": {
+    "input": 0.23,
+    "output": 0.23,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/mistral.voxtral-mini-3b-2507": {
+    "input": 0.06,
+    "output": 0.06,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-west-2/mistral.voxtral-small-24b-2507": {
+    "input": 0.16,
+    "output": 0.47,
+    "context": 32768
+  },
+  "bedrock_mantle/eu-west-2/moonshotai.kimi-k2-thinking": {
+    "input": 0.93,
+    "output": 3.875,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/moonshotai.kimi-k2.5": {
+    "input": 0.93,
+    "output": 4.65,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.31,
+    "output": 0.93,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/nvidia.nemotron-nano-3-30b": {
+    "input": 0.09,
+    "output": 0.37,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.09,
+    "output": 0.36,
+    "context": 128000
+  },
+  "bedrock_mantle/eu-west-2/nvidia.nemotron-super-3-120b": {
+    "input": 0.23,
+    "output": 1.01,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/openai.gpt-oss-120b": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-2/openai.gpt-oss-20b": {
+    "input": 0.11,
+    "output": 0.47,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-2/openai.gpt-oss-safeguard-120b": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-2/openai.gpt-oss-safeguard-20b": {
+    "input": 0.11,
+    "output": 0.31,
+    "context": 131072
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.34,
+    "output": 1.37,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-32b": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 32000
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-coder-480b-a35b-instruct": {
+    "input": 0.7,
+    "output": 2.79,
+    "context": 262144
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-coder-next": {
+    "input": 0.78,
+    "output": 1.86,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.217,
+    "output": 1.86,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.82,
+    "output": 4.12,
+    "context": 256000
+  },
+  "bedrock_mantle/eu-west-2/writer.palmyra-vision-7b": {
+    "input": 0.23,
+    "output": 0.93,
+    "context": 4096
+  },
+  "bedrock_mantle/eu-west-2/zai.glm-4.7": {
+    "input": 0.93,
+    "output": 3.41,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-west-2/zai.glm-4.7-flash": {
+    "input": 0.11,
+    "output": 0.62,
+    "context": 203000
+  },
+  "bedrock_mantle/eu-west-2/zai.glm-5": {
+    "input": 1.55,
+    "output": 4.96,
+    "context": 200000
   },
   "bedrock_mantle/google.gemma-3-12b-it": {
     "input": 0.09,
@@ -4491,6 +8035,191 @@
     "output": 2.66,
     "context": 256000
   },
+  "bedrock_mantle/sa-east-1/deepseek.v3.1": {
+    "input": 0.696,
+    "output": 2.016,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/deepseek.v3.2": {
+    "input": 0.74,
+    "output": 2.22,
+    "context": 156000
+  },
+  "bedrock_mantle/sa-east-1/google.gemma-3-12b-it": {
+    "input": 0.11,
+    "output": 0.35,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/google.gemma-3-27b-it": {
+    "input": 0.28,
+    "output": 0.46,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/google.gemma-3-4b-it": {
+    "input": 0.05,
+    "output": 0.1,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/minimax.minimax-m2": {
+    "input": 0.36,
+    "output": 1.45,
+    "context": 1000000
+  },
+  "bedrock_mantle/sa-east-1/minimax.minimax-m2.1": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/sa-east-1/minimax.minimax-m2.5": {
+    "input": 0.36,
+    "output": 1.44,
+    "context": 196000
+  },
+  "bedrock_mantle/sa-east-1/mistral.devstral-2-123b": {
+    "input": 0.48,
+    "output": 2.4,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/mistral.magistral-small-2509": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/mistral.ministral-3-14b-instruct": {
+    "input": 0.24,
+    "output": 0.24,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/mistral.ministral-3-3b-instruct": {
+    "input": 0.12,
+    "output": 0.12,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/mistral.ministral-3-8b-instruct": {
+    "input": 0.18,
+    "output": 0.18,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/mistral.mistral-large-3-675b-instruct": {
+    "input": 0.61,
+    "output": 1.82,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/mistral.voxtral-mini-3b-2507": {
+    "input": 0.05,
+    "output": 0.05,
+    "context": 32768
+  },
+  "bedrock_mantle/sa-east-1/mistral.voxtral-small-24b-2507": {
+    "input": 0.12,
+    "output": 0.36,
+    "context": 32768
+  },
+  "bedrock_mantle/sa-east-1/moonshotai.kimi-k2-thinking": {
+    "input": 0.73,
+    "output": 3.03,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/moonshotai.kimi-k2.5": {
+    "input": 0.72,
+    "output": 3.6,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/nvidia.nemotron-nano-12b-v2": {
+    "input": 0.24,
+    "output": 0.73,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/nvidia.nemotron-nano-3-30b": {
+    "input": 0.07,
+    "output": 0.29,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/nvidia.nemotron-nano-9b-v2": {
+    "input": 0.07,
+    "output": 0.28,
+    "context": 128000
+  },
+  "bedrock_mantle/sa-east-1/nvidia.nemotron-super-3-120b": {
+    "input": 0.18,
+    "output": 0.78,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/openai.gpt-oss-120b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 131072
+  },
+  "bedrock_mantle/sa-east-1/openai.gpt-oss-20b": {
+    "input": 0.08,
+    "output": 0.36,
+    "context": 131072
+  },
+  "bedrock_mantle/sa-east-1/openai.gpt-oss-safeguard-120b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 131072
+  },
+  "bedrock_mantle/sa-east-1/openai.gpt-oss-safeguard-20b": {
+    "input": 0.08,
+    "output": 0.24,
+    "context": 131072
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-235b-a22b-2507": {
+    "input": 0.264,
+    "output": 1.056,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-32b": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 32000
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-coder-30b-a3b-instruct": {
+    "input": 0.18,
+    "output": 0.73,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-coder-480b-a35b-instruct": {
+    "input": 0.54,
+    "output": 2.16,
+    "context": 262144
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-coder-next": {
+    "input": 0.6,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-next-80b-a3b-instruct": {
+    "input": 0.168,
+    "output": 1.44,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/qwen.qwen3-vl-235b-a22b-instruct": {
+    "input": 0.64,
+    "output": 3.22,
+    "context": 256000
+  },
+  "bedrock_mantle/sa-east-1/writer.palmyra-vision-7b": {
+    "input": 0.18,
+    "output": 0.72,
+    "context": 4096
+  },
+  "bedrock_mantle/sa-east-1/zai.glm-4.7": {
+    "input": 0.72,
+    "output": 2.64,
+    "context": 203000
+  },
+  "bedrock_mantle/sa-east-1/zai.glm-4.7-flash": {
+    "input": 0.08,
+    "output": 0.48,
+    "context": 203000
+  },
+  "bedrock_mantle/sa-east-1/zai.glm-5": {
+    "input": 1.2,
+    "output": 3.84,
+    "context": 200000
+  },
   "bedrock_mantle/us-gov-east-1/nvidia.nemotron-nano-12b-v2": {
     "input": 0.24,
     "output": 0.72,
@@ -4533,6 +8262,13 @@
     "cache_read": 0.66,
     "context": 524288
   },
+  "bedrock_mantle/us-gov-west-1/anthropic.claude-fable-5-1": {
+    "input": 12,
+    "output": 60,
+    "cache_read": 0.3,
+    "cache_write": 15,
+    "context": 1000000
+  },
   "bedrock_mantle/us-gov-west-1/anthropic.claude-haiku-5-5": {
     "input": 0.12,
     "output": 0.6,
@@ -4540,11 +8276,32 @@
     "cache_write": 0.15,
     "context": 1000000
   },
+  "bedrock_mantle/us-gov-west-1/anthropic.claude-opus-4-8": {
+    "input": 6,
+    "output": 30,
+    "cache_read": 0.6,
+    "cache_write": 7.5,
+    "context": 1000000
+  },
+  "bedrock_mantle/us-gov-west-1/anthropic.claude-opus-5": {
+    "input": 6,
+    "output": 30,
+    "cache_read": 0.6,
+    "cache_write": 7.5,
+    "context": 1000000
+  },
   "bedrock_mantle/us-gov-west-1/anthropic.claude-opus-5-5": {
     "input": 4.8,
     "output": 24,
     "cache_read": 0.24,
     "cache_write": 6,
+    "context": 1000000
+  },
+  "bedrock_mantle/us-gov-west-1/anthropic.claude-sonnet-5": {
+    "input": 2.4,
+    "output": 12,
+    "cache_read": 0.24,
+    "cache_write": 3,
     "context": 1000000
   },
   "bedrock_mantle/us-gov-west-1/anthropic.claude-sonnet-5-5": {
@@ -4678,6 +8435,26 @@
     "output": 1.5,
     "context": 128000
   },
+  "ca.amazon.nova-lite-v1:0": {
+    "input": 0.064,
+    "output": 0.256,
+    "cache_read": 0.016,
+    "context": 300000
+  },
+  "ca.anthropic.claude-haiku-5-5": {
+    "input": 0.11,
+    "output": 0.55,
+    "cache_read": 0.011,
+    "cache_write": 0.1375,
+    "context": 1000000
+  },
+  "ca.anthropic.claude-sonnet-5-5": {
+    "input": 2.2,
+    "output": 11,
+    "cache_read": 0.11,
+    "cache_write": 2.75,
+    "context": 1000000
+  },
   "cerebras/gemma-4-31b": {
     "input": 0.99,
     "output": 1.49,
@@ -4722,7 +8499,7 @@
     "input": 5,
     "output": 30,
     "cache_read": 0.5,
-    "context": 400000
+    "context": 272000
   },
   "chatdolphin": {
     "input": 0.5,
@@ -5245,15 +9022,33 @@
     "context": 1000000
   },
   "dashscope/deepseek-v4-flash-0731": {
-    "input": 0.2,
-    "output": 0.4,
-    "cache_read": 0.04,
+    "input": 0.44,
+    "output": 1.32,
+    "cache_read": 0.044,
     "context": 1000000
   },
   "dashscope/deepseek-v4-pro": {
     "input": 2.4,
     "output": 4.8,
     "cache_read": 0.2,
+    "context": 1000000
+  },
+  "dashscope/deepseek-v4-pro-0813": {
+    "input": 1.32,
+    "output": 3.96,
+    "cache_read": 0.132,
+    "context": 1000000
+  },
+  "dashscope/deepseek-v4.1-flash": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
+    "context": 1000000
+  },
+  "dashscope/deepseek-v4.1-flash-1017": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
     "context": 1000000
   },
   "dashscope/glm-5.1": {
@@ -5268,11 +9063,37 @@
     "cache_read": 0.28,
     "context": 1048576
   },
+  "dashscope/glm-5.2-fast-preview": {
+    "input": 2.8,
+    "output": 8.8,
+    "cache_read": 0.56,
+    "context": 1048576
+  },
+  "dashscope/glm-5.3": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.28,
+    "context": 1048576
+  },
   "dashscope/kimi-k2.7-code": {
     "input": 0.95,
     "output": 4,
     "cache_read": 0.19,
     "context": 229376
+  },
+  "dashscope/kimi-k3": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "cache_write": 3,
+    "context": 1048576
+  },
+  "dashscope/kimi-k3.1-pro": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2,
+    "context": 1048576
   },
   "dashscope/qwen-coder": {
     "input": 0.3,
@@ -5282,12 +9103,8 @@
   "dashscope/qwen-max": {
     "input": 1.6,
     "output": 6.4,
+    "cache_read": 0.32,
     "context": 30720
-  },
-  "dashscope/qwen-plus": {
-    "input": 0.4,
-    "output": 1.2,
-    "context": 129024
   },
   "dashscope/qwen-plus-2025-01-25": {
     "input": 0.4,
@@ -5354,7 +9171,32 @@
     "output": 2.87,
     "context": 131072
   },
+  "dashscope/qwen3.5-flash": {
+    "input": 0.1,
+    "output": 0.4,
+    "cache_write": 0.125,
+    "context": 991808
+  },
+  "dashscope/qwen3.5-flash-2026-02-23": {
+    "input": 0.1,
+    "output": 0.4,
+    "context": 991808
+  },
   "dashscope/qwen3.7-max": {
+    "input": 2.5,
+    "output": 7.5,
+    "cache_read": 0.5,
+    "cache_write": 3.125,
+    "context": 991808
+  },
+  "dashscope/qwen3.7-max-2026-05-20": {
+    "input": 2.5,
+    "output": 7.5,
+    "cache_read": 0.5,
+    "cache_write": 3.125,
+    "context": 991808
+  },
+  "dashscope/qwen3.7-max-2026-06-08": {
     "input": 2.5,
     "output": 7.5,
     "cache_read": 0.5,
@@ -5659,18 +9501,25 @@
     "context": 65536
   },
   "databricks/databricks-gemini-4-argon": {
-    "input": 2.5,
-    "output": 12.5,
-    "cache_read": 0.125,
-    "cache_write": 2.5,
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.25,
+    "cache_write": 5,
     "context": 1048576
   },
   "databricks/databricks-gemini-4-carbon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 2,
-    "cache_write": 2,
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.25,
+    "cache_write": 5,
     "context": 1048576
+  },
+  "databricks/databricks-gemini-nano-banana-2-1": {
+    "input": 1.875,
+    "output": 9.375,
+    "cache_read": 0.1875,
+    "cache_write": 1.875,
+    "context": 131072
   },
   "databricks/databricks-gemma-3-12b": {
     "input": 0.15,
@@ -5698,6 +9547,13 @@
     "output": 0.5,
     "cache_read": 0.03,
     "cache_write": 0.15,
+    "context": 1048576
+  },
+  "databricks/databricks-glm-5-4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "cache_write": 1.4,
     "context": 1048576
   },
   "databricks/databricks-gpt-5": {
@@ -5750,10 +9606,10 @@
     "context": 922000
   },
   "databricks/databricks-gpt-5-6-sol": {
-    "input": 4,
-    "output": 20,
-    "cache_read": 0.4,
-    "cache_write": 5,
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
     "context": 922000
   },
   "databricks/databricks-gpt-5-6-terra": {
@@ -5806,17 +9662,17 @@
     "context": 131072
   },
   "databricks/databricks-grok-4-6": {
-    "input": 2.5,
-    "output": 7.5,
-    "cache_read": 0.625,
-    "cache_write": 2.5,
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.5,
+    "cache_write": 2,
     "context": 500000
   },
   "databricks/databricks-grok-4-7": {
-    "input": 2.5,
-    "output": 7.5,
-    "cache_read": 0.625,
-    "cache_write": 2.5,
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.5,
+    "cache_write": 2,
     "context": 500000
   },
   "databricks/databricks-inkling": {
@@ -5845,6 +9701,13 @@
     "output": 10,
     "cache_read": 0.2,
     "cache_write": 2,
+    "context": 1048576
+  },
+  "databricks/databricks-kimi-k3-1-pro-fast": {
+    "input": 3.9999,
+    "output": 20,
+    "cache_read": 0.4,
+    "cache_write": 3.9999,
     "context": 1048576
   },
   "databricks/databricks-llama-4-maverick": {
@@ -5889,24 +9752,45 @@
     "context": 1000000
   },
   "databricks/system.ai.gemini-4-carbon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 2,
-    "cache_write": 2,
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.25,
+    "cache_write": 5,
     "context": 1048576
   },
   "databricks/system.ai.gemini-4-hydrogen": {
-    "input": 1.5,
-    "output": 7.5,
-    "cache_read": 1.5,
-    "cache_write": 1.5,
+    "input": 1.875,
+    "output": 9.375,
+    "cache_read": 0.0937,
+    "cache_write": 1.875,
     "context": 1048576
   },
-  "daybreak-blue-latest": {
-    "input": 4,
-    "output": 20,
+  "databricks/system.ai.gemini-4-neon": {
+    "input": 3.75,
+    "output": 18.75,
+    "cache_read": 0.1875,
+    "cache_write": 3.75,
+    "context": 1048576
+  },
+  "databricks/system.ai.gpt-6-2-astra": {
+    "input": 8,
+    "output": 40,
     "cache_read": 0.4,
-    "cache_write": 5,
+    "cache_write": 10,
+    "context": 922000
+  },
+  "databricks/system.ai.kimi-k3": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "cache_write": 3,
+    "context": 1000000
+  },
+  "daybreak-blue-latest": {
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
     "context": 922000
   },
   "daybreak-red-latest": {
@@ -7957,6 +11841,12 @@
     "cache_read": 0.03,
     "context": 1048576
   },
+  "fireworks_ai/accounts/fireworks/models/glm-5p3-spot": {
+    "input": 0.7,
+    "output": 2.2,
+    "cache_read": 0.13,
+    "context": 1048576
+  },
   "fireworks_ai/accounts/fireworks/models/gpt-oss-120b": {
     "input": 0.15,
     "output": 0.6,
@@ -7984,10 +11874,28 @@
     "output": 0.2,
     "context": 32768
   },
+  "fireworks_ai/accounts/fireworks/models/hy4-flash": {
+    "input": 0.07,
+    "output": 0.281,
+    "cache_read": 0.003,
+    "context": 524288
+  },
   "fireworks_ai/accounts/fireworks/models/inkling": {
     "input": 1,
     "output": 4.05,
     "cache_read": 0.17,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/models/inkling-2-mini": {
+    "input": 0.15,
+    "output": 0.5,
+    "cache_read": 0.015,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/models/inkling-2-small": {
+    "input": 0.3,
+    "output": 1,
+    "cache_read": 0.03,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/models/internvl3-38b": {
@@ -8794,6 +12702,12 @@
     "cache_read": 0.25,
     "context": 262144
   },
+  "fireworks_ai/accounts/fireworks/models/qwen4-max": {
+    "input": 1.5,
+    "output": 4.5,
+    "cache_read": 0.075,
+    "context": 262144
+  },
   "fireworks_ai/accounts/fireworks/models/qwq-32b": {
     "input": 0.9,
     "output": 0.9,
@@ -8886,28 +12800,64 @@
     "cache_read": 0.006,
     "context": 1048576
   },
+  "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex": {
+    "input": 0.15,
+    "output": 0.6,
+    "cache_read": 0.003,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex-spot": {
+    "input": 0.075,
+    "output": 0.3,
+    "cache_read": 0.0015,
+    "context": 1048576
+  },
   "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot": {
-    "input": 0.21,
-    "output": 0.84,
-    "cache_read": 0.0042,
+    "input": 0.15,
+    "output": 0.6,
+    "cache_read": 0.003,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast": {
-    "input": 2.4,
-    "output": 9.6,
-    "cache_read": 0.048,
+    "input": 1.2,
+    "output": 4.8,
+    "cache_read": 0.024,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us": {
+    "input": 0.45,
+    "output": 1.8,
+    "cache_read": 0.009,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us-spot": {
+    "input": 0.225,
+    "output": 0.9,
+    "cache_read": 0.0045,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-spot": {
-    "input": 0.21,
-    "output": 0.84,
-    "cache_read": 0.0042,
+    "input": 0.15,
+    "output": 0.6,
+    "cache_read": 0.003,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-us": {
     "input": 0.45,
     "output": 1.8,
     "cache_read": 0.009,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/deepseek-v4p1-flash-us-spot": {
+    "input": 0.225,
+    "output": 0.9,
+    "cache_read": 0.0045,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/ember-1-spot": {
+    "input": 1.5,
+    "output": 7.5,
+    "cache_read": 0.15,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/glm-5p1-fast": {
@@ -8934,22 +12884,64 @@
     "cache_read": 0.39,
     "context": 1048576
   },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-flash-flex": {
+    "input": 0.075,
+    "output": 0.25,
+    "cache_read": 0.015,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-flash-flex-spot": {
+    "input": 0.0375,
+    "output": 0.125,
+    "cache_read": 0.0075,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-flash-spot": {
+    "input": 0.075,
+    "output": 0.25,
+    "cache_read": 0.015,
+    "context": 1048576
+  },
   "fireworks_ai/accounts/fireworks/routers/glm-5p3-flash-us": {
     "input": 0.225,
     "output": 0.75,
     "cache_read": 0.045,
     "context": 1048576
   },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-flash-us-spot": {
+    "input": 0.1125,
+    "output": 0.375,
+    "cache_read": 0.0225,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-flex": {
+    "input": 0.7,
+    "output": 2.2,
+    "cache_read": 0.13,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-flex-spot": {
+    "input": 0.35,
+    "output": 1.1,
+    "cache_read": 0.065,
+    "context": 1048576
+  },
   "fireworks_ai/accounts/fireworks/routers/glm-5p3-spot": {
-    "input": 0.98,
-    "output": 3.08,
-    "cache_read": 0.182,
+    "input": 0.7,
+    "output": 2.2,
+    "cache_read": 0.13,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/glm-5p3-us": {
     "input": 2.1,
     "output": 6.6,
     "cache_read": 0.39,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/glm-5p3-us-spot": {
+    "input": 1.05,
+    "output": 3.3,
+    "cache_read": 0.195,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/glm-fast-latest": {
@@ -8968,6 +12960,18 @@
     "input": 1.4,
     "output": 4.4,
     "cache_read": 0.26,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/hy4-flash-spot": {
+    "input": 0.035,
+    "output": 0.1405,
+    "cache_read": 0.0015,
+    "context": 524288
+  },
+  "fireworks_ai/accounts/fireworks/routers/inkling-2-mini-spot": {
+    "input": 0.075,
+    "output": 0.25,
+    "cache_read": 0.0075,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/kimi-fast-latest": {
@@ -8995,9 +12999,9 @@
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/kimi-k3-spot": {
-    "input": 2.1,
-    "output": 10.5,
-    "cache_read": 0.21,
+    "input": 1.5,
+    "output": 7.5,
+    "cache_read": 0.15,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/kimi-k3-us": {
@@ -9006,10 +13010,40 @@
     "cache_read": 0.45,
     "context": 1048576
   },
+  "fireworks_ai/accounts/fireworks/routers/kimi-k3-us-spot": {
+    "input": 2.25,
+    "output": 11.25,
+    "cache_read": 0.225,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/kimi-k3p1-pro-spot": {
+    "input": 1,
+    "output": 5,
+    "cache_read": 0.1,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/kimi-k3p1-pro-us": {
+    "input": 2.5,
+    "output": 12.5,
+    "cache_read": 0.25,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/kimi-k3p1-pro-us-spot": {
+    "input": 1.25,
+    "output": 6.25,
+    "cache_read": 0.125,
+    "context": 1048576
+  },
   "fireworks_ai/accounts/fireworks/routers/kimi-latest": {
-    "input": 3,
-    "output": 15,
-    "cache_read": 0.3,
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "fireworks_ai/accounts/fireworks/routers/minimax-latest": {
@@ -9018,16 +13052,40 @@
     "cache_read": 0.06,
     "context": 512000
   },
+  "fireworks_ai/accounts/fireworks/routers/muse-spark-open-spot": {
+    "input": 0.625,
+    "output": 2.125,
+    "cache_read": 0.075,
+    "context": 1048576
+  },
+  "fireworks_ai/accounts/fireworks/routers/nemotron-3-ultra-nvfp4-spot": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.06,
+    "context": 262144
+  },
+  "fireworks_ai/accounts/fireworks/routers/nemotron-lightning-3p5-30b-a3b-spot": {
+    "input": 0.025,
+    "output": 0.1,
+    "cache_read": 0.005,
+    "context": 262144
+  },
   "fireworks_ai/accounts/fireworks/routers/qwen-max-latest": {
     "input": 2,
     "output": 6,
     "cache_read": 0.25,
     "context": 262144
   },
+  "fireworks_ai/accounts/fireworks/routers/qwen4-max-spot": {
+    "input": 0.75,
+    "output": 2.25,
+    "cache_read": 0.0375,
+    "context": 262144
+  },
   "fireworks_ai/accounts/fireworks/routers/spot-deepseek-v4-flash": {
-    "input": 0.105,
-    "output": 0.21,
-    "cache_read": 0.021,
+    "input": 0.07,
+    "output": 0.14,
+    "cache_read": 0.014,
     "context": 1048576
   },
   "fireworks_ai/deepseek-v4-flash": {
@@ -9582,21 +13640,27 @@
     "context": 1048576
   },
   "gemini/gemini-4-argon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "gemini/gemini-4-carbon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "gemini/gemini-4-hydrogen": {
     "input": 1.5,
     "output": 7.5,
     "cache_read": 0.075,
+    "context": 1048576
+  },
+  "gemini/gemini-4-neon": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.15,
     "context": 1048576
   },
   "gemini/gemini-flash-latest": {
@@ -9653,26 +13717,31 @@
     "output": 5,
     "context": 131072
   },
+  "gemini/genie-4": {
+    "input": 1.5,
+    "output": 9,
+    "context": 1048576
+  },
   "github_copilot/claude-fable-5": {
     "input": 10,
     "output": 50,
     "cache_read": 1,
     "cache_write": 12.5,
-    "context": 200000
+    "context": 936000
   },
   "github_copilot/claude-fable-5.1": {
     "input": 10,
     "output": 50,
     "cache_read": 0.25,
     "cache_write": 12.5,
-    "context": 200000
+    "context": 936000
   },
   "github_copilot/claude-fable-5.2": {
     "input": 8,
     "output": 40,
     "cache_read": 0.2,
     "cache_write": 10,
-    "context": 200000
+    "context": 1000000
   },
   "github_copilot/claude-haiku-4.5": {
     "input": 1,
@@ -9686,7 +13755,7 @@
     "output": 0.5,
     "cache_read": 0.01,
     "cache_write": 0.125,
-    "context": 128000
+    "context": 936000
   },
   "github_copilot/claude-opus-4.8": {
     "input": 5,
@@ -9707,14 +13776,14 @@
     "output": 25,
     "cache_read": 0.5,
     "cache_write": 6.25,
-    "context": 200000
+    "context": 936000
   },
   "github_copilot/claude-opus-5.5": {
     "input": 4,
     "output": 20,
     "cache_read": 0.2,
     "cache_write": 5,
-    "context": 200000
+    "context": 1000000
   },
   "github_copilot/claude-sonnet-4.6": {
     "input": 3,
@@ -9728,14 +13797,14 @@
     "output": 10,
     "cache_read": 0.2,
     "cache_write": 2.5,
-    "context": 200000
+    "context": 936000
   },
   "github_copilot/claude-sonnet-5.5": {
     "input": 2,
     "output": 10,
     "cache_read": 0.1,
     "cache_write": 2.5,
-    "context": 200000
+    "context": 936000
   },
   "github_copilot/gemini-3.7-flash": {
     "input": 0.75,
@@ -9747,24 +13816,30 @@
     "input": 0.75,
     "output": 3.75,
     "cache_read": 0.075,
-    "context": 200000
+    "context": 983040
   },
   "github_copilot/gemini-4-argon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
-    "context": 200000
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
+    "context": 983040
   },
   "github_copilot/gemini-4-carbon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
     "context": 200000
   },
   "github_copilot/gemini-4-hydrogen": {
     "input": 1.5,
     "output": 7.5,
     "cache_read": 0.075,
+    "context": 200000
+  },
+  "github_copilot/gemini-4-neon": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.15,
     "context": 200000
   },
   "github_copilot/gpt-5-mini": {
@@ -9802,6 +13877,13 @@
     "output": 15,
     "cache_read": 0.3,
     "context": 917504
+  },
+  "global.amazon.ergo-1.0": {
+    "input": 1,
+    "output": 3,
+    "cache_read": 0.03,
+    "cache_write": 1.25,
+    "context": 868928
   },
   "global.amazon.nova-2-lite-v1:0": {
     "input": 0.3,
@@ -9976,10 +14058,10 @@
     "context": 922000
   },
   "global.openai.gpt-5.6-sol": {
-    "input": 4,
-    "output": 20,
-    "cache_read": 0.4,
-    "cache_write": 5,
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
     "context": 922000
   },
   "global.openai.gpt-5.6-terra": {
@@ -9994,6 +14076,13 @@
     "output": 50,
     "cache_read": 1,
     "cache_write": 12.5,
+    "context": 922000
+  },
+  "global.openai.gpt-6-cyber": {
+    "input": 20,
+    "output": 100,
+    "cache_read": 2,
+    "cache_write": 25,
     "context": 922000
   },
   "global.openai.gpt-6-luna": {
@@ -10038,11 +14127,32 @@
     "cache_write": 2.5,
     "context": 922000
   },
+  "global.openai.gpt-6.3-astra": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.4,
+    "cache_write": 10,
+    "context": 922000
+  },
   "global.openai.gpt-daybreak-blue-5.6-sol": {
     "input": 4,
     "output": 20,
     "cache_read": 0.4,
     "cache_write": 5,
+    "context": 922000
+  },
+  "global.openai.gpt-daybreak-blue-6-luna": {
+    "input": 0.1,
+    "output": 0.5,
+    "cache_read": 0.01,
+    "cache_write": 0.125,
+    "context": 922000
+  },
+  "global.openai.gpt-daybreak-blue-6-sol": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2.5,
     "context": 922000
   },
   "global.xai.grok-4.6": {
@@ -10063,6 +14173,13 @@
     "cache_read": 0.312,
     "cache_write": 2.1,
     "context": 1000000
+  },
+  "global.zai.glm-5.4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "cache_write": 1.75,
+    "context": 872000
   },
   "gmi/MiniMaxAI/MiniMax-M2": {
     "input": 0.3,
@@ -10425,6 +14542,13 @@
     "cache_read": 0.1,
     "context": 1048576
   },
+  "gmi/google/gemini-4-hydrogen": {
+    "input": 1.5,
+    "output": 7.5,
+    "cache_read": 0.075,
+    "cache_write": 1.875,
+    "context": 1048576
+  },
   "gmi/google/gemma-4-26b-a4b-it": {
     "input": 0.13,
     "output": 0.4,
@@ -10654,6 +14778,12 @@
     "input": 0.417,
     "output": 1.2505,
     "cache_read": 0.021,
+    "context": 1000000
+  },
+  "gmi/tencent/hy4-flash": {
+    "input": 0.07,
+    "output": 0.281,
+    "cache_read": 0.003,
     "context": 1000000
   },
   "gmi/tencent/hy4-preview": {
@@ -11066,10 +15196,10 @@
     "cache_read": 1.25
   },
   "gpt-5.6": {
-    "input": 4,
-    "output": 20,
-    "cache_read": 0.4,
-    "cache_write": 5,
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
     "context": 922000
   },
   "gpt-5.6-cyber": {
@@ -11087,10 +15217,10 @@
     "context": 922000
   },
   "gpt-5.6-sol": {
-    "input": 4,
-    "output": 20,
-    "cache_read": 0.4,
-    "cache_write": 5,
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
     "context": 922000
   },
   "gpt-5.6-terra": {
@@ -11128,10 +15258,10 @@
     "context": 922000
   },
   "gpt-6-rosalind": {
-    "input": 15,
-    "output": 75,
-    "cache_read": 1.5,
-    "cache_write": 18.75,
+    "input": 10,
+    "output": 50,
+    "cache_read": 1,
+    "cache_write": 12.5,
     "context": 922000
   },
   "gpt-6-sol": {
@@ -11174,6 +15304,13 @@
     "output": 10,
     "cache_read": 0.1,
     "cache_write": 2.5,
+    "context": 922000
+  },
+  "gpt-6.3-astra": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.4,
+    "cache_write": 10,
     "context": 922000
   },
   "gpt-audio": {
@@ -11277,21 +15414,21 @@
     "context": 512
   },
   "groq/openai/gpt-oss-120b": {
-    "input": 0.15,
-    "output": 0.6,
-    "cache_read": 0.075,
+    "input": 0.33,
+    "output": 0.71,
+    "cache_read": 0.165,
     "context": 131072
   },
   "groq/openai/gpt-oss-20b": {
-    "input": 0.075,
-    "output": 0.3,
-    "cache_read": 0.0375,
+    "input": 0.17,
+    "output": 0.36,
+    "cache_read": 0.09,
     "context": 131072
   },
   "groq/openai/gpt-oss-safeguard-20b": {
-    "input": 0.075,
-    "output": 0.3,
-    "cache_read": 0.0375,
+    "input": 0.17,
+    "output": 0.36,
+    "cache_read": 0.09,
     "context": 131072
   },
   "groq/qwen/qwen3.8-27b": {
@@ -11311,6 +15448,30 @@
     "output": 16.8,
     "cache_read": 0.21,
     "context": 272000
+  },
+  "huawei_maas/deepseek-v4.1-flash": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.03,
+    "context": 1000000
+  },
+  "huawei_maas/deepseek-v4.1-flash-1017": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
+    "context": 1000000
+  },
+  "huawei_maas/glm-5.2": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1000000
+  },
+  "huawei_maas/glm-5.3": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1000000
   },
   "hyperbolic/NousResearch/Hermes-3-Llama-3.1-70B": {
     "input": 0.12,
@@ -11357,6 +15518,42 @@
     "output": 0.4,
     "context": 32768
   },
+  "hyperbolic/deepseek-v4-flash-0731": {
+    "input": 0.06,
+    "output": 0.18,
+    "cache_read": 0.015,
+    "context": 1048576
+  },
+  "hyperbolic/deepseek-v4.1-flash": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
+    "context": 1048576
+  },
+  "hyperbolic/glm-5.3": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1048576
+  },
+  "hyperbolic/glm-5.3-flash": {
+    "input": 0.15,
+    "output": 0.5,
+    "cache_read": 0.03,
+    "context": 1048576
+  },
+  "hyperbolic/hy4-preview": {
+    "input": 0.834,
+    "output": 2.501,
+    "cache_read": 0.042,
+    "context": 1048576
+  },
+  "hyperbolic/kimi-k3": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "context": 1048576
+  },
   "hyperbolic/meta-llama/Llama-3.2-3B-Instruct": {
     "input": 0.12,
     "output": 0.3,
@@ -11387,10 +15584,48 @@
     "output": 0.3,
     "context": 32768
   },
+  "hyperbolic/mimo-v2.6-flash": {
+    "input": 0.14,
+    "output": 0.28,
+    "cache_read": 0.0028,
+    "context": 1048576
+  },
+  "hyperbolic/minimax-m3": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.06,
+    "context": 524288
+  },
   "hyperbolic/moonshotai/Kimi-K2-Instruct": {
     "input": 2,
     "output": 2,
     "context": 131072
+  },
+  "hyperbolic/nemotron-3-ultra-550b-a55b": {
+    "input": 0.5,
+    "output": 2.2,
+    "cache_read": 0.1,
+    "context": 202800
+  },
+  "hyperbolic/step-5-preview": {
+    "input": 1,
+    "output": 2.7,
+    "cache_read": 0.1,
+    "context": 1000000
+  },
+  "in.anthropic.claude-opus-5": {
+    "input": 5.5,
+    "output": 27.5,
+    "cache_read": 0.55,
+    "cache_write": 6.875,
+    "context": 1000000
+  },
+  "in.anthropic.claude-sonnet-5": {
+    "input": 2.2,
+    "output": 11,
+    "cache_read": 0.22,
+    "cache_write": 2.75,
+    "context": 1000000
   },
   "in.moonshotai.kimi-k3": {
     "input": 3.3,
@@ -11423,6 +15658,12 @@
     "output": 1.56,
     "cache_read": 0.08,
     "context": 524288
+  },
+  "inferenceapis/MiniMaxAI/MiniMax-M3.1-Flash": {
+    "input": 0.2,
+    "output": 0.78,
+    "cache_read": 0.02,
+    "context": 1048576
   },
   "inferenceapis/Qwen/Qwen3-VL-235B-A22B-Instruct": {
     "input": 0.26,
@@ -11577,10 +15818,27 @@
     "cache_read": 0.08,
     "context": 524288
   },
+  "inferenceapis/moonshotai/Kimi-K2.6": {
+    "input": 0.98,
+    "output": 4.55,
+    "context": 262144
+  },
   "inferenceapis/moonshotai/Kimi-K2.7-Code": {
     "input": 0.89,
     "output": 4.42,
     "cache_read": 0.18,
+    "context": 262144
+  },
+  "inferenceapis/moonshotai/Kimi-K3.1-Pro": {
+    "input": 2.6,
+    "output": 13,
+    "cache_read": 0.26,
+    "context": 1048576
+  },
+  "inferenceapis/nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+    "input": 0.2,
+    "output": 0.65,
+    "cache_read": 0.03,
     "context": 262144
   },
   "inferenceapis/openai/gpt-oss-120b": {
@@ -12428,6 +16686,84 @@
     "output": 0.55,
     "context": 32768
   },
+  "lyceum/deepseek/deepseek-v4-flash-0731": {
+    "input": 0.25,
+    "output": 0.3,
+    "cache_read": 0.06,
+    "context": 1048576
+  },
+  "lyceum/deepseek/deepseek-v4.1-flash": {
+    "input": 0.33,
+    "output": 1.3,
+    "cache_read": 0.033,
+    "context": 1048576
+  },
+  "lyceum/deepseek/deepseek-v4.1-flash-1017": {
+    "input": 0.33,
+    "output": 1.3,
+    "cache_read": 0.033,
+    "context": 1048576
+  },
+  "lyceum/minimax/minimax-m3.1-flash": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.075,
+    "context": 1048576
+  },
+  "lyceum/moonshotai/kimi-k2.7-code": {
+    "input": 1.25,
+    "output": 4.5,
+    "cache_read": 0.31,
+    "context": 262144
+  },
+  "lyceum/moonshotai/kimi-k3.1-pro": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "context": 1048576
+  },
+  "lyceum/qwen/qwen3.8-2.4t-a95b": {
+    "input": 2.5,
+    "output": 6,
+    "cache_read": 0.63,
+    "context": 262144
+  },
+  "lyceum/qwen/qwen3.8-27b": {
+    "input": 0.4,
+    "output": 2.4,
+    "cache_read": 0.1,
+    "context": 262144
+  },
+  "lyceum/qwen/qwen3.8-27b-instant": {
+    "input": 0.4,
+    "output": 2.4,
+    "cache_read": 0.1,
+    "context": 262144
+  },
+  "lyceum/z-ai/glm-5.3": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1048576
+  },
+  "lyceum/z-ai/glm-5.3-flash": {
+    "input": 0.2,
+    "output": 0.5,
+    "cache_read": 0.05,
+    "context": 1048576
+  },
+  "lyceum/z-ai/glm-5.3-flash-instant": {
+    "input": 0.2,
+    "output": 0.5,
+    "cache_read": 0.05,
+    "context": 1048576
+  },
+  "lyceum/z-ai/glm-5.3-instant": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1048576
+  },
   "meta.llama2-13b-chat-v1": {
     "input": 0.75,
     "output": 1,
@@ -12720,6 +17056,12 @@
     "cache_read": 0.14,
     "context": 1048576
   },
+  "mistral/glm-5-latest": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.14,
+    "context": 1048576
+  },
   "mistral/magistral-medium-latest": {
     "input": 1.5,
     "output": 7.5,
@@ -12766,13 +17108,13 @@
     "input": 0.1,
     "output": 0.1,
     "cache_read": 0.01,
-    "context": 131072
+    "context": 262144
   },
   "mistral/ministral-3b-latest": {
     "input": 0.1,
     "output": 0.1,
     "cache_read": 0.01,
-    "context": 131072
+    "context": 262144
   },
   "mistral/ministral-8b-2512": {
     "input": 0.15,
@@ -12829,10 +17171,10 @@
     "context": 1048576
   },
   "mistral/mistral-large-latest": {
-    "input": 0.5,
-    "output": 1.5,
-    "cache_read": 0.05,
-    "context": 262144
+    "input": 0.7,
+    "output": 2.1,
+    "cache_read": 0.07,
+    "context": 1048576
   },
   "mistral/mistral-medium": {
     "input": 1.5,
@@ -12926,13 +17268,13 @@
   },
   "mistral/voxtral-small-2507": {
     "input": 0.1,
-    "output": 0.4,
+    "output": 0.3,
     "cache_read": 0.01,
     "context": 32768
   },
   "mistral/voxtral-small-latest": {
     "input": 0.1,
-    "output": 0.4,
+    "output": 0.3,
     "cache_read": 0.01,
     "context": 32768
   },
@@ -12958,6 +17300,12 @@
     "input": 0.15,
     "output": 0.5,
     "cache_read": 0.03,
+    "context": 1048576
+  },
+  "mistral/zai-glm-5-4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.14,
     "context": 1048576
   },
   "mistral/zai-glm-latest": {
@@ -13242,7 +17590,7 @@
     "input": 0.45,
     "output": 3,
     "cache_read": 0.1,
-    "context": 262144
+    "context": 1000000
   },
   "nebius/deepseek-ai/DeepSeek-R1": {
     "input": 0.8,
@@ -13302,6 +17650,12 @@
     "input": 0.3,
     "output": 1.2,
     "cache_read": 0.006,
+    "context": 1048576
+  },
+  "nebius/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+    "input": 0.6,
+    "output": 2.4,
+    "cache_read": 0.012,
     "context": 1048576
   },
   "nebius/google/gemma-3-27b-it": {
@@ -13471,6 +17825,12 @@
     "input": 0.15,
     "output": 0.5,
     "cache_read": 0.03,
+    "context": 1048576
+  },
+  "nebius/zai-org/GLM-5.4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
     "context": 1048576
   },
   "novita/Sao10K/L3-8B-Stheno-v3.2": {
@@ -14573,9 +18933,9 @@
     "context": 1000000
   },
   "opencode_go/gemini-4-argon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "opencode_go/glm-5.2": {
@@ -14711,6 +19071,46 @@
     "input": 5,
     "output": 0.15,
     "context": 100000
+  },
+  "openrouter/anthropic/claude-fable-5.2": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.2,
+    "cache_write": 10,
+    "context": 1000000
+  },
+  "openrouter/deepseek/deepseek-v4-flash": {
+    "input": 0.09,
+    "output": 0.18,
+    "cache_read": 0.018,
+    "context": 1048576
+  },
+  "openrouter/deepseek/deepseek-v4-pro": {
+    "input": 0.9,
+    "output": 1.5,
+    "cache_read": 0.2,
+    "context": 1048576
+  },
+  "openrouter/google/gemini-4-hydrogen": {
+    "input": 1.5,
+    "output": 7.5,
+    "cache_read": 0.075,
+    "cache_write": 0.0833,
+    "context": 1048576
+  },
+  "openrouter/openai/gpt-6.2-astra": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.4,
+    "cache_write": 10,
+    "context": 1050000
+  },
+  "openrouter/openai/gpt-6.2-sol": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.1,
+    "cache_write": 2.5,
+    "context": 1050000
   },
   "ovhcloud/DeepSeek-R1-Distill-Llama-70B": {
     "input": 0.67,
@@ -14887,6 +19287,332 @@
     "output": 0.28,
     "context": 12000
   },
+  "perplexity_orchestrator/amazon/ergo-1.0": {
+    "input": 1,
+    "output": 3,
+    "cache_read": 0.03,
+    "cache_write": 1.25,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-fable-5": {
+    "input": 10,
+    "output": 50,
+    "cache_read": 1,
+    "cache_write": 12.5,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-fable-5-1": {
+    "input": 10,
+    "output": 50,
+    "cache_read": 0.25,
+    "cache_write": 12.5,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-fable-5-2": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.2,
+    "cache_write": 10,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-haiku-4-5": {
+    "input": 1,
+    "output": 5,
+    "cache_read": 0.1,
+    "cache_write": 1.25,
+    "context": 200000
+  },
+  "perplexity_orchestrator/anthropic/claude-haiku-5-5": {
+    "input": 0.1,
+    "output": 0.5,
+    "cache_read": 0.01,
+    "cache_write": 0.125,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-opus-4-5": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
+    "context": 200000
+  },
+  "perplexity_orchestrator/anthropic/claude-opus-4-6": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-opus-4-7": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-opus-4-8": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-opus-5": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-opus-5-5": {
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
+    "cache_write": 5,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-sonnet-4-5": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "cache_write": 3.75,
+    "context": 200000
+  },
+  "perplexity_orchestrator/anthropic/claude-sonnet-4-6": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "cache_write": 3.75,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-sonnet-5": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2.5,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/anthropic/claude-sonnet-5-5": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.1,
+    "cache_write": 2.5,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/google/gemini-3.5-flash": {
+    "input": 1.5,
+    "output": 9,
+    "cache_read": 0.15,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/google/gemini-3.5-flash-lite": {
+    "input": 0.3,
+    "output": 2.5,
+    "cache_read": 0.03,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/google/gemini-3.6-flash": {
+    "input": 1.5,
+    "output": 7.5,
+    "cache_read": 0.15,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/google/gemini-3.7-flash": {
+    "input": 0.75,
+    "output": 3.75,
+    "cache_read": 0.075,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/google/gemini-3.8-flash": {
+    "input": 0.75,
+    "output": 3.75,
+    "cache_read": 0.075,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/google/gemini-4-carbon": {
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/google/gemini-4-hydrogen": {
+    "input": 1.5,
+    "output": 7.5,
+    "cache_read": 0.075,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/google/gemini-4-neon": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.15,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/openai/gpt-5": {
+    "input": 1.25,
+    "output": 10,
+    "cache_read": 0.125,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5-mini": {
+    "input": 0.25,
+    "output": 2,
+    "cache_read": 0.025,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5-nano": {
+    "input": 0.05,
+    "output": 0.4,
+    "cache_read": 0.005,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.1": {
+    "input": 1.25,
+    "output": 10,
+    "cache_read": 0.125,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.2": {
+    "input": 1.75,
+    "output": 14,
+    "cache_read": 0.175,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.3-codex": {
+    "input": 3.5,
+    "output": 28,
+    "cache_read": 0.35,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.4": {
+    "input": 2.5,
+    "output": 15,
+    "cache_read": 0.25,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.4-mini": {
+    "input": 0.75,
+    "output": 4.5,
+    "cache_read": 0.075,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.4-nano": {
+    "input": 0.2,
+    "output": 1.25,
+    "cache_read": 0.02,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.5": {
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.6-luna": {
+    "input": 0.2,
+    "output": 1.2,
+    "cache_read": 0.02,
+    "cache_write": 0.25,
+    "context": 272000
+  },
+  "perplexity_orchestrator/openai/gpt-5.6-sol": {
+    "input": 5,
+    "output": 30,
+    "cache_read": 0.5,
+    "cache_write": 6.25,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-5.6-terra": {
+    "input": 2,
+    "output": 12,
+    "cache_read": 0.2,
+    "cache_write": 2.5,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-6-astra": {
+    "input": 10,
+    "output": 50,
+    "cache_read": 1,
+    "cache_write": 12.5,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-6-luna": {
+    "input": 0.1,
+    "output": 0.5,
+    "cache_read": 0.01,
+    "cache_write": 0.125,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-6-sol": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2.5,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-6.1-sol": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.1,
+    "cache_write": 2.5,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-6.1-terra": {
+    "input": 1,
+    "output": 5,
+    "cache_read": 0.05,
+    "cache_write": 1.25,
+    "context": 922000
+  },
+  "perplexity_orchestrator/openai/gpt-6.2-astra": {
+    "input": 8,
+    "output": 40,
+    "cache_read": 0.4,
+    "cache_write": 10,
+    "context": 872000
+  },
+  "perplexity_orchestrator/openai/gpt-6.2-sol": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.1,
+    "cache_write": 2.5,
+    "context": 872000
+  },
+  "perplexity_orchestrator/perplexity/deepseek-v4-pro-0813": {
+    "input": 1.32,
+    "output": 3.96,
+    "cache_read": 0.044,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/perplexity/glm-5.3": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1000000
+  },
+  "perplexity_orchestrator/perplexity/kimi-k3": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "context": 1048576
+  },
+  "perplexity_orchestrator/xai/grok-4.5": {
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.3,
+    "context": 500000
+  },
+  "perplexity_orchestrator/xai/grok-4.6": {
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.5,
+    "context": 500000
+  },
+  "perplexity_orchestrator/xai/grok-4.7": {
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.5,
+    "context": 500000
+  },
   "pinstripes/ps/deepseek-v4-flash": {
     "input": 0.1,
     "output": 0.2,
@@ -14955,7 +19681,7 @@
     "context": 256000
   },
   "qwen.qwen3-next-80b-a3b": {
-    "input": 0.15,
+    "input": 0.14,
     "output": 1.2,
     "context": 256000
   },
@@ -14971,9 +19697,9 @@
     "context": 1000000
   },
   "qwen_ai_platform/deepseek-v4-flash-0731": {
-    "input": 0.2,
-    "output": 0.4,
-    "cache_read": 0.04,
+    "input": 0.424,
+    "output": 1.272,
+    "cache_read": 0.0424,
     "context": 1000000
   },
   "qwen_ai_platform/deepseek-v4-pro": {
@@ -14982,23 +19708,76 @@
     "cache_read": 0.2,
     "context": 1000000
   },
-  "qwen_ai_platform/glm-5.1": {
-    "input": 1.4,
-    "output": 4.4,
-    "cache_read": 0.26,
-    "context": 202745
+  "qwen_ai_platform/deepseek-v4-pro-0813": {
+    "input": 1.272,
+    "output": 3.816,
+    "cache_read": 0.1272,
+    "context": 1000000
+  },
+  "qwen_ai_platform/deepseek-v4.1-flash": {
+    "input": 0.283,
+    "output": 1.131,
+    "cache_read": 0.0057,
+    "context": 1000000
+  },
+  "qwen_ai_platform/deepseek-v4.1-flash-1017": {
+    "input": 0.283,
+    "output": 1.131,
+    "cache_read": 0.0057,
+    "context": 1000000
   },
   "qwen_ai_platform/glm-5.2": {
-    "input": 1.4,
-    "output": 4.4,
-    "cache_read": 0.28,
+    "input": 1.1,
+    "output": 3.851,
+    "cache_read": 0.275,
     "context": 1048576
   },
-  "qwen_ai_platform/kimi-k2.7-code": {
-    "input": 0.95,
-    "output": 4,
-    "cache_read": 0.19,
+  "qwen_ai_platform/glm-5.2-fast-preview": {
+    "input": 2.2,
+    "output": 7.702,
+    "cache_read": 0.55,
+    "context": 1048576
+  },
+  "qwen_ai_platform/glm-5.3": {
+    "input": 1.131,
+    "output": 3.957,
+    "cache_read": 0.2828,
+    "context": 1048576
+  },
+  "qwen_ai_platform/kimi-k2.5": {
+    "input": 0.574,
+    "output": 3.011,
+    "cache_read": 0.1148,
+    "cache_write": 0.7175,
     "context": 229376
+  },
+  "qwen_ai_platform/kimi-k2.6": {
+    "input": 0.8939,
+    "output": 3.7131,
+    "cache_read": 0.1788,
+    "cache_write": 1.1174,
+    "context": 229376
+  },
+  "qwen_ai_platform/kimi-k2.7-code": {
+    "input": 0.894,
+    "output": 3.713,
+    "cache_read": 0.1788,
+    "cache_write": 1.1175,
+    "context": 229376
+  },
+  "qwen_ai_platform/kimi-k3": {
+    "input": 2.827,
+    "output": 14.133,
+    "cache_read": 0.2827,
+    "cache_write": 2.827,
+    "context": 1048576
+  },
+  "qwen_ai_platform/kimi-k3.1-pro": {
+    "input": 1.837,
+    "output": 9.611,
+    "cache_read": 0.184,
+    "cache_write": 1.837,
+    "context": 1048576
   },
   "qwen_ai_platform/qwen-coder": {
     "input": 0.3,
@@ -15006,29 +19785,25 @@
     "context": 1000000
   },
   "qwen_ai_platform/qwen-max": {
-    "input": 1.6,
-    "output": 6.4,
+    "input": 0.345,
+    "output": 1.377,
+    "cache_read": 0.069,
     "context": 30720
   },
-  "qwen_ai_platform/qwen-plus": {
-    "input": 0.4,
-    "output": 1.2,
-    "context": 129024
-  },
   "qwen_ai_platform/qwen-plus-2025-01-25": {
-    "input": 0.4,
-    "output": 1.2,
+    "input": 0.115,
+    "output": 0.287,
     "context": 129024
   },
   "qwen_ai_platform/qwen-plus-2025-04-28": {
-    "input": 0.4,
-    "output": 1.2,
-    "context": 129024
+    "input": 0.115,
+    "output": 0.287,
+    "context": 98304
   },
   "qwen_ai_platform/qwen-plus-2025-07-14": {
-    "input": 0.4,
-    "output": 1.2,
-    "context": 129024
+    "input": 0.115,
+    "output": 0.287,
+    "context": 98304
   },
   "qwen_ai_platform/qwen-turbo": {
     "input": 0.05,
@@ -15081,10 +19856,24 @@
     "context": 131072
   },
   "qwen_ai_platform/qwen3.7-max": {
-    "input": 2.5,
-    "output": 7.5,
-    "cache_read": 0.5,
-    "cache_write": 3.125,
+    "input": 1.65,
+    "output": 4.951,
+    "cache_read": 0.33,
+    "cache_write": 2.0625,
+    "context": 991808
+  },
+  "qwen_ai_platform/qwen3.7-max-2026-05-20": {
+    "input": 1.65,
+    "output": 4.951,
+    "cache_read": 0.33,
+    "cache_write": 2.0625,
+    "context": 991808
+  },
+  "qwen_ai_platform/qwen3.7-max-2026-06-08": {
+    "input": 1.65,
+    "output": 4.951,
+    "cache_read": 0.33,
+    "cache_write": 2.0625,
     "context": 991808
   },
   "qwen_ai_platform/qwen3.8-flash": {
@@ -15101,9 +19890,9 @@
     "context": 991808
   },
   "qwen_ai_platform/qwen3.8-omni-flash": {
-    "input": 0.15,
-    "output": 0.47,
-    "cache_read": 0.016,
+    "input": 0.113,
+    "output": 0.382,
+    "cache_read": 0.014,
     "context": 991808
   },
   "qwen_ai_platform/qwq-plus": {
@@ -15118,15 +19907,33 @@
     "context": 1000000
   },
   "qwencloud/deepseek-v4-flash-0731": {
-    "input": 0.2,
-    "output": 0.4,
-    "cache_read": 0.04,
+    "input": 0.44,
+    "output": 1.32,
+    "cache_read": 0.044,
     "context": 1000000
   },
   "qwencloud/deepseek-v4-pro": {
     "input": 2.4,
     "output": 4.8,
     "cache_read": 0.2,
+    "context": 1000000
+  },
+  "qwencloud/deepseek-v4-pro-0813": {
+    "input": 1.32,
+    "output": 3.96,
+    "cache_read": 0.132,
+    "context": 1000000
+  },
+  "qwencloud/deepseek-v4.1-flash": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
+    "context": 1000000
+  },
+  "qwencloud/deepseek-v4.1-flash-1017": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
     "context": 1000000
   },
   "qwencloud/glm-5.1": {
@@ -15141,11 +19948,37 @@
     "cache_read": 0.28,
     "context": 1048576
   },
+  "qwencloud/glm-5.2-fast-preview": {
+    "input": 2.8,
+    "output": 8.8,
+    "cache_read": 0.56,
+    "context": 1048576
+  },
+  "qwencloud/glm-5.3": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.28,
+    "context": 1048576
+  },
   "qwencloud/kimi-k2.7-code": {
     "input": 0.95,
     "output": 4,
     "cache_read": 0.19,
     "context": 229376
+  },
+  "qwencloud/kimi-k3": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.3,
+    "cache_write": 3,
+    "context": 1048576
+  },
+  "qwencloud/kimi-k3.1-pro": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2,
+    "context": 1048576
   },
   "qwencloud/qwen-coder": {
     "input": 0.3,
@@ -15155,12 +19988,8 @@
   "qwencloud/qwen-max": {
     "input": 1.6,
     "output": 6.4,
+    "cache_read": 0.32,
     "context": 30720
-  },
-  "qwencloud/qwen-plus": {
-    "input": 0.4,
-    "output": 1.2,
-    "context": 129024
   },
   "qwencloud/qwen-plus-2025-01-25": {
     "input": 0.4,
@@ -15227,7 +20056,32 @@
     "output": 2.87,
     "context": 131072
   },
+  "qwencloud/qwen3.5-flash": {
+    "input": 0.1,
+    "output": 0.4,
+    "cache_write": 0.125,
+    "context": 991808
+  },
+  "qwencloud/qwen3.5-flash-2026-02-23": {
+    "input": 0.1,
+    "output": 0.4,
+    "context": 991808
+  },
   "qwencloud/qwen3.7-max": {
+    "input": 2.5,
+    "output": 7.5,
+    "cache_read": 0.5,
+    "cache_write": 3.125,
+    "context": 991808
+  },
+  "qwencloud/qwen3.7-max-2026-05-20": {
+    "input": 2.5,
+    "output": 7.5,
+    "cache_read": 0.5,
+    "cache_write": 3.125,
+    "context": 991808
+  },
+  "qwencloud/qwen3.7-max-2026-06-08": {
     "input": 2.5,
     "output": 7.5,
     "cache_read": 0.5,
@@ -15363,8 +20217,8 @@
     "output": 9
   },
   "replicate/google/gemini-4-carbon": {
-    "input": 2,
-    "output": 10,
+    "input": 4,
+    "output": 20,
     "context": 1048576
   },
   "replicate/ibm-granite/granite-20b-code-instruct-8k": {
@@ -15624,6 +20478,33 @@
     "input": 7.2,
     "output": 36
   },
+  "resetdata/deepseek/deepseek-v4-flash": {
+    "input": 0.0743,
+    "output": 0.1486,
+    "cache_read": 0.0135,
+    "context": 1048576
+  },
+  "resetdata/google/gemma-4-26b-a4b-it": {
+    "input": 0.0605,
+    "output": 0.3328,
+    "context": 262144
+  },
+  "resetdata/qwen/qwen3-coder-30b-a3b-instruct": {
+    "input": 0.0706,
+    "output": 0.2723,
+    "context": 262144
+  },
+  "resetdata/qwen/qwen3.8-27b": {
+    "input": 0.2905,
+    "output": 2.453,
+    "context": 262144
+  },
+  "resetdata/zai/glm-5.3": {
+    "input": 1.189,
+    "output": 3.736,
+    "cache_read": 0.1757,
+    "context": 524288
+  },
   "sail/Qwen/Qwen3.6-35B-A3B": {
     "input": 0.05,
     "output": 0.4,
@@ -15736,6 +20617,48 @@
     "output": 0.59,
     "context": 131072
   },
+  "sarvam/deepseekv4.1-flash-1017": {
+    "input": 0.1489,
+    "output": 0.5851,
+    "cache_read": 0.0027,
+    "context": 1048576
+  },
+  "sarvam/deepseekv4.1-flash-1017-interactive": {
+    "input": 0.266,
+    "output": 1.117,
+    "cache_read": 0.0053,
+    "context": 1048576
+  },
+  "sarvam/gemma4": {
+    "input": 0.3723,
+    "output": 0.9574,
+    "cache_read": 0.1064,
+    "context": 262144
+  },
+  "sarvam/glm5.3": {
+    "input": 1.3404,
+    "output": 4.1489,
+    "cache_read": 0.2128,
+    "context": 1048576
+  },
+  "sarvam/glm5.3-flash": {
+    "input": 0.1436,
+    "output": 0.4787,
+    "cache_read": 0.0266,
+    "context": 1048576
+  },
+  "sarvam/sarvam-105b": {
+    "input": 0.1064,
+    "output": 0.266,
+    "cache_read": 0.0027,
+    "context": 128000
+  },
+  "sarvam/sarvam-105b-conversations": {
+    "input": 0.1064,
+    "output": 0.266,
+    "cache_read": 0.0027,
+    "context": 32000
+  },
   "scaledown/classify": {
     "input": 0.05,
     "output": 0
@@ -15835,6 +20758,12 @@
     "cache_read": 0.18,
     "context": 1000000
   },
+  "scx-ai/GLM-5.4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1048576
+  },
   "scx-ai/Kimi-K3": {
     "input": 2.83,
     "output": 14.13,
@@ -15879,6 +20808,48 @@
     "cache_write": 1.25,
     "context": 200000
   },
+  "snowflake/claude-haiku-5-5": {
+    "input": 0.1,
+    "output": 0.5,
+    "cache_read": 0.01,
+    "cache_write": 0.126
+  },
+  "snowflake/claude-opus-4-5": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25
+  },
+  "snowflake/claude-opus-4-6": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25
+  },
+  "snowflake/claude-opus-4-7": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25
+  },
+  "snowflake/claude-opus-4-8": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25
+  },
+  "snowflake/claude-opus-5": {
+    "input": 5,
+    "output": 25,
+    "cache_read": 0.5,
+    "cache_write": 6.25
+  },
+  "snowflake/claude-opus-5-5": {
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
+    "cache_write": 5
+  },
   "snowflake/claude-sonnet-4-5": {
     "input": 3,
     "output": 15,
@@ -15892,6 +20863,18 @@
     "cache_read": 0.3,
     "cache_write": 3.75,
     "context": 200000
+  },
+  "snowflake/claude-sonnet-5": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2.5
+  },
+  "snowflake/claude-sonnet-5-5": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.1,
+    "cache_write": 2.5
   },
   "snowflake/deepseek-r1": {
     "input": 1.35,
@@ -16127,10 +21110,97 @@
     "cache_write": 0.625,
     "context": 983616
   },
+  "tencent/ap-guangzhou/deepseek-v3.2": {
+    "input": 0.28,
+    "output": 0.42,
+    "cache_read": 0.056,
+    "context": 96000
+  },
+  "tencent/ap-guangzhou/glm-5.2": {
+    "input": 1.12,
+    "output": 3.92,
+    "cache_read": 0.28,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/glm-5.3": {
+    "input": 1.1116,
+    "output": 3.8907,
+    "cache_read": 0.2779,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/glm-5.3-flash": {
+    "input": 0.1112,
+    "output": 0.3891,
+    "cache_read": 0.032,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/glm-5.3-flashx": {
+    "input": 0.28,
+    "output": 0.97,
+    "cache_read": 0.079,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/glm-5.4": {
+    "input": 1.1116,
+    "output": 3.8907,
+    "cache_read": 0.2779,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/kimi-k2.5": {
+    "input": 0.56,
+    "output": 2.94,
+    "cache_read": 0.098,
+    "context": 224000
+  },
+  "tencent/ap-guangzhou/kimi-k3": {
+    "input": 2.731,
+    "output": 13.653,
+    "cache_read": 0.2731,
+    "cache_write": 2.731,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/kimi-k3.1-pro": {
+    "input": 1.775,
+    "output": 9.284,
+    "cache_read": 0.177,
+    "cache_write": 1.775,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/kimi-k3.1-pro-highspeed": {
+    "input": 3.55,
+    "output": 18.567,
+    "cache_read": 0.177,
+    "cache_write": 3.55,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/minimax-m3.1-flash": {
+    "input": 0.139,
+    "output": 0.556,
+    "cache_read": 0.014,
+    "context": 1000000
+  },
+  "tencent/ap-guangzhou/minimax-m4": {
+    "input": 0.695,
+    "output": 2.779,
+    "cache_read": 0.042,
+    "context": 1000000
+  },
+  "tencent/deepseek-v3.2": {
+    "input": 0.57,
+    "output": 1.71,
+    "cache_read": 0.114,
+    "context": 96000
+  },
   "tencent/deepseek-v4-flash": {
     "input": 0.14,
     "output": 0.28,
     "cache_read": 0.0028,
+    "context": 1000000
+  },
+  "tencent/deepseek-v4-flash-202605": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
     "context": 1000000
   },
   "tencent/deepseek-v4-pro": {
@@ -16145,7 +21215,19 @@
     "cache_read": 0.044,
     "context": 1000000
   },
+  "tencent/deepseek-v4-pro-202606": {
+    "input": 1.32,
+    "output": 3.96,
+    "cache_read": 0.044,
+    "context": 1000000
+  },
   "tencent/deepseek-v4.1-flash": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
+    "context": 1000000
+  },
+  "tencent/deepseek-v4.1-flash-1017": {
     "input": 0.3,
     "output": 1.2,
     "cache_read": 0.006,
@@ -16175,10 +21257,28 @@
     "cache_read": 0.075,
     "context": 1000000
   },
+  "tencent/glm-5.4": {
+    "input": 1.4,
+    "output": 4.4,
+    "cache_read": 0.26,
+    "context": 1000000
+  },
+  "tencent/hy3": {
+    "input": 0.132,
+    "output": 0.528,
+    "cache_read": 0.033,
+    "context": 192000
+  },
   "tencent/hy4": {
     "input": 0.417,
     "output": 1.2505,
     "cache_read": 0.021,
+    "context": 960000
+  },
+  "tencent/hy4-flash": {
+    "input": 0.07,
+    "output": 0.281,
+    "cache_read": 0.003,
     "context": 960000
   },
   "tencent/hy4-preview": {
@@ -16186,6 +21286,18 @@
     "output": 1.2505,
     "cache_read": 0.021,
     "context": 960000
+  },
+  "tencent/kimi-k2.5": {
+    "input": 0.6,
+    "output": 3,
+    "cache_read": 0.1,
+    "context": 224000
+  },
+  "tencent/kimi-k2.6": {
+    "input": 0.858,
+    "output": 3.566,
+    "cache_read": 0.145,
+    "context": 256000
   },
   "tencent/kimi-k2.7-code": {
     "input": 0.95,
@@ -16209,12 +21321,39 @@
     "input": 3,
     "output": 15,
     "cache_read": 0.3,
+    "cache_write": 3,
+    "context": 1000000
+  },
+  "tencent/kimi-k3.1-pro": {
+    "input": 2,
+    "output": 10,
+    "cache_read": 0.2,
+    "cache_write": 2,
+    "context": 1000000
+  },
+  "tencent/kimi-k3.1-pro-highspeed": {
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
+    "cache_write": 4,
     "context": 1000000
   },
   "tencent/minimax-m3": {
     "input": 0.3,
     "output": 1.2,
     "cache_read": 0.06,
+    "context": 1000000
+  },
+  "tencent/minimax-m3.1-flash": {
+    "input": 0.15,
+    "output": 0.6,
+    "cache_read": 0.015,
+    "context": 1000000
+  },
+  "tencent/minimax-m4": {
+    "input": 0.8,
+    "output": 3.1,
+    "cache_read": 0.05,
     "context": 1000000
   },
   "tensormesh/MiniMaxAI/MiniMax-M2.5": {
@@ -16408,6 +21547,12 @@
     "output": 0.47,
     "context": 1000000
   },
+  "together_ai/Qwen/Qwen4-Max": {
+    "input": 1.5,
+    "output": 4.5,
+    "cache_read": 0.075,
+    "context": 1000000
+  },
   "together_ai/arcee-ai/trinity-mini": {
     "input": 0.045,
     "output": 0.15,
@@ -16449,12 +21594,24 @@
     "input": 0.3,
     "output": 1.2,
     "cache_read": 0.006,
-    "context": 1048576
+    "context": 1000000
   },
   "together_ai/deepseek-ai/DeepSeek-V4.1-Flash-1017": {
     "input": 0.3,
     "output": 1.2,
     "cache_read": 0.006,
+    "context": 1000000
+  },
+  "together_ai/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+    "input": 0.6,
+    "output": 2.4,
+    "cache_read": 0.012,
+    "context": 1000000
+  },
+  "together_ai/deepseek-ai/DeepSeek-V4.1-Flash-1017-spot": {
+    "input": 0.2,
+    "output": 0.8,
+    "cache_read": 0.004,
     "context": 1048576
   },
   "together_ai/elorian-labs/glimpse-1.0": {
@@ -16611,6 +21768,18 @@
     "cache_read": 0.02,
     "context": 131072
   },
+  "together_ai/stepfun-ai/Step-5": {
+    "input": 1,
+    "output": 2.7,
+    "cache_read": 0.1,
+    "context": 1048576
+  },
+  "together_ai/tencent/Hy4": {
+    "input": 0.834,
+    "output": 2.501,
+    "cache_read": 0.042,
+    "context": 1048576
+  },
   "together_ai/thinkingmachines/Inkling": {
     "input": 1,
     "output": 4.05,
@@ -16622,6 +21791,12 @@
     "output": 1,
     "cache_read": 0.03,
     "context": 1048576
+  },
+  "together_ai/thinkingmachines/inkling": {
+    "input": 1,
+    "output": 4.05,
+    "cache_read": 0.17,
+    "context": 524288
   },
   "together_ai/together/Tev1-4B-experimental": {
     "input": 0.042,
@@ -16661,9 +21836,9 @@
     "context": 1048575
   },
   "together_ai/zai-org/GLM-5.3": {
-    "input": 1.4,
-    "output": 4.4,
-    "cache_read": 0.26,
+    "input": 1.26,
+    "output": 3.96,
+    "cache_read": 0.234,
     "context": 1048575
   },
   "together_ai/zai-org/GLM-5.3-Flash": {
@@ -16762,6 +21937,33 @@
     "output": 0.78,
     "context": 256000
   },
+  "us-gov.openai.gpt-5.4": {
+    "input": 3.375,
+    "output": 20.25,
+    "cache_read": 0.3375,
+    "context": 922000
+  },
+  "us-gov.openai.gpt-5.6-cyber": {
+    "input": 16.875,
+    "output": 101.25,
+    "cache_read": 1.6875,
+    "cache_write": 21.0938,
+    "context": 922000
+  },
+  "us-gov.openai.gpt-5.6-luna": {
+    "input": 0.27,
+    "output": 1.62,
+    "cache_read": 0.027,
+    "cache_write": 0.3375,
+    "context": 922000
+  },
+  "us-gov.openai.gpt-5.6-terra": {
+    "input": 2.7,
+    "output": 16.2,
+    "cache_read": 0.27,
+    "cache_write": 3.375,
+    "context": 922000
+  },
   "us-gov.openai.gpt-oss-120b-1:0": {
     "input": 0.18,
     "output": 0.72,
@@ -16783,6 +21985,13 @@
     "output": 7.92,
     "cache_read": 0.66,
     "context": 524288
+  },
+  "us.amazon.ergo-1.0": {
+    "input": 1.1,
+    "output": 3.3,
+    "cache_read": 0.033,
+    "cache_write": 1.375,
+    "context": 868928
   },
   "us.amazon.nova-2-lite-v1:0": {
     "input": 0.33,
@@ -17109,10 +22318,10 @@
     "context": 922000
   },
   "us.openai.gpt-5.6-sol": {
-    "input": 4.4,
-    "output": 22,
-    "cache_read": 0.44,
-    "cache_write": 5.5,
+    "input": 5.5,
+    "output": 33,
+    "cache_read": 0.55,
+    "cache_write": 6.875,
     "context": 922000
   },
   "us.openai.gpt-5.6-terra": {
@@ -17127,6 +22336,13 @@
     "output": 55,
     "cache_read": 1.1,
     "cache_write": 13.75,
+    "context": 922000
+  },
+  "us.openai.gpt-6-cyber": {
+    "input": 22,
+    "output": 110,
+    "cache_read": 2.2,
+    "cache_write": 27.5,
     "context": 922000
   },
   "us.openai.gpt-6-luna": {
@@ -17171,11 +22387,32 @@
     "cache_write": 2.75,
     "context": 922000
   },
+  "us.openai.gpt-6.3-astra": {
+    "input": 8.8,
+    "output": 44,
+    "cache_read": 0.44,
+    "cache_write": 11,
+    "context": 922000
+  },
   "us.openai.gpt-daybreak-blue-5.6-sol": {
     "input": 4.4,
     "output": 22,
     "cache_read": 0.44,
     "cache_write": 5.5,
+    "context": 922000
+  },
+  "us.openai.gpt-daybreak-blue-6-luna": {
+    "input": 0.11,
+    "output": 0.55,
+    "cache_read": 0.011,
+    "cache_write": 0.1375,
+    "context": 922000
+  },
+  "us.openai.gpt-daybreak-blue-6-sol": {
+    "input": 2.2,
+    "output": 11,
+    "cache_read": 0.22,
+    "cache_write": 2.75,
     "context": 922000
   },
   "us.writer.palmyra-x4-v1:0": {
@@ -17206,6 +22443,13 @@
     "cache_read": 0.3432,
     "cache_write": 2.31,
     "context": 1000000
+  },
+  "us.zai.glm-5.4": {
+    "input": 1.54,
+    "output": 4.84,
+    "cache_read": 0.286,
+    "cache_write": 1.925,
+    "context": 872000
   },
   "v0/v0-1.0-md": {
     "input": 3,
@@ -18046,6 +23290,12 @@
     "cache_read": 0.056,
     "context": 163840
   },
+  "vertex_ai/deepseek-ai/deepseek-v4.1-flash-1017-maas": {
+    "input": 0.3,
+    "output": 1.2,
+    "cache_read": 0.006,
+    "context": 1048576
+  },
   "vertex_ai/deepseek-ai/deepseek-v4.1-flash-maas": {
     "input": 0.3,
     "output": 1.2,
@@ -18054,11 +23304,13 @@
   },
   "vertex_ai/gemini-2.0-flash": {
     "input": 0.15,
-    "output": 0.6
+    "output": 0.6,
+    "cache_read": 0.0375
   },
   "vertex_ai/gemini-2.0-flash-lite": {
     "input": 0.075,
-    "output": 0.3
+    "output": 0.3,
+    "cache_read": 0.0188
   },
   "vertex_ai/gemini-3-flash-preview": {
     "input": 0.5,
@@ -18133,9 +23385,9 @@
     "context": 1048576
   },
   "vertex_ai/gemini-4-argon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "vertex_ai/gemini-4-argon-cyber-permissive": {
@@ -18145,9 +23397,9 @@
     "context": 1048576
   },
   "vertex_ai/gemini-4-carbon": {
-    "input": 2,
-    "output": 10,
-    "cache_read": 0.1,
+    "input": 4,
+    "output": 20,
+    "cache_read": 0.2,
     "context": 1048576
   },
   "vertex_ai/gemini-4-carbon-cyber-permissive": {
@@ -18160,6 +23412,18 @@
     "input": 1.5,
     "output": 7.5,
     "cache_read": 0.075,
+    "context": 1048576
+  },
+  "vertex_ai/gemini-4-neon": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.15,
+    "context": 1048576
+  },
+  "vertex_ai/gemini-4-neon-cyber-permissive": {
+    "input": 3,
+    "output": 15,
+    "cache_read": 0.15,
     "context": 1048576
   },
   "vertex_ai/gemini-omni-1.1-flash": {
@@ -18597,7 +23861,7 @@
   },
   "wandb/deepseek-ai/DeepSeek-V4.1-Flash": {
     "input": 0.13,
-    "output": 0.65,
+    "output": 0.59,
     "cache_read": 0.002,
     "context": 1049000
   },
@@ -18676,7 +23940,7 @@
   },
   "wandb/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
     "input": 0.15,
-    "output": 0.5,
+    "output": 0.47,
     "cache_read": 0.02,
     "context": 1049000
   },
@@ -19059,7 +24323,19 @@
     "cache_read": 0.5,
     "context": 500000
   },
+  "xai/grok-4.6-latest": {
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.5,
+    "context": 500000
+  },
   "xai/grok-4.7": {
+    "input": 2,
+    "output": 6,
+    "cache_read": 0.5,
+    "context": 500000
+  },
+  "xai/grok-4.7-latest": {
     "input": 2,
     "output": 6,
     "cache_read": 0.5,
