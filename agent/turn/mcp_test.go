@@ -147,10 +147,10 @@ func TestLazyAutoactivationSameCallAndValidation(t *testing.T) {
 func TestLazyUnknownAndAllowedListDoNotActivate(t *testing.T) {
 	fm := useLazyServer(t)
 	allowed := []string{"mcp_a"}
-	if res := callTool(searchCall(), &allowed); res.result != "error: unknown tool mcp_a_search" {
+	if res := callTool(searchCall(), &allowed); !strings.HasPrefix(res.result, "error: unknown tool mcp_a_search") {
 		t.Fatal(res.result)
 	}
-	if res := callTool(llm.ToolCall{Name: "mcp_a_nope", Input: json.RawMessage(`{}`)}, nil); res.result != "error: unknown tool mcp_a_nope" {
+	if res := callTool(llm.ToolCall{Name: "mcp_a_nope", Input: json.RawMessage(`{}`)}, nil); !strings.HasPrefix(res.result, "error: unknown tool mcp_a_nope") {
 		t.Fatal(res.result)
 	}
 	if _, ok := tools.Get("mcp_a_search"); ok {

@@ -1,6 +1,9 @@
 package turn
 
 import (
+	"sort"
+	"strings"
+
 	"boers.email/yap/agent/llm"
 	"boers.email/yap/agent/render"
 	"boers.email/yap/agent/safety"
@@ -73,6 +76,22 @@ func allowedTool(name string, allowed *[]string) bool {
 	return false
 }
 
+// availableTools lists the tool names the model was offered, so an unknown-tool
+// error can show the valid set and let the model self-correct in one step.
+// allowed == nil means every registered tool was offered.
+func availableTools(allowed *[]string) string {
+	var names []string
+	if allowed == nil {
+		for _, t := range tools.All() {
+			names = append(names, t.Name)
+		}
+	} else {
+		names = append(names, *allowed...)
+	}
+	sort.Strings(names)
+	return strings.Join(names, ", ")
+}
+
 func runTool(tool *tools.Tool, call llm.ToolCall) taskResult {
 	result, ui, outcome, err := tool.RunOutcome(call.Input)
 	if err != nil {
@@ -88,7 +107,7 @@ func runTool(tool *tools.Tool, call llm.ToolCall) taskResult {
 
 func callTool(call llm.ToolCall, allowed *[]string) taskResult {
 	if !allowedTool(call.Name, allowed) {
-		return taskResult{result: "error: unknown tool " + call.Name, outcome: wire.AbnormalOutcome("error")}
+		return taskResult{result: "error: unknown tool " + call.Name + "; available tools: " + availableTools(allowed), outcome: wire.AbnormalOutcome("error")}
 	}
 	tool, ok := tools.Get(call.Name)
 	if !ok {
@@ -97,7 +116,7 @@ func callTool(call llm.ToolCall, allowed *[]string) taskResult {
 		}
 		tool, ok = tools.Get(call.Name)
 		if !ok {
-			return taskResult{result: "error: unknown tool " + call.Name, outcome: wire.AbnormalOutcome("error")}
+			return taskResult{result: "error: unknown tool " + call.Name + "; available tools: " + availableTools(allowed), outcome: wire.AbnormalOutcome("error")}
 		}
 	}
 	if denial := staticGate(call); denial != "" {

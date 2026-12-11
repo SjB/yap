@@ -58,8 +58,23 @@ func (f tokenSource) Token(ctx context.Context) (string, error) { return f(ctx) 
 // isNetworkError reports transport/connectivity failures (timeout, reset,
 // refused, DNS), which are surfaced as network errors to the UI.
 func isNetworkError(err error) bool {
+	// Context errors are intentional cancellations, not network errors.
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return false
+	}
 	var netErr net.Error
-	return errors.As(err, &netErr)
+	if errors.As(err, &netErr) {
+		return true
+	}
+	// Fallback: string match for common network error messages that may be
+	// wrapped in a way that no longer implements net.Error (a proxy or custom
+	// round-tripper), so Classify reports network rather than internal.
+	msg := err.Error()
+	return strings.Contains(msg, "connection reset by peer") ||
+		strings.Contains(msg, "connection refused") ||
+		strings.Contains(msg, "TLS handshake timeout") ||
+		strings.Contains(msg, "no such host") ||
+		strings.Contains(msg, "i/o timeout")
 }
 
 // outOfCredit reports a quota/billing failure dressed as a 429. Providers use
