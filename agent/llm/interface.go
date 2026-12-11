@@ -65,6 +65,13 @@ type Tool struct {
 type Usage struct {
 	PromptTokens     int
 	CompletionTokens int
+	// ReasoningTokens is the hidden thinking portion of the response: a
+	// subset of CompletionTokens for every provider (OpenAI and Anthropic
+	// already include it in output_tokens; Google reports it separately and
+	// toLLMUsage folds it into CompletionTokens). It is what subscription
+	// plan limits — ChatGPT's weekly reasoning allowance — meter, so it is
+	// surfaced on its own rather than folded away.
+	ReasoningTokens int
 	// CacheReadTokens and CacheWriteTokens are the cached-input portions:
 	// tokens served from the provider's prompt cache, and (Anthropic only)
 	// tokens written to a new cache entry. PromptTokens already excludes
@@ -152,4 +159,8 @@ type ProviderConfig struct {
 	// AuthOptions are request options a login route requires (nil for
 	// API-key providers); merged into every inference request.
 	AuthOptions map[string]any
+	// Options are extra provider request options from settings.json, passed
+	// through verbatim to the provider (e.g. OpenAI's reasoning_effort).
+	// Merged with AuthOptions; an explicit user option wins on conflict.
+	Options map[string]any
 }

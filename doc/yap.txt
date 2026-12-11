@@ -186,6 +186,23 @@ Config and data files default under `$XDG_CONFIG_HOME/yap`
   use dashes (`claude-sonnet-5-5`); OpenRouter uses dots. API keys come from
   the named environment variables. Prices come from `agent/price/pricing.json`.
 
+  A provider can also set `"options"` to pass extra request options through
+  verbatim to that provider. This is the way to pin a reasoning level without
+  Yap knowing the per-provider names: >json
+
+    {
+      "providers": {
+        "openai": { "auth": "chatgpt", "options": { "reasoning_effort": "low" } }
+      }
+    }
+<
+
+  `"options"` are merged with any options the login route requires (a
+  ChatGPT-plan login forces `store=false`), and an explicit user option wins
+  on conflict. Keys are provider-native: OpenAI takes `reasoning_effort`
+  (`low`/`medium`/`high`), Anthropic takes `effort`, and so on — Yap forwards
+  the exact keys you write rather than translating them.
+
 AUTHENTICATION                                               *yap-auth*
 
 A provider can use a subscription login instead of an API key. Set `"auth"`

@@ -26,6 +26,10 @@ type Provider struct {
 	// key. The value is a login method registered by agent/auth ("chatgpt"
 	// today), authorized once with `yap login`.
 	Auth string `json:"auth"`
+	// Options are extra request options passed through verbatim to the
+	// provider (e.g. OpenAI's reasoning_effort). Merged with any options the
+	// login route requires; an explicit user option wins on conflict.
+	Options map[string]any `json:"options,omitempty"`
 }
 
 // AuthToken returns the refreshable token callback for a provider that opts

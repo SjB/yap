@@ -414,7 +414,7 @@ func TestUsage(t *testing.T) {
 			want: []string{
 				`"cache_read":3`,
 				`"cache_write":7`,
-				`"completion":0,"context_prompt":10,"prompt":0,"step":1,"step_cache_read":3,"step_cache_write":7,"step_completion":0,"step_prompt":0,"type":"usage"`,
+				`"completion":0,"context_prompt":10,"prompt":0,"reasoning":0,"step":1,"step_cache_read":3,"step_cache_write":7,"step_completion":0,"step_prompt":0,"step_reasoning":0,"type":"usage"`,
 				`"cache_read":3,"cache_write":7,"completion":0,"context_prompt":10,"model":"m1"`,
 			},
 		},
@@ -523,7 +523,7 @@ func TestToolCallEventFollowsVisibleHeader(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	s := journal.String()
-	usage := strings.Index(s, `{"event":{"completion":10,"context_prompt":100,"prompt":100,"step":1,"step_cache_read":0,"step_cache_write":0,"step_completion":10,"step_prompt":100,"type":"usage"},"type":"event"}`)
+	usage := strings.Index(s, `{"event":{"completion":10,"context_prompt":100,"prompt":100,"reasoning":0,"step":1,"step_cache_read":0,"step_cache_write":0,"step_completion":10,"step_prompt":100,"step_reasoning":0,"type":"usage"},"type":"event"}`)
 	header := strings.Index(s, `<!-- yap:tool {"id":"c1"`)
 	event := strings.Index(s, `{"event":{"args":"{}","id":"c1","name":"missing_test_tool","type":"tool_call"},"type":"event"}`)
 	result := strings.Index(s, "error: unknown tool missing_test_tool")
@@ -532,7 +532,7 @@ func TestToolCallEventFollowsVisibleHeader(t *testing.T) {
 	if usage < 0 || header < 0 || event < 0 || result < 0 || after < 0 || finalUsage < 0 ||
 		usage >= header || header >= event || event >= result || result >= after || after >= finalUsage ||
 		!strings.Contains(s, `"completion":30,"context_prompt":200,"model":"m1","ms":`) ||
-		!strings.Contains(s, `"prompt":300,"status":"ok","type":"turn_end"`) {
+		!strings.Contains(s, `"prompt":300,"reasoning":0,"status":"ok","type":"turn_end"`) {
 		t.Fatalf("usage should update after each model step and before tool execution; final event should carry cumulative usage:\n%s", s)
 	}
 }

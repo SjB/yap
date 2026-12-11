@@ -45,6 +45,7 @@ func NewProvider(cfg llm.ProviderConfig) (llm.Provider, error) {
 		apiKey:      cfg.APIKey,
 		token:       cfg.Token,
 		authOptions: cfg.AuthOptions,
+		options:     cfg.Options,
 	}, nil
 }
 
@@ -217,6 +218,9 @@ type providerImpl struct {
 	// authOptions are request options the login route requires (nil for
 	// API-key providers).
 	authOptions map[string]any
+	// options are extra provider request options from settings.json, passed
+	// through verbatim to every request (e.g. OpenAI reasoning_effort).
+	options map[string]any
 }
 
 func (p *providerImpl) Model(modelID string) llm.LanguageModel {
@@ -279,7 +283,7 @@ func (p *providerImpl) Model(modelID string) llm.LanguageModel {
 		opts = append(opts, compat.WithBaseURL(p.baseURL))
 		m = compat.Chat(modelID, opts...)
 	}
-	return &modelImpl{model: failFastModel{m}, name: p.name, authOptions: p.authOptions}
+	return &modelImpl{model: failFastModel{m}, name: p.name, authOptions: p.authOptions, options: p.options}
 }
 
 type modelImpl struct {
@@ -288,6 +292,31 @@ type modelImpl struct {
 	// authOptions are request options the login route requires (e.g.
 	// store=false for ChatGPT plan usage), merged into every request.
 	authOptions map[string]any
+	// options are extra provider request options from settings.json,
+	// passed through verbatim to every request (e.g. OpenAI reasoning_effort).
+	options map[string]any
+}
+
+// mergeProviderOptions combines the login route's required options with the
+// user's settings.json options into one map for WithProviderOptions, which
+// replaces rather than merges. User options win on conflict: the login route
+// owns only its requirements (e.g. store=false), so an explicit user setting
+// overrides it.
+func mergeProviderOptions(authOptions, options map[string]any) map[string]any {
+	if len(authOptions) == 0 {
+		return options
+	}
+	if len(options) == 0 {
+		return authOptions
+	}
+	merged := make(map[string]any, len(authOptions)+len(options))
+	for k, v := range authOptions {
+		merged[k] = v
+	}
+	for k, v := range options {
+		merged[k] = v
+	}
+	return merged
 }
 
 // DoStream runs ONE generation step (no auto tool loop): the agent executes
@@ -334,8 +363,8 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 	if m.name == "anthropic" {
 		opts = append(opts, sdk.WithPromptCaching(true), sdk.WithCacheTTL("1h"))
 	}
-	if len(m.authOptions) > 0 {
-		opts = append(opts, sdk.WithProviderOptions(m.authOptions))
+	if provOpts := mergeProviderOptions(m.authOptions, m.options); len(provOpts) > 0 {
+		opts = append(opts, sdk.WithProviderOptions(provOpts))
 	}
 
 	ts, err := sdk.StreamText(ctx, m.model, opts...)
@@ -389,6 +418,7 @@ func toLLMUsage(name string, u provider.Usage) llm.Usage {
 	return llm.Usage{
 		PromptTokens:     u.InputTokens,
 		CompletionTokens: completion,
+		ReasoningTokens:  u.ReasoningTokens,
 		CacheReadTokens:  u.CacheReadTokens,
 		CacheWriteTokens: u.CacheWriteTokens,
 	}

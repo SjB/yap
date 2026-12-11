@@ -40,7 +40,7 @@ type Request struct {
 	Messages []Message `json:"messages"`
 	// Transcript is the raw session markdown for a serve turn. When set,
 	// System (the About Yap boilerplate) is prepended and Context (the
-	// transient cwd/git tail) is appended to the trailing user message.
+	// plugin-provided context tail) is appended to the trailing user message.
 	Transcript string    `json:"transcript,omitempty"`
 	System     string    `json:"system,omitempty"`
 	Context    string    `json:"context,omitempty"`
@@ -151,6 +151,7 @@ type step struct {
 	calls              []llm.ToolCall
 	finishReason       string
 	prompt, completion int
+	reasoning          int
 	cacheRead          int
 	cacheWrite         int
 	// Buffer-write state at return, for block spacing in the agent loop.
@@ -269,6 +270,7 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 	t.calls = res.ToolCalls
 	t.prompt = res.Usage.PromptTokens
 	t.completion = res.Usage.CompletionTokens
+	t.reasoning = res.Usage.ReasoningTokens
 	t.cacheRead = res.Usage.CacheReadTokens
 	t.cacheWrite = res.Usage.CacheWriteTokens
 	t.responseMessages = res.ResponseMessages
@@ -389,6 +391,7 @@ var providerFactory = func(name string, prov config.Provider) (llm.Provider, err
 		APIKey:      os.Getenv(prov.APIKeyEnv),
 		Token:       config.AuthToken(prov),
 		AuthOptions: config.AuthOptions(prov),
+		Options:     prov.Options,
 	})
 }
 
@@ -533,6 +536,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		messages = append(append(make([]llm.Message, 0, len(native)+len(tailMsgs)), native...), tailMsgs...)
 	}
 	var totPrompt, totCompletion int
+	var totReasoning int
 	var totCacheRead, totCacheWrite int
 	lastPrompt := 0
 	cacheObserved := false
@@ -553,8 +557,8 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		return price.Cost(info, t.prompt, t.cacheRead, t.cacheWrite, t.completion)
 	}
-	usagePayload := func(prompt, completion, contextPrompt, cacheRead, cacheWrite int, includeCache bool) map[string]any {
-		m := map[string]any{"prompt": prompt, "completion": completion, "context_prompt": contextPrompt}
+	usagePayload := func(prompt, completion, contextPrompt, cacheRead, cacheWrite, reasoning int, includeCache bool) map[string]any {
+		m := map[string]any{"prompt": prompt, "completion": completion, "context_prompt": contextPrompt, "reasoning": reasoning}
 		if includeCache {
 			m["cache_read"] = cacheRead
 			m["cache_write"] = cacheWrite
@@ -607,7 +611,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		case turnError != nil:
 			status, msg = "error", turnError.Error()
 		}
-		m := usagePayload(totPrompt, totCompletion, lastPrompt, totCacheRead, totCacheWrite, cacheObserved)
+		m := usagePayload(totPrompt, totCompletion, lastPrompt, totCacheRead, totCacheWrite, totReasoning, cacheObserved)
 		m["type"] = "turn_end"
 		m["status"] = status
 		m["model"] = model
@@ -684,8 +688,9 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		// Prompt-cache breakpoint at the end of stable history (the last
 		// assistant message): the trailing user message is excluded because it
-		// carries the volatile cwd/git tail. Anthropic maps CacheControl to
-		// cache_control; OpenAI/Gemini/DeepSeek/... ignore it.
+		// carries the transient plugin context tail (R-request-context-tail).
+		// Anthropic maps CacheControl to cache_control; OpenAI/Gemini/DeepSeek/...
+		// ignore it.
 		if iter == 0 {
 			for i := len(messages) - 1; i >= 0; i-- {
 				if messages[i].Role == llm.RoleAssistant {
@@ -707,6 +712,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		totPrompt += t.prompt
 		totCompletion += t.completion
+		totReasoning += t.reasoning
 		totCacheRead += t.cacheRead
 		totCacheWrite += t.cacheWrite
 		if t.cacheRead > 0 || t.cacheWrite > 0 {
@@ -715,7 +721,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		totCost += stepCost(t)
 		lastPrompt = contextPromptTokens(t)
 		if t.prompt+t.completion+t.cacheRead+t.cacheWrite > 0 {
-			m := usagePayload(totPrompt, totCompletion, lastPrompt, totCacheRead, totCacheWrite, cacheObserved)
+			m := usagePayload(totPrompt, totCompletion, lastPrompt, totCacheRead, totCacheWrite, totReasoning, cacheObserved)
 			m["type"] = "usage"
 			// Cumulative fields above drive the winbar totals; the step_*
 			// fields are this step alone, which is what tells reuse apart
@@ -725,6 +731,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			m["step"] = iter + 1
 			m["step_prompt"] = t.prompt
 			m["step_completion"] = t.completion
+			m["step_reasoning"] = t.reasoning
 			m["step_cache_read"] = t.cacheRead
 			m["step_cache_write"] = t.cacheWrite
 			wire.EmitEvent(m)
