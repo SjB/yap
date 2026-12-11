@@ -144,6 +144,35 @@ func appendContextTail(msgs []document.Message, tail string) []document.Message 
 	return append(msgs, document.Message{Role: "user", Content: tail})
 }
 
+// normalizeMessages strips provider-specific parts and metadata from an
+// accumulated native history so the array can cross a provider boundary.
+// Reasoning parts are opaque per-provider blobs — OpenAI encrypted_content,
+// Anthropic thought signatures, DeepSeek reasoning_content — that a different
+// provider either rejects or misreads (DeepSeek, for one, hard-fails with
+// "reasoning_content must be passed back"), so they are dropped and the next
+// model re-reasons from the visible content. Text, tool calls and tool results
+// are provider-neutral and survive; the per-part/per-message provider metadata
+// only the originating provider understands is dropped with them.
+func normalizeMessages(msgs []llm.Message) []llm.Message {
+	out := make([]llm.Message, 0, len(msgs))
+	for _, m := range msgs {
+		content := make([]llm.Part, 0, len(m.Content))
+		for _, p := range m.Content {
+			if p.Type == llm.PartReasoning {
+				continue
+			}
+			p.ProviderOptions = nil
+			p.CacheControl = ""
+			content = append(content, p)
+		}
+		if len(content) == 0 {
+			continue // a reasoning-only message has no visible content to carry over
+		}
+		out = append(out, llm.Message{Role: m.Role, Content: content})
+	}
+	return out
+}
+
 // ─── Agent loop ──────────────────────────────────────────────────────────────
 
 type step struct {
@@ -636,8 +665,10 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		// Mid-turn injections land at the next model boundary — after the
 		// previous round's tool batch, before the next generation. Steering
 		// appends a native user message; a model switch rebuilds the
-		// provider/model for the remainder of the turn. Both keep native tool
-		// history intact, unlike a stop-and-resend.
+		// provider/model for the remainder of the turn. Text and tool history
+		// stay native (unlike a stop-and-resend), but a provider switch first
+		// normalizes the array: opaque reasoning and provider metadata cannot
+		// cross the boundary.
 		if iter > 0 {
 			b := poll()
 			if b.Provider != "" && (b.Provider != providerName || b.Model != model) {
@@ -656,6 +687,14 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					})
 				} else {
 					from := providerName + "/" + model
+					// A provider boundary cannot carry the old provider's opaque
+					// reasoning/metadata forward (see normalizeMessages); rebuild
+					// the array provider-neutrally so the next model re-reasons
+					// from the visible content instead of choking on foreign
+					// reasoning items.
+					if b.Provider != providerName {
+						messages = normalizeMessages(messages)
+					}
 					providerName, model = b.Provider, b.Model
 					modelImpl = newImpl
 					switched = true
