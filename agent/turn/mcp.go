@@ -39,12 +39,10 @@ func CloseMCP() {
 // syncMCPTools reconciles the MCP manager with cfg for this turn and registers
 // the resulting tools in the registry, replacing whatever the previous turn
 // registered. Discovery is cached per connection (see mcp.Manager): unchanged
-// servers contribute their cached tool list without re-listing. Lazy servers
-// are activated eagerly here: a mid-turn activation would grow the tool set
-// and invalidate the provider's cached prompt prefix (OpenAI lists `tools` as
-// a cache-invalidating setting), so the definitions must be present from the
-// first request of the turn. Each turn re-registers definitions with the
-// current cancellation context. An unavailable server is a warning on
+// servers contribute their cached tool list without re-listing. A lazy server
+// contributes a loader; activation persists on the unchanged connection.
+// Each turn re-registers definitions with the current cancellation context.
+// An unavailable server is a warning on
 // stderr, not a failed turn: the tools it would have contributed are simply
 // absent.
 func syncMCPTools(ctx context.Context, cfg map[string]mcp.ServerConfig) {
@@ -62,19 +60,6 @@ func syncMCPTools(ctx context.Context, cfg map[string]mcp.ServerConfig) {
 			continue
 		}
 		if err := registerMCPTool(ctx, t); err != nil {
-			fmt.Fprintln(os.Stderr, "yap: mcp:", err)
-		}
-	}
-	// Activate lazy servers now, while the tool set is being built for this
-	// turn. The server is already connected and its tools discovered by Sync
-	// (laziness only defers exposure); activating here only registers the
-	// already-known definitions, so the cost is context bloat — which the
-	// prompt cache absorbs once stable — not a cache reset on first use.
-	for name, sc := range cfg {
-		if !sc.Lazy {
-			continue
-		}
-		if _, err := activateMCP(ctx, name); err != nil {
 			fmt.Fprintln(os.Stderr, "yap: mcp:", err)
 		}
 	}
