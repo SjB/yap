@@ -62,8 +62,8 @@ activity appears in the parent's winbar and live tool tail.
 Built-in tools read and edit files, run bash, fetch URLs, and delegate work
 to subagents with their own session files. Independent read-only calls can
 run concurrently. MCP servers add tools such as web search, GitHub access,
-and browser control. Mark a server `lazy` to keep its tool definitions out
-of context until the agent loads it.
+and browser control. Mark a server `lazy` for situational servers; its tools
+are registered eagerly at turn start so the prompt-cache prefix stays stable.
 
 Templates and skills supply reusable instructions, even during a running
 session. `:YapClear` replaces older tool output with audit-log references;

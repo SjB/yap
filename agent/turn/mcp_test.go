@@ -146,15 +146,19 @@ func TestLazyAutoactivationSameCallAndValidation(t *testing.T) {
 
 func TestLazyUnknownAndAllowedListDoNotActivate(t *testing.T) {
 	fm := useLazyServer(t)
+	// syncMCPTools eagerly activates lazy servers, so the real tools are
+	// registered from turn start (this keeps the provider's prompt-cache
+	// prefix stable). The allowlist still gates what a turn may call, and an
+	// unknown name still never reaches the server.
+	if _, ok := tools.Get("mcp_a_search"); !ok {
+		t.Fatal("lazy server not eagerly activated at turn start")
+	}
 	allowed := []string{"mcp_a"}
 	if res := callTool(searchCall(), &allowed); !strings.HasPrefix(res.result, "error: unknown tool mcp_a_search") {
 		t.Fatal(res.result)
 	}
 	if res := callTool(llm.ToolCall{Name: "mcp_a_nope", Input: json.RawMessage(`{}`)}, nil); !strings.HasPrefix(res.result, "error: unknown tool mcp_a_nope") {
 		t.Fatal(res.result)
-	}
-	if _, ok := tools.Get("mcp_a_search"); ok {
-		t.Fatal("denied/unknown call activated server")
 	}
 	allowed = []string{"mcp_a_search"} // The loader itself need not be allowed.
 	if res := callTool(searchCall(), &allowed); !strings.Contains(res.result, "answer") {

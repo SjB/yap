@@ -242,14 +242,12 @@ MCP SERVERS                                                   *yap-mcp*
   a literal scheme prefix, e.g. "Bearer CENSYS_API_KEY" sends
   `Authorization: Bearer <value>`. `tools` optionally lists
   which of the server's tools to expose (omit for all). `lazy` (default
-  false) defers a server's tool definitions: it exposes a single `mcp_<server>`
-  loader tool whose description summarizes what the server offers, and the
-  definitions enter context only once they are needed. Calling a listed tool
-  directly also works: the call activates the server and then runs, so a lazy
-  server never costs a round-trip. Activation persists for the session's
-  backend, and changing the server's config re-arms it. Use
-  it for situational servers (a debugger, reverse-engineering tool, ...)
-  whose definitions would otherwise bloat every turn's context. >json
+  false) marks a situational server (a debugger, reverse-engineering tool,
+  ...). Its tools are still discovered at turn start and activated eagerly —
+  a mid-turn activation would grow the tool set and invalidate the provider's
+  prompt-cache prefix, which costs more than the context those definitions
+  occupy — so the flag no longer defers tool exposure. A `mcp_<server>` loader
+  tool remains registered (idempotent) for compatibility. >json
 
     {
       "mcp": {
@@ -586,8 +584,8 @@ for the prelude, a gauge for a finished-turn reading, a broom for cleared
 output, a stop for a cancelled turn, a fork for a fork record; a close_session
 call shows a logout mark. An MCP call is
 any tool registered under the backend's reserved `mcp_` prefix — either
-`mcp_<server>_<tool>` or a lazy server's `mcp_<server>` loader, which pulls
-that server's definitions into context — so a new server needs no badge
+`mcp_<server>_<tool>` or a lazy server's `mcp_<server>` loader — so a new
+server needs no badge
 config. A fork also badges the frontmatter fold.
 An `# @assistant` heading reports its own turn instead of an outcome: the fill
 of the model's context window as a bare percentage, in a muted color while
