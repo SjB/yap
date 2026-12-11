@@ -32,14 +32,14 @@ type ServerConfig struct {
 	// exposes all; an explicit empty list exposes none.
 	Tools []string `json:"tools,omitempty"`
 
-	// Lazy defers a server's tool definitions: instead of exposing every tool
-	// in context every turn, a single loader tool (mcp_<server>) summarizes
-	// what the server offers, and the definitions enter context only once they
-	// are needed. Calling a listed tool directly also works: the call activates
-	// the server and then runs, so lazy never costs a round-trip. Activation
-	// persists for the connection (the backend's lifetime); a config change
-	// re-arms it. Use for situational servers (a debugger, reverse-engineering
-	// tool, ...) whose definitions would otherwise bloat every turn's context.
+	// Lazy marks a situational server (a debugger, reverse-engineering tool,
+	// ...). The server is still connected and its tools discovered at turn
+	// start; the turn loop activates it eagerly (see syncMCPTools) so the tool
+	// set stays stable across a turn and the provider's cached prompt prefix
+	// survives. A mid-turn activation would grow the tool set and invalidate
+	// that cache, which costs far more on a subscription plan than the context
+	// the definitions occupy. The flag is retained so existing settings keep
+	// working, but it no longer defers tool exposure.
 	Lazy bool `json:"lazy,omitempty"`
 }
 
