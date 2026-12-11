@@ -158,6 +158,48 @@ func TestDoStreamPreservesOrderedPartsAcrossToolResult(t *testing.T) {
 	}
 }
 
+// TestDoStreamOpenAIStripsReasoningFromHistory: OpenAI's replayed reasoning
+// items break the prompt-cache prefix, so the adapter must drop them while
+// keeping the visible text and tool calls. Other providers keep reasoning.
+func TestDoStreamOpenAIStripsReasoningFromHistory(t *testing.T) {
+	fake := &fakeModel{}
+	m := &modelImpl{model: fake, name: "openai"}
+
+	history := []llm.Message{
+		{Role: llm.RoleUser, Content: []llm.Part{{Type: llm.PartText, Text: "go"}}},
+		{Role: llm.RoleAssistant, Content: []llm.Part{
+			{Type: llm.PartReasoning, Text: "think", ProviderOptions: map[string]any{"encryptedContent": "opaque"}},
+			{Type: llm.PartText, Text: "answer"},
+			{Type: llm.PartToolCall, ToolCallID: "c1", ToolName: "t", ToolInput: json.RawMessage(`{}`)},
+		}},
+	}
+	s, err := m.DoStream(context.Background(), llm.Params{Messages: history, Tools: []llm.Tool{{Name: "t"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range s.Events {
+	}
+	if r := s.Result(); r.Err != nil {
+		t.Fatal(r.Err)
+	}
+	if len(fake.gotParams) != 1 {
+		t.Fatalf("expected 1 call, got %d", len(fake.gotParams))
+	}
+	asst := fake.gotParams[0].Messages[1]
+	if asst.Role != provider.RoleAssistant {
+		t.Fatalf("assistant role = %v", asst.Role)
+	}
+	if len(asst.Content) != 2 {
+		t.Fatalf("assistant parts = %d, want 2 (reasoning stripped): %+v", len(asst.Content), asst.Content)
+	}
+	if asst.Content[0].Type != provider.PartText || asst.Content[0].Text != "answer" {
+		t.Fatalf("text part wrong: %+v", asst.Content[0])
+	}
+	if asst.Content[1].Type != provider.PartToolCall || asst.Content[1].ToolCallID != "c1" {
+		t.Fatalf("tool-call part wrong: %+v", asst.Content[1])
+	}
+}
+
 // TestToLLMUsage pins the provider-specific normalization: Google folds
 // thinking into completion, OpenAI keeps output_tokens as-is (reasoning
 // already included), and Anthropic's cache-creation tokens survive.

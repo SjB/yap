@@ -347,6 +347,19 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 			}
 			continue
 		}
+		// OpenAI's Responses API replays reasoning items (encrypted_content +
+		// a summary) to continue a stateless conversation, but those items do
+		// not round-trip byte-identically across steps: the prompt-cache prefix
+		// breaks and the transcript is re-billed uncached on every step. The
+		// audit shows it as cache_read flapping 0 <-> 70k while DeepSeek, which
+		// has no reasoning round-trip, caches monotonically at 99%. Drop the
+		// reasoning parts for OpenAI only so the input is deterministic (text +
+		// tool calls + tool results): the model re-reasons from visible content,
+		// as it already does on every cache miss. Other providers require their
+		// signatures/encrypted content passed back, so their parts stay intact.
+		if m.name == "openai" {
+			msg = withoutReasoning(msg)
+		}
 		rest = append(rest, toSDKMessage(msg))
 	}
 	// A request with only system messages (an empty user prompt) must still
@@ -437,6 +450,23 @@ func toLLMUsage(name string, u provider.Usage) llm.Usage {
 		CacheReadTokens:  u.CacheReadTokens,
 		CacheWriteTokens: u.CacheWriteTokens,
 	}
+}
+
+// withoutReasoning returns msg with reasoning parts removed. See the call
+// site in DoStream: reasoning items are the one part of the replayed history
+// that does not round-trip byte-identically across steps for OpenAI, so they
+// break the prompt-cache prefix. A fresh slice is allocated so the caller's
+// message array is not mutated.
+func withoutReasoning(msg llm.Message) llm.Message {
+	out := make([]llm.Part, 0, len(msg.Content))
+	for _, p := range msg.Content {
+		if p.Type == llm.PartReasoning {
+			continue
+		}
+		out = append(out, p)
+	}
+	msg.Content = out
+	return msg
 }
 
 func partsText(parts []llm.Part) string {
