@@ -158,49 +158,6 @@ func TestDoStreamPreservesOrderedPartsAcrossToolResult(t *testing.T) {
 	}
 }
 
-// runStream drains one DoStream call and fails the test on error.
-func runStream(t *testing.T, m *modelImpl, params llm.Params) {
-	t.Helper()
-	s, err := m.DoStream(context.Background(), params)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for range s.Events {
-	}
-	if r := s.Result(); r.Err != nil {
-		t.Fatal(r.Err)
-	}
-}
-
-// TestDoStreamSystemRouting pins where the system prompt lands: OpenAI keeps
-// it in Messages (so the Responses API sends it as a prompt-cached developer
-// message in `input`, not the uncached top-level `instructions`); every other
-// provider still gets it as the top-level System prompt.
-func TestDoStreamSystemRouting(t *testing.T) {
-	sys := llm.Message{Role: llm.RoleSystem, Content: []llm.Part{{Type: llm.PartText, Text: "sys"}}}
-	user := llm.Message{Role: llm.RoleUser, Content: []llm.Part{{Type: llm.PartText, Text: "go"}}}
-
-	fakeOpen := &fakeModel{}
-	mo := &modelImpl{model: fakeOpen, name: "openai"}
-	runStream(t, mo, llm.Params{Messages: []llm.Message{sys, user}})
-	if got := fakeOpen.gotParams[0].System; got != "" {
-		t.Fatalf("openai System = %q, want empty (system must stay in input)", got)
-	}
-	if len(fakeOpen.gotParams[0].Messages) != 2 || fakeOpen.gotParams[0].Messages[0].Role != provider.RoleSystem {
-		t.Fatalf("openai messages = %+v, want system preserved as the first message", fakeOpen.gotParams[0].Messages)
-	}
-
-	fakeAnt := &fakeModel{}
-	ma := &modelImpl{model: fakeAnt, name: "anthropic"}
-	runStream(t, ma, llm.Params{Messages: []llm.Message{sys, user}})
-	if got := fakeAnt.gotParams[0].System; got != "sys" {
-		t.Fatalf("anthropic System = %q, want sys", got)
-	}
-	if len(fakeAnt.gotParams[0].Messages) != 1 || fakeAnt.gotParams[0].Messages[0].Role != provider.RoleUser {
-		t.Fatalf("anthropic messages = %+v, want only the user message", fakeAnt.gotParams[0].Messages)
-	}
-}
-
 // TestToLLMUsage pins the provider-specific normalization: Google folds
 // thinking into completion, OpenAI keeps output_tokens as-is (reasoning
 // already included), and Anthropic's cache-creation tokens survive.

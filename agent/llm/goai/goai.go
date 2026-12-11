@@ -342,17 +342,7 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 	rest := make([]provider.Message, 0, len(params.Messages))
 	for _, msg := range params.Messages {
 		if msg.Role == llm.RoleSystem {
-			// OpenAI's Responses API bills top-level `instructions` at the
-			// uncached input rate on every request; only the `input` array is
-			// prompt-cached. Keep the system prompt in `input` (as a developer
-			// message) so the stable prefix — system + tools + history — is
-			// reused across steps. Every other provider wants the system prompt
-			// at the top level (Anthropic `system`, Gemini `systemInstruction`,
-			// the OpenAI-compat path prepends its own `system` message), so
-			// those still extract it into WithSystem.
-			if m.name == "openai" {
-				rest = append(rest, toSDKMessage(msg))
-			} else if s := partsText(msg.Content); s != "" {
+			if s := partsText(msg.Content); s != "" {
 				system = append(system, s)
 			}
 			continue

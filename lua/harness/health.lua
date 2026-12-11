@@ -398,7 +398,7 @@ local function check_mcp()
     end
   end
   if #lazy > 0 then
-    lines[#lines + 1] = "lazy: " .. table.concat(lazy, ", ")
+    lines[#lines + 1] = "lazy (tools load on first use): " .. table.concat(lazy, ", ")
   end
   return item(name, "ok", lines)
 end
