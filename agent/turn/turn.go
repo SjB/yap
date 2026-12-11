@@ -241,8 +241,8 @@ type Boundary struct {
 // markers and streams assistant prose live. Prose from a tool-bearing round
 // stays where it streamed (before the tool regions), matching the model's
 // part order: preamble text precedes the calls it introduces.
-func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Message, out *bufio.Writer, wrote bool, allowed *[]string) (*step, error) {
-	stream, err := model.DoStream(ctx, llm.Params{Messages: messages, Tools: providerToolDefs(allowed)})
+func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Message, out *bufio.Writer, wrote bool, allowed *[]string, cacheKey string) (*step, error) {
+	stream, err := model.DoStream(ctx, llm.Params{Messages: messages, Tools: providerToolDefs(allowed), PromptCacheKey: cacheKey})
 	if err != nil {
 		return nil, err
 	}
@@ -509,6 +509,23 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	utils.SetCacheBase(req.CacheDir)
 	utils.SetSessionsRoot(req.SessionsDir)
 	syncMCPTools(ctx, cfg.MCP)
+	// promptCacheKey is a stable per-session routing hint for OpenAI prompt
+	// caching. On models before GPT-5.6 (e.g. gpt-6.1-sol) OpenAI routes cache
+	// requests by a hash of the prompt prefix; a stable key keeps the steps of
+	// one conversation on the same cache machine so the growing transcript
+	// prefix is actually reused. Derived from the session folder (via the
+	// assets/cache dirs), so it is identical across all steps and turns of the
+	// session, and absent for a one-shot `yap send` (no session to pin).
+	var promptCacheKey string
+	if req.AssetsDir != "" || req.CacheDir != "" {
+		base := req.AssetsDir
+		if base == "" {
+			base = req.CacheDir
+		}
+		h := fnv.New64a()
+		_, _ = h.Write([]byte(base))
+		promptCacheKey = fmt.Sprintf("yap:%x", h.Sum64())
+	}
 	enabled := cfg.Sandbox.Enabled == nil || *cfg.Sandbox.Enabled
 	safety.SetSandboxConfig(safety.SandboxConfig{
 		Enabled:    enabled,
@@ -782,7 +799,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 				}
 			}
 		}
-		t, err := streamStep(ctx, modelImpl, messages, out, wrote, req.Tools)
+		t, err := streamStep(ctx, modelImpl, messages, out, wrote, req.Tools, promptCacheKey)
 		if err != nil {
 			// No retry here: the adapter retries the request that opens the
 			// stream (llm/goai), before any chunk is consumed. Past this point

@@ -112,6 +112,11 @@ type Result struct {
 type Params struct {
 	Messages []Message
 	Tools    []Tool
+	// PromptCacheKey is a stable per-conversation routing hint for the
+	// provider's prompt cache. OpenAI uses it on models before GPT-5.6 to keep
+	// one conversation's steps on the same inference machine, so the growing
+	// transcript prefix actually reuses cached KV state. Empty means omit.
+	PromptCacheKey string
 }
 
 // Stream yields display events then, once drained, the final Result.

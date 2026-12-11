@@ -231,6 +231,36 @@ func TestRouteMessages(t *testing.T) {
 	}
 }
 
+// TestDoStreamOpenAIPromptCacheKey: OpenAI requests carry a stable
+// prompt_cache_key (a routing hint that keeps one conversation's steps on the
+// same cache machine); other providers must not receive it.
+func TestDoStreamOpenAIPromptCacheKey(t *testing.T) {
+	fake := &fakeModel{}
+	m := &modelImpl{model: fake, name: "openai", authOptions: map[string]any{"store": false}}
+	msgs := []llm.Message{{Role: llm.RoleUser, Content: []llm.Part{{Type: llm.PartText, Text: "go"}}}}
+
+	s, err := m.DoStream(context.Background(), llm.Params{Messages: msgs, PromptCacheKey: "yap:abc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range s.Events {
+	}
+	if got := fake.gotParams[0].ProviderOptions["prompt_cache_key"]; got != "yap:abc" {
+		t.Fatalf("prompt_cache_key = %v, want yap:abc", got)
+	}
+
+	// A non-OpenAI provider must not get the key (it would be passed through as
+	// an unknown parameter and some providers reject those).
+	fake2 := &fakeModel{}
+	m2 := &modelImpl{model: fake2, name: "deepseek"}
+	if _, err := m2.DoStream(context.Background(), llm.Params{Messages: msgs, PromptCacheKey: "yap:abc"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fake2.gotParams[0].ProviderOptions["prompt_cache_key"]; got != nil {
+		t.Fatalf("deepseek must not receive prompt_cache_key, got %v", got)
+	}
+}
+
 // TestToLLMUsage pins the provider-specific normalization: Google folds
 // thinking into completion, OpenAI keeps output_tokens as-is (reasoning
 // already included), and Anthropic's cache-creation tokens survive.

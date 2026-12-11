@@ -403,7 +403,20 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 	if m.name == "anthropic" {
 		opts = append(opts, sdk.WithPromptCaching(true), sdk.WithCacheTTL("1h"))
 	}
-	if provOpts := mergeProviderOptions(m.authOptions, m.options); len(provOpts) > 0 {
+	provOpts := mergeProviderOptions(m.authOptions, m.options)
+	// OpenAI prompt caching on models before GPT-5.6 routes requests by a
+	// hash of the prompt prefix; a stable prompt_cache_key keeps the steps of
+	// one conversation on the same cache machine. Without it the cache
+	// location can flip between steps (identical prefixes hitting different
+	// machines), which reads as cache_read flapping 0 <-> full. The fork maps
+	// this key straight onto the Responses `prompt_cache_key` field.
+	if m.name == "openai" && params.PromptCacheKey != "" {
+		if provOpts == nil {
+			provOpts = map[string]any{}
+		}
+		provOpts["prompt_cache_key"] = params.PromptCacheKey
+	}
+	if len(provOpts) > 0 {
 		opts = append(opts, sdk.WithProviderOptions(provOpts))
 	}
 
