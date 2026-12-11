@@ -2,18 +2,9 @@ package safety
 
 import "regexp"
 
-// The gate is a tool call's pre-execution approval check: the call either
-// runs immediately or pauses the turn for an explicit Run/Deny. The rules are
-// static and declared in the tool's own source file (see tools.Gate), so there
-// is no model in the loop and no advisory middle tier.
-//
-// A rule inspects one of two views of the call: the text a path-taking tool
-// names, or the parsed shell program of a bash call (shell.go), so its rules
-// talk about the commands that will run rather than words that happen to appear
-// in the line. Neither view is a security boundary — the sandbox (sandbox.go)
-// is — which is why the gate covers exactly what the sandbox cannot see:
-// network egress, remote side effects, privilege escalation, secret material.
-// Why a rule that only restates the write barrier is not here: :help yap-guard-gate.
+// The gate is a tool call's pre-execution approval check: the call either runs
+// immediately or pauses the turn for an explicit Run/Deny. Rules are declared
+// in the tool's source file (tools.Gate). See :help yap-guard-gate.
 
 // Rule is one static approval rule for a tool call. Rules are declared in the
 // tool's source file, in order; the first match supplies the reason shown in

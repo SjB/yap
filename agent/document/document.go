@@ -61,7 +61,7 @@ type scan struct {
 	regions     []Region
 	inner       [][]Heading         // per-region inner headings, same index as regions
 	tool        int                 // index of the open tool region, -1 when none
-	fence       render.FenceTracker // the shared render.FenceLine state machine
+	fence       render.FenceTracker // the shared fence state machine
 	inComment   bool
 	commentTool bool // the open comment is a multi-line tool header
 }

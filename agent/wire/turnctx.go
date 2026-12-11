@@ -2,11 +2,9 @@ package wire
 
 import "context"
 
-// The currently-running turn's context. serve derives it per turn and hands
-// it to runTurn, which installs it here (and clears it on return). Tools
-// consult it to abort promptly when the frontend cancels a turn — instead of
-// the old kill-the-process model, which tore down every tool's state on
-// stop(). Package-level mutable state, matching
+// The currently-running turn's context. RunCached installs it per turn (and
+// clears it on return). Tools consult it to abort promptly when the frontend
+// cancels a turn. Package-level mutable state, matching
 // ApprovalReplies/SubagentReplies: the tool interface (Run(input) -> result)
 // carries no context, so this is the one place a tool can reach cancellation.
 var turnCtx context.Context = context.Background()

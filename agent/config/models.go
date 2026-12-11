@@ -139,7 +139,7 @@ func combosJSON(combos []tools.ModelCombo) []ComboJSON {
 	return out
 }
 
-// listModels queries the provider's native model endpoint. Unknown providers
+// ListModels queries the provider's native model endpoint. Unknown providers
 // use the conventional OpenAI-compatible GET base_url/models shape.
 func ListModels(ctx context.Context, providerName, baseURL, apiKey string) ([]string, error) {
 	var endpoint string

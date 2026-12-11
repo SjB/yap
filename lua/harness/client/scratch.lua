@@ -13,8 +13,6 @@ end
 local steer = state.steer
 local running = state.running
 
--- Only the two control headings delimit sections. Other # @ lines are content.
--- The queue body is one message; a steer is one multiline body.
 local function section_name(line)
   local name = line:match("^# @([%a]+)%s*$")
   if name == "steer" or name == "queue" then
@@ -57,7 +55,7 @@ local function scratch_section_lines(scratch, name)
   return util.trim_blank(body)
 end
 
---- Replace one scratch section's body (used by the steer event handler).
+--- Replace one scratch section's body.
 function M.set_section(scratch, name, body)
   local heading, finish = scratch_section(scratch, name)
   if not heading then
@@ -65,8 +63,8 @@ function M.set_section(scratch, name, body)
   end
   vim.api.nvim_buf_set_lines(scratch, heading, finish, false, #body > 0 and body or { "" })
   M.refresh(scratch)
-  -- A consumed draft must not reappear after a restart. Ordinary edits remain
-  -- under native :write control; only consumption commits immediately.
+  -- Consumption commits immediately (R-scratch-sections); ordinary edits stay
+  -- under native :write control.
   local ok, err = pcall(vim.api.nvim_buf_call, scratch, function()
     vim.cmd("silent write")
   end)

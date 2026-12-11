@@ -6,17 +6,12 @@ import (
 	"strings"
 )
 
-// SlimArgs returns a compact stand-in for a tool call's arguments for
-// the yap:tool header in the buffer (R-tool-region). write/edit calls can carry
-// kilobytes of content that the user already sees as the yap:ui diff
-// below the header, so the header — which parse_buffer flattens into
-// the model's transcript on later sends — keeps only the shape
-// ("[N lines]"); the file on disk is the ground truth and the full
-// arguments are in the audit log (the tool_call event). ok is false when the
-// tool is not slimmed, when the arguments do not parse, or when they do not
-// carry the exact fields being summarized — a confidently wrong header
-// ("[0 lines]" for a call that did write content) is worse than the raw
-// arguments, which the caller then keeps verbatim.
+// SlimArgs returns a compact stand-in for a tool call's arguments for the
+// yap:tool header in the buffer (R-tool-region). ok is false when the tool is
+// not slimmed, when the arguments do not parse, or when they do not carry the
+// exact fields being summarized — a confidently wrong header ("[0 lines]" for
+// a call that did write content) is worse than the raw arguments, which the
+// caller then keeps verbatim.
 func SlimArgs(name, argsJSON string) (args any, ok bool) {
 	// lineCount reports the line count of a text block the way an editor
 	// shows it: a single trailing newline terminates the last line instead

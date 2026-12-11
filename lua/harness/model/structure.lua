@@ -48,8 +48,7 @@ end
 -- One O(n) forward pass over the buffer produces the structural units the
 -- three views fold. Fences and multi-line HTML comments are tracked so a
 -- fake `# @user` inside a fenced tool result, or a `-->` inside a fence,
--- can't split the structure. This mirrors the old classify() state machine
--- but emits fold ranges instead of per-line level strings.
+-- can't split the structure.
 --
 --   headings = { {role="system"|"user"|"assistant", line}, … }  (in order)
 --   regions  = { {kind="tool"|"thinking"|"error"|"prelude"|"turn_reading"|"tool_output_cleared"|"turn_stopped"|"session_forked"|…, start, finish}, … }
@@ -62,7 +61,7 @@ end
 --
 -- The scanner keeps its mutable state (open fence/comment/tool region) in a
 -- `ctx` table so a pure tail append can resume from a checkpoint instead of
--- rescanning the whole buffer (R-stream-parse): a streaming reply appends to
+-- rescanning the whole buffer (R-single-reader): a streaming reply appends to
 -- the last line, which never shifts existing line numbers, so the only work
 -- is re-classifying the tail.
 local model_cache = {} -- buf -> { tick, parse, ctx, checkpoint, tail_clean }
@@ -118,8 +117,6 @@ local function step(ctx, i, line)
       -- and key to the open tool's start line.
       local tool_start = ctx.tool and ctx.tool.start
       if ev.type == "guard_decision" and type(ev.outcome) == "string" then
-        -- A guard decision sits inside its tool region, just before the
-        -- closer.
         ctx.guard_decisions[#ctx.guard_decisions + 1] = {
           line = i,
           tool_start = tool_start,
@@ -421,8 +418,7 @@ end
 -- killed stream, or a hand-edited buffer): bound it at its first inner heading
 -- and restore that heading as a real message boundary, so it can never swallow
 -- the rest of the conversation. A *closed* region keeps its inner headings as
--- content — a model quoting `# @user` inside a tool result must not split the
--- message (R-markers-not-sent: the result is ordinary transcript text).
+-- content (R-single-reader).
 local function view(ctx, count, fm_end)
   attach_assistant(ctx)
   local open

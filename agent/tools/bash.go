@@ -33,17 +33,9 @@ func init() {
 	Gate("bash", func(a *bashArgs) string { return a.Command }, bashRules...)
 }
 
-// bashRules are the bash tool's static guard rules. They fire on the parsed
-// command line (safety.Shell), not on the raw text, so the command word, its
-// arguments, pipelines and substitutions decide — a commit message that
-// mentions `ssh`, or an rg pattern that quotes `crontab -e`, is not a match.
-//
-// They cover what the sandbox cannot see: egress, remote side effects,
-// privilege escalation and secret material. A rule that only restates the
-// write barrier (`rm -rf /`, a redirect onto /etc) is deliberately absent, and
-// so is one that fires on ordinary work (`git commit`, `npm run build`,
-// in-project `rm -rf`): a prompt on routine commands teaches the human to
-// approve without reading. See :help yap-guard-gate.
+// bashRules are the bash tool's static guard rules. Shell rules fire on the
+// parsed command line (safety.Shell), not on the raw text; the fork-bomb
+// pattern matches the raw text. See :help yap-guard-gate.
 var bashRules = append([]safety.Rule{
 	// A raw network tool opening a listener or running a program on the far
 	// side is the injected-payload shape, and the sandbox does not unshare the
@@ -507,8 +499,7 @@ func dataReadsFile(flag, val string) bool {
 
 // shortFlagLetters extracts the leading run of ASCII letters from a short
 // option field, so a glued value (starting at `/`, `@`, `=`, a digit, …) is
-// not scanned as further clustered flags: `-so/tmp/out` → "so", `-Axyz` →
-// "A" (a user-agent "xyz" must not read as clustered flags).
+// not scanned as further clustered flags: `-so/tmp/out` → "so".
 func shortFlagLetters(f string) string {
 	i := 1
 	for i < len(f) {
@@ -558,9 +549,7 @@ func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, er
 		return "", "", fmt.Errorf("empty command")
 	}
 	// A command that matched a static guard rule was already approved by the
-	// human before it ran (the gate pauses pre-execution). Sandboxing it again
-	// would only prompt a second time for the same command, so it runs
-	// unsandboxed — that approval IS the blessing to run it unconfined.
+	// human before it ran, so it runs unsandboxed (R-compiled-tools).
 	raw, _ := json.Marshal(a)
 	preApproved := Match("bash", raw) != ""
 
@@ -616,7 +605,7 @@ func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, er
 func runSandboxed(command, projectDir string, buildCmd func() *exec.Cmd, timeout time.Duration, outcome **wire.ToolOutcome) (string, error) {
 	text, exit, err := wire.RunStreamedOutcome("bash", command, safety.SandboxWrap(command, projectDir), timeout, outcome)
 	if err != nil {
-		return text, err // bwrap start failure (should not happen: Active() probed it)
+		return text, err // bwrap start failure (should not happen: SandboxActive() probed it)
 	}
 	if !safety.SandboxViolated(text, exit) {
 		return text, nil

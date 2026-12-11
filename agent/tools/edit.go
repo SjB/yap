@@ -28,8 +28,8 @@ func init() {
 			"if any edit fails, none are applied. Editing a secret path (~/.ssh, ~/.aws, /run/agenix, ...) "+
 			"or outside the project pauses for user approval. To create files use write.",
 		func(a *editArgs) (string, string, error) { return runEdit(a) })
-	// Secret paths are approvable, not silently edited: pause for Run/Deny.
-	// A target outside the writable allowlist (project + assets) also pauses.
+	// Secret paths and targets outside the writable allowlist pause for
+	// Run/Deny (R-compiled-tools).
 	Gate("edit", func(a *editArgs) string { return a.Path },
 		safety.SecretPathRule("edits a secret path"),
 		safety.OutsideWritableRule("edit target outside allowed write paths (pre-run)"))

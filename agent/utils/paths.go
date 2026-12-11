@@ -61,8 +61,7 @@ func ExpandHome(p string) string {
 // the one place the XDG rule lives — settings.json, the chatgpt.json
 // credentials and the auth lock files all resolve through it. A relative
 // $XDG_CONFIG_HOME is ignored, matching the XDG spec and the Lua side
-// (harness.path): a bad value must never move yap's state into the project
-// directory.
+// (harness.path) — R-data-paths.
 func ConfigDir() string {
 	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" && filepath.IsAbs(xdg) {
 		return filepath.Join(xdg, "yap")
@@ -146,9 +145,8 @@ func AssetsBase() string {
 // downloads, quick-inspection clones — everything big or re-derivable that
 // must NOT sync. It is the non-synced counterpart to assetsBase (the durable
 // counterpart) and lives under the XDG cache home, outside the synced sessions
-// tree. Only the sandbox consumes it (it binds the dir writable so the agent's
-// bash can use it); the write/edit allowlist deliberately excludes it, matching
-// assetsBase's exclusion of the build caches. Empty means no session cache dir
+// tree. The sandbox binds it writable, the write/edit allowlist includes it,
+// and SessionTmp/ScratchBase live under it. Empty means no session cache dir
 // (a one-shot `yap send`), in which case the sandbox adds no bind.
 var cacheBase string
 

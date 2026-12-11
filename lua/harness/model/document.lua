@@ -23,7 +23,7 @@ function M.append_text(buf, text)
   local fold = require("harness.ui.fold")
   -- append_text only ever extends the last line, so the fold engine can
   -- capture just the tail fold and extend the cached structural parse instead
-  -- of rescanning the whole buffer (R-stream-parse).
+  -- of rescanning the whole buffer (R-single-reader).
   fold.before_change(buf, true)
   local row = vim.api.nvim_buf_line_count(buf) - 1
   local col = #(vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or "")
@@ -128,8 +128,7 @@ end
 
 --- The role of the buffer's last message heading (`# @user`, ...), or nil
 --- when the buffer has no heading yet. This is the single place that reads
---- "what message would an append land in", shared by the plain-text inserter
---- (append_message) and the snippet inserter so both reuse the trailing
+--- "what message would an append land in", so callers reuse the trailing
 --- heading instead of duplicating it.
 function M.trailing_role(buf)
   if not vim.api.nvim_buf_is_valid(buf) then

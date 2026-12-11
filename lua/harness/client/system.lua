@@ -15,7 +15,7 @@ end
 
 --- The "About Yap" boilerplate, independent of agents_file (the user's rules)
 --- and never stored in the session file. `buf` is used only for the per-send
---- session-path hint (the agent's scratch/assets location).
+--- location hints (this session's files, and the parent's for a fork/subagent).
 function M.about(buf)
   local skills = template.skills_intro_lines()
   local about = [[# About Yap

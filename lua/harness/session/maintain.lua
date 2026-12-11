@@ -61,7 +61,7 @@ function M.clear(buf, keep, opts)
     end
     return vim.fn.fnamemodify(apath, ":~") .. ":?"
   end
-  -- collect tool regions as { body first..last, header }; the body is the
+  -- collect tool regions as { body_start, body_finish, id }; the body is the
   -- result text only — the structural parse already excludes the header and
   -- the paired `yap:ui` diff, and sees through fences (a `<!-- yap:tool`
   -- quoted inside a fenced result is content, not a region).
@@ -70,9 +70,7 @@ function M.clear(buf, keep, opts)
   -- an edit at a region only shifts lines BELOW it, which have already been
   -- processed. The `lines` snapshot read above stays valid for the
   -- idempotency check (a region already replaced by a placeholder is
-  -- skipped). This removes the old full-buffer re-read per region — an
-  -- O(regions × n) loop that froze the editor on sessions with thousands
-  -- of tool calls.
+  -- skipped).
   local cleared = 0
   for r = #regions - keep, 1, -1 do
     local s, e = regions[r].body_start, regions[r].body_finish

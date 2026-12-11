@@ -40,9 +40,8 @@ func init() {
 			result := fmt.Sprintf("Successfully wrote %d bytes to %s", len(a.Content), a.Path)
 			return result, ui, nil
 		})
-	// Secret paths are approvable, not silently written: pause for Run/Deny.
-	// A target outside the writable allowlist (project + assets) also pauses,
-	// so the purpose-built file tools stay bounded like the bash sandbox.
+	// Secret paths and targets outside the writable allowlist pause for
+	// Run/Deny (R-compiled-tools).
 	Gate("write", func(a *writeArgs) string { return a.Path },
 		safety.SecretPathRule("writes a secret path"),
 		safety.OutsideWritableRule("write target outside allowed write paths (pre-run)"))

@@ -36,7 +36,7 @@ type rgOpts struct {
 	// combined captures stderr as well, so rg's own diagnostics can be
 	// reported instead of an opaque exit status.
 	combined bool
-	// hint is appended to rg's own diagnostics (e.g. search's "use ( not %("
+	// hint is appended to rg's own diagnostics (e.g. the Rust-vs-Vim regex
 	// note), since a bare rg message rarely tells the model what to fix.
 	hint string
 }
@@ -47,8 +47,6 @@ type rgOpts struct {
 // with truncateHead, and the truncation notice is appended when anything was
 // cut. Errors come back already labeled with the caller's invocation name.
 func runRG(args []string, o rgOpts) (string, error) {
-	// rg is a single process, so CommandContext's kill is enough — no
-	// process-group machinery needed.
 	ctx, cancel := context.WithTimeout(wire.TurnContext(), searchTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "rg", args...)
@@ -120,8 +118,7 @@ func init() {
 // attempt is one candidate ripgrep invocation in the search ladder. The raw
 // pattern is always first; a later candidate runs only when every earlier one
 // failed (parse error or no match), so a valid ripgrep regex is never
-// rewritten. The eager Vim/Lua translation this replaces corrupted patterns
-// like `func \(.*\) Run\(` before ripgrep ever saw them.
+// rewritten.
 type attempt struct {
 	pattern string
 	fixed   bool // --fixed-strings: search the literal text, never a regex
@@ -284,8 +281,7 @@ func (a *searchArgs) ripgrepArgs(at attempt) []string {
 }
 
 // vimEscapes are the Vim "magic" backslash escapes that have no PCRE meaning.
-// They are translated only when at least one is present, so a plain PCRE
-// pattern (which would never contain `\(`, `\|`, …) passes through untouched.
+// They are translated only when at least one is present.
 var vimEscapes = []struct{ from, to string }{
 	{`\%(`, `(?:`},
 	{`\(`, `(`},

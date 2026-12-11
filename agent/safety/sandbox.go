@@ -1,22 +1,6 @@
-// The bash sandbox: a bubblewrap (bwrap) execution barrier that turns bash
-// from "unsandboxed by design" into "least-privilege by default". The whole
-// filesystem is bind-mounted read-only, a small allowlist of directories (the
-// project dir, the session assets dir, the session cache dir, and the
-// build-tool caches) is re-mounted writable, /tmp is a private temp dir that
-// persists for the
-// session, and the secret directories are shadowed by empty mounts so they
-// cannot be read. A write the kernel refuses (EROFS) escalates to the human
-// through the normal approval gate — the same Run/Deny the static guard rules
-// use.
-//
-// This is the write/read barrier. It is NOT a network or confidentiality
-// boundary: the network namespace is shared, so a command can still reach the
-// internet and exfiltrate anything it can read.
-//
-// The same allowlist (WritableDirs / IsWritablePath) bounds the write and edit
-// tools, so every mutating tool shares one definition of "where the agent may
-// write". The escalation decision lives in the bash tool, next to the guard
-// rules this complements.
+// The bash sandbox: a bubblewrap (bwrap) execution barrier for the bash tool.
+// See :help yap-sandbox for the allowlist, shadowing, and EROFS escalation
+// contract.
 package safety
 
 import (
@@ -100,8 +84,9 @@ func probe() error {
 }
 
 // sandboxSetup returns the bwrap flags shared by every wrapped command: the
-// read-only root, a private /tmp, the writable allowlist binds, and the
-// deny-read shadow mounts.
+// read-only root, a session temp dir bound over the temp paths (private tmpfs
+// with no session cache dir), the writable allowlist binds, and the deny-read
+// shadow mounts.
 func sandboxSetup(projectDir string) []string {
 	args := []string{
 		"--ro-bind", "/", "/",
@@ -139,7 +124,7 @@ func sandboxSetup(projectDir string) []string {
 	for _, path := range shadowPaths() {
 		st, err := os.Stat(path)
 		if err != nil {
-			continue // nonexistent deny-read path: nothing to shadow (filterExisting)
+			continue // nonexistent deny-read path: nothing to shadow
 		}
 		if st.IsDir() {
 			args = append(args, "--tmpfs", path) // empty ephemeral dir

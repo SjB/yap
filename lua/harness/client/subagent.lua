@@ -15,7 +15,6 @@ end
 local subagent_children = state.subagent_children
 local subagent_done = state.subagent_done
 local errors = state.errors
-local running = state.running
 local servers = state.servers
 
 local function subagent_result(parent, id, child, child_path, reply)
@@ -41,6 +40,13 @@ local function subagent_result(parent, id, child, child_path, reply)
       end
     end
     audit.flush_tail(parent, id)
+    local pending = state.subagent_pending[parent]
+    if pending then
+      pending[id] = nil
+      if next(pending) == nil then
+        state.subagent_pending[parent] = nil
+      end
+    end
     local result = "error: " .. (errors[child] or "subagent stopped without a result")
     if success then
       -- Reuse the transcript parser for headings and marker regions, including

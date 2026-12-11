@@ -690,8 +690,6 @@ function M.toggle_auto_accept(owner)
   owner = board_owner(owner)
   state.auto_accept[owner] = not state.auto_accept[owner] or nil
   if state.auto_accept[owner] then
-    -- Sweep the owner's own parked request and every subagent's, so a parent's
-    -- auto-accept covers the whole conversation it delegates.
     if state.pending_approvals[owner] then
       harness().answer_approval(owner, true, true)
     end
@@ -703,10 +701,8 @@ function M.toggle_auto_accept(owner)
         end
       end
     end
-    M.touch(owner)
-  else
-    M.touch(owner)
   end
+  M.touch(owner)
 end
 
 --- Refresh a visible board. A new approval retakes focus within its drawer;

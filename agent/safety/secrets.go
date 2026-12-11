@@ -43,11 +43,6 @@ var secretLocations = []string{
 // and agenix keys. Decrypted agenix secrets are served from /run/agenix;
 // their encrypted .age files in a flake are safe to read and are NOT
 // blocked — age encryption is the point.
-//
-// `/run/agenix` is itself a symlink to `/run/agenix.d/<n>`, and the
-// resolved path does not sit under it, so both directories are listed (see
-// secretLocations) or a read of the resolved path (or of /run/agenix.d itself)
-// walks straight past the guard.
 var secretPaths = buildSecretPaths()
 
 func buildSecretPaths() []string {
@@ -76,7 +71,7 @@ func SecretPaths() []string {
 	return out
 }
 
-// pathIsUnder reports whether path equals dir or sits directly under it.
+// pathIsUnder reports whether path equals dir or sits anywhere under it.
 // dir is cleaned; empty and root directories never match. Shared by
 // isSecretPath and sandbox.under so the two containment checks cannot drift.
 func pathIsUnder(path, dir string) bool {

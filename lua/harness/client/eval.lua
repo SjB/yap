@@ -241,9 +241,6 @@ function M.eval(opts)
   local selected = replace and table.concat(sent, "\n") or ""
 
   local function run(instruction)
-    if instruction == "" then
-      return
-    end
     local provider, model = M.combo()
     if not provider then
       vim.notify("yap eval: no model configured (set model_groups.flash)", vim.log.levels.ERROR)

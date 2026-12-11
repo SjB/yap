@@ -12,7 +12,7 @@ vim.api.nvim_create_user_command("Yap", function(cmd)
     -- resolves against the project cwd, so a bare filename lands beside the
     -- files being discussed, not in yap's data root.
     if arg:sub(1, 1) == "~" then
-      arg = vim.env.HOME .. arg:sub(2)
+      arg = require("harness.path").expand_home(arg)
     end
     local path = vim.fn.fnamemodify(arg, ":p")
     if vim.fn.isdirectory(path) == 1 then
@@ -63,7 +63,7 @@ end, {
   range = true,
   nargs = "?",
   bang = true,
-  desc = "Discuss the selection in a hidden eval session; ! replaces it with the model's output (one-shot, no tools)",
+  desc = "Discuss the selection in an eval session (a regular session in a split); ! replaces it with the model's output (one-shot, no tools)",
 })
 
 vim.api.nvim_create_user_command("YapFork", function(cmd)

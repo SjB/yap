@@ -53,8 +53,8 @@ function M.rule_width(buf)
   return 80
 end
 
---- A muted horizontal rule spanning `width` cells: the separator the live
---- tail draws between command blocks and the guard board between entries.
+--- A muted horizontal rule (at least 20 cells): the separator the live tail
+--- draws between command blocks.
 function M.rule_line(width)
   return ("─"):rep(math.max(20, width))
 end

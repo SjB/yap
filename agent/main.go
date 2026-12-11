@@ -18,11 +18,8 @@
 // request.json: {"messages":[{"role":"system|user|assistant","content":"..."}]}
 //
 // Providers live in ~/.config/yap/settings.json; model pricing is the
-// committed catalog in agent/price. Tools are Go files
-// in the agent/tools/ package (one file per tool, self-registering) — edit and
-// recompile to change them. Native providers (OpenAI Responses, Anthropic,
-// Google/Gemini, DeepSeek) and any OpenAI-compatible /chat/completions
-// endpoint (Moonshot/Kimi, OpenRouter, z.ai, ...) work via the GoAI adapter.
+// committed catalog in agent/price. Tools are Go files in agent/tools
+// (R-compiled-tools); providers work via the GoAI adapter (R-goai-adapter).
 package main
 
 import (
@@ -71,7 +68,7 @@ func main() {
 	switch os.Args[1] {
 	case "send":
 		fs := flag.NewFlagSet("send", flag.ExitOnError)
-		provider := fs.String("provider", "", "provider name from config.json")
+		provider := fs.String("provider", "", "provider name from settings.json")
 		model := fs.String("model", "", "model name")
 		_ = fs.Parse(os.Args[2:]) // ExitOnError: Parse exits on bad flags
 		if *provider == "" || *model == "" {
@@ -146,12 +143,8 @@ func main() {
 	}
 }
 
-// serve keeps tool state (including MCP connections and background jobs) in
-// this process across turns.
-// All Go→Lua traffic is newline-delimited JSON frames on one channel (see
-// agent/wire/frames.go): text, event, tool_output, request and turn_complete.
-// One channel means total ordering, so the frontend needs no cross-pipe
-// completion barrier.
+// serveRequest is the `turn` record's top level: the turn.Request payload
+// plus the provider/model and protocol version.
 type serveRequest struct {
 	turn.Request
 	Provider string `json:"provider"`
@@ -226,6 +219,9 @@ func emitTerminal(err error) {
 	wire.EmitTurnComplete(err == nil, werr)
 }
 
+// serve runs the persistent per-session backend: it keeps tool state (MCP
+// connections, background jobs) across turns and frames all Go→Lua traffic on
+// one stdout channel (R-framed-stream).
 func serve(in io.Reader, out io.Writer) error {
 	tools.SubagentReplies = make(map[string]chan tools.SubagentReply)
 	tools.SubagentProgresses = make(map[string]chan tools.SubagentProgress)
@@ -237,9 +233,6 @@ func serve(in io.Reader, out io.Writer) error {
 		tools.SubagentStop = nil
 		wire.ApprovalReplies = nil
 	}()
-	// All Go→Lua traffic is framed JSON on stdout: text frames (buffer
-	// content), event frames (audit), tool_output frames (live tail), and
-	// request/turn_complete frames. One channel, total ordering.
 	oldOut := wire.SetFrameWriter(out)
 	defer wire.SetFrameWriter(oldOut)
 	requests := make(chan []byte)
@@ -338,11 +331,7 @@ func serve(in io.Reader, out io.Writer) error {
 		close(requests)
 	}()
 
-	// Native history for this session's buffer: one serve process serves every
-	// turn, so replaying the provider's own items (reasoning, tool calls,
-	// tool results) across turns costs nothing and dies with the process — a
-	// restart is a cold cache, which is the behaviour without one
-	// (R-prompt-cache).
+	// Native history for this session's buffer (R-prompt-cache).
 	var native turn.NativeHistory
 
 	for line := range requests {
@@ -378,8 +367,6 @@ func serve(in io.Reader, out io.Writer) error {
 			}
 			updateMu.Unlock()
 		}
-		// The terminal frame: every text/event/tool_output frame above is
-		// already on the channel (one channel, total ordering).
 		emitTerminal(err)
 	}
 	return <-readErr

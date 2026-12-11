@@ -1,5 +1,5 @@
-// Package goai adapts the GoAI SDK to Yap's provider surface. It is the only
-// package in the repository that imports github.com/zendev-sh/goai (and its
+// Package goai adapts the GoAI SDK to Yap's provider surface. Outside tests
+// it is the only package that imports github.com/zendev-sh/goai (and its
 // provider subpackages); the agent loop and tools only see Yap-owned types.
 package goai
 
@@ -117,7 +117,7 @@ func transient(err error) bool {
 	return isNetworkError(err)
 }
 
-// Classify maps a provider error onto Yap's wire error codes (utils.Code*)
+// Classify maps a provider error onto Yap's wire error codes (wire.Code*)
 // plus a small machine-readable data payload, so the frontend branches on a
 // code instead of string-matching the message. APIError first (its status
 // code separates auth from rate-limit), then the context-overflow sentinel,
@@ -162,12 +162,8 @@ func Classify(err error) (int, map[string]any) {
 }
 
 // retryAttempts bounds retries of a request that failed before any chunk of a
-// response was consumed. The SDK applies them (WithMaxRetries) around the call
-// that opens the stream and nothing else, which is what makes retrying safe
-// here: the document never saw a byte of a discarded attempt, so an interrupted
-// reply is never replayed or doubled. Backoff is the SDK's too (2s/4s/8s,
-// jittered, honouring Retry-After) — Yap keeps no second schedule, because two
-// would multiply into twelve attempts.
+// response was consumed (R-retry-one-layer). The SDK applies them around the
+// call that opens the stream, with its own backoff.
 var retryAttempts = 3 // var, so tests can shorten the budget
 
 // retryObserver records each retry as an event, so a six-second pause between
@@ -190,10 +186,8 @@ func retryObserver(attempt int, err error, delay time.Duration) {
 }
 
 // failFastModel narrows the SDK's retry predicate where its status-code
-// heuristic is too broad. A 429 carries both rate limiting (wait, then retry)
-// and exhausted credit (no wait helps); retrying the second spends every
-// backoff to reach the error the user needed immediately. Wrapping the SDK's
-// retry unit is enough; the embedded model keeps every other method, and
+// heuristic is too broad: a 429 that is actually exhausted credit fails fast
+// (R-retry-one-layer). The embedded model keeps every other method, and
 // Capabilities is forwarded explicitly because an embedded interface only
 // promotes its own method set.
 type failFastModel struct{ provider.LanguageModel }
@@ -379,10 +373,8 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 		sdk.WithMessages(rest...),
 		sdk.WithTools(toSDKTools(params.Tools)...),
 		sdk.WithMaxSteps(1),
-		// Retries live here, one layer only: the SDK retries the request that
-		// opens the stream, before any chunk is consumed, so a retried attempt
-		// cannot duplicate text the document already has. The agent loop never
-		// retries a step, and a failure after the first chunk is final.
+		// Retries live in the SDK around the stream-opening call only
+		// (R-retry-one-layer).
 		sdk.WithMaxRetries(retryAttempts),
 		sdk.WithRetryObserver(retryObserver),
 	}

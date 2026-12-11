@@ -93,8 +93,9 @@ var approvalTimeout = 5 * time.Minute
 // RequestApproval pauses the turn and asks the user to approve running
 // `command` (shown verbatim; the Lua side truncates for display). The tool
 // and reason are recorded with the request so audit history explains why
-// the dialog appeared — `reason` is the static guard rule that matched
-// (or the tool's own always-approval label). It returns (true, nil) when
+// the dialog appeared — `reason` is the static guard rule from
+// `tools.Match`, or the caller's own condition (sandbox bypass, MCP
+// elicitation). It returns (true, nil) when
 // approved, (false, nil) when denied, and an error when there is no serve
 // process to ask or the user never answers. Denial and timeout are surfaced
 // to the model as a tool error.

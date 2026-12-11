@@ -80,8 +80,7 @@ func fetchProcess(status int, statusText, contentType string, finalURL *url.URL,
 	text, err := extractMarkdown(body, finalURL)
 	if err != nil {
 		// Extraction failed (e.g. the page is not an article): fall back to
-		// converting the whole page, mirroring the old raw-HTML path but
-		// still returning Markdown, not tags.
+		// converting the whole page, still returning Markdown, not tags.
 		if md, mdErr := htmltomarkdown.ConvertString(string(body)); mdErr == nil {
 			return capText(md), "", nil
 		}

@@ -526,8 +526,9 @@ official `modelcontextprotocol/go-sdk`, their tools registered through
 `tools.RegisterRaw` as `mcp_<server>_<tool>`, and a `lazy` server exposes a single
 loader tool until its definitions are needed.
 
-MCP calls are not guarded by the static gate: their reach is whatever the server and its
-credentials permit. A server may still gate its own side effects: its MCP elicitation
+MCP calls pass through the same static gate as every tool (`tools.Match` in `callTool`),
+but no rules are declared for MCP tools by default, so their reach is whatever the server and
+its credentials permit until a rule is added. A server may still gate its own side effects: its MCP elicitation
 request is routed through the same human Run/Deny the guard gate uses (`agent/mcp`
 installs an `ElicitationHandler` calling `wire.RequestApproval`), so a server that
 prompts (ssh-mcp's destructive commands) parks the turn for the human, and the model can
@@ -721,8 +722,8 @@ trade-off; the fix (extmark insertion point) is not done.
 A window whose cursor sits on the last line FOLLOWS the stream (the Lua side re-pins the
 cursor after every append, because Neovim never scrolls a window for an API edit). A
 window scrolled away is NEVER dragged during the stream, and nothing moves from a
-non-normal mode. (The one exception: a completed turn puts the cursor on the new
-`# @user` heading.)
+non-normal mode. (The one exception: a completed turn puts the cursor on the empty prompt
+line after the new `# @user` heading, for a window that was following.)
 
 A session's `serve` process decodes frames across turns. Each send creates a fresh
 active turn owning its reply anchor, pending text and flush timer, follower state, and

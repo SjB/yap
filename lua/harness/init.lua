@@ -15,7 +15,6 @@ local describe = require("harness.client.describe")
 local subagent = require("harness.client.subagent")
 local template = require("harness.client.template")
 local guard = require("harness.ui.guard")
-local fold = require("harness.ui.fold")
 local audit = require("harness.client.audit")
 local session = require("harness.session")
 local lsp = require("harness.client.lsp")
@@ -436,9 +435,7 @@ function M.setup(opts)
   config.load_models_cache()
   config.refresh_models()
   -- Resolve every data path — defaults included — against the real home
-  -- directory (R-data-paths): a relative or unset $HOME must never make yap
-  -- read or write inside the project. `~` expands; a relative override is
-  -- refused by paths.expand rather than silently resolved against the cwd.
+  -- directory (R-data-paths).
   for _, key in ipairs({ "agents_file", "templates_dir", "skills_dir", "sessions_dir" }) do
     local v = M.config[key]
     if type(v) == "string" and v ~= "" then
@@ -664,10 +661,8 @@ function M.setup(opts)
     end
   end
 
-  -- Session buffers carry only the yap language server (completion and
-  -- diagnostics). Any other client that attaches is detached buffer-locally,
-  -- so a shared markdown server keeps serving ordinary files while its
-  -- semantic-token/inlay-hint stream stays off the large session buffer.
+  -- Session buffers carry only the yap language server; any other client is
+  -- detached buffer-locally (R-presentation-hygiene).
   local group = vim.api.nvim_create_augroup("YapLsp", { clear = true })
   vim.api.nvim_create_autocmd("LspAttach", {
     group = group,
@@ -769,9 +764,7 @@ function M.setup(opts)
         return
       end
       -- A frontmatter key only: the cursor sits between the opening `---` and
-      -- the closing `---`. end_line() is a bounded 200-line read; the old
-      -- scan read line 2 through the cursor and searched for `---` on every
-      -- [a-z_] keystroke, so typing in a large transcript paid O(cursor depth).
+      -- the closing `---`; end_line() is a bounded 200-line read.
       local e = frontmatter.end_line(args.buf)
       if not e or row < 2 or row >= e then
         return
@@ -806,10 +799,8 @@ function M.setup(opts)
       end
     end,
   })
-  -- Turn completion is a first-class event: User YapTurnDone fires per
-  -- buffer when a send finishes. The default handler is the herdr-style
-  -- "it's waiting for you" toast, but any user autocmd can hook the
-  -- same event — noice/nf-notify rendering, chaining a next send, etc.
+  -- User YapTurnDone fires per buffer when a send finishes
+  -- (R-turn-complete-event).
   -- Announce a completed conversation only when it is not visible in any
   -- window. A delegated child reports to its running parent instead.
   local notify_group = vim.api.nvim_create_augroup("YapTurn", { clear = true })
@@ -841,9 +832,8 @@ function M.setup(opts)
     end,
   })
 
-  -- Session buffers are coloured by Vim's markdown syntax, not the
-  -- treesitter highlighter, whose per-redraw range spans every folded row and
-  -- so grows with session size. See session/highlight.lua.
+  -- Session buffers are coloured by Vim's markdown syntax, not treesitter
+  -- (R-presentation-hygiene). See session/highlight.lua.
   require("harness.session.highlight").setup()
 
   -- Start the yap language server now rather than when the first session

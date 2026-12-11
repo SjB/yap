@@ -102,7 +102,7 @@ func (l *CommentEscaper) LastNL() bool {
 //   - `-->` would close the HTML comment early for markdown renderers,
 //     so it becomes `--\u003e`;
 //   - a raw `<style`/`<script` open tag poisons treesitter's combined
-//     html/css/js injections (see escapeMarkerPrefixes), so its `<`
+//     html/css/js injections (see escapeRawTextTag), so its `<`
 //     becomes `\u003c`.
 //
 // Everything else stays readable. indent indents each level.
@@ -119,7 +119,7 @@ func MarshalCommentJSON(v any, indent string) []byte {
 }
 
 // rawTextTagRe matches `<style`/`<script` open tags (see
-// escapeMarkerPrefixes).
+// escapeRawTextTag).
 var rawTextTagRe = regexp.MustCompile(`(?i)<(style|script)([\s>/])`)
 
 // escapeCommentCloser neutralizes every `-->` in s, replacing it with repl.

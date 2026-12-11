@@ -14,8 +14,9 @@ import (
 
 const maxImageBytes = 10 << 20
 
-// Only explicit FILE image references are attachments; ordinary Markdown and
-// pasted paths remain text. The saved transcript contains no encoded bytes.
+// Only explicit FILE image references are attachments (the frontend converts
+// standalone absolute image paths into FILE references on send); the saved
+// transcript contains no encoded bytes.
 var imageReference = regexp.MustCompile(`!\[FILE: ([^\]\n]+)\]\((file:///[^\s)]+)\)`)
 
 func userParts(text string) ([]llm.Part, error) {

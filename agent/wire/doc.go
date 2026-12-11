@@ -66,6 +66,7 @@
 // The nested object of an `event` frame is the audit/UI trail carried by the
 // old `yap:event` lines. Its per-type payloads are documented where they are
 // built: tool_start/tool_end in toolrun.go, approval_timeout in approval.go,
-// subagent_timeout in agent/tools/subagent.go, and usage, turn_end, retry,
-// model_change and tool_text_warning in agent/turn/turn.go.
+// subagent_timeout in agent/tools/subagent.go, tool_call/error in turn.go and
+// main.go, and usage, turn_end, retry, model_change and tool_text_warning in
+// agent/turn/turn.go.
 package wire

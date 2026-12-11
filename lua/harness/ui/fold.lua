@@ -24,9 +24,7 @@ local group = vim.api.nvim_create_augroup("YapFolds", { clear = true })
 -- synchronously via after_append before yielding).
 local IDLE_RECONCILE_MS = 150
 
--- All live fold anchors in one batch: id -> 1-based row. Replacing a
--- per-fold get_extmark_by_id walk with a single get_extmarks call keeps
--- capture() and apply()'s drift check off the O(folds) C round-trip path.
+-- All live fold anchors in one batch: id -> 1-based row.
 local function extmark_rows(buf)
   local rows = {}
   for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, anchors, 0, -1, {})) do
@@ -174,11 +172,9 @@ local function identify(buf, s, p)
   if s.tick == vim.api.nvim_buf_get_changedtick(buf) then
     return s.folds
   end
-  -- One batched nvim_buf_get_extmarks replaces a per-record
-  -- get_extmark_by_id walk: s.records holds every fold id ever created
-  -- (including invalidated ones retained for undo), so querying one at a time
-  -- is O(records) C round-trips per reconcile. The batch returns only live
-  -- marks in one call; s.records stays the id→kind map and must not be
+  -- s.records holds every fold id ever created (including invalidated ones
+  -- retained for undo); the batch returns only live marks in one call.
+  -- s.records stays the id→kind map and must not be
   -- pruned, or an undo_restore'd anchor would lose its identity/intent.
   local at = {}
   for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, anchors, 0, -1, {})) do
@@ -296,18 +292,13 @@ local function apply(buf, win, w, list)
       end
       -- Rebuild cursor-free: zE wipes every fold without touching the cursor
       -- or viewport, then each intended fold is re-projected from its
-      -- anchored intent. The old path deleted drifted folds one at a time
-      -- with `zd`, which requires jumping the cursor to the fold and back on
-      -- every flush — that up-and-back was the streaming flicker.
+      -- anchored intent.
       cmd("normal! zE")
       w.installed = {}
       local parts = {}
       for _, b in ipairs(list) do
         -- :fold creates a closed fold, so only explicitly opened folds need
-        -- an extra command; the old :foldclose for every other fold was a
-        -- no-op C round-trip per fold on every rebuild. Batching the whole
-        -- projection into one `|`-joined Ex command keeps the rebuild off the
-        -- O(folds) nvim_exec2 round-trip path as well.
+        -- an extra command.
         parts[#parts + 1] = ("%d,%dfold"):format(b.start, b.finish)
         if w.intent[b.id] == true then
           parts[#parts + 1] = ("%dfoldopen"):format(b.start)

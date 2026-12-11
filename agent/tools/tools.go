@@ -1,23 +1,14 @@
-// Package tools holds ONLY the agent's callable tools — nothing else.
-// Every non-test Go file in this directory except tools.go (the registry
-// below) defines exactly one tool, self-registering via Register in init().
-// Adding or changing a tool = editing a file here and recompiling
-// (CGO_ENABLED=0). MCP tools are not files here: they are discovered at
-// runtime from configured servers and registered through RegisterRaw by the
-// turn loop.
+// Package tools holds the agent's callable tools. Every non-test Go file in
+// this directory except tools.go (the registry below) defines exactly one
+// tool, self-registering via Register in init(); MCP tools register at runtime
+// through RegisterRaw (R-compiled-tools, R-mcp).
 //
 // A tool defines an Args struct; the provider-facing JSON schema is reflected
 // from it (invopop/jsonschema) and incoming arguments are validated against the
 // compiled schema (santhosh-tekuri/jsonschema) before run is called.
 //
-// Each tool may also declare static guard rules with Gate in its init(). Rules
-// sit next to the tool they guard, and every registered rule is surfaced by
-// `yap guard` and the frontend's guard board — one file plus a recompile.
-//
-// Helpers do NOT belong here, even when only tools call them: path resolution,
-// SSRF checks, secret scrubbing, unified diffs, events, process groups, arg
-// slimming and the rule matcher live in agent/wire, agent/safety and
-// agent/utils. Anything that does not call Register or Gate goes there.
+// Each tool may declare static guard rules with Gate in its init(); every
+// registered rule is surfaced by `yap guard` and the guard board.
 package tools
 
 import (

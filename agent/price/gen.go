@@ -77,7 +77,7 @@ func run() error {
 
 	// encoding/json sorts map keys, so the committed file has stable,
 	// reviewable ordering without a separate sort step. MarshalIndent keeps it
-	// diffable (one model per line) instead of one unreviewable JSON line.
+	// diffable (one reviewable block per model) instead of one unreviewable JSON line.
 	b, err := json.MarshalIndent(catalog, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal catalog: %w", err)

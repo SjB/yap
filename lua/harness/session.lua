@@ -74,7 +74,8 @@ function M.touch(buf)
 end
 
 --- Keep a pending :file/:saveas basename inside the session directory.
---- Return the session path and whether it changed. Ordinary saves never call
+--- Return the session path and the previous path (false when unchanged).
+--- Ordinary saves never call
 --- set_name, since that resets Neovim's alternate-buffer tracking.
 function M.reconcile_name(buf)
   local path = vim.b[buf].yap_path
@@ -427,10 +428,6 @@ function M.task(lines)
   end
 end
 
--- The final user-facing answer, excluding display-only thinking, tool calls,
--- errors and other yap regions. An in-progress assistant turn with no answer
--- yet does not hide the last completed answer.
-
 --- Markdown preview of a session: the initial `# @user` message followed by
 --- the last `# @assistant` answer, rendered in a scratch buffer with the
 --- `markdown` filetype so pickers show it with normal syntax highlighting
@@ -535,7 +532,8 @@ end
 --- UTC "YYYY-MM-DDTHH:MM:SSZ" (the frontmatter timestamp format) → epoch
 --- seconds, or nil when unparseable. Pure civil-date arithmetic (Howard
 --- Hinnant's days_from_civil), so it is immune to timezone and DST — the
---- picker sorts and ages sessions by this value, never by file mtime.
+--- picker sorts and ages sessions by this value, falling back to file mtime
+--- only when both stamps are unparseable.
 local function utc_epoch(s)
   if not s or s == "" then
     return nil

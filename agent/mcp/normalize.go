@@ -45,6 +45,8 @@ func (r Result) Text() string {
 			}
 		case "image", "audio", "resource_link":
 			unsupported = append(unsupported, kind.Type)
+		default:
+			unsupported = append(unsupported, kind.Type)
 		}
 	}
 

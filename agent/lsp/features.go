@@ -215,6 +215,8 @@ var fields = []fieldDef{
 	{"created_at", "text", "creation timestamp"},
 	{"updated_at", "text", "last write timestamp"},
 	{"previous", "text", "combos used, with last-used timestamps"},
+	{"kind", "text", "eval record kind"},
+	{"eval_status", "text", "eval outcome"},
 	{"forked_from", "text", "fork source directory"},
 	{"subagent_parent", "text", "owner session directory"},
 	{"tools", "tools", "tool allowlist"},

@@ -42,7 +42,9 @@ end
 
 --- Parse frontmatter from a Lua list of lines. Returns
 --- { provider, model, created_at, updated_at, turns, description, agent,
----   tools = {name,...}, previous = {[combo] = timestamp,...}, forked_from = dir?, subagent_parent = dir? }
+---   data_dir = dir?, cache_dir = dir?, kind = str?, eval_status = str?,
+---   tools = {name,...}, previous = {[combo] = timestamp,...},
+---   forked_from = dir?, subagent_parent = dir? }
 --- or nil when there is none (or it is unterminated). Tolerant on read:
 --- unknown keys and comments are ignored, so a hand-edited frontmatter does not
 --- break resuming.
@@ -182,8 +184,7 @@ end
 --- Rewrite the existing block, lines 1..e, with `block`, touching only the
 --- lines that differ. An unchanged `---` line keeps both the window's manual
 --- `options` fold over the block and the anchor carrying its open/closed
---- choice: replacing the whole block (as every re-stamp of `updated_at` did)
---- deletes the fold, so a save collapsed the frontmatter under the cursor.
+--- choice.
 local function write_block(buf, e, block)
   local old = vim.api.nvim_buf_get_lines(buf, 0, e, false)
   local first, last_old, last_new = 1, #old, #block

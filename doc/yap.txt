@@ -81,8 +81,8 @@ engine whose generic LSP source consumes Yap completion items. See |yap-lsp|.
 
 `nerd_font` and `icons` control winbar and picker glyphs (|yap-winbar|).
 Icon keys are `since`, `total`, `context`, `cache`, `running`, `waiting`,
-`stopped`, `error`, `idle`, `done`, `steer`, `queue`, `clear`, `approval`,
-`cap_l`, `cap_r`. Defaults are Nerd Font v3 glyphs; `nerd_font = false`
+`stopped`, `error`, `idle`, `done`, `steer`, `queue`, `clear`, `model_switch`,
+`retry`, `approval`, `auto_accept`, `fork`, `cap_l`, `cap_r`. Defaults are Nerd Font v3 glyphs; `nerd_font = false`
 selects plain-Unicode icons and the typographic spinner. Explicit `icons`
 entries win; set one to `""` to omit it.
 
@@ -280,7 +280,8 @@ SANDBOX CONFIGURATION
   directory (|:pwd|, so it follows |:cd|) and the session assets directory.
   The same list bounds `write` and `edit`. `deny_read` adds empty mounts beyond
   the built-in, always-shadowed secret directories (`~/.ssh`, `~/.gnupg`,
-  `~/.aws`, `~/.config/sops`, `/etc/ssh`, `/run/agenix`).
+  `~/.aws`, `~/.config/sops`, `/etc/ssh`, `/run/agenix`, `/run/agenix.d`,
+  `/etc/agenix`).
 
   ~/.config/yap/AGENTS.md  Default system prompt (see above).
   ~/.config/yap/templates/ insert() template files (|yap-templates|).
@@ -331,7 +332,7 @@ call and no prompt, and the full output stays in the audit log, so the model
 can read it back if it needs it. Clearing is silent and undoable; the sign
 column badges each cleared tool fold. It never interrupts a turn, and it is
 the automatic
-counterpart to the manual |:YapCompact|.
+counterpart to the manual |:YapClear|.
 
 A `:YapCompact` still lets you summarize rather than clear: after the summary
 streams in, "Keep history" inserts a `yap:compact` cut marker above the
@@ -396,8 +397,8 @@ are no `:Yap...` commands for them. Bind them to keys or call them directly:
   require("harness").guard()                -- open/close the guard board
   require("harness").insert(name)           -- insert a template / merge a skill
   require("harness").change_model(combo)    -- set this session's provider/model
-  require("harness").sessions()            -- pick a saved session (all projects)
-  require("harness").sessions("cwd")       -- pick a saved session (current project)
+  require("harness").sessions()            -- pick a saved session (current project)
+  require("harness").sessions("all")       -- pick a saved session (all projects)
   require("harness").symbols()             -- pick a message (newest first), jumping
                                            -- to its prose and previewing its lines
 <
@@ -433,8 +434,8 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
   <C-Enter> (n, i)      Pick a template (see insert()). A template is inserted
                         and sent; to merge a skill, call insert(name) instead.
                         In scratch, insert the raw file at the cursor instead.
-  +                     Pick a saved session to resume (all projects).
-  g+                    Same as + (all projects).
+  +                     Pick a saved session to resume (current project).
+  g+                    Same as +, but every project.
   g?                    Show the current Yap shortcuts in a searchable
                         floating window; use `/`, `n` and `N`.
   <Tab>                 Toggle the fold under the cursor.
@@ -512,6 +513,8 @@ The other frontmatter fields:
                           most recent last.
   `tools`                 The per-session tool allowlist. Remove a line to
                           retract that tool on the next send.
+  `agent`                 A subagent's display name, set on each subagent
+                          call.
   `turns`                 Completed `# @assistant` replies, so the picker can
                           show depth without opening the file.
   `created_at`/`updated_at`
@@ -705,11 +708,11 @@ SESSION PICKER                                        *harness.sessions()*
 
 `require("harness").sessions(scope)` opens the picker:
 
-  +    sessions()        Saved sessions across all projects (default). Root
-                         rows include the project to distinguish worktrees.
-  g+   sessions("all")   Same as +.
+  +    sessions()        Saved sessions in the current project (default).
+  g+   sessions("all")   Saved sessions across all projects; root rows
+                         include the project to distinguish worktrees.
 
-`scope` may be `"cwd"` to restrict the picker to the current project.
+`scope` may be `"all"` to include every project under the sessions root.
 
 Sessions from every project appear in one list. Custom-path transcripts
 appear only while open: Yap cannot discover their locations after closing,
@@ -830,7 +833,7 @@ output) to the unnamed (`"`) and clipboard (`+`) registers. It is never
 rebuilt from the audit log; the full streamed output lives in the tool's temp
 log, and the audit log carries the tail-truncated result. A tail lives only
 as long as its session: wiping the session buffer wipes the tail with it.
-guard() opens the cross-session approval board; see |yap-guard-board|.
+guard() opens the current session's approval board; see |yap-guard-board|.
 
 The owning session's label sits in the tail window's 'winbar' and the shortcut
 line (`q` close, `Y` copy) is its 'statusline', mirroring the guard board.
@@ -1053,7 +1056,7 @@ WHAT INSERT DOES
 Plain templates send immediately; snippets, skills and raw at-cursor inserts
 do not. While a send is in flight a template or skill steers instead: its body
 (a leading `# @role` heading stripped) is injected at the running turn's next
-tool boundary as a `# @user` message, exactly like a <C-s> steer
+model boundary as a `# @user` message, exactly like a <C-s> steer
 (|yap-scratch|). Raw insertion at the cursor is refused mid-turn.
 The `## Skills` section of the About Yap prefix lists names + descriptions,
 refreshed on every send.
@@ -1096,7 +1099,7 @@ The set today:
                 key, and reading a file under a secret directory.
   read/write    a path that is, or resolves into, a secret directory
   /edit/search  (~/.ssh, ~/.gnupg, ~/.aws, ~/.config/sops, /etc/ssh,
-                /run/agenix, /etc/agenix) — approvable, never silently
+                /run/agenix, /run/agenix.d, /etc/agenix) — approvable, never silently
                 read or written.
   write/edit    a target outside the writable allowlist (the live |:pwd|,
                 the session assets dir, `sandbox.allow_write`, and the temp

@@ -67,7 +67,8 @@ func Cost(info Info, prompt, cacheRead, cacheWrite, completion int) float64 {
 // model id verbatim, then prefixed with the provider, then the bare id when
 // the model is itself provider-prefixed (OpenRouter style). Google's API is
 // listed under "gemini/" in the catalog, so both provider names are tried.
-// The catalog is lowercase, so lookups are case-insensitive.
+// Queries are lowercased for case-insensitive matching; a catalog entry that
+// keeps an uppercase id is therefore only reachable written in lowercase.
 func Lookup(provider, model string) (Info, bool) {
 	model = strings.ToLower(model)
 	provider = strings.ToLower(provider)

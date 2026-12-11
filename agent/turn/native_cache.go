@@ -5,17 +5,9 @@ import (
 	"boers.email/yap/agent/llm"
 )
 
-// NativeHistory keeps one session's native message array between turns, so the
-// next turn replays the exact items the provider already saw — native tool
-// calls and results, and reasoning items with their provider metadata — instead
-// of re-flattening the transcript into assistant text.
-//
-// It is a cache, never conversation state (R-buffer-only-state): the buffer
-// stays the only source of truth. load only succeeds when the flattened input
-// still starts with what was sent last turn *and* the transcript still shows
-// exactly the output that turn produced, so any edit falls back to a cold
-// start — precisely the behaviour without a cache. It lives in the serve
-// process, so a restart is a cold start too (R-prompt-cache).
+// NativeHistory caches one session's native message array between turns
+// (R-prompt-cache); replay() succeeds only when the flattened input and the
+// visible transcript still match what was stored.
 type NativeHistory struct {
 	key    string             // provider + model the array was built for
 	base   []document.Message // flattened input, before the request-only tail

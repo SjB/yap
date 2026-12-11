@@ -123,8 +123,8 @@ function M.append_snippet(buf, body)
   vim.snippet.expand("\n" .. body)
 end
 
---- Insert `body` as a snippet above the cursor's line (the raw primitive
---- behind insert(name, { at_cursor = true })).
+--- Insert `body` as a snippet at the cursor (the raw primitive behind
+--- insert(name, { at_cursor = true })); on a section heading it lands below.
 function M.insert_snippet_at_cursor(buf, body)
   local row = vim.api.nvim_win_get_cursor(0)[1] - 1
   if vim.b[buf].yap_scratch_notes and vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]:match("^# @%a+%s*$") then
@@ -138,9 +138,8 @@ function M.insert_snippet_at_cursor(buf, body)
 end
 
 --- Merge a skill's body into the buffer's `# @system` message (or create the
---- message at the top when there is none). Skills are system-prompt material:
---- they go where a stateless provider keeps instructions. Returns the 1-based
---- line of the `# @system` heading so the caller can reveal the merged body.
+--- message at the top when there is none). Returns the 1-based line of the
+--- `# @system` heading so the caller can reveal the merged body.
 local function merge_into_system(buf, lines)
   if #lines == 0 then
     vim.notify("yap: skill is empty", vim.log.levels.WARN)
@@ -179,7 +178,8 @@ local function merge_into_system(buf, lines)
   return sys
 end
 
---- Insert `lines` as new lines above the cursor's line (the raw primitive).
+--- Insert `lines` at the cursor (the raw primitive); on a section heading they
+--- land below.
 local function insert_at_cursor(buf, lines)
   local row = vim.api.nvim_win_get_cursor(0)[1] - 1
   if vim.b[buf].yap_scratch_notes and vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]:match("^# @%a+%s*$") then

@@ -5,7 +5,7 @@ import "unicode/utf8"
 // MaxLines and MaxBytes bound the text a content-bearing tool result may carry
 // into context. Every such tool (read, bash, fetch, search, glob, mcp) uses
 // the same limits, so the caps live here instead of one constant per package.
-// Same limits as pi's read tool (doc: R-tool-region result policy).
+// Every content-bearing tool shares these caps (R-tool-region).
 const (
 	MaxLines = 2000
 	MaxBytes = 50 * 1024

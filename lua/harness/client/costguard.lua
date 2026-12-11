@@ -23,9 +23,9 @@ function M.estimate(combo, ctx)
   return ctx * STEPS * input / 1e6
 end
 
---- Context size to price: the last turn's real prompt when there is one, else
---- a byte estimate of what is about to be sent. The message list is the same
---- one `send()` already asked the backend for.
+--- Context size to price: the larger of the last turn's real prompt and a byte
+--- estimate of what is about to be sent. The message list is the same one
+--- `send()` already asked the backend for.
 function M.context_tokens(buf, messages)
   local last = state.last_turn[buf]
   local known = last and tonumber(last.context_prompt) or 0

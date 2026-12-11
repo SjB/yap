@@ -1,7 +1,8 @@
 -- Standard Vim text-object recipe (:h text-object-define): the visual-mode
 -- mapping is an <expr> that brackets the range with the '[ '] marks and
--- returns "`[o`]"; the operator-pending mapping just re-enters visual mode
--- with `:normal v…`, so the pending operator applies to that selection.
+-- returns "`[o`]"; the operator-pending mapping re-enters visual mode with the
+-- configured visual lhs via nvim_feedkeys, so the pending operator applies to
+-- that selection.
 
 local M = {}
 

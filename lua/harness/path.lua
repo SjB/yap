@@ -3,10 +3,9 @@ local M = {}
 local cached_home
 
 --- The user's home directory, resolved so it can never collapse to the
---- current working directory. `$HOME` wins when it is a non-empty absolute
---- path; otherwise the passwd entry (via libuv) supplies the home, which
---- covers `$HOME` unset, empty, or relative — the cases where
---- `vim.fn.expand("~")` silently falls back to the project directory.
+--- current working directory (R-data-paths). `$HOME` wins when it is a
+--- non-empty absolute path; otherwise the passwd entry (via libuv) supplies
+--- the home.
 local function home()
   if cached_home then
     return cached_home
@@ -48,7 +47,7 @@ end
 
 -- The yap data root. These are DEFAULTS; yap.setup() may override them via
 -- `sessions_dir`. A leading `~` resolves against the real home directory
--- (see home()), never the current working directory, so yap's data can never land inside the project.
+-- (see home()) — R-data-paths.
 M.dirs = {
   sessions_dir = config_home() .. "/yap/sessions",
 }
@@ -96,8 +95,7 @@ end
 
 --- Ensure a session directory exists and is private (0700): it holds the
 --- conversation markdown, notes, and audit log — all of which can contain
---- secrets. Matches the old per-project audit-dir posture, now that audit
---- logs are co-located here.
+--- secrets.
 function M.ensure_session_dir(dir)
   vim.fn.mkdir(dir, "p")
   vim.fn.setfperm(dir, "rwx------")
@@ -255,7 +253,7 @@ function M.session_dirs(dir)
 end
 
 --- The live tool tail buffer's display name. The description is preferred;
---- the transcript filename and session directory are the fallbacks.
+--- the session directory name is the fallback.
 function M.tail_buf_name(buf, label)
   local path = M.session_path(buf) or vim.api.nvim_buf_get_name(buf)
   return "Yap Tail: " .. (label or M.session_name(path))

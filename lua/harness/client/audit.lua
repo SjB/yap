@@ -34,7 +34,7 @@ view.link(BAR.sep, "Comment")
 vim.api.nvim_set_hl(0, BAR.id, { bold = true, default = true })
 
 -- The tail's shortcut line: a curated subset of its buffer-local keys (the
--- same convention the guard board uses for its HINTS).
+-- same convention the guard board uses for its HINT_SEGS).
 local HINTS = "Y copy · q close"
 
 -- The tail keeps at most this many lines, always the newest: old lines are
@@ -143,7 +143,7 @@ local function append_lines(t, lines)
   if count > MAX_TAIL_LINES then
     local drop = count - MAX_TAIL_LINES
     vim.api.nvim_buf_set_lines(buf, 0, drop, false, {})
-    start_row = start_row - drop
+    start_row = math.max(0, start_row - drop)
     local shifted = {}
     for row in pairs(t.rules) do
       if row >= drop then
@@ -294,8 +294,7 @@ end
 --- Append a streamed chunk of one running tool's output to the tail. A line
 --- not yet newline-terminated is buffered in the log state and only emitted
 --- once it completes, so a partial write is never split across two fake
---- lines. This replaces the old temp-file polling: bytes arrive as ordered
---- `tool_output` frames on the same channel as tool_start/tool_end.
+--- lines.
 function M.tool_output(buf, log, delta)
   local t = tails[buf]
   local logs = state.live_logs[buf]
@@ -417,21 +416,15 @@ local function fold_usage(t, ev)
   return t
 end
 
---- The audit log is the single source of truth for usage totals. A turn_end
---- journal line is the terminal record of one turn's usage; both the
---- since-open total (yap_usage, resets on reopen) and the all-time session
---- total (yap_session_usage) are advanced from it here, so the two counters
---- can never drift apart.
+--- Advance the since-open and all-time totals from one turn_end journal line
+--- (R-frontmatter).
 function M.apply_turn_end(buf, ev)
   M.append_event(buf, ev)
   vim.b[buf].yap_usage = fold_usage(vim.b[buf].yap_usage or { prompt = 0, completion = 0 }, ev)
   vim.b[buf].yap_session_usage = fold_usage(vim.b[buf].yap_session_usage or { prompt = 0, completion = 0 }, ev)
 end
 
---- Seed the all-time session usage from the audit log: sum every turn_end
---- journal entry so a reopened session shows its full historical cost
---- immediately. yap_usage is the since-open total and resets on reopen; the
---- audit log (not the session file) is the durable source of truth.
+--- Seed the all-time session usage from the audit log on reopen (R-frontmatter).
 function M.seed_session_usage(buf)
   local su = { prompt = 0, completion = 0 }
   local last

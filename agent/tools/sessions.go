@@ -14,11 +14,8 @@ import (
 	"boers.email/yap/agent/utils"
 )
 
-// The `sessions` tool reads OTHER saved sessions. It is deliberately scoped to
-// the sessions root (utils.SessionsRoot, sent by the frontend with each turn),
-// so a model in one conversation can discover, grep, and pull context from
-// past conversations without knowing their on-disk layout — and without
-// loading a huge transcript whole into the current context.
+// The `sessions` tool reads OTHER saved sessions, scoped to the sessions root
+// (utils.SessionsRoot, sent by the frontend with each turn) — R-compiled-tools.
 
 // listMax caps the number of sessions `list` returns, so a long-lived sessions
 // root does not flood the context; the most recently modified come first.
@@ -116,7 +113,7 @@ func sessionsScope(root, p string) string {
 }
 
 // cwdSlug converts a project cwd to the slug directory name used under the
-// sessions root. Mirrors lua/harness/path.lua::cwd_slug: every character that
+// sessions root. Mirrors lua/harness/path.lua::session_dir: every character that
 // is not alphanumeric, `.`, `_`, or `-` becomes `-`.
 func cwdSlug(cwd string) string {
 	var b strings.Builder
@@ -401,7 +398,7 @@ type messageBody struct {
 
 // readMessages extracts one entry per message heading: its role, 1-based
 // heading line, and the prose body. Tool regions collapse to a single
-// "[tool: name]" line; thinking/error/ui/usage region bodies are dropped, so
+// "[tool: name]" line; thinking/error/compact region bodies are dropped, so
 // the result is the conversation's readable text, not its raw markers.
 func readMessages(doc *document.Document) []messageBody {
 	lines := doc.Lines
@@ -494,7 +491,7 @@ func preview(s string) string {
 	return s
 }
 
-// lineCount is the number of non-empty structural lines a message spans,
+// lineCount is the number of lines a message spans (including blanks),
 // reported so a skipped system message is still accounted for.
 func lineCount(s string) int {
 	if s == "" {

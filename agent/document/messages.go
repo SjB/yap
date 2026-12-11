@@ -82,11 +82,10 @@ func toolHeaderSingle(line string) string {
 	return rest[:idx]
 }
 
-// Messages flattens a session transcript into the request messages. It is the
-// Go counterpart of structure.lua's messages_from, sharing the same rules:
-// marker regions are skipped (or tool regions flattened), adjacent same-role
-// messages merge, empty messages drop, and pre-heading text is ignored. The
-// two implementations are locked by tests/transcript_messages_cases.json.
+// Messages flattens a session transcript into the request messages: marker
+// regions are skipped (or tool regions flattened), adjacent same-role messages
+// merge, empty messages drop, and pre-heading text is ignored (R-single-reader,
+// R-role-alternation, R-pre-heading-ignored).
 func Messages(text string) []Message {
 	return messagesFrom(Parse(text))
 }
@@ -122,9 +121,8 @@ func messagesFrom(doc *Document) []Message {
 	var acc []string
 	role := ""
 
-	// flush trims and commits the accumulated lines as one message. Empty
-	// messages drop; adjacent same-role messages merge (R-role-alternation);
-	// text before the first heading is discarded (R-pre-heading-ignored).
+	// flush trims and commits the accumulated lines as one message
+	// (R-role-alternation, R-pre-heading-ignored).
 	flush := func() {
 		if role == "" {
 			acc = nil
@@ -156,7 +154,7 @@ func messagesFrom(doc *Document) []Message {
 			}
 			// A tool region flattens only inside an assistant message with a
 			// decodable header; anything else (orphan, user-block, malformed)
-			// is skipped whole, like messages_from.
+			// is skipped whole.
 			if h := DecodeToolHeader(lines, r); h != nil && role == "assistant" {
 				acc = append(acc, "Tool call: "+h.Name)
 				acc = append(acc, "Arguments: "+flattenArgs(h.Arguments))
@@ -179,11 +177,8 @@ func messagesFrom(doc *Document) []Message {
 					acc = append(acc, lines[k-1])
 				}
 			} else if r.Kind == "compact" {
-				// A compaction cut marker drops the conversation above it from
-				// the request: only the system message(s) survive. The summary
-				// is a normal # @assistant turn below the marker, so nothing is
-				// injected here — the scan continues below and picks the
-				// summary up like any other message.
+				// The cut marker drops the conversation above it from the
+				// request (R-compaction-anchor).
 				acc = nil
 				kept := out[:0]
 				for _, m := range out {
@@ -194,9 +189,8 @@ func messagesFrom(doc *Document) []Message {
 				out = kept
 				role = ""
 			} else if r.Kind == "error" && role == "assistant" {
-				// An error marker poisons the assistant block it follows: the
-				// partial before it is a failed attempt, never a real answer,
-				// so it is excluded from the request (R-error-surface). The
+				// The error marker poisons the assistant block it follows
+				// (R-error-surface). The
 				// marker itself is already skipped by this region branch.
 				acc = nil
 			}
@@ -218,11 +212,9 @@ func messagesFrom(doc *Document) []Message {
 	return out
 }
 
-// flattenArgs renders a tool call's arguments the way structure.lua does:
-// a JSON string is used verbatim; any other value (object, array, scalar,
-// null) is re-encoded compactly, with HTML escaping disabled so `&`, `<`, `>`
-// stay literal — matching vim.json.encode. Key order of a multi-key object
-// may differ from LuaJIT's hash order; the shared fixture avoids relying on it.
+// flattenArgs renders a tool call's arguments: a JSON string is used verbatim;
+// any other value (object, array, scalar, null) is re-encoded compactly, with
+// HTML escaping disabled so `&`, `<`, `>` stay literal.
 func flattenArgs(raw json.RawMessage) string {
 	if len(raw) == 0 || string(raw) == "null" {
 		return "{}"

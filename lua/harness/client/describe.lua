@@ -16,11 +16,9 @@ end
 local description_seq = {}
 local description_started = {}
 
--- The title model sees every user request, in order. Routine commit/close
--- instructions are classified by the model prompt (the whole-session prompt
--- says they are housekeeping), not by a hard-coded English phrasing filter
--- that only recognized two spellings. Tool calls and results are assistant
--- transcript text, not user intent, so never send them to the title model.
+-- The title model sees every user request, in order. Tool calls and results
+-- are assistant transcript text, not user intent, so never send them to the
+-- title model.
 local function title_messages(messages)
   local user_messages = {}
   for _, message in ipairs(messages) do
@@ -50,9 +48,9 @@ local function current_description(buf)
 end
 
 --- Generate or refresh the session description shown in the winbar and
---- session picker. `kind` selects the model and what it summarizes:
----   "user"   — smallest model, only the first useful request (runs once)
----   "answer" — bigger model, the ordered user-request history (runs after turns)
+--- session picker. `kind` selects what it summarizes:
+---   "user"   — only the first useful request (runs once)
+---   "answer" — the ordered user-request history (runs after turns)
 --- `messages` is the backend's view of what the buffer would send
 --- (document.messages); nil when no document server is attached, in which
 --- case there is nothing to title from.
@@ -197,15 +195,14 @@ Return only the title.]]
         return
       end
       -- Strip the reasoning/model markers (multi-line thinking included)
-      -- before collapsing; the naive single-line comment strip left a
-      -- reasoning model's thinking block in the title.
+      -- before collapsing.
       local description = structure.strip_markers(result.stdout or "")
       description = view.collapse(description):gsub(":%s+", " – ")
       if description == "" or not is_flat_phrase(description) then
         retry_later()
         return
       end
-      -- The prompts ask for a 2-6 word phrase, but a verbose model can
+      -- The prompts ask for a 2-5 to 2-7 word phrase, but a verbose model can
       -- still return a paragraph; hard-cap it so the frontmatter and
       -- picker stay readable. (No max_tokens cap: reasoning models spend
       -- the whole budget on reasoning and return an empty completion.)

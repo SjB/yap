@@ -5,15 +5,9 @@ import (
 	"strings"
 )
 
-// scrub is a local, deterministic best-effort secret redactor. It runs on
-// tool results before they enter context or the audit log, so secrets read
-// off disk (or emitted by a command) do not reach the provider or persist.
-// It is regex-based only: a generic entropy scanner would flag every long
-// hash/blob in code and degrade the agent, so high-signal named patterns
-// are preferred. It is not a substitute for not reading secrets.
-//
-// Whole-match patterns are replaced with redacted; the assignment pattern
-// keeps the key name and drops the value.
+// scrub is a local, deterministic best-effort secret redactor; it runs on
+// tool results before they enter context or the audit log. It is regex-based
+// only, so high-signal named patterns are preferred.
 const redacted = "[REDACTED]"
 
 var scrubWhole = []*regexp.Regexp{

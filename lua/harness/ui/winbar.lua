@@ -33,10 +33,6 @@ local sessions = state.sessions
 local pending_approvals = state.pending_approvals
 local subagent_children = state.subagent_children
 
--- Last completed turn per buffer (the binary's `turn_end` event), handed to
--- the User YapTurnDone autocmd and read as state.last_turn (no local alias)
--- by the context and cache readings. Ephemeral.
-
 -- Context is a percentage (`ctx 78%`), not a meter. The cache read-hit rate
 -- earns a column only while it is unusually low.
 local CACHE_WARN_PCT = 40
@@ -237,7 +233,6 @@ local function render_winbar(buf, win)
     return { text = text, group = group, island = island, cursive = cursive }
   end
   local function render_seg(s, upright)
-    upright = upright and s.upright ~= false
     local text
     if s.group == "IslandCap" then
       local group = s.group .. (inactive and "NC" or "")
@@ -263,7 +258,7 @@ local function render_winbar(buf, win)
   local rollup_counts = not inactive and session_counts() or nil
   local busy = running and running[buf]
 
-  -- State stays visible; the timer, rollup and id yield in crowded splits.
+  -- State stays visible; the rollup and id yield in crowded splits.
   local function left_segments(show_rollup, show_id)
     local left = {}
     local has_item = false
@@ -388,7 +383,7 @@ local function render_winbar(buf, win)
     -- The session's own id and the rollup share one island: the id is the
     -- first chip, divided from the state counts by the same │ the counts use
     -- among themselves. It lives here rather than in the center/right
-    -- variants so it outlives the tool timer in the width ladder, and it
+    -- variants so it outlives the rollup counts in the width ladder, and it
     -- keeps the caps when the counts yield at a narrow width.
     local id = show_id and session_id(buf) or nil
     local chips = {}
@@ -733,7 +728,6 @@ function M.winbar(buf)
   if buf == nil then
     buf = vim.api.nvim_win_get_buf(win)
   end
-  buf = buf or vim.api.nvim_get_current_buf()
   return render_winbar(buf, win)
 end
 

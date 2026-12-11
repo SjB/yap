@@ -53,11 +53,10 @@ type Request struct {
 	// root in the outside-root write note) pointing at the directory the
 	// session was started in. Empty for a one-shot `yap send`.
 	Cwd string `json:"cwd,omitempty"`
-	// AssetsDir is the per-session folder for transient tool files (live-tail
-	// logs, inline scripts, header files) and the
-	// agent's scratch files. Set by the frontend from the session folder so
-	// those files live with the session instead of the system temp dir.
-	// Empty for a one-shot `yap send`.
+	// AssetsDir is the per-session folder for durable session files (image
+	// attachments, scratch files). Set by the frontend from the session
+	// folder so those files live with the session instead of the system temp
+	// dir. Empty for a one-shot `yap send`.
 	AssetsDir string `json:"assets_dir,omitempty"`
 	// CacheDir is the session's regenerable scratch folder (build caches,
 	// fetched downloads, quick-inspection clones) — the non-synced counterpart
@@ -72,7 +71,7 @@ type Request struct {
 	SessionsDir string `json:"sessions_dir,omitempty"`
 }
 
-// providerToolDefs converts compiled-in tools to adapter Tool definitions.
+// providerToolDefs converts registered tools (compiled-in plus MCP) to adapter Tool definitions.
 func providerToolDefs(allowed *[]string) []llm.Tool {
 	permitted := map[string]bool{}
 	if allowed != nil {
@@ -399,7 +398,6 @@ func bashPrograms(command string) (progs []string, priv bool) {
 	return progs, priv
 }
 
-// trailingNL counts the newline characters at the end of s.
 func trailingNL(s string) int {
 	n := 0
 	for n < len(s) && s[len(s)-1-n] == '\n' {
@@ -521,12 +519,10 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	}
 
 	// Build the flattened request messages. A serve turn carries the raw
-	// transcript and the backend flattens it (R-single-reader: Go owns the
-	// send conversion); the one-shot `yap send` path carries already-flattened
-	// messages.
+	// transcript and the backend flattens it (R-single-reader); the one-shot
+	// `yap send` path carries already-flattened messages.
 	// base is the flattened input before the request-only tail: that is what
-	// the native-history cache compares, because the tail is transient and by
-	// construction absent from the next request (R-request-context-tail).
+	// the native-history cache compares.
 	var base []document.Message
 	if req.Transcript != "" {
 		base = document.Messages(req.Transcript)
@@ -560,9 +556,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		return err
 	}
 	if native, covered := hist.replay(key, base, document.VisibleLines(req.Transcript)); native != nil {
-		// Replay the items the provider already saw and convert only the new
-		// tail. That keeps the request a byte-prefix extension of the last one,
-		// which is the only thing prompt caching matches on.
+		// Replay the cached prefix and convert only the new tail.
 		tail := append([]document.Message(nil), base[covered:]...)
 		if req.Context != "" {
 			tail = appendContextTail(tail, req.Context)
@@ -610,9 +604,8 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		return m
 	}
 
-	// Block spacing (R-blank-lines): blocks never start with newlines and
-	// self-terminate with exactly one blank line; pad() bridges the
-	// transitions (heading → first block, streamed text → tool header).
+	// pad() bridges block transitions: one newline after the heading, then
+	// exactly one blank line between blocks (R-blank-lines).
 	wrote, trail := false, 0
 	pad := func() {
 		if !wrote {
@@ -751,11 +744,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		t, err := streamStep(ctx, modelImpl, messages, out, wrote, req.Tools, promptCacheKey)
 		if err != nil {
-			// No retry here: the adapter retries the request that opens the
-			// stream (llm/goai), before any chunk is consumed. Past this point
-			// text may already be in the buffer, so a retry would duplicate or
-			// reorder it. R-error-surface records the partial reply and the
-			// marker that keeps both out of the next request.
+			// No retry past the first chunk (R-retry-one-layer).
 			return err
 		}
 		totPrompt += t.prompt
@@ -868,10 +857,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			// before the tool_call event (and any tool_output that follows).
 			pad()
 			render.EmitToolHeader(out, call)
-			// Audit trail (event frame): the full call before
-			// it runs, the full result after. The Lua side appends these
-			// to the session's audit log, which is what makes slimmed
-			// headers and :YapClear lossless.
+			// Full call and result are recorded in the audit log (R-audit-log).
 			wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.Scrub(string(call.Input))})
 			var value taskResult
 			var decisions []wire.ApprovalDecision
@@ -892,8 +878,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 				events = append(events, decision)
 			}
 			// A long bash call records its duration in the transcript so the
-			// closed tool fold can show it. The marker is display-only: the
-			// document parser skips yap:event lines (R-markers-not-sent).
+			// closed tool fold can show it.
 			if call.Name == "bash" && duration >= toolDurationThreshold {
 				events = append(events, map[string]any{
 					"type": "tool_duration",
@@ -913,12 +898,8 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					events = append(events, value.outcome)
 				}
 			}
-			// A bash call's parsed program trail — the command names it will
-			// run (wrappers stripped) and whether any is reached through
-			// sudo/doas — badges the tool fold's sign column. Emitted with the
-			// other events after the result, so the glyph appears only once the
-			// tool has finished and no event line sits under the header while
-			// it streams.
+			// A bash call's program trail badges the tool fold's sign column
+			// once the tool has finished.
 			if call.Name == "bash" {
 				var a struct {
 					Command string `json:"command"`
@@ -934,8 +915,6 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					}
 				}
 			}
-			// Emit the events between the result and the closer so they fold
-			// with the tool region instead of trailing it as visible prose.
 			for _, ev := range events {
 				fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(ev, ""))
 			}
@@ -952,9 +931,6 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 				}},
 			})
 		}
-		// Prose for this round already streamed live before the tool regions;
-		// the tool regions self-terminate with a blank line (R-blank-lines), so nothing
-		// more to emit here.
 		out.Flush()
 	}
 
@@ -967,12 +943,8 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	}
 	out.Flush()
 	if hist != nil && !switched && turnError == nil {
-		// The transcript gained exactly this turn's assistant block; the parser
-		// turns it back into messages, so an edit anywhere in it makes the next
-		// replay fail its check rather than send history the user no longer sees.
-		// VisibleLines is the second half of that proof: the flattened expect
-		// drops thinking, so the raw visible text (thinking included) is
-		// fingerprinted separately.
+		// Store the re-parsed turn plus the visible text for the next replay
+		// check (R-prompt-cache).
 		hist.store(key, base, document.Messages("# @assistant\n"+written.String()), document.VisibleLines(req.Transcript+"\n# @assistant\n"+written.String()), messages)
 	}
 	return nil

@@ -26,7 +26,7 @@ const (
 var progressInterval = 250 * time.Millisecond
 
 // progressTracker counts the bytes and lines a streamed tool has emitted,
-// for the throttled progress frames the closed tool fold shows ("bash 12s · 48KB").
+// for the throttled progress frames.
 type progressTracker struct {
 	bytes atomic.Int64
 	lines atomic.Int64
@@ -193,8 +193,6 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 	if truncated {
 		text = fmt.Sprintf("[truncated: showing tail; full output (%d bytes) at %s]\n%s", size, outPath, text)
 	}
-	// An untruncated log is removed by the Lua side after it drains the
-	// final bytes (the tool_end event above carries log + truncated).
 	if strings.TrimSpace(text) == "" {
 		text = "(no output)"
 	}

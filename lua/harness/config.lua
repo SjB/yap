@@ -1,6 +1,5 @@
 -- yap configuration: the defaults table and provider/model discovery.
--- setup() mutates M.defaults in place, so every `require("harness").config`
--- reader sees the change without re-resolving.
+-- setup() replaces M.config with a deep merge of the defaults and opts.
 
 local M = {}
 
@@ -34,21 +33,16 @@ M.defaults = {
   -- relative-number columns by default, leaving only the sign column (the
   -- fold badges) in the gutter. Set true to keep your global number settings.
   line_numbers = false,
-  -- Pre-send cost guard: ask before a turn that would cost more than this, on
-  -- a worst-case estimate of context x two model steps x the model's uncached
-  -- input rate (caching only ever makes it cheaper). The picker shows the same
-  -- rate per 1M tokens, so an accidental switch to a top-tier model is visible
-  -- before it costs anything. `enabled = false` turns the guard off; a single
-  -- "send anyway" covers the rest of the session for that model.
+  -- Pre-send cost guard: ask before a turn that would cost more than this
+  -- (R-cost-guard). `enabled = false` turns the guard off; a single "send
+  -- anyway" covers the rest of the session for that model.
   price_guard = {
     enabled = true,
     max_usd = 2.0,
   },
-  -- Auto-clear: reduce repeated input by clearing old tool-result bodies
-  -- after a turn whose prompt exceeds the smaller of `budget_tokens` and
-  -- `budget_ratio` of the catalog context window (when known). There is no
-  -- model call and no prompt. The buffer keeps an audit-log pointer and
-  -- leaves the latest `keep` results intact. :YapCompact stays manual.
+  -- Auto-clear: clear old tool-result bodies after a turn whose prompt
+  -- exceeds the smaller of `budget_tokens` and `budget_ratio` of the catalog
+  -- context window (when known) — R-auto-clear.
   auto_clear = {
     enabled = true,
     budget_ratio = 0.75,
@@ -88,9 +82,9 @@ M.defaults = {
     agent = "openai/gpt-6.1-sol",
     flash = "deepseek/deepseek-flash",
   },
-  -- Every keymap is a config key (see doc/yap.txt §3); set one to ""
+  -- Every keymap is a config key (see doc/yap.txt §4); set one to ""
   -- to disable it. Buffer-local maps are applied when a session opens;
-  -- `sessions` and `guard` are global (installed by setup()).
+  -- `sessions`, `sessions_all` and `guard` are global (installed by setup()).
   keymaps = {
     send = "<C-s>",
     stop = "<C-c>",
@@ -242,7 +236,7 @@ function M.load_models_cache()
   return models_cache
 end
 
---- Format a rate for display: `$10`, `$0.28`, `$2.50`. Trailing zeros stay
+--- Format a rate for display: `$10`, `$0.28`, `$2.5`. Trailing zeros stay
 --- off so picker rows stay narrow.
 local function money(v)
   if not v or v <= 0 then
@@ -322,7 +316,7 @@ function M.pick(cb)
   M.refresh_models()
 end
 
---- The parsed provider/model for a named model group (agent/editor/title),
+--- The parsed provider/model for a named model group (agent/flash),
 --- or nil when the group is unset or empty. Resolves `require("harness")`
 --- lazily, like current_combo, for the same require-cycle reason.
 function M.group(name)

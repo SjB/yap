@@ -1,17 +1,6 @@
 // The shell domain is the lens the bash guard rules use on a command line:
 // instead of regexes over the raw text, a rule sees the commands that will
-// actually run.
-//
-// Why a parser. Text rules match words in the wrong place. `git commit -m
-// "… ssh and systemctl …"` and `rg -n "crontab -e" docs/` are not remote
-// shells, but a `\bssh\b` pattern cannot tell; anchoring the pattern at
-// command position helps and is still a guess (a quoted `|` reads as a
-// separator). The syntax tree knows which word is the command, what its
-// arguments are, whether stdin comes from a pipeline, and whether the command
-// sits inside a substitution — so a rule states an intent, and quoting,
-// comments and argument text stop being a source of both false positives and
-// bypasses. `timeout 20 ssh host`, `cd /tmp && ssh host` and `sudo -n ssh
-// host` are one command each, not three patterns to keep in sync.
+// actually run (safety.ParseShell, on mvdan.cc/sh/v3). See :help yap-guard-gate.
 
 package safety
 
@@ -33,9 +22,8 @@ type ShellCmd struct {
 	// "ssh" with args ["host"].
 	Name string
 	// Args are the words after the command word: quoted text unquoted, `~`
-	// and `$HOME` expanded, and anything unresolvable (`$x`, `$(…)`, a glob)
-	// rendered as an opaque placeholder so it can never read as a real flag
-	// or path.
+	// and `$HOME` expanded, and anything unresolvable (`$x`, `$(…)`) rendered
+	// as an opaque placeholder so it can never read as a real flag or path.
 	Args []string
 	// Pipe reports that the command's stdin is a pipeline stage. That is what
 	// makes a bare `sh` a remote-code sink instead of a script runner.
@@ -56,7 +44,7 @@ type ShellCmd struct {
 	// read Args, whose opaque placeholders can never read as a real flag,
 	// while path rules read Resolved, where `$XDG_CONFIG_HOME` has become a
 	// real directory. A word that cannot be resolved (a substitution, an unset
-	// variable, a glob) keeps its Args placeholder.
+	// variable) keeps its Args placeholder.
 	Resolved []string
 }
 
@@ -64,7 +52,7 @@ type ShellCmd struct {
 // reasons about. It keeps the safety package free of the syntax types a rule
 // would otherwise import.
 type Redirect struct {
-	// Op is the operator spelled as the shell writes it: ">", ">>", ">|", "<",
+	// Op is the operator spelled as the shell writes it: ">", ">>", "<",
 	// "<>", ">&", "<&", "<<", "<<-", "<<<", "&>", "&>>".
 	Op string
 	// Target is the redirection word in its resolved form (like Resolved):
@@ -76,7 +64,7 @@ type Redirect struct {
 	// command's default descriptor.
 	Fd string
 	// Write reports whether the redirection opens its target for writing
-	// (">", ">>", ">|", "&>", "&>>", ">&"). Read redirections ("<", "<&") are
+	// (">", ">>", "<>", "&>", "&>>", ">&"). Read redirections ("<", "<&") are
 	// false.
 	Write bool
 }

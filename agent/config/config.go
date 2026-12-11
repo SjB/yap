@@ -63,10 +63,6 @@ func credential(ctx context.Context, prov Provider) (string, error) {
 	return key, nil
 }
 
-// MCP servers are consumed as tools: each configured server is connected once
-// per backend, its tools discovered at runtime, and exposed to the model as
-// mcp_<server>_<tool>.
-
 // Sandbox configures the bash tool's bubblewrap sandbox (Linux only).
 // Enabled is a pointer so a missing key defaults to true: the sandbox is on
 // unless the settings file explicitly sets enabled=false. AllowWrite and
@@ -86,8 +82,6 @@ type Config struct {
 }
 
 func configPath() string {
-	// The directory (with its relative-$XDG_CONFIG_HOME rule) comes from
-	// utils.ConfigDir, the one place that rule lives.
 	return filepath.Join(utils.ConfigDir(), "settings.json")
 }
 

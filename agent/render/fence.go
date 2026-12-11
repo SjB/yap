@@ -7,8 +7,8 @@ import (
 )
 
 // resultFence returns the fenced-code info string for a tool whose
-// result is raw content (read/bash) or extracted content (fetch), or
-// ok=false for tools whose result is a short confirmation (write/edit)
+// result is raw content (read/bash/search/glob) or extracted content (fetch),
+// or ok=false for tools whose result is a short confirmation (write/edit)
 // or an error message — those stay bare. Content-bearing results live in
 // the session buffer, which is markdown: raw file content or command output
 // gets parsed by markdown_inline (links, emphasis, headings, <hr>) and
@@ -123,7 +123,7 @@ func fenceRun(s string) (byte, int, string) {
 // FenceLine classifies a RAW line as a fence opener: up to 3 leading
 // spaces, then a run of >=3 backticks or tildes. Returns (char, run,
 // tail, ok). This is the CommonMark "is this line a fence" primitive;
-// Lua's fold.fence_run must agree with it — they are locked together by
+// Lua's structure.fence_run must agree with it — they are locked together by
 // the shared table in tests/fence_cases.json (see fence_conformance_test.go
 // and yap_fence_conformance_test.lua). Exported so the document parser
 // (agent/document) reuses the one fence grammar instead of a second copy.
@@ -149,12 +149,11 @@ func FenceLine(line string) (byte, int, string, bool) {
 	return c, k, tail, true
 }
 
-// FenceTracker is the one fence state machine: a fence opens on a line
-// FenceLine accepts and closes on a line with the same char, a run at least as
-// long, followed only by whitespace (an info string after a closer keeps the
-// fence open). The document parser (agent/document) and the tool-call
-// detector (agent/turn) drive it instead of rolling their own copy, so the
-// grammar cannot drift between them.
+// FenceTracker is the fence state machine shared by the document parser
+// (agent/document) and the tool-call detector (agent/turn), so the grammar
+// cannot drift between them: a fence opens on a line FenceLine accepts and
+// closes on a line with the same char, a run at least as long, followed only
+// by whitespace (an info string after a closer keeps the fence open).
 //
 // The zero value is ready to use: no fence is open.
 type FenceTracker struct {

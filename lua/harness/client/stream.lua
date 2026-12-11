@@ -37,11 +37,7 @@ local subagent_done = state.subagent_done
 local pending_approvals = state.pending_approvals
 local turn_start_ns = vim.api.nvim_create_namespace("yap_turn_start")
 
--- A hard stop this early abandons the attempt: a few seconds of output is
--- rarely worth keeping and the sent prompt is the useful place to resume.
--- A graceful stop always keeps the partial — finishing the current step is
--- its whole point — and a later hard stop keeps it too, so quitting a stuck
--- tool does not throw away the conversation around it.
+-- A hard stop within this window discards the partial (R-error-surface).
 local STOP_DISCARD_MS = 10000
 
 --- Place the cursor where the user resumes after a cancelled turn: on the
@@ -143,13 +139,14 @@ local function answer_approval(buf, approved, auto)
     return
   end
   pending_approvals[buf] = nil
+  -- No live backend means the call can no longer be answered; never approve
+  -- a stale call.
   local process = servers[buf]
   if process then
     -- Toggling auto-accept also sweeps already parked requests through here.
     if auto == nil then
       auto = state.auto_accept[buf]
     end
-    -- backend stopped or timed out; never approve a stale call
     local ts = event.now()
     process:write(vim.json.encode({
       type = "approval_result",
@@ -357,7 +354,6 @@ local function handle_event(buf, ev)
     guard.touch(buf)
   end
 end
--- The scratch queue and mid-turn steering live in harness.client.scratch.
 
 -- Wire error code → short category the notify prefixes; the full message
 -- still follows. Only programmatic consumers read state.error_code.
@@ -843,7 +839,7 @@ local function start_server(buf)
         return
       end
       servers[buf] = nil
-      -- Discard any incomplete stdout frame at exit.
+      -- Flush any unterminated stderr line into the error text.
       if stderr_partial ~= "" then
         table.insert(stderr_chunks, stderr_partial)
       end
@@ -880,7 +876,6 @@ function M.forget(buf)
   end
 end
 
---- Serialize the current buffer and stream the assistant reply into it.
 local function send_markers(buf, combo, cwd, override, ts)
   local last = vim.b[buf].yap_last_send or {}
   local parts, summary = {}, {}
@@ -1017,7 +1012,8 @@ function M.send(buf, override)
   scratchmod.refresh(vim.b[buf].yap_scratch)
   -- The frontmatter `tools` list is the per-session allowlist: hand-edit it
   -- (remove lines) to retract tools, effective on this send. A missing or
-  -- empty list means unrestricted (all tools).
+  -- empty list means unrestricted (all tools); a subagent child is refused
+  -- earlier.
   local tools = fm and fm.tools and #fm.tools > 0 and fm.tools or nil
   local cwd, ts = vim.fn.getcwd(), event.now()
   local markers = send_markers(buf, combo, cwd, override, ts)

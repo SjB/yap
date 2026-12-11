@@ -52,7 +52,7 @@ local RANK = {
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
--- count). `label` stays text for the symbol picker.
+-- count or an exit code). `label` stays text for the symbol picker.
 local function badge(kind, label, hl, rank, n)
   return { kind = kind, label = label, hl = hl, rank = rank, n = n }
 end
@@ -642,8 +642,8 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 local ns = vim.api.nvim_create_namespace("yap.badge.sign")
 local badges = {} -- buf -> { signs = extmark id -> "text\0hl" }
 
---- Re-sync every unit's sign-column badge. Called by fold.reconcile after the
---- projection pass. Recomputed on every call — tool units binary-search the
+--- Re-sync every unit's sign-column badge. Called by fold.reconcile before the
+--- per-window projection. Recomputed on every call — tool units binary-search the
 --- event lists and the frontmatter block scans the short event list — but
 --- written only when the value changes, keeping the C round-trips off the
 --- streaming critical path. A unit with no badge clears any prior sign.
@@ -726,8 +726,7 @@ function M.sign(buf, start, finish)
   return { text = sign_text(b), hl = b.hl }
 end
 
---- Drop a buffer's badge state (BufWipeout). The changedtick check already
---- invalidates on buffer-number reuse; this releases the entry sooner.
+--- Drop a buffer's badge state (BufWipeout), releasing the entry sooner.
 function M.clear(buf)
   badges[buf] = nil
 end

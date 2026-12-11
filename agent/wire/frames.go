@@ -14,7 +14,7 @@ import (
 // carries a `type`; the vocabulary below is the whole protocol. One channel
 // means total ordering is structural — the frontend completes a turn only
 // when the terminal turn_complete frame arrives, after every text/event/
-// tool_output frame before it, with no cross-pipe barrier.
+// tool_output/progress frame before it, with no cross-pipe barrier.
 //
 // The frame types are:
 //   - text              — buffer content (prose + yap markers), append verbatim
@@ -22,10 +22,12 @@ import (
 //                         the old `yap:event` lines carried, per type:
 //                         tool_start/tool_end (toolrun.go), approval_timeout
 //                         (approval.go), subagent_timeout
-//                         (agent/tools/subagent.go), and usage, turn_end,
-//                         retry, model_change, tool_text_warning
+//                         (agent/tools/subagent.go), tool_call (turn.go),
+//                         error (main.go), and usage, turn_end, retry,
+//                         model_change, tool_text_warning
 //                         (agent/turn/turn.go).
 //   - tool_output       — streamed bytes of a running tool (live tail)
+//   - progress          — throttled throughput of a running streamed tool
 //   - approval_request  — request: the frontend replies approval_result
 //   - subagent_request  — request: the frontend replies subagent_result
 //   - close_session     — frontend side effect: close the buffer after the turn
@@ -35,8 +37,8 @@ import (
 var frameOut io.Writer = os.Stderr
 var frameMu sync.Mutex
 
-// SetFrameWriter swaps the frame sink and returns the previous one. It is the
-// hook tests use to capture the whole framed stream.
+// SetFrameWriter swaps the frame sink and returns the previous one. serve
+// installs the stdout writer with it; tests capture the whole framed stream.
 func SetFrameWriter(w io.Writer) io.Writer {
 	frameMu.Lock()
 	defer frameMu.Unlock()
@@ -83,7 +85,7 @@ func EmitEvent(v any) {
 }
 
 // EmitToolOutput writes one `tool_output` frame: streamed bytes of a running
-// tool, appended to the live tail. Replaces the old temp-file polling.
+// tool, appended to the live tail.
 func EmitToolOutput(log, delta string) {
 	frameMu.Lock()
 	defer frameMu.Unlock()
@@ -91,8 +93,7 @@ func EmitToolOutput(log, delta string) {
 }
 
 // EmitProgress writes one `progress` frame: throttled throughput for a
-// running streamed tool, so the closed tool fold shows real output progress
-// instead of only wall-clock time. `ms` is elapsed since the tool started.
+// running streamed tool. `ms` is elapsed since the tool started.
 func EmitProgress(log, tool string, bytes, lines, ms int64) {
 	frameMu.Lock()
 	defer frameMu.Unlock()
@@ -173,7 +174,7 @@ type WireError struct {
 }
 
 // EmitTurnComplete writes the terminal frame for one turn. `werr` is nil on
-// success; a non-nil CodedError keeps its code, everything else is internal.
+// success and otherwise carries the classified error.
 func EmitTurnComplete(ok bool, werr *WireError) {
 	frameMu.Lock()
 	defer frameMu.Unlock()

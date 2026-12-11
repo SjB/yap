@@ -16,8 +16,6 @@ import (
 // backends. Lock a separate, persistent file: credential files are replaced by
 // rename, and unlinking a lock file would let waiters lock different inodes.
 func lockMethod(ctx context.Context, name string) (func(), error) {
-	// The directory (with its relative-$XDG_CONFIG_HOME rule) comes from
-	// utils.ConfigDir, the one place that rule lives.
 	dir := utils.ConfigDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
