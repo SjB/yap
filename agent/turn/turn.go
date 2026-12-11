@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"os"
 	"regexp"
@@ -171,6 +172,41 @@ func normalizeMessages(msgs []llm.Message) []llm.Message {
 		out = append(out, llm.Message{Role: m.Role, Content: content})
 	}
 	return out
+}
+
+// debugCache, set via YAP_DEBUG_CACHE=1, adds per-step prefix_hash/full_hash
+// fields to the usage audit events. They fingerprint the visible message
+// content so a cache miss can be traced to a specific message changing.
+var debugCache = os.Getenv("YAP_DEBUG_CACHE") == "1"
+
+// hashMessages fingerprints the visible content of a message array (role,
+// text, tool calls, tool results). It deliberately skips reasoning parts and
+// provider metadata so it tracks the content that must round-trip across a
+// cache prefix. Used only for the per-step prefix_hash/full_hash audit fields.
+func hashMessages(msgs []llm.Message) string {
+	h := fnv.New64a()
+	for _, m := range msgs {
+		io.WriteString(h, string(m.Role))
+		io.WriteString(h, "\x00")
+		for _, p := range m.Content {
+			if p.Type == llm.PartReasoning {
+				continue
+			}
+			io.WriteString(h, string(p.Type))
+			io.WriteString(h, "\x00")
+			io.WriteString(h, p.Text)
+			io.WriteString(h, "\x00")
+			io.WriteString(h, p.ToolCallID)
+			io.WriteString(h, "\x00")
+			io.WriteString(h, p.ToolName)
+			io.WriteString(h, "\x00")
+			h.Write(p.ToolInput)
+			io.WriteString(h, "\x00")
+			io.WriteString(h, p.ToolOutput)
+			io.WriteString(h, "\x00")
+		}
+	}
+	return fmt.Sprintf("%016x", h.Sum64())
 }
 
 // ─── Agent loop ──────────────────────────────────────────────────────────────
@@ -564,6 +600,12 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		}
 		messages = append(append(make([]llm.Message, 0, len(native)+len(tailMsgs)), native...), tailMsgs...)
 	}
+	// baseMsgCount is the size of the stable prefix (system + transcript, or
+	// replayed native history) before this turn's steps append to it. The
+	// per-step prefix_hash below is a fingerprint of exactly that prefix; a
+	// changing hash across steps of one turn means the stable prefix is being
+	// mutated, which is what breaks prompt caching.
+	baseMsgCount := len(messages)
 	var totPrompt, totCompletion int
 	var totReasoning int
 	var totCacheRead, totCacheWrite int
@@ -773,6 +815,12 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			m["step_reasoning"] = t.reasoning
 			m["step_cache_read"] = t.cacheRead
 			m["step_cache_write"] = t.cacheWrite
+			if debugCache {
+				if baseMsgCount > 0 && baseMsgCount <= len(messages) {
+					m["prefix_hash"] = hashMessages(messages[:baseMsgCount])
+				}
+				m["full_hash"] = hashMessages(messages)
+			}
 			wire.EmitEvent(m)
 		}
 		if t.outWrote {
