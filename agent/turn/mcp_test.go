@@ -125,6 +125,21 @@ func searchCall() llm.ToolCall {
 	return llm.ToolCall{Name: "mcp_a_search", Input: json.RawMessage(`{"q":"x"}`)}
 }
 
+// TestLazySyncExposesLoaderOnly pins the invariant that eager MCP activation
+// (c4bc729) broke: a lazy server must contribute only its loader stub to the
+// request tool set, never its real definitions. Registering the full schemas
+// up front bloats every request and, for servers like rea with ~170 large
+// tools, made OpenAI return empty completions on even a trivial first message.
+func TestLazySyncExposesLoaderOnly(t *testing.T) {
+	useLazyServer(t)
+	if _, ok := tools.Get("mcp_a"); !ok {
+		t.Fatal("lazy server's loader tool not registered")
+	}
+	if _, ok := tools.Get("mcp_a_search"); ok {
+		t.Fatal("lazy server's real definition registered without activation")
+	}
+}
+
 func TestLazyAutoactivationSameCallAndValidation(t *testing.T) {
 	fm := useLazyServer(t)
 	bad := searchCall()
