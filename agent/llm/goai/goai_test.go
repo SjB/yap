@@ -158,10 +158,11 @@ func TestDoStreamPreservesOrderedPartsAcrossToolResult(t *testing.T) {
 	}
 }
 
-// TestDoStreamOpenAIStripsReasoningFromHistory: OpenAI's replayed reasoning
-// items break the prompt-cache prefix, so the adapter must drop them while
-// keeping the visible text and tool calls. Other providers keep reasoning.
-func TestDoStreamOpenAIStripsReasoningFromHistory(t *testing.T) {
+// TestDoStreamOpenAIKeepsReasoningInHistory: OpenAI's stateless Responses
+// route requires reasoning items (encrypted_content) to be replayed so the
+// model does not re-reason from scratch on every turn. The adapter preserves
+// them for OpenAI exactly as it does for every other provider.
+func TestDoStreamOpenAIKeepsReasoningInHistory(t *testing.T) {
 	fake := &fakeModel{}
 	m := &modelImpl{model: fake, name: "openai"}
 
@@ -189,14 +190,44 @@ func TestDoStreamOpenAIStripsReasoningFromHistory(t *testing.T) {
 	if asst.Role != provider.RoleAssistant {
 		t.Fatalf("assistant role = %v", asst.Role)
 	}
-	if len(asst.Content) != 2 {
-		t.Fatalf("assistant parts = %d, want 2 (reasoning stripped): %+v", len(asst.Content), asst.Content)
+	if len(asst.Content) != 3 {
+		t.Fatalf("assistant parts = %d, want 3 (reasoning kept): %+v", len(asst.Content), asst.Content)
 	}
-	if asst.Content[0].Type != provider.PartText || asst.Content[0].Text != "answer" {
-		t.Fatalf("text part wrong: %+v", asst.Content[0])
+	if asst.Content[0].Type != provider.PartReasoning || asst.Content[0].ProviderOptions["encryptedContent"] != "opaque" {
+		t.Fatalf("reasoning part lost: %+v", asst.Content[0])
 	}
-	if asst.Content[1].Type != provider.PartToolCall || asst.Content[1].ToolCallID != "c1" {
-		t.Fatalf("tool-call part wrong: %+v", asst.Content[1])
+	if asst.Content[1].Type != provider.PartText || asst.Content[1].Text != "answer" {
+		t.Fatalf("text part wrong: %+v", asst.Content[1])
+	}
+	if asst.Content[2].Type != provider.PartToolCall || asst.Content[2].ToolCallID != "c1" {
+		t.Fatalf("tool-call part wrong: %+v", asst.Content[2])
+	}
+}
+
+// TestRouteMessages pins where each provider's system prompt goes. OpenAI keeps
+// it in the message array (the Responses API prompt-caches input but bills
+// top-level instructions uncached); every other provider gets it as the
+// top-level system field.
+func TestRouteMessages(t *testing.T) {
+	msgs := []llm.Message{
+		{Role: llm.RoleSystem, Content: []llm.Part{{Type: llm.PartText, Text: "sys"}}},
+		{Role: llm.RoleUser, Content: []llm.Part{{Type: llm.PartText, Text: "hi"}}},
+	}
+
+	system, rest := routeMessages("openai", msgs)
+	if len(system) != 0 {
+		t.Fatalf("openai must not extract system to top-level: %q", system)
+	}
+	if len(rest) != 2 || rest[0].Role != provider.RoleSystem || rest[1].Role != provider.RoleUser {
+		t.Fatalf("openai rest wrong: %+v", rest)
+	}
+
+	system, rest = routeMessages("anthropic", msgs)
+	if len(system) != 1 || system[0] != "sys" {
+		t.Fatalf("anthropic system = %q, want [sys]", system)
+	}
+	if len(rest) != 1 || rest[0].Role != provider.RoleUser {
+		t.Fatalf("anthropic rest wrong: %+v", rest)
 	}
 }
 

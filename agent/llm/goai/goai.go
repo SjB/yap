@@ -334,37 +334,49 @@ func mergeProviderOptions(authOptions, options map[string]any) map[string]any {
 	return merged
 }
 
-// DoStream runs ONE generation step (no auto tool loop): the agent executes
-// tools and calls DoStream again, so the exact ordered assistant parts and
-// provider metadata in Result.ResponseMessages survive into the next request.
-func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Stream, error) {
-	var system []string
-	rest := make([]provider.Message, 0, len(params.Messages))
-	for _, msg := range params.Messages {
+// routeMessages splits the system prompt from the turn messages for one
+// provider. OpenAI keeps the system prompt in the message array: the Responses
+// API prompt-caches the `input` array but bills top-level `instructions` at
+// the uncached rate on every request (Sol/Astra models append them after
+// input, beyond cache breakpoints), so the fork's convertToResponsesInput
+// emits it as a leading `developer` message. Every other provider receives the
+// system prompt as the top-level system field, which is where those backends
+// read it.
+func routeMessages(name string, msgs []llm.Message) (system []string, rest []provider.Message) {
+	rest = make([]provider.Message, 0, len(msgs))
+	for _, msg := range msgs {
 		if msg.Role == llm.RoleSystem {
-			if s := partsText(msg.Content); s != "" {
+			if name == "openai" {
+				rest = append(rest, toSDKMessage(msg))
+			} else if s := partsText(msg.Content); s != "" {
 				system = append(system, s)
 			}
 			continue
 		}
-		// OpenAI's Responses API replays reasoning items (encrypted_content +
-		// a summary) to continue a stateless conversation, but those items do
-		// not round-trip byte-identically across steps: the prompt-cache prefix
-		// breaks and the transcript is re-billed uncached on every step. The
-		// audit shows it as cache_read flapping 0 <-> 70k while DeepSeek, which
-		// has no reasoning round-trip, caches monotonically at 99%. Drop the
-		// reasoning parts for OpenAI only so the input is deterministic (text +
-		// tool calls + tool results): the model re-reasons from visible content,
-		// as it already does on every cache miss. Other providers require their
-		// signatures/encrypted content passed back, so their parts stay intact.
-		if m.name == "openai" {
-			msg = withoutReasoning(msg)
-		}
 		rest = append(rest, toSDKMessage(msg))
 	}
+	return system, rest
+}
+
+// hasTurnMessage reports whether rest contains anything other than a system
+// (developer) message.
+func hasTurnMessage(rest []provider.Message) bool {
+	for _, msg := range rest {
+		if msg.Role != provider.RoleSystem {
+			return true
+		}
+	}
+	return false
+}
+
+// DoStream runs ONE generation step (no auto tool loop): the agent executes
+// tools and calls DoStream again, so the exact ordered assistant parts and
+// provider metadata in Result.ResponseMessages survive into the next request.
+func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Stream, error) {
+	system, rest := routeMessages(m.name, params.Messages)
 	// A request with only system messages (an empty user prompt) must still
 	// generate: keep an empty user turn so GoAI does not reject the call.
-	if len(rest) == 0 {
+	if !hasTurnMessage(rest) {
 		rest = append(rest, sdk.UserMessage(""))
 	}
 
@@ -450,23 +462,6 @@ func toLLMUsage(name string, u provider.Usage) llm.Usage {
 		CacheReadTokens:  u.CacheReadTokens,
 		CacheWriteTokens: u.CacheWriteTokens,
 	}
-}
-
-// withoutReasoning returns msg with reasoning parts removed. See the call
-// site in DoStream: reasoning items are the one part of the replayed history
-// that does not round-trip byte-identically across steps for OpenAI, so they
-// break the prompt-cache prefix. A fresh slice is allocated so the caller's
-// message array is not mutated.
-func withoutReasoning(msg llm.Message) llm.Message {
-	out := make([]llm.Part, 0, len(msg.Content))
-	for _, p := range msg.Content {
-		if p.Type == llm.PartReasoning {
-			continue
-		}
-		out = append(out, p)
-	}
-	msg.Content = out
-	return msg
 }
 
 func partsText(parts []llm.Part) string {
