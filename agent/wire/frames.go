@@ -26,6 +26,9 @@ import (
 //                         error (main.go), and usage, turn_end, retry,
 //                         model_change, tool_text_warning
 //                         (agent/turn/turn.go).
+//   - tool_slot         — complete empty tool region (slot, text), before dispatch
+//   - tool_slot_state   — slot acquired a worker (slot, state: "running")
+//   - tool_slot_result  — rendered result/events to insert before closer (slot, text)
 //   - tool_output       — streamed bytes of a running tool (live tail)
 //   - progress          — throttled throughput of a running streamed tool
 //   - approval_request  — request: the frontend replies approval_result
@@ -67,6 +70,37 @@ func TextWriter() io.Writer {
 }
 
 type textFramer struct{}
+
+// UsesToolSlots reports whether w is the framed frontend writer. Plain send
+// output must retain complete canonical regions, not slot replacement frames.
+// Deliberately do not unwrap arbitrary writers: a tee may need the text too.
+func UsesToolSlots(w io.Writer) bool {
+	_, ok := w.(textFramer)
+	return ok
+}
+
+// EmitToolSlot creates a complete ordinary rendered region with no result.
+// All slots in a parallel round are emitted before any call is dispatched.
+func EmitToolSlot(slot, text string) {
+	frameMu.Lock()
+	defer frameMu.Unlock()
+	writeFrameLocked(map[string]any{"type": "tool_slot", "slot": slot, "text": text})
+}
+
+// EmitToolSlotRunning marks a slot running immediately after worker acquisition.
+func EmitToolSlotRunning(slot string) {
+	frameMu.Lock()
+	defer frameMu.Unlock()
+	writeFrameLocked(map[string]any{"type": "tool_slot_state", "slot": slot, "state": "running"})
+}
+
+// EmitToolSlotResult inserts rendered result and outcome events before the
+// region's closer; text contains neither the header nor the closer.
+func EmitToolSlotResult(slot, text string) {
+	frameMu.Lock()
+	defer frameMu.Unlock()
+	writeFrameLocked(map[string]any{"type": "tool_slot_result", "slot": slot, "text": text})
+}
 
 func (textFramer) Write(p []byte) (int, error) {
 	frameMu.Lock()

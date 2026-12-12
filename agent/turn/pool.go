@@ -1,8 +1,12 @@
 package turn
 
 import (
+	"bufio"
+	"fmt"
+	"io"
 	"sort"
 	"strings"
+	"sync"
 
 	"boers.email/yap/agent/llm"
 	"boers.email/yap/agent/render"
@@ -40,6 +44,66 @@ func isParallelRound(calls []llm.ToolCall, allowed *[]string) bool {
 		}
 	}
 	return true
+}
+
+// runParallelRound publishes every empty region before dispatch, then streams
+// completions independently. canonical receives complete regions in model order;
+// when slots are enabled it must not be the frontend text writer.
+func runParallelRound(calls []llm.ToolCall, round int, slots bool, canonical io.Writer) []taskResult {
+	headers := make([]string, len(calls))
+	ids := make([]string, len(calls))
+	for i, call := range calls {
+		ids[i] = fmt.Sprintf("%d:%d", round, i)
+		var header strings.Builder
+		out := bufio.NewWriter(&header)
+		render.EmitToolHeader(out, call)
+		headers[i] = header.String()
+		if slots {
+			render.EmitToolCloser(out)
+			wire.EmitToolSlot(ids[i], header.String())
+		}
+		wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.Scrub(string(call.Input))})
+	}
+
+	results := make([]taskResult, len(calls))
+	bodies := make([]string, len(calls))
+	var wg sync.WaitGroup
+	limit := make(chan struct{}, maxConcurrentTasks)
+	for i, call := range calls {
+		wg.Add(1)
+		limit <- struct{}{}
+		go func(i int, call llm.ToolCall) {
+			defer wg.Done()
+			defer func() { <-limit }()
+			if slots {
+				wire.EmitToolSlotRunning(ids[i])
+			}
+			tool, _ := tools.Get(call.Name)
+			value := runTool(tool, call)
+			results[i] = value
+			var body strings.Builder
+			out := bufio.NewWriter(&body)
+			render.EmitToolResult(out, value.result, value.ui)
+			if value.outcome != nil {
+				fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(value.outcome, ""))
+			}
+			out.Flush()
+			bodies[i] = body.String()
+			if slots {
+				wire.EmitToolSlotResult(ids[i], bodies[i])
+			}
+			wire.EmitEvent(map[string]any{"type": "tool_result", "id": call.ID, "name": call.Name, "bytes": len(value.result), "result": value.result})
+		}(i, call)
+	}
+	wg.Wait()
+
+	out := bufio.NewWriter(canonical)
+	for i := range calls {
+		out.WriteString(headers[i])
+		out.WriteString(bodies[i])
+		render.EmitToolCloser(out)
+	}
+	return results
 }
 
 type taskResult struct {

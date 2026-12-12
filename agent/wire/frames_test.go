@@ -82,3 +82,34 @@ func TestSideEffectAndCancelledFrames(t *testing.T) {
 		t.Fatalf("bad cancelled frame: %v %q", err, lines[1])
 	}
 }
+
+func TestToolSlotFrames(t *testing.T) {
+	var buf bytes.Buffer
+	old := SetFrameWriter(&buf)
+	defer SetFrameWriter(old)
+	if !UsesToolSlots(TextWriter()) || UsesToolSlots(&buf) {
+		t.Fatal("incorrect slot capability")
+	}
+	EmitToolSlot("3:0", "header\ncloser\n")
+	EmitToolSlotRunning("3:0")
+	EmitToolSlotResult("3:0", "result & <tag>\n")
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("unexpected frames: %s", buf.String())
+	}
+	for i, typ := range []string{"tool_slot", "tool_slot_state", "tool_slot_result"} {
+		var f map[string]string
+		if err := json.Unmarshal([]byte(lines[i]), &f); err != nil {
+			t.Fatal(err)
+		}
+		if f["type"] != typ || f["slot"] != "3:0" {
+			t.Fatalf("bad slot frame: %v", f)
+		}
+		if i == 1 && f["state"] != "running" {
+			t.Fatalf("bad state: %v", f)
+		}
+		if i == 2 && f["text"] != "result & <tag>\n" {
+			t.Fatalf("bad result: %v", f)
+		}
+	}
+}

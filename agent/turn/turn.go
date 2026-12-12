@@ -11,7 +11,6 @@ import (
 	"os"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"boers.email/yap/agent/config"
@@ -833,27 +832,33 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		// signatures, thought signatures, reasoning_content) intact — then
 		// execute each call and append native tool-result messages.
 		messages = append(messages, t.responseMessages...)
-		// Only an entire read-only (or delegation) round can run concurrently.
-		// Collect before emitting regions so Markdown, audit IDs and native
-		// results stay in model call order regardless of completion order.
-		parallel := isParallelRound(t.calls, req.Tools)
-		results := make([]taskResult, len(t.calls))
-		if parallel {
-			var wg sync.WaitGroup
-			limit := make(chan struct{}, maxConcurrentTasks)
-			for i, call := range t.calls {
-				wg.Add(1)
-				limit <- struct{}{}
-				go func(i int, call llm.ToolCall) {
-					defer wg.Done()
-					defer func() { <-limit }()
-					tool, _ := tools.Get(call.Name)
-					results[i] = runTool(tool, call)
-				}(i, call)
+		// Parallel slots stream independently; canonical regions and native
+		// results still follow model order. Only TextWriter supports slots.
+		if isParallelRound(t.calls, req.Tools) {
+			pad()
+			out.Flush()
+			var canonical io.Writer = out
+			framed := wire.UsesToolSlots(outw)
+			if framed {
+				// Do not also send these regions as text frames. The cache
+				// nevertheless needs the same complete transcript as plain send.
+				canonical = &written
 			}
-			wg.Wait()
+			results := runParallelRound(t.calls, iter, framed, canonical)
+			for i, call := range t.calls {
+				messages = append(messages, llm.Message{
+					Role: llm.RoleTool,
+					Content: []llm.Part{{
+						Type: llm.PartToolResult, ToolCallID: call.ID,
+						ToolName: call.Name, ToolOutput: results[i].result,
+					}},
+				})
+			}
+			wrote, trail = true, 2
+			out.Flush()
+			continue
 		}
-		for i, call := range t.calls {
+		for _, call := range t.calls {
 			// Flush the session-visible call before publishing its audit event.
 			// Both are frames on one channel, so the header is on the wire
 			// before the tool_call event (and any tool_output that follows).
@@ -861,18 +866,11 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			render.EmitToolHeader(out, call)
 			// Full call and result are recorded in the audit log (R-audit-log).
 			wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.Scrub(string(call.Input))})
-			var value taskResult
-			var decisions []wire.ApprovalDecision
-			var duration time.Duration
-			if parallel {
-				value = results[i]
-			} else {
-				start := time.Now()
-				finish := wire.CaptureApprovalDecisions()
-				value = callTool(call, req.Tools)
-				decisions = finish()
-				duration = time.Since(start)
-			}
+			start := time.Now()
+			finish := wire.CaptureApprovalDecisions()
+			value := callTool(call, req.Tools)
+			decisions := finish()
+			duration := time.Since(start)
 			result, ui := value.result, value.ui
 			render.EmitToolResult(out, result, ui)
 			var events []any

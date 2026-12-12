@@ -23,6 +23,15 @@
 // The one-shot `yap send` inverts the framing: plain content on stdout and
 // the frames on stderr.
 //
+// Parallel rounds on the framed content writer use tool_slot frames instead of
+// text frames for their regions. tool_slot creates a complete empty region;
+// tool_slot_state marks it running; tool_slot_result inserts rendered content
+// before its closer. All slots are created in model order before dispatch,
+// while results arrive in completion order. Slot IDs are unique within a turn,
+// independent of provider call IDs. The frontend flushes pending text before
+// creating slots and drops updates to deleted regions. Terminal handling
+// settles unfinished slots. Plain send retains ordered, complete text regions.
+//
 // # Lua→Go records
 //
 // `turn` starts a turn and is the only record that runs one:

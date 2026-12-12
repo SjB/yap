@@ -9,6 +9,7 @@ local costguard = require("harness.client.costguard")
 local guard = require("harness.ui.guard")
 local scratchmod = require("harness.client.scratch")
 local subagent = require("harness.client.subagent")
+local toolslots = require("harness.client.toolslots")
 local describe = require("harness.client.describe")
 local spinner = require("harness.ui.spinner")
 local context = require("harness.model.context")
@@ -641,6 +642,7 @@ local function complete(turn, result)
   stop_flush(turn)
   flush_pending(turn, true)
   sync_followers(turn)
+  toolslots.finish(turn, result.cancelled)
   running[buf] = nil
   state.retrying[buf] = nil
   spinner.cancel(buf)
@@ -735,7 +737,14 @@ local function handle_frame(turn, frame, stderr)
     return
   end
   sync_followers(turn)
-  if frame.type == "event" then
+  if frame.type == "tool_slot" then
+    flush_pending(turn, true)
+    toolslots.create(turn, frame)
+  elseif frame.type == "tool_slot_state" then
+    toolslots.running(turn, frame.slot)
+  elseif frame.type == "tool_slot_result" then
+    toolslots.result(turn, frame.slot, frame.text)
+  elseif frame.type == "event" then
     if frame.event and frame.event.type == "turn_end" then
       -- The reading marker is written into the finished reply, so any text
       -- the batcher still holds must land first.

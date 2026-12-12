@@ -523,6 +523,10 @@ events with the region but never flattens them into the result text. Deleting or
 the region edits that transcript directly, so persisted history never carries native
 tool_calls/tool messages — those exist only in memory during a single send.
 
+Parallel calls expose their full headers before dispatch, including each subagent's
+instructions. Their results fill those same regions independently; completion order
+never changes transcript order (R-async-stream).
+
 Result content policy: edit/write tools return short confirmations, read-like tools
 truncated content; pretty payloads (diffs) go in parse-excluded yap:ui subsections.
 write/edit headers are slimmed at emission time (`[N lines]` for content,
@@ -742,9 +746,18 @@ open or closed, follows the colorscheme, and `nerd_font = false` swaps the glyph
 plain Unicode. A settled fold omits its line count; only a block still streaming in
 shows one.
 
-#### R-async-stream — Streaming appends at the end of the buffer, fully async
+#### R-async-stream — Replies stream asynchronously into an editable buffer
 
-gptel-style: the buffer stays editable while a reply streams in. Editing above the
+gptel-style: prose and sequential tool regions append at the end of the buffer.
+Parallel rounds publish every call's complete, non-nested region in model order before
+execution. Each region shows queued or running state and receives its result as soon as
+that call finishes, independent of earlier calls. Turn-local slot IDs and extmarks route
+these insertions; deleting a region prevents a late result from recreating it. A terminal
+turn settles unfinished slots and removes their loading state. Native model results and
+the replay cache still follow model order. Live slot state is transient, never a second
+conversation store.
+
+The buffer stays editable while a reply streams in. Editing above the
 streaming reply is safe; typing inside/below it interleaves with the stream. Accepted
 trade-off; the fix (extmark insertion point) is not done.
 
