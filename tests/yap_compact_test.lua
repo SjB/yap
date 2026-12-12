@@ -139,6 +139,11 @@ do
     end
   end
   assert(compact, "no compact region after cut")
+  local cut_lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  assert(cut_lines[compact.start - 1] == "", "no blank before compact fold")
+  assert(cut_lines[compact.finish + 1] == "", "no blank after compact fold")
+  assert(cut_lines[compact.start - 2] == "Summarize everything.", "extra blank before compact fold")
+  assert(cut_lines[compact.finish + 2] == "# @assistant", "extra blank after compact fold")
   -- The marker sits above the summary: the flattening drops the history and
   -- the "Summarize everything." prompt, keeping only the summary + tail.
   local msgs = document.messages(buf)
@@ -148,6 +153,22 @@ do
   end
   assert(vim.deep_equal(roles, { "system", "assistant" }), "parse roles: " .. vim.inspect(roles))
   assert(msgs[2].content == "The summary.", "surviving assistant is not the summary: " .. msgs[2].content)
+end
+
+-- A transcript edited without a blank before the summary still gets spacing.
+do
+  local buf = yap.new({ provider = "mock", model = "m1" })
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+    "# @user",
+    "Summarize everything.",
+    "# @assistant",
+    "The summary.",
+  })
+  require("harness.session.maintain").cut(buf)
+  assert(
+    th.lines(buf):find("Summarize everything.\n\n<!-- yap:compact\n-->\n\n# @assistant", 1, true),
+    "compact marker did not separate the history and summary"
+  )
 end
 
 -- ── :YapCompact end-to-end: insert, send, offer, delete ────────────────

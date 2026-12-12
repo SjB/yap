@@ -176,7 +176,12 @@ function M.cut(buf)
     vim.notify("yap: no summary to cut above", vim.log.levels.WARN)
     return
   end
-  vim.api.nvim_buf_set_lines(buf, ai - 1, ai - 1, false, { "<!-- yap:compact", "-->" })
+  local marker = { "<!-- yap:compact", "-->", "" }
+  local previous = ai > 1 and vim.api.nvim_buf_get_lines(buf, ai - 2, ai - 1, false)[1]
+  if previous and previous:match("%S") then
+    table.insert(marker, 1, "")
+  end
+  vim.api.nvim_buf_set_lines(buf, ai - 1, ai - 1, false, marker)
   session.save(buf)
 end
 

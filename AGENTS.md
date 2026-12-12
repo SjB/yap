@@ -192,7 +192,8 @@ and a fold, never buffer text (R-markers-not-sent) — and Go-owned on send
 
 The marker is inserted only by `:YapCompact`'s "Keep history" choice, never
 automatically: a manual compact summarizes the history, and keeping it marks a cut point
-so the old text stays readable while the next request stays bounded. The marker changes
+so the old text stays readable while the next request stays bounded. A blank line on
+each side keeps the compact fold separate from the kept history and summary. The marker changes
 the flattened prefix, so the next turn starts cold and later turns reuse the marker +
 tail prefix (R-prompt-cache). Automatic context management is `:YapClear`-based, not
 summary-based (R-auto-clear).
@@ -639,6 +640,13 @@ keeps the partial answer and opens a fresh prompt. Only a second, hard stop with
 first ten seconds of the send removes the partial and restores the sent prompt. Both
 keep the stop icon until the next send.
 
+Unexecuted tool calls emitted as plain text, with no native calls in the step, keep
+that text but fail the turn with an error marker and a `tool_text_warning` audit
+event; they are never parsed into executable calls or retried automatically. Detection
+covers flattened `Tool call:` text, named XML invocation/parameter tags and DeepSeek
+DSML call containers or named invocations (single- or double-fullwidth-bar delimiters).
+Fenced examples and bare mentions of XML/DSML tags do not count as calls.
+
 #### R-health-check — Every silent environment fallback is visible in one place
 
 `:checkhealth harness` reports the environment the plugin runs in: the Neovim version,
@@ -727,9 +735,11 @@ line after the new `# @user` heading, for a window that was following.)
 
 A session's `serve` process decodes frames across turns. Each send creates a fresh
 active turn owning its reply anchor, pending text and flush timer, follower state, and
-stop and close requests; terminal frames, process exit and pipe failures finalize it
-through the same path. Wiping the buffer detaches the turn and cancels its timer before
-stopping the process.
+stop and close requests. Its elapsed clock starts at dispatch, including for a hidden
+subagent; opening or hiding its buffer must not start or reset that clock. The session
+picker reads elapsed time from that running turn, never from window state. Terminal
+frames, process exit and pipe failures finalize it through the same path. Wiping the
+buffer detaches the turn and cancels its timer before stopping the process.
 
 #### R-turn-complete-event — Turn completion is a first-class event
 

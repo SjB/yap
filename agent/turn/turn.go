@@ -306,10 +306,10 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 }
 
 // A model occasionally writes a tool call as ordinary prose instead of a
-// native tool call. Two shapes are common: the flattened transcript form
-// (`Tool call: <name>` / `Arguments: …`) and the Anthropic-style
-// `<invoke>`/`<parameter>` XML convention.
-// Nothing in the harness emits either as live output, so a match means an
+// native tool call. Common shapes are the flattened transcript form
+// (`Tool call: <name>` / `Arguments: …`), the Anthropic-style
+// `<invoke>`/`<parameter>` XML convention, and DeepSeek DSML.
+// Nothing in the harness emits these as live output, so a match means an
 // intended call never ran. Detection is advisory: a false positive only
 // surfaces a warning — it never blocks or rewrites the answer.
 //
@@ -320,6 +320,7 @@ func streamStep(ctx context.Context, model llm.LanguageModel, messages []llm.Mes
 var (
 	flattenedToolCallRe = regexp.MustCompile(`(?m)^Tool call:\s*(\S+)\s*$`)
 	xmlToolCallRe       = regexp.MustCompile(`(?i)<\s*(?:antml:)?(?:invoke|parameter)\b[^>]*\bname\s*=`)
+	dsmlToolCallRe      = regexp.MustCompile(`(?i)<｜{1,2}DSML｜{1,2}\s*(?:(?:function_calls|calls)\s*>|invoke\b[^>]*\bname\s*=)`)
 )
 
 // stripFences removes fenced code blocks (``` and ~~~) so a quoted example
@@ -355,6 +356,9 @@ func detectTextToolCall(text string) (string, bool) {
 	body := stripFences(text)
 	if m := flattenedToolCallRe.FindStringSubmatch(body); m != nil {
 		return "text tool call (" + strings.ReplaceAll(m[1], "-->", "-- >") + ")", true
+	}
+	if dsmlToolCallRe.MatchString(body) {
+		return "DeepSeek DSML tool call", true
 	}
 	if xmlToolCallRe.MatchString(body) {
 		return "XML <invoke> tool call", true
@@ -780,7 +784,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		if len(t.calls) == 0 {
 			if label, ok := detectTextToolCall(t.text); ok {
 				// The model wrote a tool call as prose (flattened transcript
-				// form, or <invoke> XML) instead of a native tool call, so
+				// form, <invoke> XML, or DSML) instead of a native tool call, so
 				// nothing ran. Surface it and stop — the intended call must
 				// not be silently dropped from the transcript.
 				pad()

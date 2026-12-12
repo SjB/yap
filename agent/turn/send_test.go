@@ -748,6 +748,67 @@ func TestEmptyCompletionAuditedAsError(t *testing.T) {
 	}
 }
 
+func TestDeepSeekTextToolCallSurfaced(t *testing.T) {
+	for _, providerName := range []string{"deepseek", "mock"} {
+		for _, tc := range []struct {
+			name string
+			text string
+			warn bool
+		}{
+			{"single_bar", `<｜DSML｜function_calls><｜DSML｜invoke name="bash"><｜DSML｜parameter name="command">echo hi`, true},
+			{"double_bar", `<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name="bash">`, true},
+			{"fenced", "```xml\n<｜DSML｜function_calls><｜DSML｜invoke name=\"bash\">\n```", false},
+		} {
+			t.Run(providerName+"/"+tc.name, func(t *testing.T) {
+				calls := 0
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					calls++
+					// Split inside the delimiter to exercise provider chunk conversion.
+					var chunks []string
+					for _, text := range []string{tc.text[:7], tc.text[7:]} {
+						chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]string{"content": text}}}})
+						chunks = append(chunks, string(chunk))
+					}
+					chunks = append(chunks, `{"choices":[{"delta":{},"finish_reason":"stop"}]}`)
+					testutil.SSE(w, chunks...)
+				}))
+				defer srv.Close()
+				testutil.WriteConfig(t, `"`+providerName+`": {"base_url": "`+srv.URL+`/v1", "api_key_env": "YAP_TEST_KEY"}`)
+				t.Setenv("YAP_TEST_KEY", "k")
+
+				var journal strings.Builder
+				oldEventOut := wire.SetFrameWriter(writerFunc(func(p []byte) (int, error) {
+					return journal.Write(p)
+				}))
+				defer wire.SetFrameWriter(oldEventOut)
+				var out bytes.Buffer
+				if err := Send(providerName, "deepseek-v4-pro", strings.NewReader(`{"messages":[{"role":"user","content":"go"}]}`), &out); err != nil {
+					t.Fatalf("send: %v", err)
+				}
+				if calls != 1 {
+					t.Fatalf("model called %d times, want 1", calls)
+				}
+				if !strings.Contains(out.String(), tc.text) {
+					t.Fatalf("original text lost: %s", out.String())
+				}
+				for _, check := range []struct{ text, needle string }{
+					{out.String(), "<!-- yap:error"},
+					{out.String(), "not executed"},
+					{journal.String(), `"type":"tool_text_warning"`},
+					{journal.String(), `"status":"error"`},
+				} {
+					if strings.Contains(check.text, check.needle) != tc.warn {
+						t.Errorf("%q presence != %v in %s", check.needle, tc.warn, check.text)
+					}
+				}
+				if strings.Contains(journal.String(), `"type":"tool_call"`) {
+					t.Fatalf("text executed as tool: %s", journal.String())
+				}
+			})
+		}
+	}
+}
+
 func TestDetectTextToolCall(t *testing.T) {
 	cases := []struct {
 		text string
@@ -755,10 +816,19 @@ func TestDetectTextToolCall(t *testing.T) {
 	}{
 		{"Tool call: bash\nArguments: {\"command\":\"x\"}", true},
 		{"<invoke name=\"bash\"><parameter name=\"command\">x</parameter></invoke>", true},
+		{"<｜DSML｜function_calls><｜DSML｜invoke name=\"bash\"><｜DSML｜parameter name=\"command\">x", true},
+		{"<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name=\"bash\">", true},
+		{"<｜DSML｜invoke name=\"bash\">", true},
+		{"<｜｜DSML｜｜ invoke\nname = \"bash\">", true},
 		{"plain prose with no call", false},
 		{"Tool call: nothing to see here", false},
 		// Explaining or quoting the syntax must not trigger detection.
 		{"the <invoke> and <parameter> tags are XML", false},
+		{"DeepSeek uses <｜DSML｜…> markup", false},
+		{"the <｜DSML｜invoke> tag names an invocation", false},
+		{"<｜DSML｜parameter name=\"command\">x", false},
+		{"```xml\n<｜DSML｜function_calls><｜DSML｜invoke name=\"bash\">\n```", false},
+		{"~~~\n<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name=\"bash\">\n~~~", false},
 		{"```xml\n<invoke name=\"bash\"><parameter name=\"command\">x</parameter></invoke>\n```", false},
 		{"~~~\nTool call: bash\nArguments: {\"command\":\"x\"}\n~~~", false},
 	}
