@@ -213,6 +213,11 @@ shorter history.
 
 #### R-prompt-cache — Request construction must account for cross-turn cache reuse
 
+Provider cache policy lives in `agent/llm/goai/cache.go`: system-message placement,
+cache TTL and session affinity. The turn loop supplies an opaque session key, not
+provider settings. HTTP observation stays in `cache_audit.go` and must not alter
+requests or responses. Session-specific options must not mutate shared configuration.
+
 Every choice that shapes the request bytes — message flattening, marker stripping, the
 system prefix, the tools array, the trailing context — also determines which prefix the
 provider can reuse from an earlier turn. A change that is cheap to write can silently
@@ -628,6 +633,14 @@ session description (`kind` `user` or `answer` plus the `description`), so the h
 of auto-generated titles is durable. Streamed bash output is NOT duplicated here
 (R-live-output-tail). The file is the authoritative record and survives restarts; a fork
 copies it, and a `:file`/`:saveas` rename keeps it.
+
+OpenAI HTTP attempts emit `cache_request`, `cache_response`, and `cache_stream`
+records, joined by a process-local `request_seq`. They retain request field/item
+SHA-256 fingerprints, cache settings, allowlisted routing/rate-limit headers,
+HTTP status and timing, response IDs, and raw token usage. These records never
+contain authorization, cookies, prompt text, tool schemas, or output text.
+Fingerprints describe the serialized request, not the server's tokenized prefix;
+a mismatch locates a change but does not by itself explain a cache miss.
 
 Session *data* directories under the sessions root are mode 0700 (a project directory
 holding a portable transcript is only created, never chmodded) and the session markdown,

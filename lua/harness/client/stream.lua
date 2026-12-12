@@ -331,6 +331,8 @@ local function handle_event(buf, ev)
     audit.append_event(buf, ev) -- the model emitted a tool call as text; nothing ran
   elseif ev.type == "error" then
     audit.append_event(buf, ev) -- a turn failed: classified code + message
+  elseif ev.type == "cache_request" or ev.type == "cache_response" or ev.type == "cache_stream" then
+    audit.append_event(buf, ev)
   elseif ev.type == "usage" then
     -- One line per model step: the durable per-step prompt/cache split, so a
     -- tool-heavy turn's reuse can be attributed step by step instead of only

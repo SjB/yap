@@ -248,6 +248,7 @@ func (p *providerImpl) Model(modelID string) llm.LanguageModel {
 		if p.baseURL != "" {
 			opts = append(opts, openai.WithBaseURL(p.baseURL))
 		}
+		opts = append(opts, openai.WithHTTPClient(cacheAuditClient()))
 		m = openai.Chat(modelID, opts...)
 	case "anthropic":
 		var opts []anthropic.Option
@@ -329,25 +330,6 @@ func mergeProviderOptions(authOptions, options map[string]any) map[string]any {
 	return merged
 }
 
-// routeMessages keeps the system prompt in the message array for OpenAI (the
-// Responses API caches `input` but bills top-level `instructions` uncached),
-// and moves it to the top-level system field for every other provider.
-func routeMessages(name string, msgs []llm.Message) (system []string, rest []provider.Message) {
-	rest = make([]provider.Message, 0, len(msgs))
-	for _, msg := range msgs {
-		if msg.Role == llm.RoleSystem {
-			if name == "openai" {
-				rest = append(rest, toSDKMessage(msg))
-			} else if s := partsText(msg.Content); s != "" {
-				system = append(system, s)
-			}
-			continue
-		}
-		rest = append(rest, toSDKMessage(msg))
-	}
-	return system, rest
-}
-
 // hasTurnMessage reports whether rest contains anything other than a system
 // (developer) message.
 func hasTurnMessage(rest []provider.Message) bool {
@@ -382,33 +364,7 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 	if len(system) > 0 {
 		opts = append(opts, sdk.WithSystem(strings.Join(system, "\n\n")))
 	}
-	// Anthropic only: cache the stable [tools + system] prefix. Its cache
-	// prefix order is tools -> system -> messages, so a breakpoint on the
-	// system prompt also covers the tool definitions (the largest part of the
-	// prompt for MCP-heavy sessions). The 1h TTL survives gaps between turns
-	// (long tool runs, human thinking) that a 5m cache would not. Other
-	// providers ignore both options.
-	if m.name == "anthropic" {
-		opts = append(opts, sdk.WithPromptCaching(true), sdk.WithCacheTTL("1h"))
-	}
-	provOpts := mergeProviderOptions(m.authOptions, m.options)
-	// ChatGPT also requires HTTP session affinity (R-prompt-cache).
-	if m.chatgpt && params.PromptCacheKey != "" {
-		opts = append(opts, sdk.WithHeaders(map[string]string{
-			"session-id":          params.PromptCacheKey,
-			"thread-id":           params.PromptCacheKey,
-			"x-client-request-id": params.PromptCacheKey,
-		}))
-	}
-	if m.name == "openai" && params.PromptCacheKey != "" {
-		if provOpts == nil {
-			provOpts = map[string]any{}
-		}
-		provOpts["prompt_cache_key"] = params.PromptCacheKey
-	}
-	if len(provOpts) > 0 {
-		opts = append(opts, sdk.WithProviderOptions(provOpts))
-	}
+	opts = append(opts, m.cacheOptions(params.PromptCacheKey)...)
 
 	ts, err := sdk.StreamText(ctx, m.model, opts...)
 	if err != nil {
