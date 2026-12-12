@@ -223,6 +223,14 @@ stability and verify it against the cache metrics (`cache_read`/`cache_write`, p
 `usage` step): caching is the dominant input-cost lever, and a regression shows up only
 as higher spend, not as a test failure.
 
+ChatGPT token-sharing requests send a stable, opaque session identifier in the
+`session-id` header, alongside `thread-id`, `x-client-request-id` and the body
+`prompt_cache_key`. The body key alone does not establish ChatGPT cache affinity.
+API-key requests do not receive these ChatGPT headers; one-shot sends without a
+session omit them. Neither a header nor a body key guarantees a cache hit.
+See [OpenCode's matching fix](https://github.com/anomalyco/opencode/pull/53767)
+and its [live verification](https://github.com/anomalyco/opencode/issues/53765).
+
 Generation errors are retried only before the provider has emitted output. A failed or
 cancelled turn clears native history, so the next turn starts cold rather than replaying
 a prefix across a failed attempt. A stop keeps its partial answer as history; only a

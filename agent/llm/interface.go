@@ -107,8 +107,8 @@ type Result struct {
 type Params struct {
 	Messages []Message
 	Tools    []Tool
-	// PromptCacheKey pins one conversation's prompt-cache entries to the same
-	// machine (OpenAI pre-GPT-5.6 routes cache by prefix hash). Empty omits it.
+	// PromptCacheKey identifies a session for OpenAI cache accounting and
+	// ChatGPT HTTP session affinity. Empty omits it.
 	PromptCacheKey string
 }
 

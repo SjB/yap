@@ -292,12 +292,13 @@ func (p *providerImpl) Model(modelID string) llm.LanguageModel {
 		opts = append(opts, compat.WithBaseURL(p.baseURL))
 		m = compat.Chat(modelID, opts...)
 	}
-	return &modelImpl{model: failFastModel{m}, name: p.name, authOptions: p.authOptions, options: p.options}
+	return &modelImpl{model: failFastModel{m}, name: p.name, chatgpt: p.name == "openai" && p.token != nil, authOptions: p.authOptions, options: p.options}
 }
 
 type modelImpl struct {
-	model provider.LanguageModel
-	name  string
+	model   provider.LanguageModel
+	name    string
+	chatgpt bool
 	// authOptions are request options the login route requires (e.g.
 	// store=false for ChatGPT plan usage), merged into every request.
 	authOptions map[string]any
@@ -391,8 +392,14 @@ func (m *modelImpl) DoStream(ctx context.Context, params llm.Params) (*llm.Strea
 		opts = append(opts, sdk.WithPromptCaching(true), sdk.WithCacheTTL("1h"))
 	}
 	provOpts := mergeProviderOptions(m.authOptions, m.options)
-	// OpenAI routes pre-GPT-5.6 prompt cache by prefix hash, so a stable
-	// prompt_cache_key keeps one conversation on the same cache machine.
+	// ChatGPT also requires HTTP session affinity (R-prompt-cache).
+	if m.chatgpt && params.PromptCacheKey != "" {
+		opts = append(opts, sdk.WithHeaders(map[string]string{
+			"session-id":          params.PromptCacheKey,
+			"thread-id":           params.PromptCacheKey,
+			"x-client-request-id": params.PromptCacheKey,
+		}))
+	}
 	if m.name == "openai" && params.PromptCacheKey != "" {
 		if provOpts == nil {
 			provOpts = map[string]any{}

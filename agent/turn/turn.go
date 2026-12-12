@@ -471,9 +471,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	utils.SetCacheBase(req.CacheDir)
 	utils.SetSessionsRoot(req.SessionsDir)
 	syncMCPTools(ctx, cfg.MCP)
-	// promptCacheKey pins one session's OpenAI prompt-cache entries to the
-	// same machine (pre-GPT-5.6 routes cache by prefix hash). Derived from the
-	// session folder; empty for one-shot `yap send`.
+	// Use an opaque session identifier; one-shot sends omit it.
 	var promptCacheKey string
 	if req.AssetsDir != "" || req.CacheDir != "" {
 		base := req.AssetsDir
