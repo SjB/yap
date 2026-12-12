@@ -109,7 +109,10 @@ Dated `yap:event` lines are display-only. A tool's guard decisions, duration, ou
 a bash call's program trail (the command names it runs, and whether any is reached
 through sudo/doas) sit inside the tool region, between the result and the closer, so they
 fold with it and badge the sign column once the tool has finished. Each keys to the
-tool's start line. Auto-approval is recorded per decision, not per mode toggle.
+tool's start line. Multiple events from one tool share one `yap:events` marker containing
+an ordered JSON array on a single line; a lone event uses `yap:event`. Both forms are
+readable in saved sessions and survive clearing the result. Auto-approval is recorded
+per decision, not per mode toggle.
 Trailing tool-event markers from older sessions are not supported.
 
 A reopened session records its first send. Between-turn model and cwd changes compare
@@ -522,6 +525,10 @@ the tool's display-only events (guard decisions, duration, outcome); parsing fol
 events with the region but never flattens them into the result text. Deleting or editing
 the region edits that transcript directly, so persisted history never carries native
 tool_calls/tool messages — those exist only in memory during a single send.
+
+Read results use a language-tagged fence detected from `file_path` (or the deprecated
+`path` alias), ignoring a trailing line-range selector. Unknown extensions keep a plain
+fence. The fenced result is identical in native tool output and the transcript.
 
 Parallel calls expose their full headers before dispatch, including each subagent's
 instructions. Their results fill those same regions independently; completion order

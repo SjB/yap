@@ -915,9 +915,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					}
 				}
 			}
-			for _, ev := range events {
-				fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(ev, ""))
-			}
+			render.EmitToolEvents(out, events...)
 			render.EmitToolCloser(out)
 			wire.EmitEvent(map[string]any{"type": "tool_result", "id": call.ID, "name": call.Name, "bytes": len(result), "result": result})
 			wrote, trail = true, 2 // regions self-terminate with a blank line

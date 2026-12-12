@@ -265,5 +265,24 @@
       }
     ],
     "frontmatter": 0
+  },
+  {
+    "name": "bundled-tool-events",
+    "text": "# @assistant\n<!-- yap:tool {\"id\":\"b\",\"name\":\"bash\",\"arguments\":{}} -->\noutput\n<!-- yap:events [{\"type\":\"guard_decision\",\"outcome\":\"approved\"},{\"type\":\"tool_duration\",\"ms\":42000},{\"type\":\"tool_outcome\",\"outcome\":\"exit\",\"code\":7},{\"type\":\"tool_program\",\"progs\":[\"git\"],\"priv\":false}] -->\n<!-- /yap:tool -->\n",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [
+      {
+        "kind": "tool",
+        "start": 2,
+        "finish": 5,
+        "header_finish": 2
+      }
+    ],
+    "frontmatter": 0
   }
 ]

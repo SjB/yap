@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -18,10 +19,15 @@ func resultFence(name, argsJSON string) (lang string, ok bool) {
 	switch name {
 	case "read":
 		var a struct {
-			Path string `json:"path"`
+			FilePath string `json:"file_path"`
+			Path     string `json:"path"`
 		}
 		_ = json.Unmarshal([]byte(argsJSON), &a) // best-effort: fall back to ""
-		return langForPath(a.Path), true
+		path := a.FilePath
+		if path == "" {
+			path = a.Path
+		}
+		return langForPath(readRangeSuffix.ReplaceAllString(path, "")), true
 	case "fetch":
 		return "markdown", true
 	case "bash":
@@ -32,6 +38,8 @@ func resultFence(name, argsJSON string) (lang string, ok bool) {
 		return "", false
 	}
 }
+
+var readRangeSuffix = regexp.MustCompile(`:(?:[0-9]+(?:-[0-9]*)?|-[0-9]+)$`)
 
 // langByExt maps a file extension (lowercase, no dot) to the Neovim
 // treesitter language name used as the fence info string. These must be

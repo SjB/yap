@@ -549,6 +549,9 @@ buffer but are never sent to the provider as buffer text:
                         before its closer, so they fold with it. Auto-accept
                         marks the affected decisions; toggling it adds
                         nothing to the transcript.
+  <!-- yap:events     Multiple tool events as an ordered JSON array on one
+                        line. Like a single event, this stays inside the tool
+                        region and survives |:YapClear|.
 
 Yap marks the first send after reopening a saved session. Opening it to read
 or returning to a loaded buffer leaves no trace. A send also marks a new

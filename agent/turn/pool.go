@@ -85,7 +85,7 @@ func runParallelRound(calls []llm.ToolCall, round int, slots bool, canonical io.
 			out := bufio.NewWriter(&body)
 			render.EmitToolResult(out, value.result, value.ui)
 			if value.outcome != nil {
-				fmt.Fprintf(out, "<!-- yap:event %s -->\n", render.MarshalCommentJSON(value.outcome, ""))
+				render.EmitToolEvents(out, value.outcome)
 			}
 			out.Flush()
 			bodies[i] = body.String()

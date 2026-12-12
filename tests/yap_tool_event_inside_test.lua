@@ -80,4 +80,46 @@ assert(regions[1].body_start == 4 and regions[1].body_finish == 4, vim.inspect(r
 assert(regions[2].body_start == 9 and regions[2].body_finish == 9, vim.inspect(regions[2]))
 assert(regions[3].body_start == 14 and regions[3].body_finish == 14, vim.inspect(regions[3]))
 
+-- A bundled trail behaves like separate markers, including when appended
+-- in chunks while streaming. The quoted marker inside the fence is content.
+local events = {
+  { type = "guard_decision", outcome = "approved" },
+  { type = "tool_duration", name = "bash", ms = 42000 },
+  { type = "tool_outcome", outcome = "exit", code = 7 },
+  { type = "tool_program", progs = { "git" }, priv = true },
+}
+local marker = "<!-- yap:events " .. vim.json.encode(events) .. " -->"
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+  "# @assistant",
+  '<!-- yap:tool {"id":"bundle","name":"bash","arguments":{}} -->',
+  "```",
+  "\\" .. marker,
+  "```",
+  "<!-- yap:events [",
+})
+p = structure.parse(buf)
+assert(#p.guard_decisions == 0 and #p.tool_outcomes == 0, "quoted or partial bundle parsed")
+vim.api.nvim_buf_set_lines(buf, 5, -1, false, { marker, "<!-- /yap:tool -->", "" })
+p = structure.extend(buf)
+assert(#p.guard_decisions == 1 and p.guard_decisions[1].outcome == "approved")
+assert(#p.tool_durations == 1 and p.tool_durations[1].ms == 42000)
+assert(#p.tool_outcomes == 1 and p.tool_outcomes[1].code == 7)
+assert(#p.tool_programs == 1 and p.tool_programs[1].progs[1] == "git" and p.tool_programs[1].priv)
+for _, list in ipairs({ p.guard_decisions, p.tool_durations, p.tool_outcomes, p.tool_programs }) do
+  assert(list[1].line == 6 and list[1].tool_start == 2, vim.inspect(list))
+end
+local bundled_sign = badge.sign(buf, 2, 7)
+assert(bundled_sign and bundled_sign.text == "󰀨", vim.inspect(bundled_sign))
+assert(flat(fold.text(2, 7)) == "▸ tool: bash · 42s")
+regions = structure.tool_regions(buf)
+assert(regions[1].body_start == 3 and regions[1].body_finish == 5, vim.inspect(regions[1]))
+
+-- Invalid array members do not hide the valid events that follow them.
+vim.api.nvim_buf_set_lines(buf, 5, 6, false, {
+  '<!-- yap:events [null,7,{"type":"tool_duration","ms":65000}] -->',
+})
+p = structure.parse(buf)
+assert(#p.tool_durations == 1 and p.tool_durations[1].ms == 65000)
+assert(#p.guard_decisions == 0 and #p.tool_outcomes == 0)
+
 print("OK tool event inside")

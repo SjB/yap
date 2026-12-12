@@ -106,97 +106,110 @@ local function open_tool(ctx, i, line)
   end
 end
 
+local function record_event(ctx, i, ev)
+  if type(ev) ~= "table" or type(ev.type) ~= "string" then
+    return
+  end
+  local ts = type(ev.ts) == "string" and ev.ts:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d") or nil
+  -- Tool events sit inside their tool region, just before the closer,
+  -- and key to the open tool's start line.
+  local tool_start = ctx.tool and ctx.tool.start
+  if ev.type == "guard_decision" and type(ev.outcome) == "string" then
+    ctx.guard_decisions[#ctx.guard_decisions + 1] = {
+      line = i,
+      tool_start = tool_start,
+      outcome = ev.outcome,
+      ts = ts,
+    }
+  elseif ev.type == "tool_duration" and type(ev.ms) == "number" then
+    -- A long bash call records its duration with its tool.
+    ctx.tool_durations[#ctx.tool_durations + 1] = {
+      line = i,
+      tool_start = tool_start,
+      ms = ev.ms,
+    }
+  elseif ev.type == "tool_outcome" and type(ev.outcome) == "string" then
+    -- An abnormal result (error, timeout, nonzero exit) keys to its tool,
+    -- like a guard decision or a duration.
+    ctx.tool_outcomes[#ctx.tool_outcomes + 1] = {
+      line = i,
+      tool_start = tool_start,
+      outcome = ev.outcome,
+      code = type(ev.code) == "number" and ev.code or nil,
+    }
+  elseif ev.type == "tool_program" then
+    -- A bash call's parsed program trail (distinct command names, plus
+    -- whether any was reached through sudo/doas) keys to its tool.
+    ctx.tool_programs[#ctx.tool_programs + 1] = {
+      line = i,
+      tool_start = tool_start,
+      progs = type(ev.progs) == "table" and ev.progs or nil,
+      priv = ev.priv == true,
+    }
+  elseif ev.type == "turn_reading" then
+    -- A finished turn's reading, written at the end of the answer it
+    -- produced: the fill of the model's context window, the model and the
+    -- turn's cost. attach_assistant keys it to that heading, so each
+    -- answer keeps its own reading after the winbar moves to the next
+    -- turn. Only the fields a display surface reads are kept; the audit
+    -- log has the full turn_end record. The marker is also a single-line
+    -- display region, so the collapsed views fold it away like the other
+    -- top-level notes while the event still feeds the heading badge.
+    ctx.regions[#ctx.regions + 1] = { kind = "turn_reading", start = i, finish = i }
+    ctx.events[#ctx.events + 1] = {
+      line = i,
+      kind = "turn_reading",
+      ts = ts,
+      model = type(ev.model) == "string" and ev.model or nil,
+      context_prompt = type(ev.context_prompt) == "number" and ev.context_prompt or nil,
+      context_window = type(ev.context_window) == "number" and ev.context_window or nil,
+      cost = type(ev.cost) == "number" and ev.cost or nil,
+    }
+  elseif ev.type == "session_prelude" then
+    -- One grouped marker carries the send's prelude changes (resumed,
+    -- model, cwd, cost) so a send does not scatter a marker per change.
+    -- Expand it back into the individual events the badge resolver and
+    -- attach_assistant read. The marker itself is also a display region,
+    -- so the collapsed views (levels 1 and 2) fold it away while level 3
+    -- (everything open) still shows it.
+    ctx.regions[#ctx.regions + 1] = { kind = "prelude", start = i, finish = i }
+    if ev.resumed then
+      ctx.events[#ctx.events + 1] = { line = i, kind = "session_resumed", ts = ts }
+    end
+    if type(ev.model) == "table" then
+      ctx.events[#ctx.events + 1] = { line = i, kind = "model_change", ts = ts }
+    end
+    if type(ev.cwd) == "table" then
+      ctx.events[#ctx.events + 1] = { line = i, kind = "cwd_change", ts = ts }
+    end
+    if type(ev.cost) == "table" then
+      ctx.events[#ctx.events + 1] = { line = i, kind = "cost_override", ts = ts }
+    end
+  elseif ev.type == "tool_output_cleared" or ev.type == "turn_stopped" or ev.type == "session_forked" then
+    -- These user-gap notes are their own display regions, so the collapsed
+    -- views fold them away like the prelude (open in view 3). Unlike the
+    -- prelude they are not expanded: each stays a single event, which
+    -- `session_forked` needs for the frontmatter badge and the others
+    -- keep for symmetry.
+    ctx.regions[#ctx.regions + 1] = { kind = ev.type, start = i, finish = i }
+    ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
+  else
+    ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
+  end
+end
+
 -- One line of the forward pass.
 local function step(ctx, i, line)
-  local json = line:match("^<!%-%- yap:event (.-) %-%->%s*$")
+  local kind, json = line:match("^<!%-%- yap:(events?) (.-) %-%->%s*$")
   if json and not ctx.fence and not ctx.comment then
-    local ok, ev = pcall(vim.json.decode, json)
-    if ok and type(ev) == "table" and type(ev.type) == "string" then
-      local ts = type(ev.ts) == "string" and ev.ts:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d") or nil
-      -- Tool events sit inside their tool region, just before the closer,
-      -- and key to the open tool's start line.
-      local tool_start = ctx.tool and ctx.tool.start
-      if ev.type == "guard_decision" and type(ev.outcome) == "string" then
-        ctx.guard_decisions[#ctx.guard_decisions + 1] = {
-          line = i,
-          tool_start = tool_start,
-          outcome = ev.outcome,
-          ts = ts,
-        }
-      elseif ev.type == "tool_duration" and type(ev.ms) == "number" then
-        -- A long bash call records its duration with its tool.
-        ctx.tool_durations[#ctx.tool_durations + 1] = {
-          line = i,
-          tool_start = tool_start,
-          ms = ev.ms,
-        }
-      elseif ev.type == "tool_outcome" and type(ev.outcome) == "string" then
-        -- An abnormal result (error, timeout, nonzero exit) keys to its tool,
-        -- like a guard decision or a duration.
-        ctx.tool_outcomes[#ctx.tool_outcomes + 1] = {
-          line = i,
-          tool_start = tool_start,
-          outcome = ev.outcome,
-          code = type(ev.code) == "number" and ev.code or nil,
-        }
-      elseif ev.type == "tool_program" then
-        -- A bash call's parsed program trail (distinct command names, plus
-        -- whether any was reached through sudo/doas) keys to its tool.
-        ctx.tool_programs[#ctx.tool_programs + 1] = {
-          line = i,
-          tool_start = tool_start,
-          progs = type(ev.progs) == "table" and ev.progs or nil,
-          priv = ev.priv == true,
-        }
-      elseif ev.type == "turn_reading" then
-        -- A finished turn's reading, written at the end of the answer it
-        -- produced: the fill of the model's context window, the model and the
-        -- turn's cost. attach_assistant keys it to that heading, so each
-        -- answer keeps its own reading after the winbar moves to the next
-        -- turn. Only the fields a display surface reads are kept; the audit
-        -- log has the full turn_end record. The marker is also a single-line
-        -- display region, so the collapsed views fold it away like the other
-        -- top-level notes while the event still feeds the heading badge.
-        ctx.regions[#ctx.regions + 1] = { kind = "turn_reading", start = i, finish = i }
-        ctx.events[#ctx.events + 1] = {
-          line = i,
-          kind = "turn_reading",
-          ts = ts,
-          model = type(ev.model) == "string" and ev.model or nil,
-          context_prompt = type(ev.context_prompt) == "number" and ev.context_prompt or nil,
-          context_window = type(ev.context_window) == "number" and ev.context_window or nil,
-          cost = type(ev.cost) == "number" and ev.cost or nil,
-        }
-      elseif ev.type == "session_prelude" then
-        -- One grouped marker carries the send's prelude changes (resumed,
-        -- model, cwd, cost) so a send does not scatter a marker per change.
-        -- Expand it back into the individual events the badge resolver and
-        -- attach_assistant read. The marker itself is also a display region,
-        -- so the collapsed views (levels 1 and 2) fold it away while level 3
-        -- (everything open) still shows it.
-        ctx.regions[#ctx.regions + 1] = { kind = "prelude", start = i, finish = i }
-        if ev.resumed then
-          ctx.events[#ctx.events + 1] = { line = i, kind = "session_resumed", ts = ts }
+    local ok, value = pcall(vim.json.decode, json)
+    if ok and type(value) == "table" then
+      if kind == "events" then
+        for _, ev in ipairs(value) do
+          record_event(ctx, i, ev)
         end
-        if type(ev.model) == "table" then
-          ctx.events[#ctx.events + 1] = { line = i, kind = "model_change", ts = ts }
-        end
-        if type(ev.cwd) == "table" then
-          ctx.events[#ctx.events + 1] = { line = i, kind = "cwd_change", ts = ts }
-        end
-        if type(ev.cost) == "table" then
-          ctx.events[#ctx.events + 1] = { line = i, kind = "cost_override", ts = ts }
-        end
-      elseif ev.type == "tool_output_cleared" or ev.type == "turn_stopped" or ev.type == "session_forked" then
-        -- These user-gap notes are their own display regions, so the collapsed
-        -- views fold them away like the prelude (open in view 3). Unlike the
-        -- prelude they are not expanded: each stays a single event, which
-        -- `session_forked` needs for the frontmatter badge and the others
-        -- keep for symmetry.
-        ctx.regions[#ctx.regions + 1] = { kind = ev.type, start = i, finish = i }
-        ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
       else
-        ctx.events[#ctx.events + 1] = { line = i, kind = ev.type, outcome = ev.outcome, ts = ts }
+        record_event(ctx, i, value)
       end
       return
     end

@@ -227,6 +227,18 @@ func EmitToolResult(out *bufio.Writer, result, ui string) {
 	out.Flush()
 }
 
+// EmitToolEvents keeps a tool's display-only trail on one line.
+func EmitToolEvents(out *bufio.Writer, events ...any) {
+	switch len(events) {
+	case 0:
+		return
+	case 1:
+		fmt.Fprintf(out, "<!-- yap:event %s -->\n", MarshalCommentJSON(events[0], ""))
+	default:
+		fmt.Fprintf(out, "<!-- yap:events %s -->\n", MarshalCommentJSON(events, ""))
+	}
+}
+
 // EmitToolCloser writes the yap:tool closer and the blank line that
 // self-terminates the region (R-blank-lines).
 func EmitToolCloser(out *bufio.Writer) {

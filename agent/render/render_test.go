@@ -88,3 +88,50 @@ func TestEmitToolHeaderNoHTMLEscaping(t *testing.T) {
 		t.Fatalf("header must guard -->: %s", s)
 	}
 }
+
+func TestEmitToolEvents(t *testing.T) {
+	first := map[string]any{"type": "guard_decision", "outcome": "approved", "text": "echo '-->'"}
+	second := map[string]any{"type": "tool_duration", "ms": 42000}
+	for _, tc := range []struct {
+		name   string
+		events []any
+		marker string
+	}{
+		{"none", nil, ""},
+		{"one", []any{first}, "event"},
+		{"multiple", []any{first, second}, "events"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			out := bufio.NewWriter(&buf)
+			EmitToolEvents(out, tc.events...)
+			out.Flush()
+			got := buf.String()
+			if tc.marker == "" {
+				if got != "" {
+					t.Fatalf("unexpected marker: %s", got)
+				}
+				return
+			}
+			prefix := "<!-- yap:" + tc.marker + " "
+			if !strings.HasPrefix(got, prefix) || strings.Count(got, "\n") != 1 || strings.Count(got, "-->") != 1 {
+				t.Fatalf("expected one safe marker line: %s", got)
+			}
+			var decoded any
+			payload := strings.TrimSuffix(strings.TrimPrefix(got, prefix), " -->\n")
+			if err := json.Unmarshal([]byte(payload), &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if tc.marker == "events" {
+				items := decoded.([]any)
+				if len(items) != 2 || items[1].(map[string]any)["type"] != "tool_duration" {
+					t.Fatalf("events: %#v", decoded)
+				}
+				decoded = items[0]
+			}
+			if decoded.(map[string]any)["text"] != first["text"] {
+				t.Fatalf("event changed: %#v", decoded)
+			}
+		})
+	}
+}

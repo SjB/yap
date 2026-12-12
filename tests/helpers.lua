@@ -90,14 +90,17 @@ function M.wait_until(pred, msg, timeout, interval)
   end
 end
 
---- The decoded `yap:event` markers in `text`, in order. A marker is one
---- display-only HTML comment line: `<!-- yap:event {…} -->`.
+--- The decoded single and bundled event markers in `text`, in order.
 function M.events(text)
   local out = {}
-  for json in text:gmatch("<!%-%- yap:event (%b{}) %-%->") do
+  for kind, json in text:gmatch("<!%-%- yap:(events?) ([^\n]-) %-%->") do
     local ok, marker = pcall(vim.json.decode, json)
     if ok then
-      out[#out + 1] = marker
+      if kind == "events" then
+        vim.list_extend(out, marker)
+      else
+        out[#out + 1] = marker
+      end
     end
   end
   return out

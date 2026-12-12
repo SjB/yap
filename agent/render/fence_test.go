@@ -50,6 +50,18 @@ func TestResultFence(t *testing.T) {
 		wantLang   string
 		wantOK     bool
 	}{
+		{"read", `{"file_path":"/tmp/x.go"}`, "go", true},
+		{"read", `{"file_path":"/tmp/x.js","path":"/tmp/x.py"}`, "javascript", true},
+		{"read", `{"file_path":"/tmp/x.go:18-22"}`, "go", true},
+		{"read", `{"file_path":"/tmp/x.go:18"}`, "go", true},
+		{"read", `{"file_path":"/tmp/x.go:18-"}`, "go", true},
+		{"read", `{"file_path":"/tmp/x.go:-22"}`, "go", true},
+		{"read", `{"path":"/tmp/x.js:18-22"}`, "javascript", true},
+		{"read", `{"file_path":"/tmp/X.GO"}`, "go", true},
+		{"read", `{"file_path":"/tmp/Makefile:2"}`, "make", true},
+		{"read", `{"file_path":"/tmp/x.unknown"}`, "", true},
+		{"read", `{"file_path":"/tmp/x.go:notes"}`, "", true},
+		{"read", `{}`, "", true},
 		{"read", `{"path":"/tmp/x.py"}`, "python", true},
 		{"read", `{"path":"/tmp/x.yaml"}`, "yaml", true},
 		{"read", `{"path":"/tmp/x.kt"}`, "kotlin", true},
