@@ -24,6 +24,12 @@ local lines = {
   "-->", -- 18
   "", -- 19
   "Prose with some_thing and other_things.", -- 20
+  "```go", -- 21
+  "func partial() { // truncated read", -- 22
+  "```", -- 23
+  "```javascript", -- 24
+  "const partial = () => { // truncated read", -- 25
+  "```", -- 26
 }
 
 local buf = api.nvim_create_buf(false, true)
@@ -97,12 +103,14 @@ end
 -- The fenced languages must be wired up (and a user's own list preserved,
 -- not replaced), and the syntax must actually resolve: inline emphasis and
 -- the fence's own language both colour.
-vim.g.markdown_fenced_languages = { "javascript" }
+vim.g.markdown_fenced_languages = { "sql" }
 highlight.apply(buf)
 local fenced = table.concat(vim.g.markdown_fenced_languages, " ")
 assert(fenced:find("diff", 1, true), "diff missing from markdown_fenced_languages: " .. fenced)
 assert(fenced:find("lua", 1, true), "lua missing from markdown_fenced_languages: " .. fenced)
-assert(fenced:find("javascript", 1, true), "user's fenced languages were replaced: " .. fenced)
+assert(fenced:find("sql", 1, true), "user's fenced languages were replaced: " .. fenced)
+assert(fenced:find("go", 1, true), "go missing from markdown_fenced_languages: " .. fenced)
+assert(fenced:find("javascript", 1, true), "javascript missing from markdown_fenced_languages: " .. fenced)
 assert(vim.bo[buf].syntax == "markdown", "syntax not set after fencing update")
 
 local function groups_at(row, col)
@@ -132,6 +140,11 @@ assert(added.diffAdded, "```diff added line not coloured as diffAdded")
 
 local lua = groups_in_line(10)
 assert(lua.luaStatement or lua.luaNumber or lua.luaComment, "```lua body not coloured by lua syntax")
+
+local go = groups_in_line(22)
+assert(go.goDeclaration or go.goComment, "partial ```go body not coloured by Go syntax: " .. vim.inspect(go))
+local js = groups_in_line(25)
+assert(js.javaScriptComment or js.javaScriptReserved, "partial ```javascript body not coloured: " .. vim.inspect(js))
 
 -- The model's reasoning is written as an HTML comment, and html.vim's comment
 -- region allows nothing inside it, so a fence in the reasoning used to render

@@ -114,8 +114,18 @@ func TestEmitToolEvents(t *testing.T) {
 				return
 			}
 			prefix := "<!-- yap:" + tc.marker + " "
-			if !strings.HasPrefix(got, prefix) || strings.Count(got, "\n") != 1 || strings.Count(got, "-->") != 1 {
-				t.Fatalf("expected one safe marker line: %s", got)
+			wantLines := 1
+			if tc.marker == "events" {
+				wantLines = len(tc.events) + 2
+			}
+			if !strings.HasPrefix(got, prefix) || strings.Count(got, "\n") != wantLines || strings.Count(got, "-->") != 1 {
+				t.Fatalf("expected one safe marker: %s", got)
+			}
+			if tc.marker == "events" {
+				want := "<!-- yap:events [\n  " + string(MarshalCommentJSON(first, "")) + ",\n  " + string(MarshalCommentJSON(second, "")) + "\n] -->\n"
+				if got != want {
+					t.Fatalf("bundle format: %q, want %q", got, want)
+				}
 			}
 			var decoded any
 			payload := strings.TrimSuffix(strings.TrimPrefix(got, prefix), " -->\n")

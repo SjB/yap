@@ -280,7 +280,74 @@
         "kind": "tool",
         "start": 2,
         "finish": 5,
-        "header_finish": 2
+        "header_finish": 2,
+        "metadata_start": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "multiline-bundled-tool-events",
+    "text": "# @assistant\n<!-- yap:tool {\"id\":\"b\",\"name\":\"bash\",\"arguments\":{}} -->\noutput\n<!-- yap:events [\n  {\"type\":\"guard_decision\",\"outcome\":\"approved\"},\n  {\"type\":\"tool_duration\",\"ms\":42000},\n  {\"type\":\"tool_outcome\",\"outcome\":\"exit\",\"code\":7},\n  {\"type\":\"tool_program\",\"progs\":[\"git\"],\"priv\":false}\n] -->\n<!-- /yap:tool -->\n",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [
+      {
+        "kind": "tool",
+        "start": 2,
+        "finish": 10,
+        "header_finish": 2,
+        "metadata_start": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "interrupted-bundle-tool-closer",
+    "text": "# @assistant\n<!-- yap:tool {\"id\":\"b\",\"name\":\"bash\",\"arguments\":{}} -->\noutput\n<!-- yap:events [\n  {\"type\":\"tool_duration\",\"ms\":42},\n<!-- /yap:tool -->\n# @user\nafter\n",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 7
+      }
+    ],
+    "regions": [
+      {
+        "kind": "tool",
+        "start": 2,
+        "finish": 6,
+        "header_finish": 2,
+        "metadata_start": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "top-level-multiline-bundle",
+    "text": "# @assistant\nBefore\n<!-- yap:events [\n  {\"type\":\"custom\",\"outcome\":\"ok\"}\n] -->  \nAfter\n# @user\nnext\n",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 7
+      }
+    ],
+    "regions": [
+      {
+        "kind": "events",
+        "start": 3,
+        "finish": 5
       }
     ],
     "frontmatter": 0

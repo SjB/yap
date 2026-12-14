@@ -93,7 +93,7 @@ end
 --- The decoded single and bundled event markers in `text`, in order.
 function M.events(text)
   local out = {}
-  for kind, json in text:gmatch("<!%-%- yap:(events?) ([^\n]-) %-%->") do
+  for kind, json in text:gmatch("<!%-%- yap:(events?) (.-) %-%->") do
     local ok, marker = pcall(vim.json.decode, json)
     if ok then
       if kind == "events" then

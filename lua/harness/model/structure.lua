@@ -201,9 +201,25 @@ end
 -- One line of the forward pass.
 local function step(ctx, i, line)
   local kind, json = line:match("^<!%-%- yap:(events?) (.-) %-%->%s*$")
+  if not ctx.fence and not ctx.comment and line:match("^<!%-%- yap:events %[%s*$") then
+    local region
+    if ctx.tool then
+      ctx.tool.metadata_start = ctx.tool.metadata_start or i
+      ctx.tool.events_open = true
+    else
+      region = { kind = "events", start = i }
+      ctx.regions[#ctx.regions + 1] = region
+    end
+    ctx.comment = { kind = "events", start = i, json = "[", region = region }
+    ctx.comment_i = region and #ctx.regions or nil
+    return
+  end
   if json and not ctx.fence and not ctx.comment then
     local ok, value = pcall(vim.json.decode, json)
     if ok and type(value) == "table" then
+      if ctx.tool then
+        ctx.tool.metadata_start = ctx.tool.metadata_start or i
+      end
       if kind == "events" then
         for _, ev in ipairs(value) do
           record_event(ctx, i, ev)
@@ -211,6 +227,31 @@ local function step(ctx, i, line)
       else
         record_event(ctx, i, value)
       end
+      return
+    end
+  end
+  if ctx.comment and ctx.comment.kind == "events" then
+    local comment = ctx.comment
+    local tail = not line:match(MARKER_LINE) and line:match("^(.-)%s*%-%->%s*$") or nil
+    if tail or line:match(HEAD) or line:match(TOOL_CLOSE) or line:match(TOOL_OPEN) then
+      if comment.region then
+        comment.region.finish = tail and i or i - 1
+      end
+      ctx.comment, ctx.comment_i = nil, nil
+      if ctx.tool then
+        ctx.tool.events_open = nil
+      end
+      if tail then
+        local ok, value = pcall(vim.json.decode, comment.json .. "\n" .. tail)
+        if ok and type(value) == "table" then
+          for _, ev in ipairs(value) do
+            record_event(ctx, comment.start, ev)
+          end
+        end
+        return
+      end
+    else
+      comment.json = comment.json .. "\n" .. line
       return
     end
   end
@@ -333,6 +374,8 @@ local function snapshot(ctx)
     tool_outcomes_n = #ctx.tool_outcomes,
     tool_programs_n = #ctx.tool_programs,
     fence = ctx.fence and { char = ctx.fence.char, n = ctx.fence.n } or nil,
+    comment_start = ctx.comment and ctx.comment.start or nil,
+    comment_json = ctx.comment and ctx.comment.json or nil,
     comment_kind = ctx.comment and ctx.comment.kind or nil,
     comment_i = ctx.comment and ctx.comment_i or nil,
     comment_finish = ctx.comment and ctx.comment.region and ctx.comment.region.finish or nil,
@@ -344,6 +387,8 @@ local function snapshot(ctx)
     tool_inner_n = ctx.tool and ctx.tool.inner and #ctx.tool.inner or 0,
     tool_diff_plus = ctx.tool and ctx.tool.diff_plus or nil,
     tool_diff_minus = ctx.tool and ctx.tool.diff_minus or nil,
+    tool_metadata_start = ctx.tool and ctx.tool.metadata_start or nil,
+    tool_events_open = ctx.tool and ctx.tool.events_open or nil,
     tool_cleared = ctx.tool and ctx.tool.cleared or nil,
   }
 end
@@ -372,7 +417,7 @@ local function restore(ctx, cp)
   end
   ctx.fence = cp.fence
   if cp.comment_kind then
-    ctx.comment = { kind = cp.comment_kind }
+    ctx.comment = { kind = cp.comment_kind, start = cp.comment_start, json = cp.comment_json }
     ctx.comment_i = cp.comment_i
     if cp.comment_i then
       ctx.comment.region = ctx.regions[cp.comment_i]
@@ -390,6 +435,8 @@ local function restore(ctx, cp)
     ctx.tool.ui_finish = cp.tool_ui_finish
     ctx.tool.diff_plus = cp.tool_diff_plus
     ctx.tool.diff_minus = cp.tool_diff_minus
+    ctx.tool.metadata_start = cp.tool_metadata_start
+    ctx.tool.events_open = cp.tool_events_open
     ctx.tool.cleared = cp.tool_cleared
     if ctx.tool.inner then
       for i = #ctx.tool.inner, cp.tool_inner_n + 1, -1 do
@@ -465,6 +512,8 @@ local function view(ctx, count, fm_end)
         start = r.start,
         finish = math.max(cut - 1, r.start),
         header_finish = r.header_finish,
+        metadata_start = r.metadata_start,
+        events_open = r.events_open,
         ui_start = r.ui_start,
         ui_finish = r.ui_finish,
         inner = inner,
@@ -592,7 +641,8 @@ end
 --- Strip `<!-- yap:* -->` marker regions (thinking/model/error/ui) from raw
 --- text, keeping all other lines — including ordinary HTML comments — intact.
 --- A single-line marker (ends in `-->`) is dropped; a multi-line marker opens
---- on its own line and is dropped through its bare `-->` closer. The Go
+--- on its own line and is dropped through its closing `-->` line.
+--- The Go
 --- document server drops the same markers when it builds the request; this is
 --- the raw-output counterpart, used by eval.lua to clean one-shot
 --- `yap send` responses.
@@ -601,7 +651,7 @@ function M.strip_markers(text)
   local in_marker = false
   for _, line in ipairs(vim.split(text, "\n", { plain = true })) do
     if in_marker then
-      if line:match("^%-%->%s*$") then
+      if line:match("%-%->%s*$") then
         in_marker = false
       end
     elseif line:match(MARKER_LINE) then
@@ -747,8 +797,8 @@ function M.tool_regions(buf)
       -- Tool events (guard decisions, duration, outcome, a bash program
       -- trail) sit between the result and the closer; they are display-only,
       -- not result text, so a clear keeps them.
-      while body_finish >= body_start and lines[body_finish]:match("^<!%-%- yap:event") do
-        body_finish = body_finish - 1
+      if r.metadata_start then
+        body_finish = math.min(body_finish, r.metadata_start - 1)
       end
       out[#out + 1] = {
         body_start = body_start,
@@ -815,7 +865,7 @@ function M.open_tail(buf)
     local r = p.regions[i]
     if not r.finish or r.unclosed then
       if r.kind == "tool" then
-        return { comment = r.header_finish == nil, tool = true }
+        return { comment = r.header_finish == nil or r.events_open or false, tool = true }
       end
       return { comment = true }
     end

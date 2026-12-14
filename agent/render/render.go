@@ -227,7 +227,7 @@ func EmitToolResult(out *bufio.Writer, result, ui string) {
 	out.Flush()
 }
 
-// EmitToolEvents keeps a tool's display-only trail on one line.
+// EmitToolEvents writes a tool's display-only trail.
 func EmitToolEvents(out *bufio.Writer, events ...any) {
 	switch len(events) {
 	case 0:
@@ -235,7 +235,15 @@ func EmitToolEvents(out *bufio.Writer, events ...any) {
 	case 1:
 		fmt.Fprintf(out, "<!-- yap:event %s -->\n", MarshalCommentJSON(events[0], ""))
 	default:
-		fmt.Fprintf(out, "<!-- yap:events %s -->\n", MarshalCommentJSON(events, ""))
+		out.WriteString("<!-- yap:events [\n")
+		for i, event := range events {
+			fmt.Fprintf(out, "  %s", MarshalCommentJSON(event, ""))
+			if i < len(events)-1 {
+				out.WriteString(",")
+			}
+			out.WriteString("\n")
+		}
+		out.WriteString("] -->\n")
 	}
 }
 

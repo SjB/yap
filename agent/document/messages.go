@@ -167,6 +167,9 @@ func messagesFrom(doc *Document) []Message {
 				if r.UIStart != 0 {
 					last = r.UIStart - 1
 				}
+				if r.MetadataStart != 0 && r.MetadataStart-1 < last {
+					last = r.MetadataStart - 1
+				}
 				for k := first; k <= last && k <= len(lines); k++ {
 					// Display-only events (guard decisions, duration, outcome)
 					// live inside the region now; they are never tool-result

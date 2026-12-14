@@ -96,7 +96,8 @@ the raw region text is still never sent). Why: thinking or display payloads re-s
 the API pollute or break the conversation. (Bug of record: the first error comment WAS
 sent back as assistant content.)
 
-Regions close on a `-->` line (both parsers tolerate trailing whitespace). The binary
+Regions close on a `-->` line (`] -->` for event bundles); both parsers tolerate
+trailing whitespace. The binary
 neutralizes any `-->` inside a comment region to `-- >` (or `--\u003e` for
 comment-embedded JSON), backslash-escapes a bare `# @role` heading inside a comment,
 escapes a tool-result line starting with a yap marker opener as `\<!-- yap:…`, and
@@ -110,8 +111,12 @@ a bash call's program trail (the command names it runs, and whether any is reach
 through sudo/doas) sit inside the tool region, between the result and the closer, so they
 fold with it and badge the sign column once the tool has finished. Each keys to the
 tool's start line. Multiple events from one tool share one `yap:events` marker containing
-an ordered JSON array on a single line; a lone event uses `yap:event`. Both forms are
-readable in saved sessions and survive clearing the result. Auto-approval is recorded
+an ordered JSON array: `<!-- yap:events [` on the first line, one compact event
+object per line indented two spaces (comma-separated), then `] -->` on its own line.
+A lone event still uses a one-line `yap:event`. Readers also accept old one-line
+bundles. Tool metadata begins at the first event marker, so incremental parsing,
+result clearing and history flattening exclude the whole bundle from the result body.
+Both forms are readable in saved sessions and survive clearing the result. Auto-approval is recorded
 per decision, not per mode toggle.
 Trailing tool-event markers from older sessions are not supported.
 
@@ -705,7 +710,8 @@ They are coloured by Vim's markdown syntax (`syntax/markdown.vim`) instead of th
 tree-sitter highlighter, whose per-redraw range is `line('w0')..line('w$')`: with folds
 closed that spans thousands of *buffer* rows, so its cost grows with session size and
 holding j/k stalls. The syntax engine only evaluates displayed lines and covers inline
-emphasis plus embedded fence languages (`g:markdown_fenced_languages`); only the
+emphasis plus embedded fence languages (`g:markdown_fenced_languages`, extended with
+Go and JavaScript as well as diff and the other built-in fence syntaxes); only the
 highlighter is stopped (`session/highlight.lua`), and each syntax group is merged with
 the tree-sitter capture for the same construct (a `hi def link` would be ignored,
 because `syntax/markdown.vim` already links most of them).

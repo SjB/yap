@@ -13,6 +13,7 @@ local function norm(p)
       start = r.start,
       finish = r.finish,
       header_finish = r.header_finish,
+      metadata_start = r.metadata_start,
       ui_start = r.ui_start,
       ui_finish = r.ui_finish,
       unclosed = r.unclosed,

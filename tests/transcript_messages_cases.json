@@ -206,5 +206,43 @@
     "content": "Tool call: bash\nArguments: {}\nTool result:\noutput"
    }
   ]
+ },
+ {
+  "name": "multiline-bundled-tool-events",
+  "text": "# @assistant\n<!-- yap:tool {\"id\":\"b\",\"name\":\"bash\",\"arguments\":{}} -->\noutput\n<!-- yap:events [\n  {\"type\":\"guard_decision\",\"outcome\":\"approved\"},\n  {\"type\":\"tool_duration\",\"ms\":42000},\n  {\"type\":\"tool_outcome\",\"outcome\":\"exit\",\"code\":7},\n  {\"type\":\"tool_program\",\"progs\":[\"git\"],\"priv\":false}\n] -->\n<!-- /yap:tool -->\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "Tool call: bash\nArguments: {}\nTool result:\noutput"
+   }
+  ]
+ },
+ {
+  "name": "interrupted-bundle-tool-closer",
+  "text": "# @assistant\n<!-- yap:tool {\"id\":\"b\",\"name\":\"bash\",\"arguments\":{}} -->\noutput\n<!-- yap:events [\n  {\"type\":\"tool_duration\",\"ms\":42},\n<!-- /yap:tool -->\n# @user\nafter\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "Tool call: bash\nArguments: {}\nTool result:\noutput"
+   },
+   {
+    "role": "user",
+    "content": "after"
+   }
+  ]
+ },
+ {
+  "name": "top-level-multiline-bundle",
+  "text": "# @assistant\nBefore\n<!-- yap:events [\n  {\"type\":\"custom\",\"outcome\":\"ok\"}\n] -->  \nAfter\n# @user\nnext\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "Before\nAfter"
+   },
+   {
+    "role": "user",
+    "content": "next"
+   }
+  ]
  }
 ]

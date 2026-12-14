@@ -122,4 +122,52 @@ p = structure.parse(buf)
 assert(#p.tool_durations == 1 and p.tool_durations[1].ms == 65000)
 assert(#p.guard_decisions == 0 and #p.tool_outcomes == 0)
 
+-- Every byte boundary must agree with a fresh scan, including a partial closer.
+local bundle_lines = { "<!-- yap:events [" }
+for i, event in ipairs(events) do
+  bundle_lines[#bundle_lines + 1] = "  " .. vim.json.encode(event) .. (i < #events and "," or "")
+end
+bundle_lines[#bundle_lines + 1] = "] -->"
+local multiline = table.concat(bundle_lines, "\n")
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+  "# @assistant",
+  '<!-- yap:tool {"id":"bundle","name":"bash","arguments":{}} -->',
+  "result",
+  "",
+})
+structure.parse(buf)
+for i = 1, #multiline do
+  local count = vim.api.nvim_buf_line_count(buf)
+  local last = vim.api.nvim_buf_get_lines(buf, count - 1, count, false)[1]
+  vim.api.nvim_buf_set_lines(buf, count - 1, count, false, vim.split(last .. multiline:sub(i, i), "\n", { plain = true }))
+  structure.mark_changed(buf, count - 1)
+  p = structure.extend(buf)
+  local fresh = structure.scan_lines(vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+  assert(vim.deep_equal(p, fresh), "incremental bundle mismatch at byte " .. i .. ": " .. vim.inspect(p))
+  assert(#p.guard_decisions == (i == #multiline and 1 or 0), "partial bundle emitted events")
+end
+assert(p.regions[1].header_finish == 2 and p.regions[1].metadata_start == 4)
+assert(#p.regions == 1, "bundle created a separate tool fold")
+assert(#th.events(multiline) == 4 and #th.events(marker) == 4, "event helper lost a bundle")
+local count = vim.api.nvim_buf_line_count(buf)
+vim.api.nvim_buf_set_lines(buf, count, count, false, { "<!-- /yap:tool -->", "Done.", "# @user", "prompt" })
+p = structure.extend(buf)
+assert(#p.headings == 2 and p.headings[2].line == 12, vim.inspect(p.headings))
+regions = structure.tool_regions(buf)
+assert(regions[1].body_start == 3 and regions[1].body_finish == 3, vim.inspect(regions))
+assert(vim.deep_equal(structure.last_answer(vim.api.nvim_buf_get_lines(buf, 0, -1, false)), { "Done." }))
+assert(structure.strip_markers(multiline .. "\nprose") == "prose")
+
+-- A killed bundle keeps its header/body boundary and needs comment repair.
+vim.api.nvim_buf_set_lines(buf, 4, -1, false, { '  {"type":"tool_duration","ms":42},' })
+p = structure.parse(buf)
+assert(p.regions[1].header_finish == 2)
+assert(structure.open_tail(buf).comment and structure.open_tail(buf).tool)
+regions = structure.tool_regions(buf)
+assert(regions[1].body_finish == 3)
+vim.api.nvim_buf_set_lines(buf, 5, -1, false, { "# @user", "after interruption" })
+p = structure.extend(buf)
+assert(#p.headings == 2 and p.headings[2].line == 6, vim.inspect(p.headings))
+assert(#p.tool_durations == 0)
+
 print("OK tool event inside")

@@ -18,6 +18,10 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
   "file1",
   "file2",
   "file3",
+  "<!-- yap:events [",
+  '  {"type":"guard_decision","outcome":"approved"},',
+  '  {"type":"tool_duration","ms":42000}',
+  "] -->",
   "<!-- /yap:tool -->",
   "",
   "Some text.",
@@ -63,6 +67,8 @@ assert(select(2, text:gsub("%[output cleared", "")) == 2, "expected 2 placeholde
 assert(text:match('"command":"ls"'), "header was cleared")
 assert(text:match("%+big"), "ui diff was cleared")
 assert(text:match("\n/tmp\n"), "last region should be kept: " .. text)
+assert(text:find('<!-- yap:events [\n  {"type":"guard_decision","outcome":"approved"},\n  {"type":"tool_duration","ms":42000}\n] -->', 1, true), "bundle was cleared: " .. text)
+assert(#th.events(text) >= 2, "bundle helper lost cleared tool events")
 -- placeholders carry an exact audit-log path (file.jsonl:line[-line]); the
 -- audit log is absent here, so they fall back to the path with a '?' line
 assert(text:match("%.jsonl:%?%]"), "placeholder missing audit path: " .. text)
@@ -77,6 +83,8 @@ end
 assert(asst, "no assistant message after clear")
 assert(select(2, asst.content:gsub("%[output cleared", "")) == 2, "expected 2 placeholders: " .. asst.content)
 assert(asst.content:match("\n/tmp\n") or asst.content:match("^/tmp\n"), "last region result kept: " .. asst.content)
+assert(not asst.content:find('"tool_duration"', 1, true), "bundle JSON entered history: " .. asst.content)
+assert(not asst.content:find("] -->", 1, true), "bundle closer entered history: " .. asst.content)
 -- idempotent
 vim.notify = function(msg)
   notices[#notices + 1] = msg

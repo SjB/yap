@@ -38,13 +38,14 @@ type Heading struct {
 // regions carry no Finish unless the recovery in view() bounded them at an
 // inner heading, in which case Unclosed is true.
 type Region struct {
-	Kind         string `json:"kind"`
-	Start        int    `json:"start"`
-	Finish       int    `json:"finish,omitempty"`
-	HeaderFinish int    `json:"header_finish,omitempty"`
-	UIStart      int    `json:"ui_start,omitempty"`
-	UIFinish     int    `json:"ui_finish,omitempty"`
-	Unclosed     bool   `json:"unclosed,omitempty"`
+	Kind          string `json:"kind"`
+	Start         int    `json:"start"`
+	Finish        int    `json:"finish,omitempty"`
+	HeaderFinish  int    `json:"header_finish,omitempty"`
+	UIStart       int    `json:"ui_start,omitempty"`
+	UIFinish      int    `json:"ui_finish,omitempty"`
+	MetadataStart int    `json:"metadata_start,omitempty"`
+	Unclosed      bool   `json:"unclosed,omitempty"`
 }
 
 var (
@@ -63,6 +64,7 @@ type scan struct {
 	tool        int                 // index of the open tool region, -1 when none
 	fence       render.FenceTracker // the shared fence state machine
 	inComment   bool
+	eventsOpen  bool
 	commentTool bool // the open comment is a multi-line tool header
 }
 
@@ -85,6 +87,39 @@ func Parse(text string) *Document {
 }
 
 func (s *scan) step(n int, line string) {
+	if s.eventsOpen {
+		if !render.IsMarkerLine(line) && strings.HasSuffix(strings.TrimSpace(line), "-->") {
+			s.eventsOpen = false
+			if s.tool < 0 {
+				s.regions[len(s.regions)-1].Finish = n
+			}
+			return
+		}
+		_, heading := render.RoleHeading(line)
+		if !heading && !strings.HasPrefix(line, "<!-- /yap:tool") && !strings.HasPrefix(line, "<!-- yap:tool") {
+			return
+		}
+		s.eventsOpen = false
+		if s.tool < 0 {
+			s.regions[len(s.regions)-1].Finish = n - 1
+		}
+	}
+	if !s.fence.Inside() && !s.inComment {
+		if s.tool >= 0 && (strings.HasPrefix(line, "<!-- yap:event ") || strings.HasPrefix(line, "<!-- yap:events ")) {
+			r := &s.regions[s.tool]
+			if r.MetadataStart == 0 {
+				r.MetadataStart = n
+			}
+		}
+		if strings.TrimRight(line, " \t\r") == "<!-- yap:events [" {
+			if s.tool < 0 {
+				s.regions = append(s.regions, Region{Kind: "events", Start: n})
+				s.inner = append(s.inner, nil)
+			}
+			s.eventsOpen = true
+			return
+		}
+	}
 	switch {
 	case s.fence.Inside():
 		// A fence is open: only a matching closer ends it, and every line is
