@@ -13,8 +13,7 @@ import (
 	"boers.email/yap/agent/wire"
 )
 
-// The ripgrep runner below is the one shared by search, glob and the sessions
-// tool: they differ only in the notice they append and in how their errors
+// The ripgrep runner below is shared by search and glob: they differ only in the notice they append and in how their errors
 // name the invocation.
 
 // searchTimeout bounds a single ripgrep run (a huge tree or a network

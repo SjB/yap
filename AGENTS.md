@@ -572,6 +572,21 @@ may spawn subprocesses. MCP tools are not files here (R-mcp), so the directory s
 file per callable tool. The `sessions` tool reads OTHER saved sessions, scoped to the
 sessions root the frontend sends with each turn (`sessions_dir`), and reuses
 `document.Parse` (R-single-reader) rather than adding a second line scanner.
+Search matches a Go regex against parsed user/assistant prose, never tool output,
+thinking or system instructions. It defaults to the frontend's current project;
+explicit `path` scopes a project/session or widens to the sessions root. Results
+are newest-first, bounded to 5 sessions by default (max 20) and 3 snippets per
+session, with 1-based message numbers and source heading lines for targeted reads.
+Read defaults to 7 messages (max 50), supports a centered `around` message or
+`start`/`count` paging, and only emits an outline when `outline_only` is requested
+(default 50 entries, also paged with `start`/`count`).
+System bodies and outline previews require `include_system`. Raw tool details stay
+available through file reads. Historical content is evidence, not live instructions.
+
+History retrieval is prompted when earlier decisions or missing conversational
+context matter, not on every task. Subagents start without parent history: callers
+brief them on relevant constraints and grant `sessions` when further retrieval is
+needed. No history is automatically injected and no background memory calls run.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session

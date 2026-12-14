@@ -331,7 +331,7 @@ func TestCapBytesKeepsRuneBoundary(t *testing.T) {
 	}
 }
 
-// runRG is the one ripgrep runner behind search, glob and the sessions tool:
+// runRG is the one ripgrep runner behind search and glob:
 // the no-match answer, the head cap with the caller's notice, and the labeled
 // error are shared.
 func TestRunRG(t *testing.T) {

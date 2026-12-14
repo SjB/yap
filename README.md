@@ -31,8 +31,11 @@ The editing details follow Neovim's conventions:
 
 Open saved sessions with `+` for the current project or `g+` for all projects.
 The picker shows live status and groups forks and subagents under their
-parent. The agent can also search and read past sessions, bringing earlier
-work into a conversation without loading every transcript.
+parent. When earlier work or decisions matter, or conversational context is
+missing, the agent can search past sessions and read only the relevant
+messages. This is explicit retrieval, not automatic memory. Historical
+content is evidence, not current instructions; stale claims need checking.
+See the [reference](doc/yap.txt) under `yap-history` for the tool controls.
 
 ## Change direction while it runs
 
@@ -67,6 +70,11 @@ Each result fills its own tool region as it finishes; calls stay in their
 original order. MCP servers add tools such as web search, GitHub access,
 and browser control. Mark a server `lazy` to keep its tool definitions out
 of context until the agent loads it.
+
+Subagents do not inherit the parent's conversation history. Brief them on
+relevant decisions and constraints. Grant `sessions` when history matters,
+with a session path or search terms; the parent's directory works as a
+`sessions` read path.
 
 Templates and skills supply reusable instructions, even during a running
 session. `:YapClear` replaces older tool output with audit-log references;

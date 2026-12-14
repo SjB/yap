@@ -214,7 +214,7 @@ local function check_rg()
   if vim.fn.executable("rg") ~= 1 then
     return item(name, "error", {
       "rg is not on PATH",
-      "The search, glob and sessions tools need ripgrep; install it.",
+      "The search and glob tools need ripgrep; install it.",
     })
   end
   local ok, res = pcall(function()

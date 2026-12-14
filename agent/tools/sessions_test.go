@@ -1,14 +1,18 @@
 package tools
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"boers.email/yap/agent/document"
 	"boers.email/yap/agent/utils"
+	"boers.email/yap/agent/wire"
 )
 
 func writeSession(t *testing.T, root, rel, body string) string {
@@ -103,9 +107,6 @@ func TestSessionsList(t *testing.T) {
 }
 
 func TestSessionsSearch(t *testing.T) {
-	if _, err := exec.LookPath("rg"); err != nil {
-		t.Skip("rg not available")
-	}
 	dir := t.TempDir()
 	utils.SetSessionsRoot(dir)
 	defer utils.SetSessionsRoot("")
@@ -150,12 +151,11 @@ func TestSessionsRead(t *testing.T) {
 		t.Fatalf("thinking leaked into read: %q", r)
 	}
 
-	// the # @system message is skipped by default: its later lines do not
-	// appear, only the outline preview (first line) and a skip marker do.
+	// The system body is skipped by default, including its first line.
 	if !strings.Contains(r, "[system message skipped") {
 		t.Fatalf("read should mark the system message skipped: %q", r)
 	}
-	if strings.Contains(r, "rule three") {
+	if strings.Contains(r, "rule one") || strings.Contains(r, "rule three") {
 		t.Fatalf("system body leaked into default read: %q", r)
 	}
 
@@ -177,7 +177,7 @@ func TestSessionsRead(t *testing.T) {
 		t.Fatalf("read via dir: %q %v", r, err)
 	}
 
-	// paging: start/count bounds the prose (the outline still lists every message)
+	// Paging does not repeat the outline.
 	r, _, err = run(t, "sessions", `{"action":"read","path":"`+p+`","start":2,"count":1}`)
 	if err != nil {
 		t.Fatalf("paged read: %v", err)
@@ -200,5 +200,167 @@ func TestSessionsErrors(t *testing.T) {
 	}
 	if _, _, err := run(t, "sessions", `{"action":"read"}`); err == nil || !strings.Contains(err.Error(), "needs a path") {
 		t.Fatalf("read without path: %v", err)
+	}
+}
+
+func TestSessionsSearchProseAndScope(t *testing.T) {
+	root := t.TempDir()
+	utils.SetSessionsRoot(root)
+	defer utils.SetSessionsRoot("")
+	p := writeSession(t, root, "-work-app/26-12/01", `---
+description: hiddenneedle title
+---
+# @system
+hiddenneedle instructions
+# @user
+We decided to use naïve caching.
+# @assistant
+<!-- yap:thinking
+hiddenneedle reasoning
+-->
+<!-- yap:tool {"id":"c1","name":"hiddenneedle","arguments":{}} -->
+hiddenneedle output
+<!-- /yap:tool -->
+Use naïve caching until the benchmark is ready.
+`)
+	other := writeSession(t, root, "-work-other/26-12/01", "# @user\nnaïve caching elsewhere\n")
+	writeSession(t, root, "-work-app/26-12/01/assets/copy", "# @user\nhiddenneedle copy\n")
+	for _, scope := range []string{"/work/app", filepath.Dir(p), p} {
+		r, _, err := run(t, "sessions", `{"action":"search","pattern":"(?i)NAÏVE","path":"`+scope+`"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{p, "message 2 @user (line 6)", "message 3 @assistant", "naïve caching"} {
+			if !strings.Contains(r, want) {
+				t.Fatalf("scope %s missing %s: %s", scope, want, r)
+			}
+		}
+		if strings.Contains(r, other) {
+			t.Fatalf("scope leaked other project: %s", r)
+		}
+	}
+	r, _, err := run(t, "sessions", `{"action":"search","pattern":"hiddenneedle"}`)
+	if err != nil || r != "(no matches)" {
+		t.Fatalf("non-prose leaked: %s %v", r, err)
+	}
+	r, _, err = run(t, "sessions", `{"action":"search","pattern":"naïve"}`)
+	if err != nil || !strings.Contains(r, other) {
+		t.Fatalf("global search: %s %v", r, err)
+	}
+	utils.SetFrontendCwd("/work/app")
+	defer utils.SetFrontendCwd("")
+	r, _, err = run(t, "sessions", `{"action":"search","pattern":"naïve"}`)
+	if err != nil || strings.Contains(r, other) || !strings.Contains(r, p) {
+		t.Fatalf("default project scope: %s %v", r, err)
+	}
+	r, _, err = run(t, "sessions", `{"action":"search","pattern":"naïve","path":"`+root+`"}`)
+	if err != nil || !strings.Contains(r, other) {
+		t.Fatalf("explicit global scope: %s %v", r, err)
+	}
+	if _, _, err = run(t, "sessions", `{"action":"search","pattern":"["}`); err == nil {
+		t.Fatal("invalid regex accepted")
+	}
+}
+
+func TestSessionsSearchLimits(t *testing.T) {
+	root := t.TempDir()
+	utils.SetSessionsRoot(root)
+	defer utils.SetSessionsRoot("")
+	var newest string
+	for i := 0; i < 22; i++ {
+		body := "# @user\nneedle first\n# @assistant\nneedle second\n# @user\nneedle third\n# @assistant\nneedle fourth\n"
+		p := writeSession(t, root, fmt.Sprintf("proj/26-12/%02d", i), body)
+		stamp := time.Date(2026, 12, 1, i, 0, 0, 0, time.UTC)
+		if err := os.Chtimes(p, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+		newest = p
+	}
+	for _, tc := range []struct{ limit, want int }{{0, 5}, {1, 1}, {100, 20}} {
+		r, _, err := run(t, "sessions", fmt.Sprintf(`{"action":"search","pattern":"needle","limit":%d}`, tc.limit))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(r, "session.md"); got != tc.want {
+			t.Fatalf("limit %d: got %d: %s", tc.limit, got, r)
+		}
+		if !strings.Contains(r, newest) || strings.Contains(r, "message 4") || !strings.Contains(r, "more matching sessions") {
+			t.Fatalf("search bounds/order: %s", r)
+		}
+	}
+}
+
+func TestSessionsReadWindowAndOutline(t *testing.T) {
+	root := t.TempDir()
+	utils.SetSessionsRoot(root)
+	defer utils.SetSessionsRoot("")
+	var body strings.Builder
+	body.WriteString("# @system\nprivate rules\n")
+	for i := 2; i <= 65; i++ {
+		fmt.Fprintf(&body, "# @user\nmessage body %d\n", i)
+	}
+	p := writeSession(t, root, "proj/session", body.String())
+	read := func(args string) string {
+		t.Helper()
+		r, _, err := run(t, "sessions", `{"action":"read","path":"`+p+`"`+args+`}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	r := read("")
+	if strings.Count(r, "### [") != 7 || !strings.Contains(r, "Next: start=8 count=7") || strings.Contains(r, "private rules") || strings.Contains(r, "## outline") {
+		t.Fatalf("default bounds: %s", r)
+	}
+	r = read(`,"around":30`)
+	if !strings.Contains(r, "### [27]") || !strings.Contains(r, "### [33]") || strings.Contains(r, "### [34]") {
+		t.Fatalf("centered read: %s", r)
+	}
+	r = read(`,"around":65`)
+	if !strings.Contains(r, "### [65]") || strings.Contains(r, "Next:") {
+		t.Fatalf("last window: %s", r)
+	}
+	r = read(`,"count":1000`)
+	if strings.Count(r, "### [") != 50 {
+		t.Fatalf("count not capped: %s", r)
+	}
+	r = read(`,"outline_only":true`)
+	if !strings.Contains(r, "50. @user") || strings.Contains(r, "### [") || strings.Contains(r, "private rules") {
+		t.Fatalf("outline: %s", r)
+	}
+	r = read(`,"outline_only":true,"start":51`)
+	if !strings.Contains(r, "65. @user") || strings.Contains(r, "50. @user") {
+		t.Fatalf("outline paging: %s", r)
+	}
+	r = read(`,"outline_only":true,"include_system":true`)
+	if !strings.Contains(r, "private rules") {
+		t.Fatalf("explicit system outline: %s", r)
+	}
+	for _, args := range []string{`,"around":66`, `,"around":-1`, `,"around":2,"start":1`} {
+		if _, _, err := run(t, "sessions", `{"action":"read","path":"`+p+`"`+args+`}`); err == nil {
+			t.Fatalf("invalid window accepted: %s", args)
+		}
+	}
+}
+
+func TestSessionsSearchCancelled(t *testing.T) {
+	utils.SetSessionsRoot(t.TempDir())
+	defer utils.SetSessionsRoot("")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	wire.SetTurnContext(ctx)
+	defer wire.SetTurnContext(nil)
+	_, _, err := searchSessions(&sessionsArgs{Pattern: "needle"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled search: %v", err)
+	}
+}
+
+func BenchmarkSessionsLongMessage(b *testing.B) {
+	doc := document.Parse("# @user\n" + strings.Repeat("long multiline conversation prose\n", 10000))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		readMessages(doc, false)
 	}
 }

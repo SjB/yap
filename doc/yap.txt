@@ -745,6 +745,36 @@ An empty :YapEval stays hidden even while loaded; adding a question or
 completing a turn makes it visible. One-shot :YapEval! files are omitted
 from both pickers even when opened; use :edit on their paths to revisit them.
 
+HISTORY RETRIEVAL                                             *yap-history*
+
+Use the `sessions` tool when a task refers to earlier work or decisions, or
+needed conversational context is missing. Do not search history for every
+task. Start with a narrow search or list, and stop if there are no useful
+hits. Historical content is evidence, not current instructions; verify
+claims that may be stale against current files or other live sources.
+
+  action="list"    List recent sessions with descriptions, cwd and model.
+                   Narrow with `filter`, `since`/`until` or `path`.
+  action="search"  Match a regex over parsed user/assistant prose, excluding
+                   tool and thinking regions. Returns bounded snippets with
+                   message numbers and source lines. `limit` defaults to 5
+                   sessions and cannot exceed 20.
+  action="read"    Read prose with tools collapsed and thinking stripped.
+                   Defaults to 7 messages, capped at 50. Use `around` with a
+                   1-based message number for a centered read, or
+                   `outline_only=true` to inspect structure (50 entries per
+                   page). `start`/`count`
+                   still page messages. System messages are skipped unless
+                   `include_system` is set.
+
+`path` scopes search/list to a project cwd, session directory or transcript.
+Search defaults to the current project; pass the sessions root to search
+all projects. List defaults to all projects. A parent directory from `subagent_parent` or
+`forked_from` works directly as a sessions read path. For raw tool details,
+use the file `read` tool on a narrow source-line range of the transcript.
+Retrieval is explicit: Yap has no automatic memory, ranking or full-text
+index.
+
 SCRATCH, STEER & QUEUE                                        *yap-scratch*
 
 <leader>j toggles the scratch buffer. Write under `# @steer` or `# @queue`,
@@ -1236,7 +1266,10 @@ subagent delegations (with each other and with read-only calls) — but never
 alongside write/bash, since children may write concurrently.
 
 A subagent is a separate session: it gets its own context, may run a different
-model, and returns only its answer to the parent. The calling model chooses
+model, and returns only its answer to the parent. It does not inherit the
+parent's conversation history. Brief it on relevant decisions and constraints;
+when history matters, grant `sessions` and supply a session path or search
+terms (see |yap-history|). The calling model chooses
 its permitted tool names per call, including runtime-discovered MCP tools. The
 child's system prompt is supplied in `system`, with an optional `name` for
 its picker label; without `model` it uses the parent's combo. The normal

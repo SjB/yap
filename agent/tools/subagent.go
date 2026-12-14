@@ -109,12 +109,12 @@ type subagentArgs struct {
 	System string   `json:"system" jsonschema:"description=the child's system prompt, written for this task"`
 	Name   string   `json:"name,omitempty" jsonschema:"description=display name for the child in the session picker; defaults to subagent"`
 	Model  string   `json:"model,omitempty" jsonschema:"description=provider/model combo the child runs on; omitted to use the parent's combo (use the models tool to list combos)"`
-	Task   string   `json:"task" jsonschema:"description=task for the subagent"`
-	Tools  []string `json:"tools" jsonschema:"description=tools the child may use; choose for this task (e.g. read/search/glob for research; add bash/edit/write only when needed); cannot include subagent"`
+	Task   string   `json:"task" jsonschema:"description=task for the subagent; include relevant decisions and constraints because children do not inherit parent history"`
+	Tools  []string `json:"tools" jsonschema:"description=tools the child may use; choose for this task (e.g. read/search/glob for research; add sessions for relevant history; add bash/edit/write only when needed); cannot include subagent"`
 }
 
 func init() {
-	Register("subagent", "Delegate a task to a child session. Write a system prompt for the child's role and constraints, and give it a separate task; optionally name it for the picker. The calling model must choose a nonempty tools list for this task. Choose only names the child needs (read/search/glob for research; add bash/edit/write when needed). Delegation cannot grant the subagent tool. The child still uses normal approvals and sandboxing. Returns the child's answer and session path; waits up to 30 minutes, but gives up earlier if the child stops making progress, and on timeout or cancellation still reports the child session path so its work stays recoverable.", func(a *subagentArgs) (string, string, error) {
+	Register("subagent", "Delegate a task to a child session. Write a system prompt for the child's role and constraints, and give it a separate task; optionally name it for the picker. The child does not inherit parent history: brief it on relevant decisions and constraints, and give session paths or search terms when history matters. The calling model must choose a nonempty tools list for this task. Choose only names the child needs (read/search/glob for research; add sessions for relevant history; add bash/edit/write when needed). Delegation cannot grant the subagent tool. The child still uses normal approvals and sandboxing. Returns the child's answer and session path; waits up to 30 minutes, but gives up earlier if the child stops making progress, and on timeout or cancellation still reports the child session path so its work stays recoverable.", func(a *subagentArgs) (string, string, error) {
 		if SubagentReplies == nil {
 			return "", "", fmt.Errorf("subagent requires yap serve")
 		}
