@@ -364,3 +364,38 @@ func BenchmarkSessionsLongMessage(b *testing.B) {
 		readMessages(doc, false)
 	}
 }
+
+func TestSessionsEventMetadata(t *testing.T) {
+	root := t.TempDir()
+	utils.SetSessionsRoot(root)
+	defer utils.SetSessionsRoot("")
+	p := writeSession(t, root, "proj/events", "# @assistant\n"+
+		`<!-- yap:event {"type":"hidden_single_event"} -->`+"\n"+
+		"Visible answer.\n<!-- yap:events [\n"+
+		`  {"type":"hidden_bundled_event"}`+"\n] -->\n"+
+		"```html\n"+`<!-- yap:event {"type":"literal_example"} -->`+"\n```\n"+
+		"# @user\nFollow-up question.\n")
+	for _, args := range []string{"", `,"outline_only":true`} {
+		r, _, err := run(t, "sessions", `{"action":"read","path":"`+p+`"`+args+`}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(r, "hidden_single_event") || strings.Contains(r, "hidden_bundled_event") {
+			t.Fatalf("metadata leaked: %s", r)
+		}
+		if !strings.Contains(r, "Visible answer.") || !strings.Contains(r, "Follow-up question.") {
+			t.Fatalf("prose lost: %s", r)
+		}
+		if args == "" && !strings.Contains(r, "literal_example") {
+			t.Fatalf("fenced example lost: %s", r)
+		}
+	}
+	r, _, err := run(t, "sessions", `{"action":"search","path":"`+p+`","pattern":"hidden_single_event|hidden_bundled_event"}`)
+	if err != nil || r != "(no matches)" {
+		t.Fatalf("metadata search: %s %v", r, err)
+	}
+	r, _, err = run(t, "sessions", `{"action":"search","path":"`+p+`","pattern":"literal_example"}`)
+	if err != nil || !strings.Contains(r, "literal_example") {
+		t.Fatalf("fenced example search: %s %v", r, err)
+	}
+}

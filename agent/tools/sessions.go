@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"boers.email/yap/agent/document"
+	"boers.email/yap/agent/render"
 	"boers.email/yap/agent/utils"
 	"boers.email/yap/agent/wire"
 )
@@ -549,11 +550,13 @@ func readMessages(doc *document.Document, summarizeTools bool) []messageBody {
 	}
 
 	ri := 0
+	var fence render.FenceTracker
 	for idx := 0; idx < len(lines); idx++ {
 		lineNo := idx + 1
 		if role, ok := headingAt[lineNo]; ok {
 			flush()
 			cur = &messageBody{role: role, line: lineNo}
+			fence = render.FenceTracker{}
 			continue
 		}
 		if cur == nil {
@@ -572,6 +575,12 @@ func readMessages(doc *document.Document, summarizeTools bool) []messageBody {
 			}
 			continue
 		}
+		// Single-line events are not structural regions in document.Parse.
+		// Hide their metadata, but preserve marker examples inside code fences.
+		if !fence.Inside() && strings.HasPrefix(lines[idx], "<!-- yap:event ") {
+			continue
+		}
+		fence.Step(lines[idx])
 		body.WriteByte('\n')
 		body.WriteString(lines[idx])
 	}
