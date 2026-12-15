@@ -87,7 +87,7 @@ do
   -- advance while this window has no fold structure to reconcile.
   local enter_count = 0
   vim.api.nvim_create_autocmd("BufWinEnter", {
-    buffer = buf,
+    buf = buf,
     callback = function()
       enter_count = enter_count + 1
     end,

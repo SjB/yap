@@ -21,7 +21,7 @@ vim.b[buf].yap_session_usage = { prompt = 999, completion = 99, cost = 0.51 }
 -- then close back to the original.
 local function winbar_at(cols)
   vim.cmd("vsplit")
-  vim.api.nvim_win_set_width(0, cols)
+  vim.api.nvim_win_resize(0, cols, -1)
   local wb = yap.winbar(buf)
   vim.cmd("close")
   return wb
@@ -64,7 +64,7 @@ vim.b[buf].yap_usage, vim.b[buf].yap_session_usage = saved_usage, saved_total
 local winbar_state = require("harness.state")
 local function island_center(cols)
   vim.cmd("vsplit")
-  vim.api.nvim_win_set_width(0, cols)
+  vim.api.nvim_win_resize(0, cols, -1)
   local win = vim.api.nvim_get_current_win()
   local width = vim.api.nvim_win_get_width(win)
   local saved_winid = vim.g.statusline_winid
@@ -443,7 +443,7 @@ vim.wo.winbar = "%!v:lua.require'harness'.winbar()"
 -- Widen the inactive window so its center island and usage render; the
 -- active window shrinks to a sliver, which is fine — only the inactive
 -- window's own rendering is under test.
-vim.api.nvim_win_set_width(left_win, 100)
+vim.api.nvim_win_resize(left_win, 100, -1)
 local inactive_bar =
   vim.api.nvim_eval_statusline(vim.wo[left_win].winbar, { winid = left_win, use_winbar = true, maxwidth = 200 }).str
 assert(inactive_bar:find("left-session", 1, true), "inactive winbar shows its own session name: " .. inactive_bar)
@@ -462,7 +462,7 @@ vim.api.nvim_buf_delete(right_buf, { force = true })
 -- title shortens into the room left: the title is the session's identity,
 -- the model is secondary. No orphan separator is left behind either way.
 vim.cmd("vsplit")
-vim.api.nvim_win_set_width(0, 12)
+vim.api.nvim_win_resize(0, 12, -1)
 local narrow_win = vim.api.nvim_get_current_win()
 local narrow_width = vim.api.nvim_win_get_width(narrow_win)
 local saved_winid = vim.g.statusline_winid

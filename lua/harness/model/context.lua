@@ -11,7 +11,8 @@ local providers = {}
 --- and returns a string to append, or nil/"" to skip. Lower `order` runs
 --- first.
 function M.register(fn, order)
-  vim.validate({ fn = { fn, "function" }, order = { order, "number", true } })
+  vim.validate("fn", fn, "function")
+  vim.validate("order", order, "number", true)
   providers[#providers + 1] = { fn = fn, order = order or 100 }
   table.sort(providers, function(a, b)
     return a.order < b.order

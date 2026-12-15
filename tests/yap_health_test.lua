@@ -44,6 +44,16 @@ assert(vim.fn.filereadable(settings) == 0, "could not remove the case's settings
 -- ── first run: no settings file ─────────────────────────────────────────────
 local it = items()
 assert(it["Neovim"].status == "ok", "Neovim: " .. text(it["Neovim"]))
+local original_has = vim.fn.has
+vim.fn.has = function(feature)
+  if feature == "nvim-0.13" then
+    return 0
+  end
+  return original_has(feature)
+end
+local old_version = items()["Neovim"]
+vim.fn.has = original_has
+assert(old_version.status == "error" and has(old_version, "needs 0.13 or newer"), "Neovim floor not enforced")
 assert(it["yap binary"].status == "ok", "yap binary: " .. text(it["yap binary"]))
 assert(has(it["yap binary"], "built-in tools:"), "binary check did not list the tools: " .. text(it["yap binary"]))
 assert(it["Provider settings"].status == "error", "a missing settings file must be an error")

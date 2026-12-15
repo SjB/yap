@@ -332,10 +332,10 @@ function M.show_keymaps(buf)
   vim.api.nvim_set_option_value("cursorline", true, { win = win, scope = "local" })
   vim.keymap.set("n", "q", function()
     vim.api.nvim_win_close(win, true)
-  end, { buffer = panel, silent = true, desc = "Close Yap shortcuts" })
+  end, { buf = panel, silent = true, desc = "Close Yap shortcuts" })
   vim.keymap.set("n", "<Esc>", function()
     vim.api.nvim_win_close(win, true)
-  end, { buffer = panel, silent = true, desc = "Close Yap shortcuts" })
+  end, { buf = panel, silent = true, desc = "Close Yap shortcuts" })
   return panel, win
 end
 

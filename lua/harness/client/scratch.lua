@@ -430,7 +430,7 @@ function M.scratch_toggle(buf)
     end
     vim.bo[scratch].bufhidden = "hide"
     vim.api.nvim_create_autocmd("BufWinLeave", {
-      buffer = scratch,
+      buf = scratch,
       callback = function()
         local win = vim.api.nvim_get_current_win()
         if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == scratch then
@@ -444,7 +444,7 @@ function M.scratch_toggle(buf)
     if not vim.b[scratch].yap_steer_watch then
       vim.b[scratch].yap_steer_watch = true
       vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
-        buffer = scratch,
+        buf = scratch,
         callback = function()
           local owner = vim.b[scratch].yap_owner
           -- <C-s> authorizes the text it saw, so any edit of a section body
@@ -473,17 +473,17 @@ function M.scratch_toggle(buf)
     if cfg.keymaps.scratch ~= "" then
       vim.keymap.set("n", cfg.keymaps.scratch, function()
         M.scratch_toggle(vim.b[scratch].yap_owner)
-      end, { buffer = scratch, silent = true, desc = "yap: toggle scratch" })
+      end, { buf = scratch, silent = true, desc = "yap: toggle scratch" })
     end
     if cfg.keymaps.live ~= "" then
       vim.keymap.set("n", cfg.keymaps.live, function()
         harness().live(vim.b[scratch].yap_owner)
-      end, { buffer = scratch, silent = true, desc = "yap: toggle live tool output" })
+      end, { buf = scratch, silent = true, desc = "yap: toggle live tool output" })
     end
     if cfg.keymaps.guard ~= "" then
       vim.keymap.set("n", cfg.keymaps.guard, function()
         require("harness.ui.guard").toggle()
-      end, { buffer = scratch, silent = true, desc = "yap: guard board" })
+      end, { buf = scratch, silent = true, desc = "yap: guard board" })
     end
     if cfg.keymaps.insert ~= "" then
       local insert_template = function()
@@ -493,21 +493,21 @@ function M.scratch_toggle(buf)
         "n",
         cfg.keymaps.insert,
         insert_template,
-        { buffer = scratch, silent = true, desc = "yap: insert template in scratch" }
+        { buf = scratch, silent = true, desc = "yap: insert template in scratch" }
       )
       vim.keymap.set("i", cfg.keymaps.insert, function()
         vim.cmd.stopinsert()
         insert_template()
-      end, { buffer = scratch, silent = true, desc = "yap: insert template in scratch" })
+      end, { buf = scratch, silent = true, desc = "yap: insert template in scratch" })
     end
     if cfg.keymaps.send ~= "" then
       vim.keymap.set("n", cfg.keymaps.send, function()
         M.scratch_send(scratch)
-      end, { buffer = scratch, silent = true, desc = "yap: send scratch" })
+      end, { buf = scratch, silent = true, desc = "yap: send scratch" })
       vim.keymap.set("i", cfg.keymaps.send, function()
         vim.cmd.stopinsert()
         M.scratch_send(scratch)
-      end, { buffer = scratch, silent = true, desc = "yap: send scratch" })
+      end, { buf = scratch, silent = true, desc = "yap: send scratch" })
     end
   else
     -- Re-attached after the session was reloaded.

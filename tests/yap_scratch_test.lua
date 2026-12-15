@@ -41,7 +41,7 @@ assert(
 )
 vim.api.nvim_buf_set_lines(scratch, -1, -1, false, { "see @fla" })
 local res = client:request_sync("textDocument/completion", {
-  textDocument = { uri = vim.uri_from_bufnr(scratch) },
+  textDocument = { uri = vim.uri.from_buf(scratch) },
   position = { line = 3, character = 8 },
 }, 3000, scratch)
 assert(res and res.result and res.result.items and #res.result.items > 0, "scratch @file completion is empty")

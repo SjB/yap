@@ -77,19 +77,19 @@ function M.live(buf)
   if harness().config.keymaps.live ~= "" then
     vim.keymap.set("n", harness().config.keymaps.live, function()
       M.live(t.bufnr)
-    end, { buffer = t.bufnr, silent = true, desc = "yap: toggle live tool output" })
+    end, { buf = t.bufnr, silent = true, desc = "yap: toggle live tool output" })
   end
   vim.keymap.set("n", "q", function()
     M.live(t.bufnr)
-  end, { buffer = t.bufnr, silent = true, desc = "yap: close tail viewer" })
+  end, { buf = t.bufnr, silent = true, desc = "yap: close tail viewer" })
   if harness().config.keymaps.guard ~= "" then
     vim.keymap.set("n", harness().config.keymaps.guard, function()
       guard.toggle()
-    end, { buffer = t.bufnr, silent = true, desc = "yap: guard board" })
+    end, { buf = t.bufnr, silent = true, desc = "yap: guard board" })
   end
   vim.keymap.set("n", "Y", function()
     audit.copy_command(owner, vim.api.nvim_win_get_cursor(0)[1])
-  end, { buffer = t.bufnr, silent = true, desc = "yap: copy bash command" })
+  end, { buf = t.bufnr, silent = true, desc = "yap: copy bash command" })
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(t.bufnr), 0 })
 end
 

@@ -48,7 +48,7 @@ no_switch(right_win) -- no gutter required
 vim.api.nvim_set_current_win(right_win)
 vim.b[buf].yap_usage = { prompt = 1000, completion = 100, cost = 0.02 }
 vim.b[buf].yap_session_usage = { prompt = 2500, completion = 100, cost = 0.04 }
-vim.api.nvim_win_set_width(right_win, 25)
+vim.api.nvim_win_resize(right_win, 25, -1)
 local narrow = bar(right_win)
 assert(not narrow:find("$", 1, true), "narrow bar kept the usage ledger: " .. narrow)
 assert(narrow:find(" m1 ", 1, true), "narrow bar dropped the model island: " .. narrow)
@@ -75,7 +75,7 @@ do
   vim.b[buf].yap_usage = { prompt = 1500, completion = 42, cost = 0.00342 }
   vim.b[buf].yap_session_usage = nil
   for cols = 78, 60, -1 do
-    vim.api.nvim_win_set_width(win, cols)
+    vim.api.nvim_win_resize(win, cols, -1)
     local rendered = vim.api.nvim_eval_statusline(bar(win), { winid = win, use_winbar = true, maxwidth = cols }).str
     if rendered:find(" m1 ", 1, true) then
       assert(not rendered:find(" 1  2  3 ", 1, true), "fold levels appeared at " .. cols .. " cols: " .. rendered)

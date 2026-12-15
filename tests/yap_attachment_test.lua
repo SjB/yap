@@ -17,7 +17,7 @@ local ref, err = require("harness.client.attachment").attach()
 assert(ref, err)
 assert(ref:match("^!%[FILE: .+%]%(%s*file://"), ref)
 assert(vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1] == ref)
-local path = vim.uri_to_fname(ref:match("%((file://[^)]+)%)"))
+local path = vim.uri.to_fname(ref:match("%((file://[^)]+)%)"))
 local read = assert(vim.uv.fs_open(path, "r", 0))
 assert(vim.uv.fs_read(read, #image, 0) == image)
 vim.uv.fs_close(read)
@@ -59,7 +59,7 @@ assert(lines[1] == "Describe this picture", vim.inspect(lines))
 local auto_ref = lines[2]
 assert(auto_ref:match("^!%[FILE: .+%]%(%s*file://"), vim.inspect(lines))
 assert(auto_ref ~= ref, "each session should get its own copy: " .. vim.inspect(lines))
-local auto_asset = vim.uri_to_fname(auto_ref:match("%((file://[^)]+)%)"))
+local auto_asset = vim.uri.to_fname(auto_ref:match("%((file://[^)]+)%)"))
 assert(vim.fn.filereadable(auto_asset) == 1, "auto-imported asset missing: " .. auto_asset)
 assert(
   auto_asset:sub(1, #paths.assets_dir(auto) + 1) == paths.assets_dir(auto) .. "/",

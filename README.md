@@ -88,7 +88,7 @@ and other tools too. See the jail setup below.
 
 ## First run
 
-You need Neovim 0.11 or newer, Go to build the backend, and `rg` (ripgrep) on
+You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
 `PATH`. Install `bwrap` (bubblewrap) on Linux for the bash sandbox.
 
 1. From this repository, build the backend into a directory on Neovim's

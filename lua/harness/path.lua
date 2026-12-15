@@ -97,7 +97,7 @@ end
 --- conversation markdown, notes, and audit log — all of which can contain
 --- secrets.
 function M.ensure_session_dir(dir)
-  vim.fn.mkdir(dir, "p")
+  vim.fs.mkdir(dir, { parents = true, mode = 448 }) -- 0o700
   vim.fn.setfperm(dir, "rwx------")
 end
 

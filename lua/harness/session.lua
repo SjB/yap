@@ -261,8 +261,8 @@ function M.fork(buf, name, running)
   local dst_cache = paths.cache_dir_for(dst_data)
   if vim.uv.fs_stat(src_assets) then
     paths.ensure_session_dir(dst_assets)
-    local src_uri = vim.uri_from_fname(src_assets) .. "/"
-    local dst_uri = vim.uri_from_fname(dst_assets) .. "/"
+    local src_uri = vim.uri.from_fname(src_assets) .. "/"
+    local dst_uri = vim.uri.from_fname(dst_assets) .. "/"
     for _, entry in ipairs(vim.fn.readdir(src_assets)) do
       local from = src_assets .. "/" .. entry
       local st = vim.uv.fs_stat(from)
@@ -312,7 +312,7 @@ function M.fork(buf, name, running)
   end
   repoint(src_assets, dst_assets)
   repoint(src_cache, dst_cache)
-  local source = vim.uri_from_fname(vim.b[buf].yap_path)
+  local source = vim.uri.from_fname(vim.b[buf].yap_path)
   local marker = event.line("session_forked", "Session forked", { source = source })
   local headings = structure.scan_lines(lines).headings
   local tail = headings[#headings]

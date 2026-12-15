@@ -98,7 +98,7 @@ function M.attach(buf, row)
     record(buf, { error = msg, source = path, asset = dest, bytes = #bytes, format = ext:sub(2) })
     return nil, msg
   end
-  local reference = "![FILE: " .. vim.fs.basename(dest) .. "](" .. vim.uri_from_fname(dest) .. ")"
+  local reference = "![FILE: " .. vim.fs.basename(dest) .. "](" .. vim.uri.from_fname(dest) .. ")"
   vim.api.nvim_buf_set_lines(buf, row - 1, row, false, { reference })
   record(buf, {
     name = vim.fs.basename(dest),

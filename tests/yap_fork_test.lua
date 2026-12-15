@@ -27,7 +27,7 @@ vim.api.nvim_buf_set_lines(
   -1,
   -1,
   false,
-  { "", "![FILE: photo.png](" .. vim.uri_from_fname(src_image) .. ")" }
+  { "", "![FILE: photo.png](" .. vim.uri.from_fname(src_image) .. ")" }
 )
 -- A :YapClear placeholder names the audit log it points at. A fork must
 -- re-point it at its own copy, or deleting the parent dangles it.
@@ -67,7 +67,7 @@ assert(th.lines(fork_buf):match("fork%-only unsaved change"), "unsaved source te
 assert(not th.lines(original_buf):find("session_forked", 1, true), "fork marker leaked into the source")
 assert(not vim.b[fork_buf].yap_resume_pending, "a fresh fork was marked as resumed")
 local fork_event = assert(th.event(th.lines(fork_buf), "session_forked"), "fork marker missing")
-assert(fork_event.source == vim.uri_from_fname(original))
+assert(fork_event.source == vim.uri.from_fname(original))
 assert(
   table.concat(vim.fn.readfile(original), "\n"):match("fork%-only unsaved change"),
   "source was not saved with fork links"
@@ -83,10 +83,10 @@ assert(
   "fork asset copy differs from the source"
 )
 assert(
-  th.lines(fork_buf):find(vim.uri_from_fname(fork_image), 1, true),
+  th.lines(fork_buf):find(vim.uri.from_fname(fork_image), 1, true),
   "fork asset reference was not re-pointed at the copy"
 )
-assert(not th.lines(fork_buf):find(vim.uri_from_fname(src_image), 1, true), "fork still points at the source asset")
+assert(not th.lines(fork_buf):find(vim.uri.from_fname(src_image), 1, true), "fork still points at the source asset")
 local fork_audit_ref = vim.fn.fnamemodify(paths.audit_path(fork_buf), ":~")
 assert(
   th.lines(fork_buf):find(fork_audit_ref, 1, true)

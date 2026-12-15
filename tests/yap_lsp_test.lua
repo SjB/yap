@@ -108,14 +108,14 @@ assert(attached[yap_client_id] == buf, "yap client was not attached")
 -- 2. the LspAttach guard detaches a late non-yap client but lets the yap
 --    client through.
 vim.api.nvim_exec_autocmds("LspAttach", {
-  buffer = buf,
+  buf = buf,
   data = { client_id = 99 },
 })
 flush()
 assert(detached[99] == 1, "LspAttach guard did not detach a late client")
 assert(#enabled == 0, "completion enabled for a non-yap client")
 vim.api.nvim_exec_autocmds("LspAttach", {
-  buffer = buf,
+  buf = buf,
   data = { client_id = yap_client_id },
 })
 assert(detached[yap_client_id] == nil, "LspAttach guard detached the yap client")
@@ -137,7 +137,7 @@ assert(nested.word == "agent/tools/sessions.go", "native menu would insert the b
 -- 3. a non-yap buffer is left alone by the guard.
 local other = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_exec_autocmds("LspAttach", {
-  buffer = other,
+  buf = other,
   data = { client_id = 100 },
 })
 assert(detached[100] == nil, "LspAttach guard detached a client on a non-yap buffer")
@@ -180,7 +180,7 @@ assert(#requested == 2, "file retry triggered on an email address or role headin
 yap.setup({ bin = th.BIN, builtin_completion = false })
 local enabled_before = #enabled
 local requested_before = #requested
-vim.api.nvim_exec_autocmds("LspAttach", { buffer = buf, data = { client_id = yap_client_id } })
+vim.api.nvim_exec_autocmds("LspAttach", { buf = buf, data = { client_id = yap_client_id } })
 type_at(2, 3, "i")
 type_at(6, 0, "@sess")
 assert(#enabled == enabled_before, "builtin completion enabled despite opt-out")

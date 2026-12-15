@@ -571,15 +571,8 @@ vim.api.nvim_create_autocmd("BufWipeout", {
 vim.api.nvim_create_autocmd("WinClosed", {
   group = group,
   callback = function(args)
-    -- The closed window's handle. `args.win` only exists on 0.13+;
-    -- `<afile>` (args.file) carries the same handle on every supported
-    -- version, as a string.
-    local win = tonumber(args.file)
-    if not win then
-      return
-    end
     for _, s in pairs(sessions) do
-      s.windows[win] = nil
+      s.windows[args.win] = nil
     end
   end,
 })
@@ -957,7 +950,7 @@ function M.setup_buffer(buf, keys)
     if lhs == "" then
       return
     end
-    vim.keymap.set("n", lhs, rhs, { buffer = buf, silent = true, desc = "yap: " .. desc })
+    vim.keymap.set("n", lhs, rhs, { buf = buf, silent = true, desc = "yap: " .. desc })
   end
   -- Also as motions: visual (`v]t` selects to the next tool) and
   -- operator-pending (`d]c` deletes to the next thinking region).
@@ -965,7 +958,7 @@ function M.setup_buffer(buf, keys)
     if lhs == "" then
       return
     end
-    vim.keymap.set({ "x", "o" }, lhs, rhs, { buffer = buf, silent = true, desc = "yap: " .. desc })
+    vim.keymap.set({ "x", "o" }, lhs, rhs, { buf = buf, silent = true, desc = "yap: " .. desc })
   end
   map(keys.next_message, M.next_message, "Next message")
   map(keys.prev_message, M.prev_message, "Previous message")
@@ -1010,7 +1003,7 @@ function M.setup_buffer(buf, keys)
   -- A click on a closed fold opens it; clicks on open content keep native
   -- mouse behavior (cursor placement and drag-select).
   vim.keymap.set("n", "<LeftMouse>", M.mouse_left, {
-    buffer = buf,
+    buf = buf,
     expr = true,
     silent = true,
     desc = "yap: open fold on click",

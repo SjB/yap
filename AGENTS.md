@@ -20,7 +20,7 @@ or the filename, delete it.
 
 ## Running the tests
 
-Yap requires Neovim 0.11 or newer (`vim.snippet.expand`, `vim.lsp.get_clients`).
+Yap requires Neovim 0.13 or newer (`vim.uri`, `vim.fs.mkdir`, string buffer writes).
 The devShell includes Neovim, Go, Python and mini.nvim:
 
 ```sh
@@ -47,20 +47,11 @@ checks the rendered grid of a separate embedded Neovim over MessagePack RPC.
 
 ## Supported Neovim versions
 
-The floor is Neovim 0.11, set by `vim.snippet.expand` and `vim.lsp.get_clients` (the
-newest APIs the harness relies on). Several newer APIs are deliberately **not** used,
-because they would raise the floor to 0.13 while offering nothing the code needs. If a
-replacement looks like a regression, check here first:
-
-| Avoided (0.13+)                         | Used instead (all supported versions)                  |
-| --------------------------------------- | ------------------------------------------------------ |
-| `vim.npcall(fn, ...)`                   | `pcall(fn, ...)` — every site discards the result      |
-| `vim.fs.mkdir(dir, { parents = true })` | `vim.fn.mkdir(dir, "p")`                               |
-| `args.win` on a `WinClosed` autocmd     | `tonumber(args.file)` — `<afile>` is the window handle |
-| `vim.api.nvim_win_resize(win, w, h)`    | `vim.api.nvim_win_set_width/height(win, size)`         |
-
-Do not reintroduce the left-hand column. If a future change needs an 0.13-only API, bump
-the floor here, in `README.md`, and in the `flake.nix` comment together.
+The floor is Neovim 0.13. Use its URI helpers, `buf` autocmd/keymap options,
+`nvim_win_resize`, `args.win`, and string-valued buffer writes directly; no
+fallbacks for older versions are needed. The devShell pins the minimum release
+so tests exercise the supported floor rather than an ambient nightly editor.
+Keep the floor here, in `README.md`, the health check, and `flake.nix` in sync.
 
 ## Business rules
 

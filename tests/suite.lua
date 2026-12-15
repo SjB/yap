@@ -60,7 +60,14 @@ local CHILD = [[
     copy = { ["+"] = copy, ["*"] = copy },
     paste = { ["+"] = paste, ["*"] = paste },
   }
-  local ok, err = xpcall(function() dofile(vim.env.YAP_TEST_SCRIPT) end, debug.traceback)
+  local deprecated = {}
+  vim.deprecate = function(name)
+    deprecated[#deprecated + 1] = name
+  end
+  local ok, err = xpcall(function()
+    dofile(vim.env.YAP_TEST_SCRIPT)
+    assert(#deprecated == 0, "deprecated Neovim APIs: " .. table.concat(deprecated, ", "))
+  end, debug.traceback)
   if not ok then
     io.stderr:write(tostring(err) .. "\n")
     vim.cmd("cquit")

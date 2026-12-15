@@ -119,7 +119,7 @@ function M.setup_buffer(buf, keys)
     if lhs == "" then
       return
     end
-    vim.keymap.set(mode, lhs, rhs, { buffer = buf, expr = true, silent = true, desc = desc })
+    vim.keymap.set(mode, lhs, rhs, { buf = buf, expr = true, silent = true, desc = desc })
   end
   -- Visual-mode <expr> mappings bracket the range and select it.
   map("x", keys.inner_message, inner_message, "yap: inner message")
@@ -139,7 +139,7 @@ function M.setup_buffer(buf, keys)
     local keys = (linewise and "V" or "v") .. visual_lhs
     vim.keymap.set("o", lhs, function()
       vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(keys, true, false, true), "x", false)
-    end, { buffer = buf, silent = true, desc = desc })
+    end, { buf = buf, silent = true, desc = desc })
   end
   op(keys.inner_message, keys.inner_message, false, "yap: inner message")
   op(keys.around_message, keys.around_message, true, "yap: a message")

@@ -27,7 +27,7 @@ function M.append_text(buf, text)
   fold.before_change(buf, true)
   local row = vim.api.nvim_buf_line_count(buf) - 1
   local col = #(vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or "")
-  vim.api.nvim_buf_set_text(buf, row, col, row, col, vim.split(text, "\n", { plain = true }))
+  vim.api.nvim_buf_set_text(buf, row, col, row, col, text)
   fold.after_append(buf, true)
 end
 

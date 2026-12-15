@@ -37,7 +37,7 @@
 --   PERF_SIZES     sizes for the scaling table (default 4000,14000,40000)
 
 local api = vim.api
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 
 local SIZE = tonumber(vim.env.PERF_SIZE) or 14000
 local WIN_H = tonumber(vim.env.PERF_WIN_H) or 40

@@ -151,7 +151,7 @@ local function ensure_board(owner)
   vim.bo[buf].modifiable = false
   vim.bo[buf].filetype = "" -- plain text; rows carry their own highlights
   vim.api.nvim_create_autocmd("BufWinLeave", {
-    buffer = buf,
+    buf = buf,
     callback = function()
       local win = vim.api.nvim_get_current_win()
       if vim.api.nvim_win_get_buf(win) == buf then
@@ -490,7 +490,7 @@ local function render(owner, board)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(highlights) do
-    vim.api.nvim_buf_add_highlight(buf, ns, h[2], h[1], h[3], h[4])
+    vim.hl.range(buf, ns, h[2], { h[1], h[3] }, { h[1], h[4] })
   end
   vim.bo[buf].modifiable = false
 
@@ -605,16 +605,16 @@ local function install_keymaps(owner, board)
   local cfg = harness().config
   vim.keymap.set("n", "q", function()
     M.toggle()
-  end, { buffer = buf, silent = true, desc = "yap: close guard board" })
+  end, { buf = buf, silent = true, desc = "yap: close guard board" })
   if cfg.keymaps.live ~= "" then
     vim.keymap.set("n", cfg.keymaps.live, function()
       harness().live()
-    end, { buffer = buf, silent = true, desc = "yap: toggle live tool output" })
+    end, { buf = buf, silent = true, desc = "yap: toggle live tool output" })
   end
   if cfg.keymaps.guard ~= "" then
     vim.keymap.set("n", cfg.keymaps.guard, function()
       M.toggle()
-    end, { buffer = buf, silent = true, desc = "yap: guard board" })
+    end, { buf = buf, silent = true, desc = "yap: guard board" })
   end
 
   local function toggle_fold()
@@ -622,12 +622,12 @@ local function install_keymaps(owner, board)
       vim.cmd("normal! za")
     end
   end
-  vim.keymap.set("n", "za", toggle_fold, { buffer = buf, silent = true, desc = "yap: toggle guard entry" })
-  vim.keymap.set("n", "<Tab>", toggle_fold, { buffer = buf, silent = true, desc = "yap: toggle guard entry" })
+  vim.keymap.set("n", "za", toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })
+  vim.keymap.set("n", "<Tab>", toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })
   -- A click on a closed row opens it; open content keeps native mouse
   -- behavior (matches the session buffer).
   vim.keymap.set("n", "<LeftMouse>", require("harness.ui.fold").mouse_left, {
-    buffer = buf,
+    buf = buf,
     expr = true,
     silent = true,
     desc = "yap: open guard row on click",
@@ -639,7 +639,7 @@ local function install_keymaps(owner, board)
     end
   end
   for _, key in ipairs({ "]a", "[a" }) do
-    vim.keymap.set("n", key, jump_approval, { buffer = buf, silent = true, desc = "yap: jump to parked approval" })
+    vim.keymap.set("n", key, jump_approval, { buf = buf, silent = true, desc = "yap: jump to parked approval" })
   end
 
   local function act(action)
@@ -650,13 +650,13 @@ local function install_keymaps(owner, board)
       end
     end
   end
-  vim.keymap.set("n", "r", act(approve_row), { buffer = buf, silent = true, desc = "yap: approve guard row" })
-  vim.keymap.set("n", "d", act(deny_row), { buffer = buf, silent = true, desc = "yap: deny guard row" })
-  vim.keymap.set("n", "i", act(inspect_row), { buffer = buf, silent = true, desc = "yap: inspect guard row" })
-  vim.keymap.set("n", "Y", act(copy_bash_command), { buffer = buf, silent = true, desc = "yap: copy bash command" })
+  vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve guard row" })
+  vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny guard row" })
+  vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect guard row" })
+  vim.keymap.set("n", "Y", act(copy_bash_command), { buf = buf, silent = true, desc = "yap: copy bash command" })
   vim.keymap.set("n", "a", function()
     M.toggle_auto_accept(owner)
-  end, { buffer = buf, silent = true, desc = "yap: toggle per-session auto-accept" })
+  end, { buf = buf, silent = true, desc = "yap: toggle per-session auto-accept" })
 end
 
 --- Toggle the owning session's drawer, above its live tail when it is open.

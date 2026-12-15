@@ -126,7 +126,7 @@ function M.notify(buf, cwd, streaming)
     return
   end
   client:notify("yap/context", {
-    uri = vim.uri_from_bufnr(buf),
+    uri = vim.uri.from_buf(buf),
     cwd = cwd or "",
     streaming = streaming == true,
     -- Notes are attached for @file completion, not transcript diagnostics.
@@ -189,7 +189,7 @@ function M.messages(buf)
   -- didOpen/didChange tracking, but send conversion must always see the text
   -- that is actually in this buffer. Go still owns all parsing.
   local res = client:request_sync("yap/messages", {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
+    textDocument = { uri = vim.uri.from_buf(buf) },
     text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"),
   }, 5000, buf)
   if type(res) ~= "table" or res.err or type(res.result) ~= "table" then

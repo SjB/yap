@@ -259,7 +259,7 @@ end
 highlight.setup()
 vim.bo[buf].syntax = ""
 assert(vim.bo[buf].syntax == "", "precondition: syntax cleared")
-vim.api.nvim_exec_autocmds("BufWinEnter", { buffer = buf })
+vim.api.nvim_exec_autocmds("BufWinEnter", { buf = buf })
 assert(vim.bo[buf].syntax == "markdown", "BufWinEnter did not re-apply the markdown policy")
 
 print("OK highlight")

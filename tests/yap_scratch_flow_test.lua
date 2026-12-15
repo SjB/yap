@@ -95,7 +95,7 @@ vim.api.nvim_buf_set_lines(
   false,
   { "edited queue", "# @user", "kept as content", "<!-- yap:tool -->" }
 )
-vim.api.nvim_exec_autocmds("TextChanged", { buffer = scratch })
+vim.api.nvim_exec_autocmds("TextChanged", { buf = scratch })
 assert(not vim.b[scratch].yap_queue_armed, "editing queue did not disarm")
 assert(hint(scratch, heading(scratch, "queue")) == "  · uncommitted", "edited queue lost draft label")
 -- Re-arming accepts the revision, which comes from the live buffer, not the file.
@@ -150,7 +150,7 @@ vim.api.nvim_buf_set_lines(scratch, heading(scratch, "queue"), -1, false, { "to 
 cursor(heading(scratch, "queue") + 1)
 yap.scratch_send(scratch)
 vim.api.nvim_buf_set_lines(scratch, heading(scratch, "queue"), -1, false, { "" })
-vim.api.nvim_exec_autocmds("TextChanged", { buffer = scratch })
+vim.api.nvim_exec_autocmds("TextChanged", { buf = scratch })
 assert(not vim.b[scratch].yap_queue_armed, "clearing queue did not disarm")
 wait_done(owner, "one more in-flight turn")
 vim.wait(100)

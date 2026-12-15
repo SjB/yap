@@ -55,12 +55,12 @@ end
 local function check_nvim()
   local v = vim.version()
   local version = string.format("%d.%d.%d", v.major, v.minor, v.patch)
-  if vim.fn.has("nvim-0.11") == 1 then
+  if vim.fn.has("nvim-0.13") == 1 then
     return item("Neovim", "ok", { "version " .. version })
   end
   return item("Neovim", "error", {
-    "version " .. version .. " is too old; yap needs 0.11 or newer",
-    "Folding, the winbar and the LSP client rely on 0.11 APIs.",
+    "version " .. version .. " is too old; yap needs 0.13 or newer",
+    "URI helpers, window resizing and streaming buffer writes rely on 0.13 APIs.",
   })
 end
 

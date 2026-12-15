@@ -117,7 +117,7 @@ local function setup_buffer(buf)
   -- transcript: the session adopts the new path (data_dir tie stays put),
   -- rather than silently ignoring the command and writing to the old one.
   vim.api.nvim_create_autocmd("BufWriteCmd", {
-    buffer = buf,
+    buf = buf,
     callback = function(ev)
       local target = ev.file
       if target and target ~= "" and target ~= (vim.b[buf].yap_path or "") then
@@ -176,7 +176,7 @@ local function setup_buffer(buf)
     if lhs == "" then
       return
     end
-    vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, desc = desc })
+    vim.keymap.set(mode, lhs, rhs, { buf = buf, silent = true, desc = desc })
   end
   map("n", keys.send, harness().send, "yap: send")
   map("i", keys.send, function()

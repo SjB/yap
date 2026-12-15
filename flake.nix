@@ -77,12 +77,51 @@
       devShells = forAllSystems (
         system:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-
-          # The harness floor is Neovim 0.11 (`vim.snippet.expand`,
-          # `vim.lsp.get_clients`); nixpkgs ships 0.12, which satisfies it,
-          # so the dev shell uses pkgs.neovim directly (no from-master
-          # overlay needed).
+          # Test the supported floor, not the user's ambient/nightly editor.
+          # Keep this release override local to the dev shell and its launchers;
+          # consumers and the nixpkgs lock retain their own package choices.
+          pkgs = nixpkgs.legacyPackages.${system}.extend (
+            final: prev: {
+              neovim-unwrapped = prev.neovim-unwrapped.overrideAttrs (old: {
+                version = "0.13.0";
+                src = final.fetchFromGitHub {
+                  owner = "neovim";
+                  repo = "neovim";
+                  tag = "v0.13.0";
+                  hash = "sha256-eV7Ur/mQdD7X5rk3MNDKn+If/b/e72tuX1P+AM25z6I=";
+                };
+                # Match v0.13.0's cmake.deps/deps.txt without changing the
+                # lock or grammars used by other packages (e.g. nvim-treesitter).
+                treesitter-parsers =
+                  old.treesitter-parsers
+                  // builtins.listToAttrs (
+                    map
+                      (name: {
+                        inherit name;
+                        value = old.treesitter-parsers.${name}.overrideAttrs {
+                          src = final.fetchurl {
+                            url = "https://github.com/tree-sitter-grammars/tree-sitter-markdown/archive/v0.5.4.tar.gz";
+                            hash = "sha256:481ce2c1cce7b1130bc8455c186052bd0fa461f1ff488666994c6a3da7fca2ac";
+                          };
+                        };
+                      })
+                      [
+                        "markdown"
+                        "markdown_inline"
+                      ]
+                  );
+              });
+              # v0.13.0 renamed the desktop file; the pinned wrapper still
+              # recreates it under the old name. Keep all other wrapper hooks.
+              neovim = prev.neovim.overrideAttrs (old: {
+                postBuild =
+                  builtins.replaceStrings
+                    [ "/share/applications/nvim.desktop" ]
+                    [ "/share/applications/org.neovim.nvim.desktop" ]
+                    old.postBuild;
+              });
+            }
+          );
 
           # markdown + markdown_inline grammars for Neovim's built-in
           # treesitter (auto-discovered from parser/*.so on the runtimepath).

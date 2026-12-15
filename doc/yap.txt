@@ -1336,7 +1336,7 @@ Lua/Go ownership boundary.
 with the fix when something is missing. It reads only what the plugin itself
 reads, so it works before the first session exists. The checks:
 
-  Neovim             version 0.11 or newer (folding, winbar, LSP)
+  Neovim             version 0.13 or newer (URI helpers, resizing, streaming)
   yap binary         executable, and `yap tools` answers
   Provider settings  the settings file (|yap-setup|) parses and names
                      providers; each api_key_env is marked set or NOT set

@@ -51,7 +51,7 @@ assert(not yap.winbar(buf):find("auto-approval", 1, true), "inactive window show
 vim.g.statusline_winid = nil
 vim.api.nvim_win_close(other, true)
 vim.cmd("vsplit")
-vim.api.nvim_win_set_width(0, 12)
+vim.api.nvim_win_resize(0, 12, -1)
 assert(not left():find("auto-approval", 1, true), "orphan label in narrow window")
 vim.cmd("close")
 state.auto_accept[buf] = nil
