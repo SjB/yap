@@ -51,9 +51,6 @@ The cache uses the same absolute path on the host and in the bash sandbox.
 `TMPDIR` is `<cache_dir>/tmp` for files needed across calls. Sandboxed bash's
 `/tmp` is private per-call scratch, not a cache alias; file tools do not
 translate it. The cache is not synced or automatically aged out.
-`:YapCleanCache` previews caches unused for 30 days; add `!` to delete them.
-It skips sessions open or running in this Neovim instance. Close other Yap
-instances before deleting caches. Retained assets are never cleaned this way.
 `:YapDelete` removes the cache when deleting an unshared data directory within
 Yap's sessions root. See `yap-session-files` in the reference for details.
 

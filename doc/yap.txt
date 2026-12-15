@@ -391,14 +391,6 @@ part that is not a visible buffer edit.
                         shared data directories and data outside its sessions
                         root alone. Forks and subagent transcripts are separate
                         sessions and are not deleted.
-*:YapCleanCache*
-:YapCleanCache[!]      List session caches unused for at least 30 days (dry run).
-                        Add ! to delete them. Every file and directory must be
-                        older than the cutoff. Open and running sessions in
-                        this Neovim instance are skipped; close other Yap
-                        instances before deleting caches. Symlinked and
-                        unrecognized caches are left alone. Transcripts and
-                        retained assets are never deleted. See |yap-session-files|.
 *:YapFork*
 :YapFork [name]       Copy the current in-memory conversation into a new,
                         independent session in the same project. The original
@@ -724,11 +716,6 @@ its local dependencies and update references so it opens from assets/.
 Return actual absolute paths to retained files, not scratch aliases.
 
 The cache is not synced. There is no automatic age- or size-based cleanup.
-|:YapCleanCache| previews caches unused for 30 days; :YapCleanCache! deletes
-eligible caches. Protection for open/running sessions covers this Neovim
-instance only. Close other Yap instances before deleting caches. Unrecognized
-or symlinked caches are left alone. A path in tool output does not pin a
-cache file; retain useful files in assets/ before cleaning the cache.
 |:YapDelete| removes the cache when deleting an unshared data_dir within
 Yap's sessions root; shared or external data directories are left intact.
 

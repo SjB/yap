@@ -324,10 +324,7 @@ folder. Scratch defaults to the session cache, including one-off authored helper
 repro scripts, downloads and build output. Retain attachments and useful deliverables
 or evidence in `assets/`; promote HTML with its local dependencies and working
 references. Return actual absolute paths to retained files. There is no third store.
-No automatic age- or size-based cache cleanup runs. `:YapCleanCache[!]` previews
-or deletes caches whose entire tree is older than 30 days, skipping sessions open
-or running in this Neovim instance. Close other instances before deleting caches.
-It skips symlinked/unrecognized caches and never deletes retained assets.
+No automatic age- or size-based cache cleanup runs.
 `:YapDelete` removes the cache when it can safely delete the unshared data directory
 within the sessions root.
 Sidecars sit beside the transcript inside the sessions root, or in the frontmatter

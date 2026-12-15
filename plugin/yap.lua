@@ -76,13 +76,6 @@ end, {
   desc = "Copy this conversation into a new independent session and open it",
 })
 
-vim.api.nvim_create_user_command("YapCleanCache", function(cmd)
-  require("harness.session.cache").command(cmd.bang)
-end, {
-  bang = true,
-  desc = "Preview inactive session caches older than 30 days; ! deletes cache only (never assets)",
-})
-
 vim.api.nvim_create_user_command("YapDelete", function()
   local _, err = require("harness").delete()
   if err then
