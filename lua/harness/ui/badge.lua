@@ -434,8 +434,7 @@ end
 
 -- Sign-column glyph per badge kind. nerd_font=true uses Nerd Font v3 glyphs
 -- from the same family as the winbar icons; nerd_font=false uses the
--- plain-Unicode fallback. The second cell carries the mnemonic suffix (a
--- denial count, `a` for an auto-approval) when it fits.
+-- plain-Unicode fallback. The second cell carries a denial count when it fits.
 local function glyphs()
   if require("harness").config.nerd_font then
     return {
@@ -447,7 +446,7 @@ local function glyphs()
       exit_killed = "󰚌", -- nf-md-skull
       denied = "󰻌", -- nf-md-shield-alert
       approved = "󰄬", -- nf-md-check
-      auto_approved = "󰄬", -- nf-md-check
+      auto_approved = require("harness").config.icons.auto_accept,
       cleared = "󰃢", -- nf-md-broom
       forked = "󰓁", -- nf-md-source-fork
       privileged = "󰆥", -- nf-md-crown
@@ -478,7 +477,7 @@ local function glyphs()
     exit_killed = "†",
     denied = "⛔",
     approved = "✓",
-    auto_approved = "✓",
+    auto_approved = require("harness").config.icons.auto_accept,
     cleared = "⌫",
     forked = "⑂",
     privileged = "#",
@@ -609,8 +608,6 @@ local function sign_text(b)
     if n and n > 1 and n <= 9 then
       return base .. tostring(n)
     end
-  elseif b.kind == "auto_approved" then
-    return base .. "a"
   end
   return base
 end

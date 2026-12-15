@@ -769,7 +769,8 @@ behavior.
 A fold's leading badge lives in the sign column, chosen by precedence: an abnormal
 outcome (Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
 privileged escalation (Sudo), which beats the muted context badges (Approved,
-Auto-approved, Cleared), which beat the informational markers. Search, glob, fetch,
+Auto-approved, Cleared), which beat the informational markers. Auto-approved calls use
+the guard board's auto-accept shield without a suffix. Search, glob, fetch,
 models, and sessions carry tool identity icons. Edit and write keep their diff counts
 without identity icons, and reads get an identity icon only for skill files. A
 subagent delegation and a bash call's program (a curated allowlist of command

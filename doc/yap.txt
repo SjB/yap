@@ -616,9 +616,9 @@ An `# @assistant` heading reports its own turn instead of an outcome: the fill
 of the model's context window as a bare percentage, in a muted color while
 there is room, the warning color from 60% and the error color from 85%. `# @user`
 and `# @system` carry no badge. Each badge is two cells
-— one glyph plus a mnemonic suffix (the denial count, `a` for an
-auto-approval) when it fits — and appears beside the heading whether the fold
-is open or closed. An exit badge's glyph says what the code means — the plain
+— one glyph plus a denial count when it fits — and appears beside the heading
+whether the fold is open or closed. Auto-approved calls use the guard board's
+shield icon without a suffix. An exit badge's glyph says what the code means — the plain
 error symbol for exit code `1` (the generic failure), a magnifier for `127`
 (command not found), a lock for `126` (not executable), a skull for
 `128+`/`-1` (killed by a signal), an alert for any other non-zero — and no
