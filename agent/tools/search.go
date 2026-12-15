@@ -174,7 +174,7 @@ func runSearch(a *searchArgs) (string, string, error) {
 	if strings.TrimSpace(a.Pattern) == "" {
 		return "", "", fmt.Errorf("empty pattern")
 	}
-	a.Path = utils.ScratchPath(utils.ExpandHome(a.Path))
+	a.Path = utils.ExpandHome(a.Path)
 
 	// Run the ladder until a candidate matches. Both a "regex parse error" and
 	// a plain "no matches" advance to the next candidate: the first is the

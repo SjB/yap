@@ -276,13 +276,9 @@ function M.notes_path(buf)
   return M.data_dir(buf) .. "/notes.md"
 end
 
---- The session's assets folder: <data_dir>/assets. It holds the session's
---- durable work product: dropped photos are copied here (the
---- `![FILE: …](file://…)` reference is the manifest), and the agent writes
---- authored supporting scripts, analysis notes/data and reports here, even
---- when used once. They move with the session's data directory, not the project.
---- Disposable downloads, build trees, transient tool logs and bash /tmp
---- writes belong in the cache dir (see cache_dir), never here.
+--- The session's retained attachments, deliverables and evidence. Scratch,
+--- including one-off authored helpers, defaults to cache_dir; promote useful
+--- results here with their dependencies before sharing them.
 function M.assets_dir(buf)
   return M.data_dir(buf) .. "/assets"
 end
@@ -303,8 +299,8 @@ function M.cache_dir_for(data)
 end
 
 --- The session's cache folder (R-frontmatter: mirrors data_dir under the XDG
---- cache home). Not created here — the backend creates it lazily; :YapDelete
---- removes it with the session's data dir.
+--- cache home). Not created here: the backend creates it lazily. :YapDelete
+--- removes it when the session data directory is safe to delete.
 function M.cache_dir(buf)
   return M.cache_dir_for(M.data_dir(buf))
 end

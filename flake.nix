@@ -217,6 +217,13 @@
         }
       );
 
+      checks = forAllSystems (system: {
+        jail = import ./tests/flake-jail.nix {
+          inherit self;
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
+      });
+
       homeManagerModules.default =
         {
           config,
@@ -235,10 +242,13 @@
           # therefore the yap backend it spawns) inside a bwrap namespace
           # whose filesystem is reduced to the launch directory plus the
           # binds below. That is what bounds a prompt-injected model: it can
-          # only touch the case directory, not the rest of the home dir.
+          # only touch the case directory and the explicitly mounted Yap data,
+          # not the rest of the home dir.
           jailCfg = cfg.jail;
           jailHome = config.home.homeDirectory;
           jailConfigHome = config.xdg.configHome;
+          jailCacheHome = config.xdg.cacheHome;
+          jailCacheDir = "${jailCacheHome}/yap/sessions";
 
           # These targets must match harness.setup() when the consumer overrides
           # the harness defaults.
@@ -392,12 +402,17 @@
                 '') jailCfg.extraWritablePaths
               ))
             ]
-            # Mount sessions after the instruction directory binds so a
-            # read-only parent cannot hide the writable session target.
-            ++ lib.optional jailCfg.sessionsInCwd (add-runtime ''
-              mkdir -p "$PWD/.yap-sessions"
-              RUNTIME_ARGS+=(--bind "$PWD/.yap-sessions" ${escape jailSessionsDir})
-            '')
+            # Mount after instruction-directory binds so read-only parents
+            # cannot hide the writable session or cache root.
+            ++ [
+              (add-runtime ''
+                mkdir -p ${escape jailSessionsDir} ${escape jailCacheDir}
+                RUNTIME_ARGS+=(--bind ${escape jailSessionsDir} ${escape jailSessionsDir})
+                RUNTIME_ARGS+=(--bind ${escape jailCacheDir} ${escape jailCacheDir})
+              '')
+              (set-env "XDG_CONFIG_HOME" jailConfigHome)
+              (set-env "XDG_CACHE_HOME" jailCacheHome)
+            ]
             # Last, so it wins over the instruction-directory bind above. Guarded at
             # runtime: the override file is user-managed and may not exist yet.
             ++ lib.optional (jailCfg.agentsFile != null) (add-runtime ''
@@ -477,8 +492,9 @@
               enable = mkEnableOption ''
                 a bubblewrap launcher that runs the editor in a filesystem jail.
                 The jail exposes the launch directory (read-write), the nix
-                store and profile toolchain (read-only) and yap's own config,
-                and nothing else: the rest of the home directory — `~/.ssh`,
+                store and profile toolchain (read-only), yap's own config,
+                session root and session-cache root, and nothing else: the rest
+                of the home directory — `~/.ssh`,
                 other projects, notes — simply is not mounted. This is what
                 bounds a prompt-injected model. Linux only, and NOT a network
                 boundary: it does not isolate the network namespace, so pair
@@ -532,8 +548,11 @@
                 type = types.nullOr types.str;
                 default = null;
                 description = ''
-                  Session mount target inside the jail. Set this when
-                  harness.setup() uses a non-default `sessions_dir`.
+                  Absolute host session root, mounted read-write at the same
+                  path inside the jail. Set this to match harness.setup() when
+                  it uses a non-default `sessions_dir`. Sessions are not moved
+                  into the project. The session cache is mounted separately at
+                  {file}`${jailCacheDir}`, also at its real host path.
                 '';
               };
 
@@ -555,18 +574,6 @@
                   makes exfiltration from the jail impossible but also breaks
                   model providers — it is only useful with a pre-populated
                   local model endpoint.
-                '';
-              };
-
-              sessionsInCwd = mkOption {
-                type = types.bool;
-                default = true;
-                description = ''
-                  Keep sessions in {file}`$PWD/.yap-sessions` (bound onto the
-                  harness's sessions directory) instead of the shared
-                  sessions dir, so work stays with the case directory and is
-                  not synced or backed up with everything else. Remember to
-                  gitignore it (yap does not add to your ignore files).
                 '';
               };
 
@@ -626,6 +633,10 @@
             };
 
             assertions = [
+              {
+                assertion = !jailCfg.enable || lib.hasPrefix "/" jailSessionsDir;
+                message = "programs.yap.jail.sessionsDir must be an absolute host path matching harness.setup().";
+              }
               {
                 assertion = !jailCfg.enable || pkgs.stdenv.hostPlatform.isLinux;
                 message = "programs.yap.jail: bubblewrap jails are Linux-only.";

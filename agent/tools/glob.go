@@ -23,7 +23,7 @@ func runGlob(a *globArgs) (string, string, error) {
 	if strings.TrimSpace(a.Pattern) == "" {
 		return "", "", fmt.Errorf("empty pattern")
 	}
-	a.Path = utils.ScratchPath(utils.ExpandHome(a.Path))
+	a.Path = utils.ExpandHome(a.Path)
 	args := []string{"--files", "--sort", "path", "--glob", a.Pattern}
 	if a.Path != "" {
 		args = append(args, a.Path)

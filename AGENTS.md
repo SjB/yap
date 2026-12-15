@@ -320,7 +320,17 @@ gutter, like the steer icon.
 
 The markdown file is the only serialization of the history, but a session is a small set
 of sidecar files: the audit log (R-audit-log), the scratch notes file, and the `assets/`
-folder. They sit beside the transcript inside the sessions root, or in the frontmatter
+folder. Scratch defaults to the session cache, including one-off authored helpers,
+repro scripts, downloads and build output. Retain attachments and useful deliverables
+or evidence in `assets/`; promote HTML with its local dependencies and working
+references. Return actual absolute paths to retained files. There is no third store.
+No automatic age- or size-based cache cleanup runs. `:YapCleanCache[!]` previews
+or deletes caches whose entire tree is older than 30 days, skipping sessions open
+or running in this Neovim instance. Close other instances before deleting caches.
+It skips symlinked/unrecognized caches and never deletes retained assets.
+`:YapDelete` removes the cache when it can safely delete the unshared data directory
+within the sessions root.
+Sidecars sit beside the transcript inside the sessions root, or in the frontmatter
 `data_dir` for a transcript kept outside it. A session's directory is its identity:
 `:file` and `:saveas` do not move its sidecars or re-root its saves. Forking copies the
 transcript, audit log and assets into a new directory.
@@ -555,6 +565,16 @@ installs an `ElicitationHandler` calling `wire.RequestApproval`), so a server th
 prompts (ssh-mcp's destructive commands) parks the turn for the human, and the model can
 never answer for it.
 
+Locally launched stdio servers receive a per-server session-cache TMPDIR, without
+changing the backend environment. Recognized upstream Playwright launches also get
+an absolute output directory and absolute result paths unless explicitly configured.
+Explicit filenames must still target the cache with absolute paths. HTTP/shared
+servers receive no host output settings, and custom wrappers are not guessed to
+accept Playwright flags. Runtime paths participate in connection identity, so moving
+a session cache restarts its local servers. Typed resource-link URIs are preserved
+as server references with export/import guidance; arbitrary prose paths are never
+rewritten and binary media is not automatically imported.
+
 #### R-compiled-tools — Tools are compiled-in Go files, one per file in agent/tools/
 
 Each file self-registers via init(); adding a tool = adding a file and recompiling.
@@ -582,11 +602,11 @@ needed. No history is automatically injected and no background memory calls run.
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session
 assets/cache dirs, the XDG cache home and off-XDG tool caches, plus
-`sandbox.allow_write`) is re-mounted writable, `/tmp` is bound to the session cache
-dir's `tmp/` (`utils.SessionTmp`), and secret directories are shadowed with empty
-mounts. The other file tools are in-process Go, on the host, so they resolve a leading
-`/tmp` to that same directory (`utils.ScratchPath`): one /tmp, whichever tool touches
-it. A write outside the allowlist
+`sandbox.allow_write`) is re-mounted writable, and secret directories are shadowed
+with empty mounts. Session and cache directories use the same actual absolute paths
+on the host and in the sandbox. `TMPDIR` is `<cache_dir>/tmp` for cross-call files;
+`/tmp` is private per-call scratch in sandboxed bash. File tools use literal paths,
+with no `/tmp` translation. A write outside the allowlist
 fails with EROFS; when bash output contains "Read-only file system" the guard says "bash
 hit read-only filesystem; rerun unsandboxed" — approve to re-run the command
 unsandboxed, deny to keep the failure. `write` and `edit` are bounded by an

@@ -6,6 +6,10 @@ import "encoding/json"
 // Headers map destination names to environment-variable names, never
 // credential values.
 type ServerConfig struct {
+	// Runtime-only host paths, populated for session-owned stdio processes.
+	tmpDir    string
+	outputDir string
+
 	// Transport selects the connection: "stdio" or "http" (Streamable HTTP).
 	// Empty infers from which of Command/URL is set.
 	Transport string `json:"transport,omitempty"`

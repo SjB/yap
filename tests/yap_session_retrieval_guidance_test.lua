@@ -16,11 +16,41 @@ for _, text in ipairs({
   "search defaults to the current project",
   "around=<1-based message number>",
   "outline_only=true",
-  'path` set to the parent directory above',
+  "path` set to the parent directory above",
   parent_dir,
   paths.sessions_root(),
 }) do
   assert(about:find(text, 1, true), "missing history guidance: " .. text)
 end
 assert(not about:find("greps every transcript", 1, true), "obsolete raw-history search guidance")
-print("session retrieval guidance: ok")
+local cache = paths.cache_dir(child)
+local assets = paths.assets_dir(child)
+for _, text in ipairs({
+  cache,
+  "`TMPDIR` is `" .. cache .. "/tmp`",
+  "default workspace for scratch",
+  "one-off authored helpers or repro scripts",
+  "actual absolute paths, shared by host tools and the bash sandbox",
+  "`/tmp` is private per-call scratch",
+  "file tools do not translate it",
+  "Keep attachments and useful deliverables or evidence",
+  assets .. "/",
+  "Promote useful scratch results",
+  "for HTML, include its local dependencies and fix references",
+  "Return actual absolute paths to retained files",
+  "There is no third store",
+  paths.cache_dir(parent),
+}) do
+  assert(about:find(text, 1, true), "missing storage guidance: " .. text)
+end
+for _, text in ipairs({
+  "In every tool `/tmp` means",
+  "Do not put authored supporting files in the cache",
+  "They stay with the session and are synced",
+  "<cdir>",
+}) do
+  assert(not about:find(text, 1, true), "obsolete storage guidance: " .. text)
+end
+assert(vim.fn.isabsolutepath(cache) == 1, "cache hint must be absolute")
+assert(vim.fn.isabsolutepath(assets) == 1, "assets hint must be absolute")
+print("session retrieval and storage guidance: ok")

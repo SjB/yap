@@ -69,43 +69,25 @@ func TestScratchBase(t *testing.T) {
 	}
 }
 
-func TestScratchPath(t *testing.T) {
-	// No session cache dir (a one-shot `yap send`): paths pass through.
-	SetCacheBase("")
-	for _, p := range []string{"/tmp", "/tmp/x.json"} {
-		if got := ScratchPath(p); got != p {
-			t.Fatalf("no session: ScratchPath(%q)=%q", p, got)
-		}
-	}
-
+func TestSessionPathsPreserveIdentity(t *testing.T) {
 	dir := t.TempDir()
 	SetCacheBase(dir)
 	defer SetCacheBase("")
-	tmp := filepath.Join(dir, "tmp")
-
-	// /tmp and everything under it resolve to the session temp dir, which is
-	// created so a later write has a parent.
-	for _, tc := range []struct{ in, want string }{
-		{"/tmp", tmp},
-		{"/tmp/x.json", filepath.Join(tmp, "x.json")},
-		{"/tmp/a/b", filepath.Join(tmp, "a", "b")},
-		// Only /tmp itself and paths under it: a lookalike prefix is not mapped.
-		{"/tmpfoo/x", "/tmpfoo/x"},
-		{"/var/tmp/x", "/var/tmp/x"},
-		{"", ""},
-	} {
-		if got := ScratchPath(tc.in); got != tc.want {
-			t.Errorf("ScratchPath(%q)=%q want %q", tc.in, got, tc.want)
-		}
+	tmp := SessionTmp()
+	if tmp != filepath.Join(dir, "tmp") {
+		t.Fatalf("unexpected TMPDIR: %q", tmp)
 	}
 	if st, err := os.Stat(tmp); err != nil || !st.IsDir() {
-		t.Fatalf("session temp dir not created: %v", err)
+		t.Fatalf("temp directory: %v", err)
 	}
-
-	// ToolPath applies the same mapping, so write/edit and the writable-path
-	// guard agree on the target.
-	if got, want := ToolPath("/tmp/x.json"), filepath.Join(tmp, "x.json"); got != want {
-		t.Fatalf("ToolPath: got %q want %q", got, want)
+	for _, p := range []string{"/tmp", "/tmp/x.json", filepath.Join(tmp, "x.json")} {
+		if got := ToolPath(p); got != p {
+			t.Fatalf("path alias: %q became %q", p, got)
+		}
+	}
+	SetCacheBase("")
+	if got := SessionTmp(); got != "" {
+		t.Fatalf("one-shot TMPDIR: %q", got)
 	}
 }
 

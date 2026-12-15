@@ -43,7 +43,7 @@ func dialServer(ctx context.Context, name string, cfg ServerConfig) (serverClien
 	case "stdio":
 		cmd = exec.Command(cfg.Command, cfg.Args...)
 		cmd.Dir = cfg.Cwd
-		env, err := buildEnv(cfg.Env)
+		env, err := buildServerEnv(cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -150,6 +150,22 @@ func buildEnv(extra map[string]string) ([]string, error) {
 			return nil, fmt.Errorf("env var %q (for %q) is not set", src, dest)
 		}
 		env = append(env, dest+"="+v)
+	}
+	return env, nil
+}
+
+// buildServerEnv scopes the temp override to a session-owned subprocess.
+func buildServerEnv(cfg ServerConfig) ([]string, error) {
+	env, err := buildEnv(cfg.Env)
+	if err != nil {
+		return nil, err
+	}
+	// An explicit user TMPDIR mapping takes precedence. No os.Setenv: HTTP
+	// clients and other subprocesses must not inherit this server's directory.
+	if cfg.tmpDir != "" {
+		if _, configured := cfg.Env["TMPDIR"]; !configured {
+			env = append(env, "TMPDIR="+cfg.tmpDir)
+		}
 	}
 	return env, nil
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -176,28 +177,28 @@ func TestSandboxWrapArgs(t *testing.T) {
 	}
 }
 
-// With a session assets dir, the sandbox binds a persistent temp dir over /tmp
-// instead of a fresh tmpfs, so scratch files survive across calls.
-func TestSandboxSetupBindsPersistentTemp(t *testing.T) {
+// Session scratch uses its host path; hard-coded /tmp stays private per call.
+func TestSandboxSetupPreservesTempPath(t *testing.T) {
 	reset()
 	cache := t.TempDir()
 	utils.SetCacheBase(cache)
 	defer utils.SetCacheBase("")
-
 	args := sandboxSetup("/srv/proj")
 	joined := strings.Join(args, " ")
-	if strings.Contains(joined, "--tmpfs "+os.TempDir()) {
-		t.Fatalf("persistent temp must not use a fresh tmpfs: %v", args)
+	tmp := filepath.Join(cache, "tmp")
+	for _, want := range []string{"--tmpfs /tmp", "--bind " + tmp + " " + tmp, "--setenv TMPDIR " + tmp} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q: %v", want, args)
+		}
 	}
-	if !strings.Contains(joined, "--bind "+filepath.Join(cache, "tmp")+" /tmp") {
-		t.Fatalf("missing persistent temp bind: %v", args)
+	for i := 0; i+2 < len(args); i++ {
+		if args[i] == "--bind" && args[i+1] != args[i+2] {
+			t.Fatalf("path remapping: %v", args[i:i+3])
+		}
 	}
 }
 
-// A scratch file written to /tmp in one sandboxed call must still be there in
-// the next — the old per-call tmpfs made `curl -o /tmp/x` vanish between
-// turns.
-func TestSandboxTempPersists(t *testing.T) {
+func TestSandboxTempPersistsAtHostPath(t *testing.T) {
 	requireBwrap(t)
 	reset()
 	project := t.TempDir()
@@ -205,13 +206,27 @@ func TestSandboxTempPersists(t *testing.T) {
 	utils.SetCacheBase(cache)
 	defer utils.SetCacheBase("")
 	SetSandboxConfig(SandboxConfig{Enabled: true})
-
-	if out, err := SandboxWrap("echo hello > /tmp/persist.txt", project).CombinedOutput(); err != nil {
-		t.Fatalf("write to /tmp: %q %v", out, err)
+	if out, err := SandboxWrap(`echo hello > "$TMPDIR/persist.txt"; echo private > /tmp/yap-private.txt`, project).CombinedOutput(); err != nil {
+		t.Fatalf("write scratch: %q %v", out, err)
 	}
-	out, err := SandboxWrap("cat /tmp/persist.txt", project).CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "hello") {
-		t.Fatalf("temp did not persist across calls: %q %v", out, err)
+	path := filepath.Join(cache, "tmp", "persist.txt")
+	if data, err := os.ReadFile(path); err != nil || string(data) != "hello\n" {
+		t.Fatalf("literal host path: %q %v", data, err)
+	}
+	t.Run("host Neovim gf", func(t *testing.T) {
+		if _, err := exec.LookPath("nvim"); err != nil {
+			t.Skip("nvim not installed")
+		}
+		// Run outside bwrap, with no Yap path resolver or gf mappings.
+		lua := `lua vim.api.nvim_buf_set_lines(0,0,-1,false,{` + strconv.Quote(path) + `}); vim.cmd("normal! gf"); assert(vim.api.nvim_buf_get_name(0)==` + strconv.Quote(path) + `); assert(vim.api.nvim_buf_get_lines(0,0,1,false)[1]=="hello")`
+		out, err := exec.Command("nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n", "-c", lua, "-c", "qa!").CombinedOutput()
+		if err != nil || len(out) != 0 {
+			t.Fatalf("gf: %q %v", out, err)
+		}
+	})
+	out, err := SandboxWrap(`cat "$TMPDIR/persist.txt"; test ! -e /tmp/yap-private.txt`, project).CombinedOutput()
+	if err != nil || string(out) != "hello\n" {
+		t.Fatalf("scratch lifetime: %q %v", out, err)
 	}
 }
 

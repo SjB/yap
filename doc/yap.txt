@@ -271,6 +271,19 @@ MCP SERVERS                                                   *yap-mcp*
   elicitation through the guard gate's Run/Deny control (accept approves,
   decline denies), parking the turn until the human decides.
 
+  Local stdio subprocesses get a per-server TMPDIR under the session cache.
+  Recognized upstream Playwright launches also get an absolute --output-dir
+  and --file-paths absolute. Explicit flags and env mappings take precedence.
+  Explicit output filenames still need absolute cache paths: Playwright
+  resolves relative filenames against the workspace, bypassing --output-dir.
+  Copy useful results to session assets before returning durable references.
+  Custom wrappers are not assumed to accept Playwright flags.
+
+  HTTP servers receive no local output settings. Resource-link URIs remain
+  server references, not verified local files. Export/download files using
+  the server's tools and import them locally before returning host paths.
+  Yap does not automatically fetch MCP resources or import binary media.
+
 SANDBOX CONFIGURATION
 
   The `sandbox` block configures the bash tool's bubblewrap sandbox (Linux
@@ -373,11 +386,19 @@ part that is not a visible buffer edit.
                         overview. No default keymap for either form.
 *:YapDelete*
 :YapDelete             Permanently delete the current session's transcript,
-                        scratch notes, audit log and assets without
+                        scratch notes, audit log, assets and cache without
                         confirmation. Stop any running turn first. Yap leaves
                         shared data directories and data outside its sessions
                         root alone. Forks and subagent transcripts are separate
                         sessions and are not deleted.
+*:YapCleanCache*
+:YapCleanCache[!]      List session caches unused for at least 30 days (dry run).
+                        Add ! to delete them. Every file and directory must be
+                        older than the cutoff. Open and running sessions in
+                        this Neovim instance are skipped; close other Yap
+                        instances before deleting caches. Symlinked and
+                        unrecognized caches are left alone. Transcripts and
+                        retained assets are never deleted. See |yap-session-files|.
 *:YapFork*
 :YapFork [name]       Copy the current in-memory conversation into a new,
                         independent session in the same project. The original
@@ -685,21 +706,31 @@ Each session has these sidecar files in its frontmatter `data_dir`:
 
   notes.md      File-backed scratch buffer, created with the session.
   audit.jsonl   Append-only tool and turn history; see |yap-audit|.
-  assets/       Referenced images and authored supporting files (repro scripts,
-                analysis notes and data, generated reports). Synced.
+  assets/       Retained attachments, useful deliverables and evidence. Synced.
 
-Disposable inputs and output (fetched downloads, quick-inspection clones,
-build trees, transient tool logs, and the sandbox's /tmp) go in a per-session
-cache folder under ~/.cache/yap/sessions/, mirroring the data_dir path. It is
-not synced, and |:YapDelete| removes it with the data_dir. Authored supporting
-scripts belong in assets/, even when used only once.
+Scratch defaults to the per-session cache folder under
+$XDG_CACHE_HOME/yap/sessions/ (normally ~/.cache/yap/sessions/), mirroring
+`data_dir`. Downloads, inspection clones, build trees, transient logs and
+one-off authored helpers or repro scripts belong there. There is no third
+store. Project source edits stay in the project.
 
-`/tmp` means the same place for every tool: the cache folder's `tmp/`. bash
-sees it because the sandbox binds it over /tmp; read, write, edit, search and
-glob resolve a leading /tmp there themselves, since they run in the backend
-process, whose /tmp is the host's. A scratch file written by one tool is
-visible to the next, and it survives to the end of the session (the folder is
-deleted with the session).
+The cache has the same actual absolute path on the host and in the bash
+sandbox. `TMPDIR` is <cache_dir>/tmp; use that absolute path for files needed
+across tool calls. Sandboxed bash has a private per-call /tmp. It is not a
+cache alias, and file tools do not translate /tmp paths.
+
+Promote useful results to assets/ before returning them. Retain HTML with
+its local dependencies and update references so it opens from assets/.
+Return actual absolute paths to retained files, not scratch aliases.
+
+The cache is not synced. There is no automatic age- or size-based cleanup.
+|:YapCleanCache| previews caches unused for 30 days; :YapCleanCache! deletes
+eligible caches. Protection for open/running sessions covers this Neovim
+instance only. Close other Yap instances before deleting caches. Unrecognized
+or symlinked caches are left alone. A path in tool output does not pin a
+cache file; retain useful files in assets/ before cleaning the cache.
+|:YapDelete| removes the cache when deleting an unshared data_dir within
+Yap's sessions root; shared or external data directories are left intact.
 
 By default, transcripts live under ~/.config/yap/sessions/<cwd-slug>/.
 Auto-named sessions and subagents use <yy-mm>/<dd>-<sequence>/; named forks
@@ -710,6 +741,12 @@ For transcripts outside the sessions root, `data_dir` points to a central
 session directory. Only the transcript is placed at the chosen path. Moving
 a transcript preserves its link to its audit log and assets through this
 field. Scratch is never adopted as a transcript.
+
+The optional Linux session jail mounts session and cache roots at their
+actual absolute host paths. Its `programs.yap.jail.sessionsDir` must match
+harness `sessions_dir` when customized; the cache root follows XDG_CACHE_HOME.
+The former `sessionsInCwd` option is removed. Launch from the case directory
+to use it as |:pwd| without moving session storage into the project.
 
 SESSION PICKER                                        *harness.sessions()*
 
@@ -1173,10 +1210,10 @@ THE SANDBOX                                                     *yap-sandbox*
 bash runs inside a bubblewrap (bwrap) sandbox on Linux. The whole
 filesystem is bind-mounted read-only, a small allowlist of directories is
 re-mounted writable, and the secret directories are shadowed with empty mounts
-so the sandboxed process cannot read them. `/tmp` is the session cache dir's
-`tmp/`, bound over /tmp so scratch files survive to the next call; read,
-write, edit, search and glob resolve /tmp to the same directory, so every tool
-agrees on what /tmp holds (see |yap-session-files|). The writable allowlist is
+so the sandboxed process cannot read them. `/tmp` is private per-call
+scratch. `TMPDIR` points at the session cache dir's `tmp/`, mounted at its
+actual absolute host path, for cross-call files (see |yap-session-files|).
+File tools use literal paths without /tmp translation. The writable allowlist is
 the live |:pwd| (so it follows |:cd|),
 the session's assets dir, the session cache dir, the XDG cache home, and the
 off-XDG tool caches (Go modules, Cargo, rustup, npm, Maven, Gradle, pnpm) — so

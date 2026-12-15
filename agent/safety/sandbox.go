@@ -83,29 +83,21 @@ func probe() error {
 	return nil
 }
 
-// sandboxSetup returns the bwrap flags shared by every wrapped command: the
-// read-only root, a session temp dir bound over the temp paths (private tmpfs
-// with no session cache dir), the writable allowlist binds, and the deny-read
-// shadow mounts.
+// sandboxSetup returns the read-only root, private temporary mounts, same-path
+// writable binds, and deny-read shadows shared by sandboxed commands.
 func sandboxSetup(projectDir string) []string {
 	args := []string{
 		"--ro-bind", "/", "/",
 		"--dev", "/dev",
 		"--proc", "/proc",
 	}
-	// Temp is writable and persists across calls within a session: a fresh
-	// tmpfs made `curl -o /tmp/x` in one call vanish in the next — the exact
-	// "write scratch to /tmp" habit that never took. Binding a session-scoped
-	// temp dir over the temp paths keeps them writable and persistent while
-	// still hiding the host's real /tmp. With no session cache dir (a one-shot
-	// `yap send`) there is nothing to persist into, so the old private tmpfs
-	// stays.
+	// Hard-coded /tmp is private per call. Files shared with Neovim or other
+	// tools use the real session-cache path, exposed by the same-path binds.
+	for _, t := range tempPaths() {
+		args = append(args, "--tmpfs", t)
+	}
 	if tmp := utils.SessionTmp(); tmp != "" {
-		for _, t := range tempPaths() {
-			args = append(args, "--bind", tmp, t)
-		}
-	} else {
-		args = append(args, "--tmpfs", os.TempDir())
+		args = append(args, "--bind", tmp, tmp, "--setenv", "TMPDIR", tmp)
 	}
 	for _, dir := range WritableDirs(projectDir) {
 		args = append(args, "--bind", dir, dir)
@@ -135,11 +127,8 @@ func sandboxSetup(projectDir string) []string {
 	return args
 }
 
-// tempPaths returns the temp locations the sandbox rebinds to the persistent
-// per-session temp dir: the conventional /tmp, plus os.TempDir() when TMPDIR
-// points elsewhere (a `nix develop` shell sets it to a per-shell dir). The
-// bind hides the host's real temp files and makes temp writes land in the
-// session cache dir's tmp/, so they survive to the next call and never sync.
+// tempPaths hides host temporary files, including inherited shell temp roots.
+// Session scratch is restored at its real path by the writable binds below.
 func tempPaths() []string {
 	seen := map[string]bool{}
 	var out []string
@@ -249,6 +238,9 @@ func buildCacheDirs() []string {
 func SandboxWrap(command, projectDir string) *exec.Cmd {
 	args := append(sandboxSetup(projectDir), "--", "bash", "-c", command)
 	cmd := exec.Command("bwrap", args...)
+	if tmp := utils.SessionTmp(); tmp != "" {
+		cmd.Env = append(os.Environ(), "TMPDIR="+tmp)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if projectDir != "" {
 		cmd.Dir = projectDir
@@ -274,7 +266,7 @@ func SandboxViolated(text string, exitCode int) bool {
 // sandbox: the project dir, the session assets dir, the session cache dir,
 // and any configured extras, deduplicated and as absolute paths. "/" stays
 // read-only, and the temp dir itself (os.TempDir(), normally /tmp) is skipped
-// here — the sandbox handles temp separately (see tempPaths/utils.SessionTmp),
+// here — the sandbox handles private temp mounts separately (see tempPaths),
 // and adding it to this list would let write/edit target the host's real /tmp,
 // which bash never sees. A project or assets dir UNDER the temp dir is still
 // bound (the bind overrides whatever the sandbox mounts at /tmp), so `go test`
@@ -319,7 +311,7 @@ func WritableDirs(projectDir string) []string {
 // IsWritablePath reports whether path is, or resolves into, a directory the
 // agent may write to without approval: the project dir (frontend cwd), the
 // session assets dir, the session cache dir, the configured extras, or the
-// system temp dir. It is the write/edit guard predicate — a target outside the
+// system temp dir on the host. It is the write/edit guard predicate — a target outside the
 // allowlist pauses for Run/Deny. Relative paths resolve against the frontend
 // cwd (the project), matching the bash tool's "default: the Neovim cwd"
 // semantics; symlinks are resolved so a link out of the project cannot pass (a

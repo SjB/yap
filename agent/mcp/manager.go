@@ -119,7 +119,12 @@ func (m *Manager) Sync(ctx context.Context, cfg map[string]ServerConfig) ([]Tool
 		return true
 	}
 	for _, name := range names {
-		s, err := m.ensureLocked(ctx, name, cfg[name])
+		runtimeCfg, err := sessionConfig(name, cfg[name], utils.CacheBase())
+		if err != nil {
+			errs = append(errs, fmt.Errorf("mcp server %q: %w", name, err))
+			continue
+		}
+		s, err := m.ensureLocked(ctx, name, runtimeCfg)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("mcp server %q: %w", name, err))
 			continue
@@ -200,7 +205,11 @@ func (s *server) load(ctx context.Context) error {
 			warnings = append(warnings, fmt.Sprintf("tools %q and %q both map to %q; exposing %q", prev.original, t.Name, p, prev.original))
 			continue
 		}
-		pub[p] = toolInfo{original: t.Name, desc: t.Description, schema: t.InputSchema}
+		desc := t.Description
+		if s.cfg.outputDir != "" {
+			desc += outputGuidance(s.cfg.outputDir)
+		}
+		pub[p] = toolInfo{original: t.Name, desc: desc, schema: t.InputSchema}
 		order = append(order, p)
 	}
 	sort.Strings(order)
@@ -373,7 +382,9 @@ func sanitize(s string, max int) string {
 }
 
 func configEqual(a, b ServerConfig) bool {
-	return a.Lazy == b.Lazy &&
+	return a.tmpDir == b.tmpDir &&
+		a.outputDir == b.outputDir &&
+		a.Lazy == b.Lazy &&
 		a.Transport == b.Transport &&
 		a.Command == b.Command &&
 		strings.Join(a.Args, "\x00") == strings.Join(b.Args, "\x00") &&
