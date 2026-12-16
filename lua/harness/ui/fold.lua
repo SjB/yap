@@ -332,7 +332,7 @@ local function apply(buf, win, w, list)
     -- until the next motion snaps it somewhere.
     local lnum = vim.api.nvim_win_get_cursor(win)[1]
     local start = vim.fn.foldclosed(lnum)
-    if start ~= -1 and start ~= lnum then
+    if rebuild and start ~= -1 and start ~= lnum then
       vim.api.nvim_win_set_cursor(win, { start, 0 })
     end
   end)

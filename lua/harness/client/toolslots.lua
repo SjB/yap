@@ -92,8 +92,25 @@ function M.result(turn, id, text)
     if lines[#lines] == "" then
       table.remove(lines)
     end
+    -- Inserting before the closer briefly exposes the result outside the old
+    -- native fold. Save the viewport before that edit can scroll it; restoring
+    -- only after reconciliation would anchor it to the displaced fold header.
+    local views = {}
+    for _, win in ipairs(vim.fn.win_findbuf(turn.buf)) do
+      views[win] = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+    end
     vim.api.nvim_buf_set_lines(turn.buf, last, last, false, lines)
     fold.after_append(turn.buf)
+    for win, view in pairs(views) do
+      vim.api.nvim_win_call(win, function()
+        vim.fn.winrestview({
+          topline = view.topline > last and view.topline + #lines or view.topline,
+          topfill = view.topfill,
+          leftcol = view.leftcol,
+          skipcol = view.skipcol,
+        })
+      end)
+    end
   end
   vim.api.nvim_buf_del_extmark(turn.buf, ns, slot.header)
   vim.api.nvim_buf_del_extmark(turn.buf, ns, slot.closer)

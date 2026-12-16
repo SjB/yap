@@ -188,6 +188,86 @@ append('<!-- yap:tool {"id":"c","name":"bash"} -->\nHIDDEN_C\n<!-- /yap:tool -->
 vim.api.nvim_set_current_buf(buf)
 ]], { "CLOSED_B", "HIDDEN_C" }, { "OPEN_A_GROWTH" })
 
+  -- Following a closed slot stays on the real tail at column zero, without
+  -- moving the header from its existing screen row when the result arrives.
+  local follow_frame = check([[
+fresh()
+append(('intro\n'):rep(12))
+slots = require('harness.client.toolslots')
+turn = { buf = buf }
+slots.create(turn, { slot = 'follow', text = '<!-- yap:tool {"name":"bash"} -->\n<!-- /yap:tool -->\n\n' })
+vim.api.nvim_win_set_cursor(0, {vim.api.nvim_buf_line_count(buf), 0})
+followers, expected = document.following_windows(buf), {}
+document.follow_windows(buf, followers, expected)
+]], nil, { "tool: bash" })
+  local follow_row = tool_header_row(follow_frame)
+  assert(follow_row > 2, "following fold should start below the top row")
+  follow_frame = check([[
+document.sync_followers(buf, followers, expected)
+slots.result(turn, 'follow', ('FOLLOW_HIDDEN\n'):rep(80))
+document.follow_windows(buf, followers, expected)
+]], { "FOLLOW_HIDDEN" }, { "tool: bash" })
+  assert(tool_header_row(follow_frame) == follow_row, "following result moved the tool header")
+  assert(lua([[return vim.deep_equal(vim.api.nvim_win_get_cursor(0),
+    {vim.api.nvim_buf_line_count(buf), 0})]]), "result follower did not stay at column zero")
+
+  -- Receiving a large result must not scroll a closed tool to the top. Each
+  -- window keeps its viewport, including one parked below the insertion.
+  local result_frame = check([[
+fresh()
+append(('intro\n'):rep(12))
+slots = require('harness.client.toolslots')
+turn = { buf = buf }
+slots.create(turn, { slot = 'result', text = '<!-- yap:tool {"name":"bash"} -->\n<!-- /yap:tool -->\n\n' })
+append(('after tool\n'):rep(45))
+local region = require('harness.model.structure').parse(buf).regions[1]
+result_start = region.start
+vim.api.nvim_win_set_cursor(0, {result_start + 2, 0})
+vim.cmd('normal! gg')
+vim.api.nvim_win_set_cursor(0, {result_start + 2, 0})
+result_win = vim.api.nvim_get_current_win()
+result_view = vim.fn.winsaveview()
+vim.cmd('vsplit')
+parked_win = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_cursor(0, {vim.api.nvim_buf_line_count(buf), 0})
+vim.cmd('normal! zt')
+parked_view = vim.fn.winsaveview()
+vim.api.nvim_set_current_win(result_win)
+]], nil, { "tool: bash" })
+  local result_row = tool_header_row(result_frame)
+  assert(result_row > 2, "result fold should start below the top row")
+  result_frame = check([[
+slots.result(turn, 'result', ('HIDDEN_RESULT\n'):rep(80))
+assert(vim.fn.foldclosed(result_start) == result_start)
+assert(vim.fn.winsaveview().topline == result_view.topline, 'result scrolled the reader')
+vim.api.nvim_win_call(parked_win, function()
+  assert(vim.fn.winsaveview().topline == parked_view.topline + 80,
+    'viewport below insertion did not track its original text')
+end)
+]], { "HIDDEN_RESULT" }, { "tool: bash" })
+  assert(tool_header_row(result_frame) == result_row, "result moved the tool header")
+  lua("vim.api.nvim_win_close(parked_win, true)")
+
+  -- A no-op fold refresh must not move a follower hidden in a thinking fold
+  -- to its header: that would look like user movement to the next tail sync.
+  check([[
+fresh()
+vim.api.nvim_win_set_cursor(0, {vim.api.nvim_buf_line_count(buf), 0})
+vim.cmd('normal! $')
+followers, expected = document.following_windows(buf), {}
+append('<!-- yap:thinking\nTHINKING_BODY')
+document.follow_windows(buf, followers, expected)
+]], { "THINKING_BODY" })
+  check([[
+fold.reconcile(buf)
+document.sync_followers(buf, followers, expected)
+assert(#followers == 1, 'fold refresh detached the tail follower')
+append('\n-->\nANSWER_TEXT')
+document.follow_windows(buf, followers, expected)
+]], { "THINKING_BODY" }, { "ANSWER_TEXT" })
+  assert(lua([[return vim.deep_equal(vim.api.nvim_win_get_cursor(0),
+    {vim.api.nvim_buf_line_count(buf), 0})]]), "tail cursor did not stay at column zero")
+
   -- A click on a tall closed fold brings its header to the first usable row,
   -- so the expansion reads downwards from the top of the tool call instead of
   -- opening past the reader.
