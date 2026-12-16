@@ -30,10 +30,17 @@ assert(about:find(paths.cache_dir(buf), 1, true), "session guidance must point a
 -- The cache dir mirrors the central data_dir under the XDG cache home, so
 -- regenerable scratch stays outside the (synced) sessions tree.
 local cache_dir = paths.cache_dir(buf)
-local marker = cache_dir:find("/yap/sessions/", 1, true)
-assert(marker, "cache dir not under ~/.cache/yap/sessions: " .. tostring(cache_dir))
+local cache_home = vim.env.XDG_CACHE_HOME
+if not cache_home or cache_home == "" or vim.fn.isabsolutepath(cache_home) ~= 1 then
+  cache_home = vim.env.HOME .. "/.cache"
+end
+local cache_root = vim.fs.normalize(cache_home .. "/yap/sessions") .. "/"
 assert(
-  cache_dir:sub(marker + #"/yap/sessions/") == fm.data_dir:sub(#paths.sessions_root() + 2),
+  cache_dir:sub(1, #cache_root) == cache_root,
+  "cache dir not under the actual cache root: " .. tostring(cache_dir)
+)
+assert(
+  cache_dir:sub(#cache_root + 1) == fm.data_dir:sub(#paths.sessions_root() + 2),
   "cache dir does not mirror data_dir: " .. tostring(cache_dir)
 )
 assert(not paths.under_sessions_root(cache_dir), "cache dir must be outside the sessions root")
@@ -77,6 +84,43 @@ vim.fn.writefile({ "# My notes", "", "nothing yap here" }, plain)
 vim.cmd("edit " .. vim.fn.fnameescape(plain))
 local plainbuf = vim.api.nvim_get_current_buf()
 assert(vim.b[plainbuf].yap == nil, "ordinary markdown was adopted as a yap session")
+
+-- An external transcript with a provider/model but no sidecar location is
+-- rejected before adoption: resuming it must not allocate a replacement
+-- directory or leave partial session state behind.
+local broken = project .. "/missing-data-dir.md"
+vim.fn.writefile({
+  "---",
+  "provider: external-provider",
+  "model: external-model",
+  "created_at: 2025-01-01T00:00:00Z",
+  "---",
+  "",
+  "# @system",
+  "",
+}, broken)
+local notified
+local notify = vim.notify
+vim.notify = function(message)
+  notified = message
+end
+vim.cmd("edit " .. vim.fn.fnameescape(broken))
+vim.notify = notify
+local broken_buf = vim.api.nvim_get_current_buf()
+assert(vim.b[broken_buf].yap == nil, "missing-data-dir transcript was partially adopted")
+assert(
+  notified and notified:find("missing data_dir", 1, true),
+  "missing-data-dir repair message is not actionable: " .. tostring(notified)
+)
+assert(
+  notified:find("Add a data_dir", 1, true),
+  "missing-data-dir message omitted repair guidance: " .. tostring(notified)
+)
+assert(
+  vim.fn.isdirectory(paths.sessions_root() .. "/external-provider") == 0,
+  "missing-data-dir adoption allocated a replacement"
+)
+vim.cmd("bwipeout!")
 
 -- 4. A bare `:Yap` lands under the sessions root, recording the sidecar
 -- directory beside it as data_dir, so the .md can be moved out and still

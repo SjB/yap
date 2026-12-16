@@ -219,6 +219,15 @@ func emitTerminal(err error) {
 	wire.EmitTurnComplete(err == nil, werr)
 }
 
+// serveQueueCapacity bounds complete turn records waiting behind the active
+// turn. The reader never emits a terminal frame: an invalid record has no
+// request identity, and a terminal would otherwise close the active Lua turn.
+const serveQueueCapacity = 16
+
+func serveLog(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "yap serve: "+format+"\n", args...)
+}
+
 // serve runs the persistent per-session backend: it keeps tool state (MCP
 // connections, background jobs) across turns and frames all Go→Lua traffic on
 // one stdout channel (R-framed-stream).
@@ -235,7 +244,7 @@ func serve(in io.Reader, out io.Writer) error {
 	}()
 	oldOut := wire.SetFrameWriter(out)
 	defer wire.SetFrameWriter(oldOut)
-	requests := make(chan []byte)
+	requests := make(chan []byte, serveQueueCapacity)
 	readErr := make(chan error, 1)
 
 	// Mid-turn injections: a channel the currently-running turn polls for
@@ -271,14 +280,25 @@ func serve(in io.Reader, out io.Writer) error {
 		scanner.Buffer(make([]byte, 4096), 16*1024*1024)
 		for scanner.Scan() {
 			line := append([]byte(nil), scanner.Bytes()...)
-			var reply struct {
-				Type     string `json:"type"`
-				Text     string `json:"text"`
-				Provider string `json:"provider"`
-				Model    string `json:"model"`
-				tools.SubagentReply
+			var envelope struct {
+				Type string `json:"type"`
 			}
-			if json.Unmarshal(line, &reply) == nil {
+			if err := json.Unmarshal(line, &envelope); err != nil {
+				serveLog("malformed serve record: %v", err)
+				continue
+			}
+			switch envelope.Type {
+			case "subagent_result", "subagent_progress", "approval_result", "steer", "model", "cancel":
+				var reply struct {
+					Type     string `json:"type"`
+					Text     string `json:"text"`
+					Provider string `json:"provider"`
+					Model    string `json:"model"`
+					tools.SubagentReply
+				}
+				if json.Unmarshal(line, &reply) != nil {
+					continue
+				}
 				switch reply.Type {
 				case "subagent_result":
 					// Dispatch by request ID. Late and out-of-order replies (a
@@ -286,12 +306,10 @@ func serve(in io.Reader, out io.Writer) error {
 					// future parallel child) land in their own channel or are
 					// dropped, without blocking the stdin reader.
 					tools.DeliverSubagentReply(reply.SubagentReply)
-					continue
 				case "subagent_progress":
 					var sp tools.SubagentProgress
 					_ = json.Unmarshal(line, &sp)
 					tools.DeliverSubagentProgress(sp)
-					continue
 				case "approval_result":
 					var ar wire.ApprovalReply
 					_ = json.Unmarshal(line, &ar)
@@ -299,7 +317,6 @@ func serve(in io.Reader, out io.Writer) error {
 					case wire.ApprovalReplies <- ar:
 					default:
 					}
-					continue
 				case "steer":
 					updateMu.Lock()
 					ch := updateCh
@@ -307,7 +324,6 @@ func serve(in io.Reader, out io.Writer) error {
 					if ch != nil {
 						push(ch, boundaryUpdate{steer: reply.Text}) // empty text cancels
 					}
-					continue
 				case "model":
 					updateMu.Lock()
 					ch := updateCh
@@ -315,17 +331,22 @@ func serve(in io.Reader, out io.Writer) error {
 					if ch != nil {
 						push(ch, boundaryUpdate{provider: reply.Provider, model: reply.Model})
 					}
-					continue
 				case "cancel":
 					stopMu.Lock()
 					stopRequested = true
 					stopMu.Unlock()
 					// Unblock every waiting delegation on cancel.
 					tools.BroadcastSubagentStop()
-					continue
 				}
+			case "turn":
+				select {
+				case requests <- line:
+				default:
+					serveLog("too many pending turns (capacity %d)", serveQueueCapacity)
+				}
+			default:
+				serveLog("unexpected serve record type %q", envelope.Type)
 			}
-			requests <- line
 		}
 		readErr <- scanner.Err()
 		close(requests)

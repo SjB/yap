@@ -227,11 +227,8 @@ function M.new(opts)
   opts = opts or {}
   local buf
   if opts.hidden then
-    -- A delegated agent is never shown in a window: create an unlisted,
-    -- file-backed buffer directly and leave the focused window untouched.
-    -- The old `:enew` + restore round-trip hijacked the window (the child
-    -- flashed there) and could fail restoring the previous buffer once it
-    -- had been unloaded/wiped in between ("Invalid buffer id").
+    -- Delegated agents stay in an unlisted file-backed buffer without
+    -- disturbing the focused window.
     buf = vim.api.nvim_create_buf(false, false)
   else
     -- `enew` switches this window's buffer, which E1513 forbids while
@@ -299,14 +296,46 @@ end
 
 -- Subagent spawning and child teardown live in harness.client.subagent.
 
+local function adoption_error(buf, path, message)
+  -- Reject before setting session state: an external transcript without a
+  -- recorded sidecar directory cannot be resumed safely or repaired by
+  -- allocating a new one.
+  vim.b[buf].yap_path = nil
+  vim.b[buf].yap_resume_pending = nil
+  vim.b[buf].yap_data_dir = nil
+  vim.notify(
+    "yap: cannot adopt "
+      .. path
+      .. ": "
+      .. message
+      .. ". Add a data_dir pointing to its existing sidecars, or move the transcript under the Yap sessions directory and reopen it.",
+    vim.log.levels.ERROR
+  )
+  return nil
+end
+
 --- Open a saved session file as a yap buffer.
 --- Turn a session-file buffer into a managed yap buffer: listed (except agents),
 --- keymapped, live tool tail attached, model combo resumed from
 --- frontmatter. Shared by sessions()/history() resume and by directly opening
---- a file under ~/.config/yap/sessions/.
+--- a file under the configured sessions directory.
 local function adopt(buf, path)
   if vim.b[buf].yap then
     return buf
+  end
+  local e = frontmatter.end_line(buf)
+  local fm = e and frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, e, false)) or nil
+  if
+    not paths.under_sessions_root(path)
+    and fm
+    and fm.provider
+    and fm.provider ~= ""
+    and fm.model
+    and fm.model ~= ""
+  then
+    if not fm.data_dir or fm.data_dir == "" then
+      return adoption_error(buf, path, "external provider/model transcript is missing data_dir")
+    end
   end
   vim.b[buf].yap_path = path
   vim.b[buf].yap_resume_pending = true
@@ -317,8 +346,6 @@ local function adopt(buf, path)
   -- rename keeps working. Outside it the recorded data_dir is the tie: the
   -- transcript may have been moved to any path and still finds its audit log
   -- and assets.
-  local e = frontmatter.end_line(buf)
-  local fm = e and frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, e, false)) or nil
   vim.b[buf].yap_project_cwd = paths.project_cwd(path)
   if paths.under_sessions_root(path) then
     vim.b[buf].yap_data_dir = vim.fn.fnamemodify(path, ":h")

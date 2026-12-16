@@ -53,6 +53,18 @@ func TestScrub(t *testing.T) {
 		}
 	}
 
+	// quoted values include spaces and escaped quotes, while their delimiters stay balanced.
+	for _, c := range []struct{ in, want string }{
+		{`{"password":"synthetic value with spaces","other":"kept"}`, `{"password":"[REDACTED]","other":"kept"}`},
+		{`password="has spaces"`, `password="[REDACTED]"`},
+		{`password='has spaces'`, `password='[REDACTED]'`},
+		{`password="a\"quoted\" secret"`, `password="[REDACTED]"`},
+	} {
+		if got := Scrub(c.in); got != c.want {
+			t.Errorf("quoted Scrub(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+
 	// benign content is untouched
 	const benign = "func main() { println(\"hello world\") }\nAKIA is a prefix but not a key\n"
 	if Scrub(benign) != benign {

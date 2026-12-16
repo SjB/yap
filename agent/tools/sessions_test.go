@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -177,6 +178,16 @@ func TestSessionsRead(t *testing.T) {
 		t.Fatalf("read via dir: %q %v", r, err)
 	}
 
+	// External transcript files remain readable (and are still covered by the gate).
+	external := filepath.Join(t.TempDir(), "external.md")
+	if err := os.WriteFile(external, []byte("# @user\nexternal transcript\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, _, err = run(t, "sessions", `{"action":"read","path":"`+external+`"}`)
+	if err != nil || !strings.Contains(r, "external transcript") {
+		t.Fatalf("read external transcript: %q %v", r, err)
+	}
+
 	// Paging does not repeat the outline.
 	r, _, err = run(t, "sessions", `{"action":"read","path":"`+p+`","start":2,"count":1}`)
 	if err != nil {
@@ -187,6 +198,32 @@ func TestSessionsRead(t *testing.T) {
 	}
 	if !strings.Contains(r, "### [2] @user") {
 		t.Fatalf("paged read missing message 2 prose: %q", r)
+	}
+}
+
+func TestSessionsReadSecretPathGate(t *testing.T) {
+	root := t.TempDir()
+	utils.SetSessionsRoot(root)
+	defer utils.SetSessionsRoot("")
+
+	cases := []string{"~/.ssh/id_ed25519", "/etc/ssh/ssh_config"}
+	if home, err := os.UserHomeDir(); err == nil {
+		if rel, err := filepath.Rel(root, filepath.Join(home, ".ssh", "id_ed25519")); err == nil {
+			cases = append(cases, rel) // relative traversal is resolved from sessions root
+		}
+	}
+	link := filepath.Join(root, "outside-link")
+	if err := os.Symlink("/etc/ssh", link); err == nil {
+		cases = append(cases, link)
+	}
+	for _, p := range cases {
+		args, _ := json.Marshal(map[string]string{"action": "read", "path": p})
+		if reason := Match("sessions", args); reason != "reads a secret path" {
+			t.Errorf("sessions read %q: reason=%q", p, reason)
+		}
+	}
+	if reason := Match("sessions", json.RawMessage(`{"action":"list","path":"~/.ssh"}`)); reason != "" {
+		t.Fatalf("list should not use read gate: %q", reason)
 	}
 }
 

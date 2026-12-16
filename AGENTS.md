@@ -381,6 +381,8 @@ overview exclusion; `eval_status` records whether its output was applied).
 
 Sessions must initialize `yap_data_dir` before accessing sidecars. Portable transcripts
 must record `data_dir`; a missing value is not inferred from the transcript's location.
+Reject external provider/model transcripts missing it before adoption, with repair
+guidance, so invalid records cannot leave partially initialized session state.
 
 yap writes the model fields only on `:Yap` and change_model() — never during a send, so
 the append-only rule holds (R-blank-lines) — and stamps `updated_at` only when a turn
@@ -577,9 +579,10 @@ rewritten and binary media is not automatically imported.
 Each file self-registers via init(); adding a tool = adding a file and recompiling.
 Tools are Go code, not config files and not external executable plugins, though a tool
 may spawn subprocesses. MCP tools are not files here (R-mcp), so the directory stays one
-file per callable tool. The `sessions` tool reads OTHER saved sessions, scoped to the
-sessions root the frontend sends with each turn (`sessions_dir`), and reuses
-`document.Parse` (R-single-reader) rather than adding a second line scanner.
+file per callable tool. The `sessions` tool lists and searches OTHER saved sessions
+under the sessions root the frontend sends with each turn (`sessions_dir`), and reuses
+`document.Parse` (R-single-reader) rather than adding a second line scanner. Explicit
+reads may open external transcripts and use the same secret-path approval as `read`.
 Search matches a Go regex against parsed user/assistant prose, never tool output,
 thinking or system instructions. It defaults to the frontend's current project;
 explicit `path` scopes a project/session or widens to the sessions root. Results
@@ -617,7 +620,7 @@ decision. They cover network egress, remote execution and side effects (`ssh`,
 `git push`, a publish), local destruction the barrier permits (`git reset --hard`), data
 leaving the machine, privilege (`shutdown`, `sudo`), fork bombs and secret reveals; a
 match was already approved, so it runs unsandboxed without prompting twice. read, write,
-edit and search pause before touching a secret path (~/.ssh, ~/.gnupg, ~/.aws,
+edit, search and sessions reads pause before touching a secret path (~/.ssh, ~/.gnupg, ~/.aws,
 ~/.config/sops, /etc/ssh, /run/agenix, /run/agenix.d, /etc/agenix).
 
 Rules are declared in the tool's own file via `Gate`; `yap guard`, the guard board and

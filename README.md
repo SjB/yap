@@ -115,7 +115,7 @@ You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
    mkdir -p ~/.local/bin
    CGO_ENABLED=0 go build -o ~/.local/bin/yap ./agent
    ```
-2. Configure a provider in `~/.config/yap/settings.json`:
+2. Configure a provider in `${XDG_CONFIG_HOME:-$HOME/.config}/yap/settings.json`:
 
    ```json
    {
@@ -127,7 +127,10 @@ You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
    }
    ```
 
-   Set `ANTHROPIC_API_KEY` in your environment before starting Neovim.
+   Set `ANTHROPIC_API_KEY` in your environment before starting Neovim. Yap
+   reads provider credentials from the named environment variable; it does
+   not store the credential in `settings.json`. If `XDG_CONFIG_HOME` is set,
+   use that directory instead of `~/.config`.
 3. Install this repository as a Neovim plugin, or append
    `vim.opt.rtp:append("/path/to/yap")` to your config, then configure a model:
 
@@ -136,6 +139,9 @@ You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
      model_groups = { agent = "anthropic/claude-sonnet-5-5" },
    })
    ```
+
+   Other setup options use their XDG-aware defaults unless you need to move
+   them.
 4. Run `:Yap`, type under the user heading, and press `<C-s>`.
 
 If anything is off, run `:checkhealth harness`. It reports the editor version,
@@ -148,9 +154,13 @@ OpenAI-compatible endpoints work with a `base_url`. For a ChatGPT plan
 login, configure `{"providers": {"openai": {"auth": "chatgpt"}}}`, run
 `yap login chatgpt`, and choose an OpenAI model in setup.
 
-MCP is optional. Configure local stdio or HTTP servers in `settings.json`;
-credentials are referenced through environment variables rather than stored
-in the file. See `:help yap-configuration` for provider and MCP setup.
+MCP is optional. Configure local stdio or HTTP servers in
+`settings.json`; credentials are referenced through environment variables
+rather than stored in the file. MCP calls pass through the static tool gate,
+but no MCP rules are declared by default, so the server and its credentials
+set their reach unless you add a rule. A server's separate elicitation request
+still asks for Run/Deny approval. See `:help yap-configuration` for provider
+and MCP setup.
 
 ## Controls to start with
 

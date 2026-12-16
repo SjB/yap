@@ -20,16 +20,21 @@
 --
 -- Requires the markdown + markdown_inline tree-sitter parsers on the rtp.
 --
--- Run headless (faithful compute timings):
---   PARSERS=/nix/store/d62hq0xl9nf3vsvx52z2h4fs0z7mzp2d-nvim-treesitter-grammars
+-- Run headless (faithful compute timings). Set YAP_ROOT to this checkout,
+-- TOUCHUP_ROOT to a touchup.nvim checkout, and PARSERS to a directory
+-- containing the markdown and markdown_inline parsers:
+--   export YAP_ROOT=/path/to/yap TOUCHUP_ROOT=/path/to/touchup.nvim
+--   export PARSERS=/path/to/tree-sitter-parsers
 --   nvim --headless -u NONE -i NONE \
---     --cmd "set rtp^=$PWD,/opt/code/touchup.nvim,$PARSERS" \
---     -l tests/tools/perf.lua
+--     --cmd "set rtp^=$YAP_ROOT,$TOUCHUP_ROOT,$PARSERS" \
+--     -l "$YAP_ROOT/tests/tools/perf.lua"
 --
 -- Run interactively (adds real UI paint to the redraw numbers):
+--   export YAP_ROOT=/path/to/yap TOUCHUP_ROOT=/path/to/touchup.nvim
+--   export PARSERS=/path/to/tree-sitter-parsers
 --   nvim -u NONE -i NONE \
---     --cmd "set rtp^=$PWD,/opt/code/touchup.nvim,$PARSERS" \
---     -l tests/tools/perf.lua
+--     --cmd "set rtp^=$YAP_ROOT,$TOUCHUP_ROOT,$PARSERS" \
+--     -l "$YAP_ROOT/tests/tools/perf.lua"
 --
 -- Tunables:
 --   PERF_SIZE      lines in the synthetic session (default 14000)

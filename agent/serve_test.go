@@ -149,7 +149,14 @@ func TestServeCancelMidStream(t *testing.T) {
 	go func() { done <- serve(r, &out) }()
 	_, _ = io.WriteString(w, `{"type":"turn","v":1,"provider":"mock","model":"m1","messages":[{"role":"user","content":"go"}]}`+"\n")
 	<-started
-	time.Sleep(50 * time.Millisecond) // a prefix has streamed, the stream is live
+	_, _ = io.WriteString(w, `{"type":"not_a_serve_record"}`+"\n")
+	_, _ = io.WriteString(w, "not json\n")
+	// Flood the bounded turn queue while the live turn is still streaming.
+	// These invalid turns may be settled later, but must never be reported by
+	// the reader as terminals for the live turn.
+	for i := 0; i < serveQueueCapacity+8; i++ {
+		_, _ = io.WriteString(w, `{"type":"turn","v":1,"provider":"bad","model":"m1","messages":[]}`+"\n")
+	}
 	_, _ = io.WriteString(w, `{"type":"cancel"}`+"\n")
 	_ = w.Close()
 
@@ -170,6 +177,12 @@ func TestServeCancelMidStream(t *testing.T) {
 	}
 	if strings.Contains(s, `"ok":true`) {
 		t.Fatalf("cancelled turn reported ok: %q", s)
+	}
+	if strings.Index(s, `"type":"turn_complete"`) < strings.LastIndex(s, `"type":"text"`) {
+		t.Fatalf("invalid record finalized the live turn before its text finished: %q", s)
+	}
+	if strings.Count(s, `"cancelled":true`) != 1 {
+		t.Fatalf("invalid records produced an extra terminal for the live turn: %q", s)
 	}
 }
 

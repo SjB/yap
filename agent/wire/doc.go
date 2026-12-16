@@ -18,7 +18,15 @@
 //   - stdin carries the Lua→Go records, one JSON Lines object each (below).
 //   - stdout carries every Go→Lua frame; frames.go holds that vocabulary and
 //     the error codes.
-//   - stderr carries process logs only, nothing protocol-shaped.
+//   - stderr carries process logs only, nothing protocol-shaped. Malformed,
+//     unexpected, or over-capacity serve records are logged there and do not
+//     produce frames; records with a valid `turn` shape are queued and their
+//     validation errors are framed when that queued turn runs.
+//
+// A turn is queued in a bounded FIFO (capacity 16) before it runs. The reader
+// logs rejected records to stderr rather than emitting terminal frames without
+// request IDs that could close the active Lua turn. A queued turn's validation
+// error is framed only when that turn runs.
 //
 // The one-shot `yap send` inverts the framing: plain content on stdout and
 // the frames on stderr.

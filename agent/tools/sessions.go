@@ -14,6 +14,7 @@ import (
 
 	"boers.email/yap/agent/document"
 	"boers.email/yap/agent/render"
+	"boers.email/yap/agent/safety"
 	"boers.email/yap/agent/utils"
 	"boers.email/yap/agent/wire"
 )
@@ -62,6 +63,20 @@ func init() {
 				return "", "", fmt.Errorf("sessions: unknown action %q (want list, search, read)", a.Action)
 			}
 		})
+	// Reading a transcript is subject to the same secret-path approval as the
+	// ordinary read tool, including external paths, traversal, and symlinks.
+	Gate("sessions", func(a *sessionsArgs) string {
+		if a.Action != "read" {
+			return ""
+		}
+		p := utils.ExpandHome(strings.TrimSpace(a.Path))
+		if !filepath.IsAbs(p) {
+			if root := utils.SessionsRoot(); root != "" {
+				p = filepath.Join(root, p)
+			}
+		}
+		return filepath.Clean(p)
+	}, safety.SecretPathRule("reads a secret path"))
 }
 
 // ─── list ──────────────────────────────────────────────────────────────────

@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -162,6 +164,42 @@ func TestNeedsRefresh(t *testing.T) {
 	}
 	if !needsRefresh(&Creds{Expiry: time.Now().Add(time.Hour)}) {
 		t.Error("a record without an access token should refresh")
+	}
+}
+
+func TestSaveUsesPrivateUniqueTemp(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	p := Path()
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(filepath.Dir(p), "victim")
+	if err := os.WriteFile(victim, []byte("untouched"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, p+".tmp"); err != nil {
+		t.Fatal(err)
+	}
+	c := &Creds{ClientID: "client", RefreshToken: "refresh", AccessToken: "access"}
+	if err := save(c); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(victim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "untouched" {
+		t.Fatalf("predictable temp symlink target changed: %q", got)
+	}
+	info, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("credential mode = %04o, want 0600", mode)
+	}
+	if _, err := os.Lstat(p + ".tmp"); err != nil {
+		t.Fatalf("legacy predictable temp disappeared: %v", err)
 	}
 }
 

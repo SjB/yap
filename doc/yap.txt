@@ -30,8 +30,9 @@ edit or delete it to change the next request, write a `# @assistant` message to
 prefill a reply, and use undo to revisit a branch.
 
 Install the `yap` binary on Neovim's PATH (see the README), configure a
-provider in `~/.config/yap/settings.json`, then call
-`require("harness").setup({...})`. See |yap-session-files| for saved
+provider in `$XDG_CONFIG_HOME/yap/settings.json` (or
+`~/.config/yap/settings.json`), then call
+`require("harness").setup()`. See |yap-session-files| for saved
 transcripts and assets, |yap-scratch| for scratch buffers, and
 |yap-supervision| for running work and approvals.
 
@@ -40,25 +41,15 @@ transcripts and assets, |yap-scratch| for scratch buffers, and
 
 Configure the Neovim integration with `setup()`: >lua
 
-  require("harness").setup({
-    bin = "yap",                  -- path to the Go binary
-    system = "You are a helpful coding assistant. Answer concisely.",
-    agents_file = vim.fn.expand("~/.config/yap/AGENTS.md"),
-    sessions_dir = "~/.config/yap/sessions",   -- sessions + scratch + audit logs
-    templates_dir = vim.fn.expand("~/.config/yap/templates"), -- insert() files
-    skills_dir = vim.fn.expand("~/.config/yap/skills"),       -- system-prompt files
-    notify_done = true,           -- vim.notify when a hidden turn finishes
-    builtin_completion = true,    -- Neovim native completion for Yap sessions
-    model_groups = {              -- named model tiers (provider/model combos)
-      agent = "openai/gpt-6.1-sol", -- new sessions, including :YapEval
-      flash = "deepseek/deepseek-flash", -- :YapEval! and session titles
-    },
-    nerd_font = true,             -- false for plain-Unicode icons
-    line_numbers = false,         -- false (default) drops session line numbers
-    icons = { since = "󰅐", total = "󰆼", context = "󰊚" }, -- winbar/picker glyph overrides
-    keymaps = { stop = "<C-c>" }, -- override any key; "" disables it
-  })
+  require("harness").setup()
 <
+
+The defaults use `yap` on Neovim's `PATH`, the model groups in the built-in
+configuration, and the XDG config home (`$XDG_CONFIG_HOME/yap`, or
+`~/.config/yap`) for `agents_file`, `templates_dir`, `skills_dir`, and
+`sessions_dir`. Set an option only when its default does not suit your setup.
+Use <leader>m to choose another configured provider/model.
+
 
 `agents_file` supplies the system prompt for new buffers and is read per
 buffer, so edits apply to the next session. If it is missing or empty, Yap
@@ -149,10 +140,10 @@ disable it. `templates_dir`/`skills_dir` configure
 CONFIGURATION FILES                                         *yap-setup*
 
 Config and data files default under `$XDG_CONFIG_HOME/yap`
-(`~/.config/yap` unless `$XDG_CONFIG_HOME` is set). Configure each path with
+(`~/.config/yap` when `$XDG_CONFIG_HOME` is unset). Configure each path with
 `setup()`:
 
-  ~/.config/yap/settings.json   Providers: >json
+  $XDG_CONFIG_HOME/yap/settings.json   Providers: >json
 
   {
     "providers": {
@@ -220,12 +211,12 @@ to a login method (`"chatgpt"` today) and omit `api_key_env`. Run
 
   `chatgpt` charges requests to a ChatGPT Plus/Pro plan through OpenAI's
   “Sign in with ChatGPT” flow. Authorize it once with `yap login chatgpt`;
-  Yap stores `~/.config/yap/chatgpt.json` mode 0600 and refreshes its access
-  token automatically. Requests use the public Responses API and the same
-  model IDs as an API key (`gpt-5.4`); that route forces `store` to false.
-  Set the plan limit in ChatGPT settings → Usage → App limits. Run
-  `yap login chatgpt` again to reauthorize, or delete the file to forget the
-  account.
+  Yap stores the refreshable credential at
+  `$XDG_CONFIG_HOME/yap/chatgpt.json` (or `~/.config/yap/chatgpt.json`) with
+  mode 0600. Requests use the public Responses API and the same model IDs as
+  an API key (`gpt-5.4`); that route forces `store` to false. Set the plan
+  limit in ChatGPT settings → Usage → App limits. Run `yap login chatgpt`
+  again to reauthorize, or delete the file to forget the account.
 
   Auth methods serialize login and token renewal across Yap processes. Each
   uses a persistent lock file under the Yap config directory; waiting requests
@@ -265,11 +256,13 @@ MCP SERVERS                                                   *yap-mcp*
     }
 <
   MCP servers stay connected for the backend's lifetime; `stop()` cancels an
-  in-flight call without closing them. MCP calls bypass the static gate, so
-  their reach is limited only by the server and its credentials. A server can
-  still request approval for its own side effects. Yap routes an MCP
-  elicitation through the guard gate's Run/Deny control (accept approves,
-  decline denies), parking the turn until the human decides.
+  in-flight call without closing them. MCP calls pass through the same static
+  gate as every tool, but no rules are declared for MCP tools by default. Their
+  reach is therefore whatever the server and its credentials permit until a
+  rule is added. A server may still gate its own side effects: its separate
+  MCP elicitation request is routed through the guard gate's human Run/Deny
+  control (accept approves, decline denies), parking the turn until the human
+  decides.
 
   Local stdio subprocesses get a per-server TMPDIR under the session cache.
   Recognized upstream Playwright launches also get an absolute --output-dir
@@ -296,10 +289,12 @@ SANDBOX CONFIGURATION
   `~/.aws`, `~/.config/sops`, `/etc/ssh`, `/run/agenix`, `/run/agenix.d`,
   `/etc/agenix`).
 
-  ~/.config/yap/AGENTS.md  Default system prompt (see above).
-  ~/.config/yap/templates/ insert() template files (|yap-templates|).
-  ~/.config/yap/skills/    insert() skill files (|yap-templates|).
-  ~/.config/yap/sessions/  Sessions, scratch buffers, audit logs and assets.
+  $XDG_CONFIG_HOME/yap/AGENTS.md  Default system prompt (see above).
+  $XDG_CONFIG_HOME/yap/templates/ insert() template files (|yap-templates|).
+  $XDG_CONFIG_HOME/yap/skills/    insert() skill files (|yap-templates|).
+  $XDG_CONFIG_HOME/yap/sessions/  Sessions, scratch buffers, audit logs and assets.
+
+  When `$XDG_CONFIG_HOME` is unset, these paths use `~/.config/yap/`.
 
 ==============================================================================
 3. COMMANDS                                                  *yap-commands*
@@ -719,7 +714,8 @@ The cache is not synced. There is no automatic age- or size-based cleanup.
 |:YapDelete| removes the cache when deleting an unshared data_dir within
 Yap's sessions root; shared or external data directories are left intact.
 
-By default, transcripts live under ~/.config/yap/sessions/<cwd-slug>/.
+By default, transcripts live under `$XDG_CONFIG_HOME/yap/sessions/<cwd-slug>/`
+(or `~/.config/yap/sessions/<cwd-slug>/` when XDG_CONFIG_HOME is unset).
 Auto-named sessions and subagents use <yy-mm>/<dd>-<sequence>/; named forks
 use <name>/. Older <yy-mm>/<dd-hh.mm.ss>/ directories still open normally.
 The transcript starts as session.md, alongside its sidecar files.

@@ -32,11 +32,11 @@ var scrubWhole = []*regexp.Regexp{
 // scrubAssign matches named secret assignments, including JSON string values.
 // The key may carry an identifier prefix (`AWS_SECRET_ACCESS_KEY`, `MY_API_KEY`),
 // so it is matched from the start of the identifier run instead of behind a
-// `\b` — a word boundary never exists between `_` and a letter, so the common
-// `OPENAI_API_KEY=` shape slipped through unredacted. Groups: 1 = key name
-// (with any prefix), 2 = operator + optional opening quote, 3 = value (a
-// `{...}` object counts as one value so `password={x}` is not skipped).
-var scrubAssign = regexp.MustCompile(`(?i)([A-Za-z0-9_]*(?:api[_-]?key|apikey|secret[_-]?(?:access[_-]?)?key|access[_-]?key|private[_-]?key|client[_-]?secret|api[_-]?secret|access[_-]?token|auth[_-]?token|refresh[_-]?token|password|passwd|authorization))(["']?\s*[:=]\s*["']?)([^\s"',;}{]+|\{[^{}]*\})`)
+// `\b` — a word boundary never exists between `_` and a letter.
+// Groups: 1 = key, 2 = operator and whitespace, 3/4 = quoted value contents,
+// 5 = an unquoted value (including a `{...}` object). Quoted values may contain
+// spaces and backslash escapes.
+var scrubAssign = regexp.MustCompile(`(?i)([A-Za-z0-9_]*(?:api[_-]?key|apikey|secret[_-]?(?:access[_-]?)?key|access[_-]?key|private[_-]?key|client[_-]?secret|api[_-]?secret|access[_-]?token|auth[_-]?token|refresh[_-]?token|password|passwd|authorization))(["']?\s*[:=]\s*)(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"',;}{]+|\{[^{}]*\}))`)
 
 // Scrub redacts obvious secrets from s and repairs bytes that are not valid
 // UTF-8 to U+FFFD. Tool output is where raw bytes enter the session, which is
@@ -60,9 +60,15 @@ func scrubAssignments(s string) string {
 	for _, m := range scrubAssign.FindAllStringSubmatchIndex(s, -1) {
 		b.WriteString(s[last:m[0]])
 		b.WriteString(s[m[2]:m[3]]) // key name
-		b.WriteString(s[m[4]:m[5]]) // operator + opening quote
-		b.WriteString(redacted)
-		last = m[1] // the closing quote (outside the match) stays in the tail
+		b.WriteString(s[m[4]:m[5]]) // operator + surrounding whitespace
+		if m[6] != -1 {             // double-quoted value
+			b.WriteString(`"` + redacted + `"`)
+		} else if m[8] != -1 { // single-quoted value
+			b.WriteString(`'` + redacted + `'`)
+		} else {
+			b.WriteString(redacted)
+		}
+		last = m[1]
 	}
 	b.WriteString(s[last:])
 	return b.String()
