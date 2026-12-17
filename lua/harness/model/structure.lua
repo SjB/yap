@@ -154,7 +154,7 @@ local function record_event(ctx, i, ev)
     -- turn. Only the fields a display surface reads are kept; the audit
     -- log has the full turn_end record. The marker is also a single-line
     -- display region, so the collapsed views fold it away like the other
-    -- top-level notes while the event still feeds the heading badge.
+    -- top-level notes while the event still feeds the fold summary.
     ctx.regions[#ctx.regions + 1] = { kind = "turn_reading", start = i, finish = i }
     ctx.events[#ctx.events + 1] = {
       line = i,

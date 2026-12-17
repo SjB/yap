@@ -786,6 +786,10 @@ open or closed, follows the colorscheme, and `nerd_font = false` swaps the glyph
 plain Unicode. A settled fold omits its line count; only a block still streaming in
 shows one.
 
+Message headings carry no gutter badge: a bare context percentage in two cells
+is ambiguous. Each answer's recorded context fill, model and cost remain in its
+fold summary; the winbar shows current usage.
+
 #### R-async-stream — Replies stream asynchronously into an editable buffer
 
 gptel-style: prose and sequential tool regions append at the end of the buffer.

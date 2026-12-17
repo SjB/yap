@@ -42,13 +42,8 @@ local RANK = {
   cleared_note = 16,
   stopped_note = 17,
   forked_note = 18,
-  -- A finished answer's turn reading. It never competes with the above: the
-  -- only unit kind that resolves it is a message heading, which carries no
-  -- tool, guard or frontmatter state.
-  reading = 19,
-  -- The turn-reading marker folds as its own note region; it never competes
-  -- with the heading badge above (different unit kinds).
-  reading_note = 20,
+  -- The turn-reading marker folds as its own note region.
+  reading_note = 19,
 }
 
 -- `kind` selects the sign-column glyph; `n` carries the suffix (a denial
@@ -413,21 +408,6 @@ local function resolve(p, kind, start, finish, buf)
     cands[#cands + 1] = badge("forked_note", "[Forked] ", "YapBadgeComment", RANK.forked_note)
   elseif kind == "region:turn_reading" then
     cands[#cands + 1] = badge("reading_note", "[Reading] ", "YapBadgeComment", RANK.reading_note)
-  elseif kind == "message:assistant" then
-    -- A finished answer shows how full the model's window was when it ended,
-    -- which is the one reading the winbar cannot keep: the next turn
-    -- overwrites it. The model and the cost do not fit two cells; they join
-    -- the fold summary instead (fold.text).
-    local r = answer_reading(p, start, finish)
-    if r and r.pct then
-      cands[#cands + 1] = {
-        kind = "reading",
-        label = ("[context %d%%] "):format(r.pct),
-        hl = reading_hl(r.pct),
-        rank = RANK.reading,
-        pct = r.pct,
-      }
-    end
   end
   return pick_badge(cands)
 end
@@ -593,12 +573,6 @@ local function sign_text(b)
   if b.kind == "program" then
     return program_sign(b)
   end
-  if b.kind == "reading" then
-    -- Two cells hold the percentage alone; the tier is the color. A window
-    -- reported as full shows 99: the reading is the last step's prompt
-    -- against the window, and three digits do not fit.
-    return tostring(math.min(b.pct, 99))
-  end
   local base = glyphs()[b.kind == "exit" and ("exit_" .. exit_kind(b.n)) or b.kind]
   if not base then
     return nil
@@ -730,7 +704,7 @@ end
 
 M.guard_candidates = guard_candidates -- fold.text reads the tool decision time
 M.reading = answer_reading -- fold.text reads an answer's turn reading
-M.reading_hl = reading_hl -- and colors the fill the way the sign column does
+M.reading_hl = reading_hl -- fold.text colors the context fill
 
 vim.api.nvim_create_autocmd("BufWipeout", {
   group = vim.api.nvim_create_augroup("YapBadges", { clear = true }),

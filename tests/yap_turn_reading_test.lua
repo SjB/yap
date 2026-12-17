@@ -53,10 +53,9 @@ assert(reading.context_window == 128000, "reading window: " .. vim.inspect(readi
 assert(reading.context_prompt > 0, "reading prompt: " .. vim.inspect(reading))
 assert(reading.cost > 0, "reading cost: " .. vim.inspect(reading))
 
--- The heading badges the fill; the fold summary carries fill, model and cost.
+-- The heading stays unbadged; the fold summary carries fill, model and cost.
 local sign = badge.sign(buf, assistant, vim.api.nvim_buf_line_count(buf))
-local pct = math.min(math.floor(reading.context_prompt / reading.context_window * 100 + 0.5), 100)
-assert(sign and sign.text == tostring(math.min(pct, 99)), "fill badge: " .. vim.inspect(sign) .. " pct=" .. pct)
+assert(sign == nil, "assistant heading must not badge: " .. vim.inspect(sign))
 local summary = flat_fold(assistant, reading.line)
 assert(summary:find("%d+%%"), "fold summary has no fill: " .. summary)
 assert(summary:find("gpt%-4o"), "fold summary has no model: " .. summary)
@@ -79,6 +78,6 @@ local reopened = yap.open(path)
 local kept = reading_line(reopened)
 assert(kept and kept.context_window == reading.context_window, "reopen lost the reading: " .. vim.inspect(kept))
 local reopen_sign = badge.sign(reopened, assistant_heading(reopened), vim.api.nvim_buf_line_count(reopened))
-assert(reopen_sign and reopen_sign.text == sign.text, "reopen lost the badge: " .. vim.inspect(reopen_sign))
+assert(reopen_sign == nil, "reopened assistant heading must not badge: " .. vim.inspect(reopen_sign))
 
 print("OK turn_reading")

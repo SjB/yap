@@ -51,7 +51,7 @@ assert(
 )
 
 -- A cost override or stop marker is historical content, not a summary on the
--- `# @assistant` line: only a turn reading badges the heading.
+-- `# @assistant` line: message headings carry no badge.
 local sgn = badge.sign(buf, assistant, finish)
 assert(sgn == nil, "assistant heading must not badge: " .. vim.inspect(sgn))
 
