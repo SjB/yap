@@ -981,7 +981,8 @@ A running tool's elapsed time appears in its closed fold, in the busy
 beacon's animated color, after two seconds (see |yap-folding|). When
 session auto-accept is on (|yap-guard-board|), a muted middot and a bold,
 info-tinted `auto-approval` badge trail the overview island in the active
-window only. The caps, state icon, and their colors remain unchanged,
+window only. Subagent winbars also show the label when their parent's auto-accept
+is on. The caps, state icon, and their colors remain unchanged,
 including pending approvals.
 The other icons beside the state show a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)

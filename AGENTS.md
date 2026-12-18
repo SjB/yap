@@ -177,7 +177,9 @@ through `harness.model.context`; its output is evaluated at send time and append
 the most recent user message, never stored in the buffer. A changing tail can break
 cross-turn prefix reuse because it is absent from the stored transcript
 (R-prompt-cache). The `# About Yap` boilerplate is the first system message of every
-turn, independent of `agents_file` and never written into the session file.
+turn, independent of `agents_file` and never written into the session file. Its session-files
+section reports runtime paths and storage semantics; scratch workflow and deliverable
+conventions belong in the configured `agents_file`, not the built-in prompt.
 
 #### R-compaction-anchor — A `yap:compact` region bounds the request, never the file
 
@@ -630,7 +632,9 @@ declaration order and taking the first match as the approval reason.
 still reaches a result.
 
 Each session has its own guard board. The winbar shows its description and
-marks auto-accept with a shield-check icon. A parked approval stays visible
+marks auto-accept with a shield-check icon. A subagent's active session winbar
+also shows the auto-approval label while its parent's auto-accept is enabled.
+A parked approval stays visible
 at the top with its session ID. Settled calls follow in a flat newest-first
 list and fold individually with `za`/`<Tab>`. `]a`/`[a` jump to the parked
 approval. An incoming approval moves the cursor within its own board; a

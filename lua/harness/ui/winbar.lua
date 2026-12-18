@@ -432,7 +432,10 @@ local function render_winbar(buf, win)
       -- Auto-accept is a mode flag, not a state: a muted middot separates the
       -- island from a bold, info-tinted badge. It trails the island so it
       -- yields with it in the narrowest splits.
-      if not inactive and state.auto_accept[buf] then
+      local parent = vim.b[buf].yap_subagent_parent
+      local auto = state.auto_accept[buf]
+        or (parent and vim.api.nvim_buf_is_valid(parent) and state.auto_accept[parent])
+      if not inactive and auto then
         add_item({ seg("auto-approval", "Auto") }, " · ")
       end
     end

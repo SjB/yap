@@ -55,4 +55,15 @@ vim.api.nvim_win_resize(0, 12, -1)
 assert(not left():find("auto-approval", 1, true), "orphan label in narrow window")
 vim.cmd("close")
 state.auto_accept[buf] = nil
+local parent = buf
+buf = yap.new({ provider = "mock", model = "m1" })
+vim.b[buf].yap_subagent_parent = parent
+assert(not left():find("auto-approval", 1, true), "child label shown while disabled")
+state.auto_accept[parent] = true
+check(icons.idle, "Idle")
+state.auto_accept[parent] = nil
+assert(not left():find("auto-approval", 1, true), "child label remained after parent disabled")
+state.auto_accept[buf] = true
+check(icons.idle, "Idle")
+state.auto_accept[buf] = nil
 print("OK winbar_guard")
