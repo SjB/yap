@@ -65,13 +65,13 @@ When delegating independent subtasks, issue the `subagent` calls together in one
     about = about
       .. "\n\n## Session files\n\nThis session lives in `"
       .. sdir
-      .. "`. Use the session cache folder (`"
+      .. "`. The disposable session cache is `"
       .. cdir
-      .. "`) as the default workspace for scratch: downloads, inspection clones, build trees, transient logs, and one-off authored helpers or repro scripts. These are actual absolute paths, shared by host tools and the bash sandbox. `TMPDIR` is `"
+      .. "`. These are actual absolute paths, shared by host tools and the bash sandbox. `TMPDIR` is `"
       .. cdir
-      .. "/tmp`; use that absolute directory for files needed across calls. `/tmp` is private per-call scratch in sandboxed bash, not an alias for the cache, and file tools do not translate it. Keep attachments and useful deliverables or evidence in `assets/` (`"
+      .. "/tmp`. `/tmp` is private per-call scratch in sandboxed bash, not an alias for the cache, and file tools do not translate it. Retained assets are in `"
       .. adir
-      .. "/`) so they stay with the session and are synced. Promote useful scratch results there before returning them; for HTML, include its local dependencies and fix references so it opens from assets. Return actual absolute paths to retained files, not scratch aliases. There is no third store. Edit project source in the project; do not put scratch there just because it is writable."
+      .. "/`; they stay with the session and are synced. The cache is not synced."
   end
   -- A fork or subagent may need its parent's prior work. Name the parent's
   -- data and cache dirs so the child can read them without guessing paths;

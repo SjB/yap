@@ -28,17 +28,14 @@ local assets = paths.assets_dir(child)
 for _, text in ipairs({
   cache,
   "`TMPDIR` is `" .. cache .. "/tmp`",
-  "default workspace for scratch",
-  "one-off authored helpers or repro scripts",
+  "The disposable session cache is",
   "actual absolute paths, shared by host tools and the bash sandbox",
   "`/tmp` is private per-call scratch",
   "file tools do not translate it",
-  "Keep attachments and useful deliverables or evidence",
+  "Retained assets are in",
   assets .. "/",
-  "Promote useful scratch results",
-  "for HTML, include its local dependencies and fix references",
-  "Return actual absolute paths to retained files",
-  "There is no third store",
+  "they stay with the session and are synced",
+  "The cache is not synced",
   paths.cache_dir(parent),
 }) do
   assert(about:find(text, 1, true), "missing storage guidance: " .. text)
@@ -46,10 +43,16 @@ end
 for _, text in ipairs({
   "In every tool `/tmp` means",
   "Do not put authored supporting files in the cache",
-  "They stay with the session and are synced",
+  "default workspace for scratch",
+  "one-off authored helpers or repro scripts",
+  "Promote useful scratch results",
+  "for HTML, include its local dependencies and fix references",
+  "Return actual absolute paths to retained files",
+  "There is no third store",
+  "Edit project source in the project",
   "<cdir>",
 }) do
-  assert(not about:find(text, 1, true), "obsolete storage guidance: " .. text)
+  assert(not about:find(text, 1, true), "storage policy or obsolete guidance in built-in prompt: " .. text)
 end
 assert(vim.fn.isabsolutepath(cache) == 1, "cache hint must be absolute")
 assert(vim.fn.isabsolutepath(assets) == 1, "assets hint must be absolute")

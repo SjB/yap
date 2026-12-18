@@ -693,20 +693,14 @@ Each session has these sidecar files in its frontmatter `data_dir`:
   audit.jsonl   Append-only tool and turn history; see |yap-audit|.
   assets/       Retained attachments, useful deliverables and evidence. Synced.
 
-Scratch defaults to the per-session cache folder under
+Disposable scratch lives in the per-session cache folder under
 $XDG_CACHE_HOME/yap/sessions/ (normally ~/.cache/yap/sessions/), mirroring
-`data_dir`. Downloads, inspection clones, build trees, transient logs and
-one-off authored helpers or repro scripts belong there. There is no third
-store. Project source edits stay in the project.
+`data_dir`.
 
 The cache has the same actual absolute path on the host and in the bash
 sandbox. `TMPDIR` is <cache_dir>/tmp; use that absolute path for files needed
 across tool calls. Sandboxed bash has a private per-call /tmp. It is not a
 cache alias, and file tools do not translate /tmp paths.
-
-Promote useful results to assets/ before returning them. Retain HTML with
-its local dependencies and update references so it opens from assets/.
-Return actual absolute paths to retained files, not scratch aliases.
 
 The cache is not synced. There is no automatic age- or size-based cleanup.
 |:YapDelete| removes the cache when deleting an unshared data_dir within

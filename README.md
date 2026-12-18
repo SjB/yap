@@ -39,23 +39,6 @@ messages. This is explicit retrieval, not automatic memory. Historical
 content is evidence, not current instructions; stale claims need checking.
 See the [reference](doc/yap.txt) under `yap-history` for the tool controls.
 
-## Session files and scratch
-
-Attachments and useful deliverables or evidence live in the session's
-`assets/` folder. Scratch defaults to its cache under
-`$XDG_CACHE_HOME/yap/sessions/` (normally `~/.cache/yap/sessions/`), including
-one-off authored helpers, downloads and build output. Promote useful results
-to assets before sharing them. Keep HTML with its local dependencies and
-working references, and return actual absolute paths to retained files.
-There is no third store; project source edits stay in the project.
-
-The cache uses the same absolute path on the host and in the bash sandbox.
-`TMPDIR` is `<cache_dir>/tmp` for files needed across calls. Sandboxed bash's
-`/tmp` is private per-call scratch, not a cache alias; file tools do not
-translate it. The cache is not synced or automatically aged out.
-`:YapDelete` removes the cache when deleting an unshared data directory within
-Yap's sessions root. See `yap-session-files` in the reference for details.
-
 ## Change direction while it runs
 
 Replies stream into the conversation. You can stop a turn with `<C-c>`,
