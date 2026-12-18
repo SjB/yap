@@ -9,9 +9,13 @@ send leaves it out. Edit a reply and the model continues from your version.
 Use undo to revisit a direction, or `:YapFork` to try another in a separate
 session.
 
-See video going over most basic features: https://www.youtube.com/watch?v=WDUlEsnRhfc
-
 Inspired by pi and gptel.
+
+<a href="https://www.youtube.com/watch?v=WDUlEsnRhfc">
+  <img src="https://i.ibb.co/B7hzfbk/image.png" alt="Watch the demo video" width="800">
+</a>
+<br>
+<em>Click the image to watch the demo.</em>
 
 ## A conversation is a file
 
