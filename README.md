@@ -64,7 +64,10 @@ change the instructions for a turn already in progress.
 
 The winbar keeps the current task, model, spend, and context usage in view.
 It also counts open sessions by state, including the one in view. Subagent
-activity appears in the parent's winbar and live tool tail.
+activity appears in the parent's winbar and live tool tail. Run `:YapAgents`
+for a live split showing loaded children, including completed runs, their models,
+rates, elapsed time, results and reported spending. Press `Enter` to inspect a
+child or `x` to stop it; `q` closes the board without stopping work.
 
 ## Tools and context
 
@@ -132,6 +135,13 @@ You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
    Other setup options use their XDG-aware defaults unless you need to move
    them.
 4. Run `:Yap`, type under the user heading, and press `<C-s>`.
+
+For guided configuration after installing the plugin, run `:YapSetup` instead
+of editing provider settings by hand. It asks for a credential environment-variable
+name, never its value, and previews changes before writing. It preserves unrelated
+settings and makes no login or paid test request. A selected model applies to this
+editor; copy the displayed `model_groups` entry into your existing setup to persist
+it. ChatGPT login still needs `yap login chatgpt` in a terminal.
 
 If anything is off, run `:checkhealth harness`. It reports the editor version,
 the backend binary, the provider settings and credentials, `rg`, the bash

@@ -44,6 +44,9 @@ M.answer_approval = stream.answer_approval
 
 -- Guard board (ui).
 M.guard = guard.toggle
+M.agents = function(buf)
+  return require("harness.ui.agents").toggle(buf)
+end
 
 -- Buffer lifecycle (buffers).
 M.new = buffers.new

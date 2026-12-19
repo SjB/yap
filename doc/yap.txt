@@ -379,6 +379,51 @@ part that is not a visible buffer edit.
                         and apply status. It can be reopened directly with
                         :edit, but is omitted from + / g+ and the winbar
                         overview. No default keymap for either form.
+*:YapAgents*                                             *yap-agent-board*
+:YapAgents             Toggle a live right split for the current session's
+                        loaded descendants, including completed children.
+                        Each row shows task, state, model, catalog rate,
+                        elapsed time and reported cost. Completed replies
+                        have a short result preview. The header totals the
+                        parent's and each loaded descendant's saved usage
+                        plus live usage once. Unknown costs stay unknown;
+                        external-service charges are not included. Unloading
+                        a child removes it from this view and total. This is
+                        not a durable billing ledger or a spending limit.
+
+                        j/k selects lines; Enter opens that child's transcript.
+                        x requests cancellation of only that child; x again
+                        uses the normal force-stop behaviour. Stopping does
+                        not undo file changes. q closes the split without
+                        cancelling any work. The view refreshes while visible
+                        and stops its timer when hidden or closed. No default
+                        keymap; Lua: require("harness").agents().
+
+*:YapSetup*
+:YapSetup              Guide native-provider configuration with async pickers.
+                        Choose OpenAI, Anthropic, Gemini or DeepSeek, then a
+                        credential environment-variable NAME (never the key).
+                        Only OpenAI offers the existing ChatGPT login mode;
+                        finish that login with `yap login chatgpt` separately.
+
+                        Pick a cached model or type its model ID. Cached prices
+                        appear in the confirmation when available. Model IDs
+                        and credentials are not tested remotely. A selected
+                        model updates the default for this editor; persist the
+                        displayed model_groups entry in your existing setup.
+
+                        The wizard previews the provider/auth change and asks
+                        before saving settings.json. Other provider fields,
+                        providers and MCP settings are preserved. Switching auth
+                        modes replaces auth/api_key_env for that provider.
+                        Invalid settings or edits made during the wizard abort
+                        the write. Cancellation leaves settings unchanged.
+                        No downloads, login or paid probe run automatically.
+                        Afterwards run :checkhealth harness before :Yap.
+                        Bash containment requires bubblewrap on Linux and an
+                        enabled sandbox; it does not contain MCP servers or
+                        every editor action. Binary installation remains manual.
+
 *:YapDelete*
 :YapDelete             Permanently delete the current session's transcript,
                         scratch notes, audit log, assets and cache without

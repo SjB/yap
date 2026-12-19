@@ -55,8 +55,11 @@ local function subagent_result(parent, id, child, child_path, reply)
       result = table.concat(structure.last_answer(lines), "\n")
       if result == "" then
         result = "error: subagent returned no final answer"
+        success = false
       end
     end
+    vim.b[child].yap_subagent_finished = vim.uv.now()
+    vim.b[child].yap_subagent_outcome = success and "complete" or (state.stopped[child] and "cancelled" or "error")
     reply("Session: [" .. child_path .. "](" .. child_path .. ")\n" .. result)
   end
 end
@@ -140,6 +143,7 @@ function M.start(parent, ev)
   vim.b[child].yap_subagent_parent = parent
   vim.b[child].yap_subagent_id = ev.id
   vim.b[child].yap_subagent_task = ev.task
+  vim.b[child].yap_subagent_started = vim.uv.now()
   frontmatter.update(child, { subagent_parent = vim.fn.fnamemodify(parent_path, ":h") })
   require("harness.session").save(child)
   -- Confirm the child path immediately: the parent's serve process records it

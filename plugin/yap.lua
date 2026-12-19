@@ -32,6 +32,14 @@ vim.api.nvim_create_user_command("Yap", function(cmd)
   require("harness").new(opts)
 end, { nargs = "?", desc = "Open a new yap session buffer (optional transcript path)" })
 
+vim.api.nvim_create_user_command("YapAgents", function()
+  require("harness").agents()
+end, { desc = "Toggle the session's agent board" })
+
+vim.api.nvim_create_user_command("YapSetup", function()
+  require("harness.ui.setup").start()
+end, { desc = "Guide provider settings and model setup without paid requests" })
+
 vim.api.nvim_create_user_command("YapClear", function(cmd)
   require("harness").clear(0, tonumber(cmd.args))
 end, {

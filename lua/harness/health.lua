@@ -118,7 +118,7 @@ local function check_settings()
   if err == "missing" then
     return item(name, "error", {
       "no settings file at " .. path,
-      "Create it with at least one provider, for example:",
+      "Run :YapSetup for guided configuration, or create it manually, for example:",
       '  { "providers": { "openai": { "api_key_env": "OPENAI_API_KEY" } } }',
       "Then export that variable and pick a model with <leader>m.",
       "See :help yap-configuration.",
