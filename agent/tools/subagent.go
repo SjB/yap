@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -113,13 +115,51 @@ type subagentArgs struct {
 	Tools  []string `json:"tools" jsonschema:"description=tools the child may use; choose for this task (e.g. read/search/glob for research; add sessions for relevant history; add bash/edit/write only when needed); cannot include subagent"`
 }
 
+var subagentToolName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+// ValidateSubagentTools checks a delegation against the calling turn's effective
+// allowlist.
+func ValidateSubagentTools(raw json.RawMessage, parent *[]string) error {
+	var a subagentArgs
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return fmt.Errorf("invalid subagent arguments: %w", err)
+	}
+	return validateSubagentTools(a.Tools, parent)
+}
+
+func validateSubagentTools(names []string, parent *[]string) error {
+	if len(names) == 0 {
+		return fmt.Errorf("subagent requires a nonempty tools list chosen by the caller")
+	}
+	permitted := map[string]bool{}
+	if parent != nil {
+		for _, name := range *parent {
+			permitted[name] = true
+		}
+	}
+	seen := map[string]bool{}
+	for _, name := range names {
+		if !subagentToolName.MatchString(name) || name == "subagent" || seen[name] {
+			return fmt.Errorf("invalid subagent tool %q", name)
+		}
+		if parent != nil && !permitted[name] {
+			return fmt.Errorf("subagent tool %q is not permitted by the parent", name)
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
 func init() {
-	Register("subagent", "Delegate a task to a child session. Write a system prompt for the child's role and constraints, and give it a separate task; optionally name it for the picker. The child does not inherit parent history: brief it on relevant decisions and constraints, and give session paths or search terms when history matters. The calling model must choose a nonempty tools list for this task. Choose only names the child needs (read/search/glob for research; add sessions for relevant history; add bash/edit/write when needed). Delegation cannot grant the subagent tool. The child still uses normal approvals and sandboxing. Returns the child's answer and session path; waits up to 30 minutes, but gives up earlier if the child stops making progress, and on timeout or cancellation still reports the child session path so its work stays recoverable.", func(a *subagentArgs) (string, string, error) {
+	Register("subagent", "Delegate a task to a child session. Write a system prompt for the child's role and constraints, and give it a separate task; optionally name it for the picker. The child does not inherit parent history: brief it on relevant decisions and constraints, and give session paths or search terms when history matters. The calling model must choose a nonempty tools list for this task. Choose only names the child needs (read/search/glob for research; add sessions for relevant history; add bash/edit/write when needed). Delegation cannot grant the subagent tool or tools outside the parent's effective allowlist. The child still uses normal approvals and sandboxing. Returns the child's answer and session path; waits up to 30 minutes, but gives up earlier if the child stops making progress, and on timeout or cancellation still reports the child session path so its work stays recoverable.", func(a *subagentArgs) (string, string, error) {
 		if SubagentReplies == nil {
 			return "", "", fmt.Errorf("subagent requires yap serve")
 		}
 		if strings.TrimSpace(a.System) == "" {
 			return "", "", fmt.Errorf("subagent requires a system prompt")
+		}
+		if err := validateSubagentTools(a.Tools, nil); err != nil {
+			return "", "", err
 		}
 		id := fmt.Sprintf("%d", subagentID.Add(1))
 		stop := SubagentStopChan()

@@ -51,7 +51,6 @@ type Region struct {
 var (
 	dashLineRe     = regexp.MustCompile(`^---\s*$`)
 	closeCommentRe = regexp.MustCompile(`^-->\s*$`)
-	commentOpenRe  = regexp.MustCompile(`^<!--.*yap:[A-Za-z]+\s*$`)
 	uiOpenRe       = regexp.MustCompile(`^<!-- yap:ui -->\s*$`)
 	markerKindRe   = regexp.MustCompile(`yap:([A-Za-z]+)`)
 )
@@ -137,7 +136,7 @@ func (s *scan) step(n int, line string) {
 			s.headings = append(s.headings, Heading{role, n})
 		} else if strings.HasPrefix(line, "<!-- yap:tool") {
 			s.openTool(n, line)
-		} else if commentOpenRe.MatchString(line) && !strings.Contains(line, "-->") {
+		} else if render.IsCommentOpener(line) {
 			s.regions = append(s.regions, Region{Kind: markerKind(line), Start: n})
 			s.inner = append(s.inner, nil)
 			s.inComment = true
@@ -272,7 +271,6 @@ func frontmatterEnd(lines []string) int {
 }
 
 func markerKind(line string) string {
-	// markerKind is only called on lines that already matched commentOpenRe
-	// (`^<!--.*yap:[A-Za-z]+\s*$`), so the capture below always matches.
+	// IsCommentOpener has already established that a kind is present.
 	return markerKindRe.FindStringSubmatch(line)[1]
 }

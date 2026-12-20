@@ -93,7 +93,10 @@ neutralizes any `-->` inside a comment region to `-- >` (or `--\u003e` for
 comment-embedded JSON), backslash-escapes a bare `# @role` heading inside a comment,
 escapes a tool-result line starting with a yap marker opener as `\<!-- yap:…`, and
 escapes `\<style>` / `\<script>` open tags, so character-based markdown renderers show
-the literal text and the line-start-anchored parser never matches.
+the literal text and the line-start-anchored parser never matches. Assistant prose outside
+fences neutralizes every parser-recognized multiline yap-comment opener, including legacy
+noncanonical spacing and prefixes. Go's writer and parser share that matcher; shared
+fixtures keep Lua's reader consistent.
 
 #### R-session-events — Record meaningful boundaries without changing the request
 
@@ -369,9 +372,12 @@ The frontmatter holds `provider`/`model` (the combo to resume with),
 `created_at`/`updated_at` (creation and last-completed-turn times, in UTC),
 `turns` (completed replies, stamped on save for the picker),
 and `tools` (the per-session allowlist: absent means unrestricted — every tool including
-runtime-discovered MCP tools; list names to restrict). A child session gets the tool
-names selected on each `subagent` call by the calling model; the child still uses
-the normal approval guard and sandbox.
+runtime-discovered MCP tools; list names to restrict). A child session gets the nonempty
+tool list selected on each `subagent` call. Every selected name must belong to the calling
+turn's effective allowlist when that turn is restricted; delegation cannot grant
+`subagent`. The backend rejects invalid delegations before requesting a child, including
+in parallel rounds. The frontend also checks the live parent allowlist before creating
+the child. The child still uses the normal approval guard and sandbox.
 
 It also holds `description` — the generated summary in session views, refreshed after
 each successful turn and never a title (renaming the transcript is the only permanent
@@ -558,6 +564,13 @@ official `modelcontextprotocol/go-sdk`, their tools registered through
 `tools.RegisterRaw` as `mcp_<server>_<tool>`, and a `lazy` server exposes a single
 loader tool until its definitions are needed.
 
+Session allowlists match exact tool names. An MCP loader name is not a server-wide or
+prefix grant. An explicitly permitted lazy tool may activate its server when called,
+but activation does not expand the session's permissions. HTTP clients bind configured
+headers to the endpoint's origin and reject redirects changing scheme, hostname or
+effective port, before sending the redirected request. Same-origin redirects retain
+the headers and the standard redirect limit.
+
 MCP calls pass through the same static gate as every tool (`tools.Match` in `callTool`),
 but no rules are declared for MCP tools by default, so their reach is whatever the server and
 its credentials permit until a rule is added. A server may still gate its own side effects: its MCP elicitation
@@ -605,7 +618,10 @@ bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go)
 filesystem is bind-mounted read-only, an allowlist (the project, the session
 assets/cache dirs, the XDG cache home and off-XDG tool caches, plus
 `sandbox.allow_write`) is re-mounted writable, and secret directories are shadowed
-with empty mounts. Session and cache directories use the same actual absolute paths
+with empty mounts. The project writable anchor is the trusted frontend cwd, falling
+back to the backend process cwd when none was supplied. The model's bash `cwd` selects
+only the execution directory; it never adds writable authority. Session and cache
+directories use the same actual absolute paths
 on the host and in the sandbox. `TMPDIR` is `<cache_dir>/tmp` for cross-call files;
 `/tmp` is private per-call scratch in sandboxed bash. File tools use literal paths,
 with no `/tmp` translation. A write outside the allowlist
@@ -614,7 +630,18 @@ hit read-only filesystem; rerun unsandboxed" — approve to re-run the command
 unsandboxed, deny to keep the failure. `write` and `edit` are bounded by an
 outside-writable pre-run gate ("write target outside allowed write paths (pre-run)", and
 the edit equivalent) over the sandbox's project/assets/cache/`allow_write` list plus
-scratch temp dirs. `read` is deliberately not bounded.
+scratch temp dirs. Authorization resolves symlinks component by component, including
+dangling targets and symlinks before `..`; resolution errors require approval rather
+than granting access. File operations preserve those path semantics, and write creates
+parents only for the resolved destination. This does not make authorization and file
+opening atomic against concurrent filesystem changes. `read` is deliberately not bounded.
+
+Bash subprocesses, both sandboxed and approved unsandboxed, receive a filtered environment:
+recognized credential names, configured provider key variables and MCP header credential
+sources are removed. Runtime and build variables remain. Credential-bearing `NIX_CONFIG`
+is removed as a whole. Approval does not restore credentials. This reduces ambient secret
+inheritance; unknown names, sockets, credential helpers and readable files remain outside
+that guarantee.
 
 On top of that barrier sit the static rules (`tools.Gate`), which cover what the barrier
 cannot see and do not restate it — a filesystem-write rule would prompt twice for one

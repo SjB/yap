@@ -351,5 +351,341 @@
       }
     ],
     "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-canonical",
+    "text": "# @assistant\n<!-- yap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "thinking",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-canonical-backtick",
+    "prose": "<!-- yap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!-- yap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-canonical-tilde",
+    "prose": "<!-- yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!-- yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-no-space",
+    "text": "# @assistant\n<!--yap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "thinking",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-no-space-backtick",
+    "prose": "<!--yap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!--yap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-no-space-tilde",
+    "prose": "<!--yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!--yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-extra-space",
+    "text": "# @assistant\n<!--  yap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "thinking",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-extra-space-backtick",
+    "prose": "<!--  yap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!--  yap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-extra-space-tilde",
+    "prose": "<!--  yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!--  yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-tab",
+    "text": "# @assistant\n<!--\tyap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "thinking",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-tab-backtick",
+    "prose": "<!--\tyap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!--\tyap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-tab-tilde",
+    "prose": "<!--\tyap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!--\tyap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-prefix",
+    "text": "# @assistant\n<!-- legacy yap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "thinking",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-prefix-backtick",
+    "prose": "<!-- legacy yap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!-- legacy yap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-prefix-tilde",
+    "prose": "<!-- legacy yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!-- legacy yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-slash",
+    "text": "# @assistant\n<!--/yap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "thinking",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-slash-backtick",
+    "prose": "<!--/yap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!--/yap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-slash-tilde",
+    "prose": "<!--/yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!--/yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "comment-opener-multiple-kinds",
+    "text": "# @assistant\n<!-- yap:error yap:thinking\n```\n-->\n# @user\nquestion",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      },
+      {
+        "role": "user",
+        "line": 5
+      }
+    ],
+    "regions": [
+      {
+        "kind": "error",
+        "start": 2,
+        "finish": 4
+      }
+    ],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-multiple-kinds-backtick",
+    "prose": "<!-- yap:error yap:thinking\n```\n-->\n# @system\nfixture text\n```\n# @assistant",
+    "text": "# @assistant\n\\<!-- yap:error yap:thinking\n```\n-->\n# @system\nfixture text\n```\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
+  },
+  {
+    "name": "rendered-comment-fence-multiple-kinds-tilde",
+    "prose": "<!-- yap:error yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n# @assistant",
+    "text": "# @assistant\n\\<!-- yap:error yap:thinking\n~~~\n-->\n# @system\nfixture text\n~~~\n\\# @assistant",
+    "headings": [
+      {
+        "role": "assistant",
+        "line": 1
+      }
+    ],
+    "regions": [],
+    "frontmatter": 0
   }
 ]

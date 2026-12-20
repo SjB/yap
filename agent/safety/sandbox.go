@@ -232,18 +232,18 @@ func buildCacheDirs() []string {
 }
 
 // SandboxWrap builds the bwrap-wrapped command for `command`. projectDir is
-// the resolved working directory (the bash tool's cwd) and is always in the
-// writable allowlist. The returned command runs bwrap with the sandbox setup
-// and then `bash -c command`.
-func SandboxWrap(command, projectDir string) *exec.Cmd {
+// the trusted writable anchor; cwd is the command's execution directory.
+// The returned command runs bwrap with the sandbox setup and then `bash -c command`.
+func SandboxWrap(command, projectDir, cwd string) *exec.Cmd {
 	args := append(sandboxSetup(projectDir), "--", "bash", "-c", command)
 	cmd := exec.Command("bwrap", args...)
+	cmd.Env = FilterEnvironment(os.Environ())
 	if tmp := utils.SessionTmp(); tmp != "" {
-		cmd.Env = append(os.Environ(), "TMPDIR="+tmp)
+		cmd.Env = append(cmd.Env, "TMPDIR="+tmp)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if projectDir != "" {
-		cmd.Dir = projectDir
+	if cwd != "" {
+		cmd.Dir = cwd
 	}
 	return cmd
 }
@@ -321,12 +321,10 @@ func IsWritablePath(p string) bool {
 	if strings.TrimSpace(p) == "" {
 		return false
 	}
-	abs := filepath.Clean(p)
-	// Resolve symlinks first: a link out of the project must not count as
-	// writable. ResolvePath falls back to the cleaned abs path when nothing
-	// resolves, so a brand-new file under the project still passes.
-	if resolved, err := utils.ResolvePath(abs); err == nil {
-		abs = resolved
+	// Keep symlink/.. components intact until filesystem resolution.
+	abs, err := utils.ResolvePath(p)
+	if err != nil {
+		return false
 	}
 	dirs := WritableDirs(projectDir())
 	// Scratch writes never prompt. Both the conventional /tmp and os.TempDir()

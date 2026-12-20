@@ -30,7 +30,7 @@ func init() {
 		func(a *editArgs) (string, string, error) { return runEdit(a) })
 	// Secret paths and targets outside the writable allowlist pause for
 	// Run/Deny (R-compiled-tools).
-	Gate("edit", func(a *editArgs) string { return a.Path },
+	Gate("edit", func(a *editArgs) string { return utils.ToolPath(a.Path) },
 		safety.SecretPathRule("edits a secret path"),
 		safety.OutsideWritableRule("edit target outside allowed write paths (pre-run)"))
 }

@@ -146,7 +146,7 @@ func TestSandboxShadowsConfiguredFile(t *testing.T) {
 	}
 	t.Run("runtime", func(t *testing.T) {
 		requireBwrap(t)
-		out, err := SandboxWrap("cat "+secret+"; echo done", project).CombinedOutput()
+		out, err := SandboxWrap("cat "+secret+"; echo done", project, project).CombinedOutput()
 		if err != nil || strings.Contains(string(out), "private") || !strings.Contains(string(out), "done") {
 			t.Fatalf("file shadow failed: %q (%v)", out, err)
 		}
@@ -155,7 +155,10 @@ func TestSandboxShadowsConfiguredFile(t *testing.T) {
 
 func TestSandboxWrapArgs(t *testing.T) {
 	reset()
-	cmd := SandboxWrap("echo hi", "/srv/proj")
+	cmd := SandboxWrap("echo hi", "/srv/proj", "/srv/external")
+	if cmd.Dir != "/srv/external" {
+		t.Fatalf("execution cwd: %q", cmd.Dir)
+	}
 	args := cmd.Args[1:] // drop "bwrap"
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "--ro-bind / /") {
@@ -166,6 +169,9 @@ func TestSandboxWrapArgs(t *testing.T) {
 	}
 	if !strings.Contains(joined, "--bind /srv/proj /srv/proj") {
 		t.Fatalf("missing project bind: %v", args)
+	}
+	if strings.Contains(joined, "--bind /srv/external /srv/external") {
+		t.Fatalf("execution cwd became writable: %v", args)
 	}
 	// the command runs after the `--` separator
 	last := args[len(args)-4:]
@@ -206,7 +212,7 @@ func TestSandboxTempPersistsAtHostPath(t *testing.T) {
 	utils.SetCacheBase(cache)
 	defer utils.SetCacheBase("")
 	SetSandboxConfig(SandboxConfig{Enabled: true})
-	if out, err := SandboxWrap(`echo hello > "$TMPDIR/persist.txt"; echo private > /tmp/yap-private.txt`, project).CombinedOutput(); err != nil {
+	if out, err := SandboxWrap(`echo hello > "$TMPDIR/persist.txt"; echo private > /tmp/yap-private.txt`, project, project).CombinedOutput(); err != nil {
 		t.Fatalf("write scratch: %q %v", out, err)
 	}
 	path := filepath.Join(cache, "tmp", "persist.txt")
@@ -224,7 +230,7 @@ func TestSandboxTempPersistsAtHostPath(t *testing.T) {
 			t.Fatalf("gf: %q %v", out, err)
 		}
 	})
-	out, err := SandboxWrap(`cat "$TMPDIR/persist.txt"; test ! -e /tmp/yap-private.txt`, project).CombinedOutput()
+	out, err := SandboxWrap(`cat "$TMPDIR/persist.txt"; test ! -e /tmp/yap-private.txt`, project, project).CombinedOutput()
 	if err != nil || string(out) != "hello\n" {
 		t.Fatalf("scratch lifetime: %q %v", out, err)
 	}
@@ -313,7 +319,7 @@ func TestWrapEnforcesWriteBarrier(t *testing.T) {
 	project := t.TempDir()
 	SetSandboxConfig(SandboxConfig{Enabled: true})
 
-	out, err := SandboxWrap("echo hi > /etc/yap-sandbox-test.txt", project).CombinedOutput()
+	out, err := SandboxWrap("echo hi > /etc/yap-sandbox-test.txt", project, project).CombinedOutput()
 	if err == nil {
 		t.Fatal("write to /etc should fail")
 	}
@@ -321,7 +327,7 @@ func TestWrapEnforcesWriteBarrier(t *testing.T) {
 		t.Fatalf("expected read-only error, got %q", out)
 	}
 
-	out, err = SandboxWrap("echo hi > wrote.txt && cat wrote.txt", project).CombinedOutput()
+	out, err = SandboxWrap("echo hi > wrote.txt && cat wrote.txt", project, project).CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "hi") {
 		t.Fatalf("project write: %q %v", out, err)
 	}
@@ -342,7 +348,7 @@ func TestWrapShadowsSecretDir(t *testing.T) {
 	}
 	SetSandboxConfig(SandboxConfig{Enabled: true, DenyRead: []string{secret}})
 
-	out, _ := SandboxWrap("cat "+filepath.Join(secret, "token")+"; echo done", project).CombinedOutput()
+	out, _ := SandboxWrap("cat "+filepath.Join(secret, "token")+"; echo done", project, project).CombinedOutput()
 	if strings.Contains(string(out), "s3cr3t") {
 		t.Fatalf("secret leaked: %q", out)
 	}

@@ -25,6 +25,10 @@ for line in sys.stdin:
         tools = ["read", "search"]
         if "newtool" in first:
             tools = ["read", "mcp_example_query"]
+        elif "bash" in first:
+            tools = ["bash"]
+        elif "loaderescape" in first:
+            tools = ["mcp_example_delete"]
         elif "unsupported" in first:
             tools = ["subagent"]
         elif "missingtools" in first:
@@ -135,4 +139,30 @@ end
 assert(dynamic_path, "dynamic tools child missing")
 local dynamic_fm = require("harness.model.frontmatter").parse(vim.fn.readfile(dynamic_path))
 assert(table.concat(dynamic_fm.tools, ",") == "read,mcp_example_query", "dynamic tools not forwarded")
+-- A hand-edited parent list, not its creation-time b:yap_tools, bounds
+-- delegation. A loader name must not authorize its server's other tools.
+require("harness.model.frontmatter").update(parent, { tools = { "subagent", "read", "search", "mcp_example" } })
+local function child_count()
+  local count = 0
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.b[buf].yap_subagent_parent == parent then
+      count = count + 1
+    end
+  end
+  return count
+end
+local before = child_count()
+for _, task in ipairs({ "delegate bash", "delegate newtool", "delegate loaderescape" }) do
+  local denied = delegate(task)
+  assert(denied:find("not permitted by the parent", 1, true), denied)
+  assert(child_count() == before, "denied delegation created a child")
+end
+local subset = delegate("delegate success")
+assert(child_count() == before + 1, "permitted subset created no child")
+assert(subset:find("child finished", 1, true), subset)
+-- Explicit MCP names need not be present in the compiled tool catalog.
+require("harness.model.frontmatter").update(parent, { tools = { "subagent", "read", "mcp_example_query" } })
+local mcp_subset = delegate("delegate newtool")
+assert(child_count() == before + 2, "permitted MCP subset created no child")
+assert(mcp_subset:find("child finished", 1, true), mcp_subset)
 print("OK subagent integration")

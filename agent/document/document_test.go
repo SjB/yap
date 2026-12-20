@@ -1,16 +1,21 @@
 package document
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+
+	"boers.email/yap/agent/render"
 )
 
 type fixture struct {
 	Name        string    `json:"name"`
+	Prose       *string   `json:"prose,omitempty"`
 	Text        string    `json:"text"`
 	Headings    []Heading `json:"headings"`
 	Regions     []Region  `json:"regions"`
@@ -28,6 +33,9 @@ func TestTranscriptContract(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
+			if c.Prose != nil {
+				checkRenderedProse(t, *c.Prose, c.Text)
+			}
 			got := Parse(c.Text)
 			if !reflect.DeepEqual(got.Headings, c.Headings) || !reflect.DeepEqual(got.Regions, c.Regions) || got.Frontmatter != c.Frontmatter {
 				t.Fatalf("got headings=%+v regions=%+v frontmatter=%d", got.Headings, got.Regions, got.Frontmatter)
@@ -35,6 +43,42 @@ func TestTranscriptContract(t *testing.T) {
 		})
 	}
 }
+
+// checkRenderedProse exercises every two-chunk split and byte-at-a-time streaming.
+func checkRenderedProse(t *testing.T, prose, want string) {
+	t.Helper()
+	check := func(chunks []string) {
+		t.Helper()
+		var buf bytes.Buffer
+		buf.WriteString("# @assistant\n")
+		p := render.NewProseEscaper(bufio.NewWriter(&buf))
+		assertStructure := func() {
+			t.Helper()
+			d := Parse(buf.String())
+			if !reflect.DeepEqual(d.Headings, []Heading{{Role: "assistant", Line: 1}}) || len(d.Regions) != 0 {
+				t.Fatalf("rendered prose gained structure: headings=%+v regions=%+v", d.Headings, d.Regions)
+			}
+		}
+		for _, chunk := range chunks {
+			p.WriteString(chunk)
+			assertStructure()
+		}
+		p.Flush()
+		assertStructure()
+		if buf.String() != want {
+			t.Fatalf("rendered prose: got %q, want %q", buf.String(), want)
+		}
+		messages := Messages(buf.String())
+		if len(messages) != 1 || messages[0].Role != "assistant" || !strings.Contains(messages[0].Content, "# @system") {
+			t.Fatalf("cold replay changed assistant provenance: %+v", messages)
+		}
+	}
+	for split := 0; split <= len(prose); split++ {
+		check([]string{prose[:split], prose[split:]})
+	}
+	check(strings.Split(prose, ""))
+}
+
 func BenchmarkParseTranscript(b *testing.B) {
 	text := "---\ntitle: benchmark\n---\n"
 	for i := 0; i < 1000; i++ {

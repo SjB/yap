@@ -21,7 +21,11 @@ func init() {
 			"Writing to a secret path (~/.ssh, ~/.aws, /run/agenix, ...) or outside the project pauses for user approval. "+
 			"For partial changes to existing files use edit instead.",
 		func(a *writeArgs) (string, string, error) {
-			a.Path = utils.ToolPath(a.Path)
+			path, err := utils.ResolvePath(utils.ToolPath(a.Path))
+			if err != nil {
+				return "", "", err
+			}
+			a.Path = path
 			old, readErr := os.ReadFile(a.Path)
 			if readErr != nil && !os.IsNotExist(readErr) {
 				return "", "", readErr
@@ -42,7 +46,7 @@ func init() {
 		})
 	// Secret paths and targets outside the writable allowlist pause for
 	// Run/Deny (R-compiled-tools).
-	Gate("write", func(a *writeArgs) string { return a.Path },
+	Gate("write", func(a *writeArgs) string { return utils.ToolPath(a.Path) },
 		safety.SecretPathRule("writes a secret path"),
 		safety.OutsideWritableRule("write target outside allowed write paths (pre-run)"))
 }

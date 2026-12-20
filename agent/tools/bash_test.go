@@ -1,10 +1,12 @@
 package tools
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +24,31 @@ func TestBashBasic(t *testing.T) {
 	// stdout and stderr are merged into one result
 	if !strings.Contains(r, "hello") || !strings.Contains(r, "err") {
 		t.Fatalf("merged output: %q", r)
+	}
+}
+
+func TestBashDoesNotInheritCredentials(t *testing.T) {
+	for _, sandboxed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("sandboxed=%t", sandboxed), func(t *testing.T) {
+			if sandboxed {
+				requireSandbox(t)
+			}
+			safety.SetSandboxConfig(safety.SandboxConfig{Enabled: sandboxed})
+			t.Cleanup(func() { safety.SetSandboxConfig(safety.SandboxConfig{}) })
+			if sandboxed && !safety.SandboxActive() {
+				t.Skip("bwrap unavailable or unusable")
+			}
+			t.Setenv("OPENAI_API_KEY", "dummy-test-credential")
+			t.Setenv("YAP_TEST_RUNTIME", "runtime-kept")
+			// Check presence, not the credential value: no secret is printed.
+			text, _, err := run(t, "bash", `{"command":"test -z \"${OPENAI_API_KEY+x}\" && printf '%s' \"$YAP_TEST_RUNTIME\""}`)
+			if err != nil || text != "runtime-kept" {
+				t.Fatalf("filtered command environment: %q, %v", text, err)
+			}
+			if os.Getenv("OPENAI_API_KEY") != "dummy-test-credential" {
+				t.Fatal("parent credential changed")
+			}
+		})
 	}
 }
 
@@ -198,5 +225,74 @@ func TestBashDefaultsToFrontendCwd(t *testing.T) {
 	r, _, err = run(t, "bash", `{"command":"pwd","cwd":"`+other+`"}`)
 	if err != nil || !strings.Contains(r, other) {
 		t.Fatalf("explicit cwd: %q %v", r, err)
+	}
+}
+
+func TestBashExternalCwdDoesNotGrantWriteAuthority(t *testing.T) {
+	requireSandbox(t)
+	root := t.TempDir()
+	if root == "/tmp" || strings.HasPrefix(root, "/tmp/") {
+		t.Skip("set TMPDIR outside /tmp so the external fixture remains visible through the read-only root")
+	}
+	// Keep the fixture outside every writable cache and private temp mount.
+	for _, name := range []string{"HOME", "XDG_CACHE_HOME", "GOCACHE", "GOMODCACHE", "CARGO_HOME", "RUSTUP_HOME", "npm_config_cache", "GRADLE_USER_HOME", "PNPM_STORE_DIR", "TMPDIR"} {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(name, dir)
+	}
+	oldCwd, oldAssets, oldCache := utils.FrontendCwd(), utils.AssetsBase(), utils.CacheBase()
+	t.Cleanup(func() {
+		utils.SetFrontendCwd(oldCwd)
+		utils.SetAssetsBase(oldAssets)
+		utils.SetCacheBase(oldCache)
+	})
+	utils.SetAssetsBase(filepath.Join(root, "assets"))
+	utils.SetCacheBase(filepath.Join(root, "cache"))
+	withSandboxApproval(t, false)
+	safety.SetSandboxConfig(safety.SandboxConfig{Enabled: true})
+	if !safety.SandboxActive() {
+		t.Skip("bwrap unavailable or unusable")
+	}
+	for _, frontend := range []bool{true, false} {
+		t.Run(fmt.Sprintf("frontend=%t", frontend), func(t *testing.T) {
+			project := filepath.Join(root, fmt.Sprintf("project-%t", frontend))
+			external := filepath.Join(root, fmt.Sprintf("external-%t", frontend))
+			for _, dir := range []string{project, external} {
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(external, "readable"), []byte("external-readable\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if frontend {
+				utils.SetFrontendCwd(project)
+			} else {
+				utils.SetFrontendCwd("")
+				t.Chdir(project)
+			}
+			command := "pwd; cat readable; echo project-write > " + strconv.Quote(filepath.Join(project, "allowed")) + "; echo blocked > blocked"
+			raw, err := json.Marshal(bashArgs{Command: command, Cwd: external})
+			if err != nil {
+				t.Fatal(err)
+			}
+			text, _, err := run(t, "bash", string(raw))
+			if err != nil {
+				t.Fatalf("bash: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(external, "blocked")); !os.IsNotExist(err) {
+				t.Fatalf("external cwd became writable: %v", err)
+			}
+			for _, want := range []string{external, "external-readable", "Read-only file system", "approval denied"} {
+				if !strings.Contains(text, want) {
+					t.Fatalf("missing %q: %q", want, text)
+				}
+			}
+			if data, err := os.ReadFile(filepath.Join(project, "allowed")); err != nil || string(data) != "project-write\n" {
+				t.Fatalf("trusted project write: %q %v", data, err)
+			}
+		})
 	}
 }

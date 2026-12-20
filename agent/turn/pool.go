@@ -39,6 +39,9 @@ func isParallelRound(calls []llm.ToolCall, allowed *[]string) bool {
 		if !allowedTool(call.Name, allowed) {
 			return false
 		}
+		if call.Name == "subagent" && tools.ValidateSubagentTools(call.Input, allowed) != nil {
+			return false
+		}
 		if tools.Match(call.Name, call.Input) != "" {
 			return false
 		}
@@ -172,6 +175,11 @@ func runTool(tool *tools.Tool, call llm.ToolCall) taskResult {
 func callTool(call llm.ToolCall, allowed *[]string) taskResult {
 	if !allowedTool(call.Name, allowed) {
 		return taskResult{result: "error: unknown tool " + call.Name + "; available tools: " + availableTools(allowed), outcome: wire.AbnormalOutcome("error")}
+	}
+	if call.Name == "subagent" {
+		if err := tools.ValidateSubagentTools(call.Input, allowed); err != nil {
+			return taskResult{result: safety.Scrub("error: " + err.Error()), outcome: wire.AbnormalOutcome("error")}
+		}
 	}
 	tool, ok := tools.Get(call.Name)
 	if !ok {

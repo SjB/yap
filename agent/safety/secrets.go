@@ -103,10 +103,11 @@ func IsSecretPath(p string) bool {
 	if isSecretPath(filepath.Clean(abs)) {
 		return true
 	}
-	if resolved, err := utils.ResolvePath(p); err == nil && isSecretPath(resolved) {
+	resolved, err := utils.ResolvePath(p)
+	if err != nil {
 		return true
 	}
-	return false
+	return isSecretPath(resolved)
 }
 
 // SecretPathRule builds a guard rule that pauses a call whose inspected path

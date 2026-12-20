@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,5 +74,96 @@ func TestWriteSessionScratchPath(t *testing.T) {
 	}
 	if data, err := os.ReadFile(host); err != nil || string(data) != "literal" {
 		t.Fatalf("literal path: %q %v", data, err)
+	}
+}
+
+func TestWriteSymlinkAuthorizationAndExecution(t *testing.T) {
+	project, outside := t.TempDir(), t.TempDir()
+	old := utils.FrontendCwd()
+	utils.SetFrontendCwd(project)
+	t.Cleanup(func() { utils.SetFrontendCwd(old) })
+	// This target is only inspected by the gate; never write outside test dirs.
+	dangling := filepath.Join(project, "external")
+	if err := os.Symlink("/etc/yap-test-missing-target", dangling); err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range []string{"write", "edit"} {
+		args, _ := json.Marshal(map[string]string{"path": dangling})
+		if got := Match(tool, args); got != tool+" target outside allowed write paths (pre-run)" {
+			t.Errorf("%s dangling gate: %q", tool, got)
+		}
+	}
+	// An absolute link followed by .. must be checked and opened with the
+	// same kernel path semantics. The safe target below is entirely temporary.
+	nested := filepath.Join(outside, "nested")
+	if err := os.Mkdir(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(project, "link")
+	if err := os.Symlink(nested, link); err != nil {
+		t.Fatal(err)
+	}
+	path := link + "/../result"
+	args, _ := json.Marshal(map[string]string{"path": path, "content": "written"})
+	if _, _, err := run(t, "write", string(args)); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(outside, "result")); err != nil || string(data) != "written" {
+		t.Fatalf("resolved write: %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "result")); !os.IsNotExist(err) {
+		t.Fatalf("lexically cleaned path touched: %v", err)
+	}
+	externalParent := filepath.Join(project, "external-parent")
+	if err := os.Symlink("/etc/ssh", externalParent); err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range []string{"write", "edit"} {
+		args, _ := json.Marshal(map[string]string{"path": externalParent + "/../yap-test-missing-target"})
+		if got := Match(tool, args); got != tool+" target outside allowed write paths (pre-run)" {
+			t.Errorf("%s symlink/.. gate: %q", tool, got)
+		}
+	}
+	// Follow a dangling leaf during an approved write in temporary storage.
+	leaf := filepath.Join(project, "leaf")
+	target := filepath.Join(outside, "created")
+	if err := os.Symlink(target, leaf); err != nil {
+		t.Fatal(err)
+	}
+	args, _ = json.Marshal(map[string]string{"path": leaf, "content": "created"})
+	if _, _, err := run(t, "write", string(args)); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "created" {
+		t.Fatalf("dangling write: %q, %v", data, err)
+	}
+	// Parent creation must follow the same destination, not filepath.Dir's
+	// lexical cleaning of the original symlink/.. argument.
+	args, _ = json.Marshal(map[string]string{"path": link + "/../new-parent/file", "content": "parent-created"})
+	if _, _, err := run(t, "write", string(args)); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(outside, "new-parent", "file")); err != nil || string(data) != "parent-created" {
+		t.Fatalf("resolved parent creation: %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "new-parent")); !os.IsNotExist(err) {
+		t.Fatalf("lexically cleaned parent created: %v", err)
+	}
+}
+
+func TestFileToolsSecretSymlinkComponents(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "secret")
+	if err := os.Symlink("/run/agenix.d/yap-missing-dir", link); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{link, link + "/../yap-missing-file"} {
+		for _, tool := range []string{"read", "write", "edit"} {
+			args, _ := json.Marshal(map[string]string{"path": path})
+			want := map[string]string{"read": "reads", "write": "writes", "edit": "edits"}[tool] + " a secret path"
+			if got := Match(tool, args); got != want {
+				t.Errorf("%s %q gate: %q, want %q", tool, path, got, want)
+			}
+		}
 	}
 }

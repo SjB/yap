@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,29 +12,58 @@ import (
 // (secrets.go — IsSecretPath, SecretPathRule), which reuses ResolvePath and
 // ExpandHome below as its mechanics.
 
-// ResolvePath returns the absolute, cleaned path with symlinks resolved in
-// the longest existing prefix. The non-existent tail (a file being created)
-// is re-appended, so a symlink in an existing ancestor still resolves. It
-// falls back to the cleaned absolute path when nothing resolves.
+// ResolvePath returns an absolute path, following symlinks component by
+// component before interpreting .., including links whose targets do not yet
+// exist. Missing components are retained for files being created. Other lookup
+// errors and symlink loops are returned to the caller.
 func ResolvePath(p string) (string, error) {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return "", err
-	}
-	abs = filepath.Clean(abs)
-
-	prefix, tail := abs, []string(nil)
-	for {
-		resolved, err := filepath.EvalSymlinks(prefix)
-		if err == nil {
-			if len(tail) == 0 {
-				return resolved, nil
-			}
-			return filepath.Join(append([]string{resolved}, tail...)...), nil
+	if !filepath.IsAbs(p) {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", err
 		}
-		tail = append([]string{filepath.Base(prefix)}, tail...)
-		prefix = filepath.Dir(prefix)
+		p = cwd + string(filepath.Separator) + p
 	}
+	pending := strings.Split(p, string(filepath.Separator))
+	resolved := string(filepath.Separator)
+	links := 0
+	for len(pending) > 0 {
+		part := pending[0]
+		pending = pending[1:]
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			resolved = filepath.Dir(resolved)
+			continue
+		}
+		next := filepath.Join(resolved, part)
+		info, err := os.Lstat(next)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				return "", err
+			}
+			resolved = next
+			continue
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			resolved = next
+			continue
+		}
+		links++
+		if links > 255 {
+			return "", fmt.Errorf("too many symlinks resolving %q", p)
+		}
+		target, err := os.Readlink(next)
+		if err != nil {
+			return "", err
+		}
+		if filepath.IsAbs(target) {
+			resolved = string(filepath.Separator)
+		}
+		pending = append(strings.Split(target, string(filepath.Separator)), pending...)
+	}
+	return resolved, nil
 }
 
 // ExpandHome resolves a leading ~ or ~/ in a user-supplied path to the
@@ -51,7 +81,7 @@ func ExpandHome(p string) string {
 		return h
 	}
 	if strings.HasPrefix(p, "~/") {
-		return filepath.Join(h, p[2:])
+		return h + string(filepath.Separator) + p[2:]
 	}
 	return p
 }
@@ -87,10 +117,10 @@ func ToolPath(p string) string {
 		return p
 	}
 	if cwd := FrontendCwd(); cwd != "" {
-		return filepath.Join(cwd, p)
+		return cwd + string(filepath.Separator) + p
 	}
 	if cwd, err := os.Getwd(); err == nil {
-		return filepath.Join(cwd, p)
+		return cwd + string(filepath.Separator) + p
 	}
 	return p
 }

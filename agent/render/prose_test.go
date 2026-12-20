@@ -79,6 +79,47 @@ func TestProseEscaperSplitsMarkerAcrossChunks(t *testing.T) {
 	}
 }
 
+func TestCommentOpenerGrammar(t *testing.T) {
+	for _, tc := range []struct {
+		line string
+		open bool
+	}{
+		{"<!-- yap:thinking", true},
+		{"<!--yap:thinking", true},
+		{"<!--  yap:thinking\t", true},
+		{"<!--\tyap:thinking\r", true},
+		{"<!-- legacy yap:thinking", true},
+		{"<!--/yap:thinking", true},
+		{"<!-- yap:error yap:thinking", true},
+		{"<!-- ordinary comment", false},
+		{" <!--yap:thinking", false},
+		{"<!--yap:thinking -->", false},
+		{"<!-- --> yap:thinking", false},
+		{"<!--yap:thinking payload", false},
+		{"<!--yap:thinking1", false},
+	} {
+		t.Run(tc.line, func(t *testing.T) {
+			if got := IsCommentOpener(tc.line); got != tc.open {
+				t.Fatalf("IsCommentOpener = %v, want %v", got, tc.open)
+			}
+			want := tc.line
+			if tc.open || IsMarkerLine(tc.line) {
+				want = "\\" + want
+			}
+			if got := escapeProse(t, tc.line); got != want {
+				t.Errorf("prose = %q, want %q", got, want)
+			}
+			if got := EscapeProseText(tc.line); got != want {
+				t.Errorf("steering prose = %q, want %q", got, want)
+			}
+			fenced := "```\n" + tc.line + "\n```"
+			if got := escapeProse(t, fenced); got != fenced {
+				t.Errorf("fenced comment changed: %q", got)
+			}
+		})
+	}
+}
+
 func TestEscapeCommentRoleHeading(t *testing.T) {
 	if got := escapeComment("# @user"); got != "\\# @user" {
 		t.Errorf("role heading: got %q", got)

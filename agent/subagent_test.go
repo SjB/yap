@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -35,16 +36,25 @@ func TestSubagentReplyWhileTurnRuns(t *testing.T) {
 	var out strings.Builder
 	done := make(chan error, 1)
 	go func() { done <- serve(r, &lockedWriter{mu: &mu, b: &out}) }()
-	_, _ = io.WriteString(w, `{"type":"turn","v":1,"provider":"mock","model":"m1","messages":[{"role":"user","content":"delegate"}]}`+"\n")
+	_, _ = io.WriteString(w, `{"type":"turn","v":1,"provider":"mock","model":"m1","tools":["subagent","read"],"messages":[{"role":"user","content":"delegate"}]}`+"\n")
 	// The frontend only learns the request id once the `subagent_request`
 	// frame is emitted, and the delegation registers its reply channel just
 	// before emitting that frame. Reply after the frame, as production does.
 	deadline := time.Now().Add(5 * time.Second)
+	var requestID string
 	for {
 		mu.Lock()
-		seen := strings.Contains(out.String(), `"type":"subagent_request"`)
+		for _, line := range strings.Split(out.String(), "\n") {
+			var frame struct {
+				Type string `json:"type"`
+				ID   string `json:"id"`
+			}
+			if json.Unmarshal([]byte(line), &frame) == nil && frame.Type == "subagent_request" {
+				requestID = frame.ID
+			}
+		}
 		mu.Unlock()
-		if seen {
+		if requestID != "" {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -52,7 +62,11 @@ func TestSubagentReplyWhileTurnRuns(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	_, _ = io.WriteString(w, `{"type":"subagent_result","id":"1","result":"Session: child.md\nfound it"}`+"\n")
+	reply, err := json.Marshal(map[string]string{"type": "subagent_result", "id": requestID, "result": "Session: child.md\nfound it"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Write(append(reply, '\n'))
 	_ = w.Close()
 	select {
 	case err := <-done:
@@ -66,6 +80,37 @@ func TestSubagentReplyWhileTurnRuns(t *testing.T) {
 	defer mu.Unlock()
 	if calls != 2 || !strings.Contains(out.String(), "Session: child.md") || !strings.Contains(out.String(), "done") {
 		t.Fatalf("calls=%d output=%q", calls, out.String())
+	}
+}
+
+func TestSubagentCannotEscalateParentTools(t *testing.T) {
+	for _, name := range []string{"bash", "mcp_example_query", "mcp_example_delete"} {
+		t.Run(name, func(t *testing.T) {
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				if calls == 1 {
+					args, _ := json.Marshal(map[string]any{"system": "Scout", "task": "look", "tools": []string{name}})
+					payload, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"tool_calls": []any{map[string]any{
+						"index": 0, "id": "c1", "type": "function", "function": map[string]any{"name": "subagent", "arguments": string(args)},
+					}}}}}})
+					testutil.SSE(w, string(payload), `{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`)
+				} else {
+					testutil.SSE(w, `{"choices":[{"delta":{"content":"done"}}]}`)
+				}
+			}))
+			defer srv.Close()
+			testutil.WriteConfig(t, `"mock":{"base_url":"`+srv.URL+`/v1","api_key_env":"YAP_TEST_KEY"}`)
+			t.Setenv("YAP_TEST_KEY", "k")
+			var out strings.Builder
+			err := serve(strings.NewReader(`{"type":"turn","v":1,"provider":"mock","model":"m1","tools":["subagent","read","mcp_example"],"messages":[{"role":"user","content":"delegate"}]}`+"\n"), &out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if calls != 2 || !strings.Contains(out.String(), "not permitted by the parent") || strings.Contains(out.String(), `"type":"subagent_request"`) {
+				t.Fatalf("calls=%d output=%q", calls, out.String())
+			}
+		})
 	}
 }
 

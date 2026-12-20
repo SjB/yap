@@ -110,10 +110,22 @@ function M.start(parent, ev)
     reply("error: subagent requires a nonempty tools list chosen by the caller")
     return
   end
+  local parent_fm = frontmatter.parse(vim.api.nvim_buf_get_lines(parent, 0, -1, false))
+  local parent_tools = parent_fm and parent_fm.tools
+  local permitted = {}
+  if parent_tools then
+    for _, name in ipairs(parent_tools) do
+      permitted[name] = true
+    end
+  end
   local seen = {}
   for _, name in ipairs(allowed) do
     if type(name) ~= "string" or not name:match("^[%w_%-]+$") or name == "subagent" or seen[name] then
       reply("error: invalid subagent tool " .. tostring(name))
+      return
+    end
+    if parent_tools and #parent_tools > 0 and not permitted[name] then
+      reply("error: subagent tool " .. name .. " is not permitted by the parent")
       return
     end
     seen[name] = true

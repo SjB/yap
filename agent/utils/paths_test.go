@@ -120,3 +120,54 @@ func TestResolvePath(t *testing.T) {
 		t.Fatalf("resolve tail: got %q want %q", got, want)
 	}
 }
+
+func TestResolvePathSymlinkComponents(t *testing.T) {
+	dir := t.TempDir()
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(real, "outside", "missing")
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, want string }{
+		{link, target},
+		{link + "/child", target + "/child"},
+		{link + "/../file", filepath.Join(real, "outside", "file")},
+	} {
+		got, err := ResolvePath(tc.path)
+		if err != nil || got != tc.want {
+			t.Errorf("ResolvePath(%q) = %q, %v; want %q", tc.path, got, err, tc.want)
+		}
+	}
+	relative := filepath.Join(dir, "relative")
+	if err := os.Symlink("outside/missing", relative); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ResolvePath(relative); err != nil || got != target {
+		t.Fatalf("relative dangling link = %q, %v", got, err)
+	}
+	loop := filepath.Join(dir, "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolvePath(loop); err == nil {
+		t.Fatal("symlink loop accepted")
+	}
+}
+
+func TestToolPathPreservesSymlinkDotDot(t *testing.T) {
+	dir := t.TempDir()
+	old := FrontendCwd()
+	SetFrontendCwd(dir)
+	t.Cleanup(func() { SetFrontendCwd(old) })
+	t.Setenv("HOME", dir)
+	want := dir + "/link/../file"
+	for _, p := range []string{"link/../file", "~/link/../file", want} {
+		if got := ToolPath(p); got != want {
+			t.Errorf("ToolPath(%q) = %q; want %q", p, got, want)
+		}
+	}
+}

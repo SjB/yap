@@ -25,9 +25,18 @@ func RoleHeading(line string) (string, bool) {
 	return m[1], true
 }
 
+// commentOpenRe also accepts historical noncanonical marker spacing/prefixes.
+var commentOpenRe = regexp.MustCompile(`^<!--.*yap:[A-Za-z]+\s*$`)
+
+// IsCommentOpener reports whether line opens a multi-line yap comment.
+// Lua's structure.COMMENT_OPEN must agree with this grammar.
+func IsCommentOpener(line string) bool {
+	return commentOpenRe.MatchString(line) && !strings.Contains(line, "-->")
+}
+
 // IsMarkerLine reports whether line starts a yap marker opener or closer
-// (`<!-- yap:...` or `<!-- /yap:...`). Shared with the document parser so the
-// tokens the writer escapes are exactly the tokens the parser skips.
+// (`<!-- yap:...` or `<!-- /yap:...`). Multi-line comments also have the
+// historical grammar recognized by IsCommentOpener.
 func IsMarkerLine(line string) bool {
 	return strings.HasPrefix(line, "<!-- yap:") || strings.HasPrefix(line, "<!-- /yap:")
 }
@@ -40,7 +49,7 @@ func IsMarkerLine(line string) bool {
 // the line-start-anchored Lua parsers (and treesitter for tags) no longer
 // match.
 func escapeProseLine(line string) string {
-	if IsMarkerLine(line) {
+	if IsMarkerLine(line) || IsCommentOpener(line) {
 		return "\\" + line
 	}
 	if _, ok := RoleHeading(line); ok {

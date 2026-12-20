@@ -2,6 +2,7 @@ package tools
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,44 @@ func resetSubagentGlobals() func() {
 		SubagentReplies, SubagentProgresses = oldReplies, oldProgress
 		subagentWait, subagentInactivityWait = oldWait, oldInactivity
 		subagentID.Store(oldID)
+	}
+}
+
+func TestSubagentToolSubset(t *testing.T) {
+	restricted := []string{"subagent", "read", "mcp_example", "mcp_example_query"}
+	empty := []string{}
+	for _, tc := range []struct {
+		name   string
+		parent *[]string
+		tools  []string
+		want   string
+	}{
+		{"bash escalation", &restricted, []string{"bash"}, "not permitted by the parent"},
+		{"MCP escalation", &restricted, []string{"mcp_other_query"}, "not permitted by the parent"},
+		{"loader is not a group", &restricted, []string{"mcp_example_delete"}, "not permitted by the parent"},
+		{"empty parent", &empty, []string{"read"}, "not permitted by the parent"},
+		{"subset", &restricted, []string{"read", "mcp_example_query"}, ""},
+		{"loader subset", &restricted, []string{"mcp_example"}, ""},
+		{"unrestricted runtime name", nil, []string{"mcp_future_query"}, ""},
+		{"nested delegation", nil, []string{"subagent"}, "invalid subagent tool"},
+		{"duplicate", nil, []string{"read", "read"}, "invalid subagent tool"},
+		{"empty list", nil, []string{}, "nonempty tools list"},
+		{"invalid name", nil, []string{"read,write"}, "invalid subagent tool"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(subagentArgs{System: "Scout", Task: "look", Tools: tc.tools})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = ValidateSubagentTools(raw, tc.parent)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("wanted %q, got %v", tc.want, err)
+			}
+		})
 	}
 }
 

@@ -272,7 +272,11 @@ MCP SERVERS                                                   *yap-mcp*
   Copy useful results to session assets before returning durable references.
   Custom wrappers are not assumed to accept Playwright flags.
 
-  HTTP servers receive no local output settings. Resource-link URIs remain
+  HTTP servers receive no local output settings. HTTP redirects must remain
+  on the configured endpoint's origin (scheme, hostname and effective port).
+  Cross-origin redirects fail before sending; configured credential headers
+  are never attached to a different origin.
+  Resource-link URIs remain
   server references, not verified local files. Export/download files using
   the server's tools and import them locally before returning host paths.
   Yap does not automatically fetch MCP resources or import binary media.
@@ -1240,9 +1244,25 @@ the session's assets dir, the session cache dir, the XDG cache home, and the
 off-XDG tool caches (Go modules, Cargo, rustup, npm, Maven, Gradle, pnpm) — so
 `go test`/`nix`/`cargo`/`npm` don't trip the barrier — and any `allow_write`
 entries from the `sandbox` config block.
+The project writable anchor comes from the frontend's live |:pwd|, falling
+back to the backend process cwd when no frontend cwd was supplied. The bash
+tool's `cwd` argument changes only where the command executes; it does not
+make that directory writable.
 The same allowlist also bounds the `write` and `edit` tools (see above), so
 every mutating path — bash, write, edit — shares one definition of "where the
-agent may write".
+agent may write". File-path checks follow symlinks, including dangling links,
+before interpreting `..`. Resolution errors require approval. Writes create
+parents at the resolved destination. These checks do not prevent another
+process from changing the filesystem between approval and opening a file.
+
+Bash subprocesses receive a filtered environment, including approved commands
+and unsandboxed retries. Recognized credential variables and configured
+provider-key and MCP-header source variables are removed; runtime and build
+variables remain. Credential-bearing `NIX_CONFIG` is removed as a whole.
+Authenticated CLI commands may therefore need their own credential setup;
+approval does not restore inherited secrets. This is best-effort filtering,
+not confidentiality isolation: unusual secret names, credential sockets,
+helpers and readable files remain separate risks.
 
 When a command's output contains "Read-only file system", the turn pauses
 with "bash hit read-only filesystem; rerun unsandboxed". This is the single
@@ -1328,8 +1348,12 @@ model, and returns only its answer to the parent. It does not inherit the
 parent's conversation history. Brief it on relevant decisions and constraints;
 when history matters, grant `sessions` and supply a session path or search
 terms (see |yap-history|). The calling model chooses
-its permitted tool names per call, including runtime-discovered MCP tools. The
-child's system prompt is supplied in `system`, with an optional `name` for
+its permitted tool names per call, including runtime-discovered MCP tools.
+A restricted parent may grant only exact names in its effective tool allowlist;
+requests outside that list fail before a child is created. MCP loader names
+do not grant access to the server's other tools. Unrestricted parents may
+still select runtime-discovered tool names. Delegation cannot grant `subagent`.
+The child's system prompt is supplied in `system`, with an optional `name` for
 its picker label; without `model` it uses the parent's combo. The normal
 approval guard and sandbox still apply. An agent session is internal to the
 conversation that spawned it: the single sessions() picker nests it under its

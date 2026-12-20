@@ -572,15 +572,16 @@ func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, er
 	}
 	// projectDir is the sandbox's writable allowlist anchor: the frontend cwd
 	// when set, else the backend's own cwd (a one-shot `yap send`).
-	projectDir := a.Cwd
+	projectDir := utils.FrontendCwd()
 	if projectDir == "" {
 		projectDir, _ = os.Getwd()
 	}
 
 	buildCmd := func() *exec.Cmd {
 		cmd := exec.Command("bash", "-c", a.Command)
+		cmd.Env = safety.FilterEnvironment(os.Environ())
 		if tmp := utils.SessionTmp(); tmp != "" {
-			cmd.Env = append(os.Environ(), "TMPDIR="+tmp)
+			cmd.Env = append(cmd.Env, "TMPDIR="+tmp)
 		}
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own process group
 		if a.Cwd != "" {
@@ -607,7 +608,7 @@ func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, er
 // unsandboxed; approval re-runs it, denial returns the sandboxed failure. A
 // deny-read shadow is silent by design and never escalates.
 func runSandboxed(command, projectDir string, buildCmd func() *exec.Cmd, timeout time.Duration, outcome **wire.ToolOutcome) (string, error) {
-	text, exit, err := wire.RunStreamedOutcome("bash", command, safety.SandboxWrap(command, projectDir), timeout, outcome)
+	text, exit, err := wire.RunStreamedOutcome("bash", command, safety.SandboxWrap(command, projectDir, buildCmd().Dir), timeout, outcome)
 	if err != nil {
 		return text, err // bwrap start failure (should not happen: SandboxActive() probed it)
 	}

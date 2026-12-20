@@ -6,6 +6,7 @@ local frontmatter = require("harness.model.frontmatter")
 local HEAD = "^# @(%a+)%s*$"
 local TOOL_OPEN = "^<!%-%- yap:tool"
 local TOOL_CLOSE = "^<!%-%- /yap:tool"
+-- COMMENT_OPEN mirrors Go's render.IsCommentOpener; both retain legacy forms.
 local COMMENT_OPEN = "^<!%-%-.*yap:%a+%s*$"
 -- Any yap marker opener or closer line: `<!-- yap:...` or `<!-- /yap:...`.
 local MARKER_LINE = "^<!%-%- /?yap:"

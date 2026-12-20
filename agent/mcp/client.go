@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -59,10 +60,14 @@ func dialServer(ctx context.Context, name string, cfg ServerConfig) (serverClien
 			}
 			headers[name] = v
 		}
+		httpClient, err := headerClient(cfg.URL, headers)
+		if err != nil {
+			return nil, err
+		}
 		t = &sdk.StreamableClientTransport{
 			Endpoint:             cfg.URL,
 			DisableStandaloneSSE: true, // tools are request/response; no server push needed
-			HTTPClient:           headerClient(headers),
+			HTTPClient:           httpClient,
 		}
 	}
 
@@ -188,21 +193,51 @@ func resolveHeader(spec string) (string, error) {
 	return prefix + v, nil
 }
 
-// headerClient returns an HTTP client that sets headers on every request, or
-// nil when no headers are configured.
-func headerClient(headers map[string]string) *http.Client {
-	if len(headers) == 0 {
-		return nil
+// headerClient binds configured headers and redirects to the endpoint's origin.
+func headerClient(endpoint string, headers map[string]string) (*http.Client, error) {
+	origin, err := url.Parse(endpoint)
+	if err != nil || origin.Hostname() == "" || (origin.Scheme != "http" && origin.Scheme != "https") {
+		return nil, fmt.Errorf("invalid MCP HTTP endpoint")
 	}
-	return &http.Client{Transport: headerRoundTripper{base: http.DefaultTransport, headers: headers}}
+	return &http.Client{
+		Transport: headerRoundTripper{base: http.DefaultTransport, headers: headers, origin: origin},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if !sameOrigin(origin, req.URL) {
+				return fmt.Errorf("MCP cross-origin redirect rejected")
+			}
+			if len(via) >= 10 {
+				return fmt.Errorf("stopped after 10 redirects")
+			}
+			return nil
+		},
+	}, nil
+}
+
+func sameOrigin(a, b *url.URL) bool {
+	return strings.EqualFold(a.Scheme, b.Scheme) &&
+		strings.EqualFold(a.Hostname(), b.Hostname()) && effectivePort(a) == effectivePort(b)
+}
+
+func effectivePort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	if strings.EqualFold(u.Scheme, "https") {
+		return "443"
+	}
+	return "80"
 }
 
 type headerRoundTripper struct {
 	base    http.RoundTripper
 	headers map[string]string
+	origin  *url.URL
 }
 
 func (rt headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if !sameOrigin(rt.origin, req.URL) {
+		return nil, fmt.Errorf("MCP cross-origin request rejected")
+	}
 	r2 := req.Clone(req.Context())
 	for k, v := range rt.headers {
 		r2.Header.Set(k, v)
