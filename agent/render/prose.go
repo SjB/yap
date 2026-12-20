@@ -120,14 +120,6 @@ func (p *ProseEscaper) Flush() {
 	p.w.Flush()
 }
 
-// FenceCloser returns the fence that would close the current code block.
-func (p *ProseEscaper) FenceCloser() string {
-	if !p.inFence {
-		return ""
-	}
-	return strings.Repeat(string(p.fenceChar), p.fenceLen)
-}
-
 // writeLine classifies one complete line and writes it, with a trailing
 // newline when nl is set (i.e. the line came from a real newline in the
 // stream, not from the final partial Flush).

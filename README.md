@@ -97,25 +97,6 @@ and other tools too. See the jail setup below.
 
 ## First run
 
-If you already use an ACP agent such as OpenCode, build the Yap binary in
-step 1 below and install the Neovim plugin. Use the agent's existing login
-and configuration by adding its launch command to your Neovim setup.
-
-```lua
-require("harness").setup({
-  acp_agents = { opencode = { "opencode", "acp" } },
-})
-```
-
-Run `:Yap acp`, type under `# @user`, and press `<C-s>`. Use
-`:Yap acp:opencode` to select the profile directly. The agent manages its
-model, tools, permissions and sandbox. Yap saves the transcript as Markdown
-and asks for explicit approval when the agent requests it. Follow-ups use
-the original open session. After stopping, reopening, or losing the agent,
-start a new ACP session. See `:help yap-acp`.
-
-For Yap's built-in agent, follow the full setup below.
-
 You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
 `PATH`. Install `bwrap` (bubblewrap) on Linux for the bash sandbox.
 

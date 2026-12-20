@@ -31,12 +31,6 @@
 // The one-shot `yap send` inverts the framing: plain content on stdout and
 // the frames on stderr.
 //
-// `yap serve --acp command [args...]` keeps the same UI framing and launches
-// one ACP agent for the buffer. The turn uses provider "acp", the configured
-// profile name as model, and the transcript ending at the user draft.
-// Cancellation interrupts the ACP prompt. An approval_request with manual
-// set requires explicit approval for that request.
-//
 // Parallel rounds on the framed content writer use tool_slot frames instead of
 // text frames for their regions. tool_slot creates a complete empty region;
 // tool_slot_state marks it running; tool_slot_result inserts rendered content

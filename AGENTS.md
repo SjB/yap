@@ -61,7 +61,7 @@ The full contracts and rationale live in [doc/design-rules.md](doc/design-rules.
 Keep their `R-*` slugs stable when moving or updating rules.
 
 - [Conversation document and persistence](doc/design-rules.md#conversation-document-and-persistence):
-  parsing, attachments, ACP sessions, context, caching, cost guards, session files,
+  parsing, attachments, context, caching, cost guards, session files,
   frontmatter, templates, skills, scratch sections and eval.
 - [Backend and wire protocol](doc/design-rules.md#backend-and-wire-protocol):
   provider adapters, retries and the framed stream.

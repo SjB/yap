@@ -23,7 +23,6 @@
 package main
 
 import (
-	"boers.email/yap/agent/acp"
 	"boers.email/yap/agent/auth"
 	"boers.email/yap/agent/config"
 	"boers.email/yap/agent/llm/goai"
@@ -82,15 +81,7 @@ func main() {
 			os.Exit(1)
 		}
 	case "serve":
-		var command []string
-		if len(os.Args) > 2 {
-			if len(os.Args) < 4 || os.Args[2] != "--acp" {
-				fmt.Fprintln(os.Stderr, "usage: yap serve [--acp command [args...]]")
-				os.Exit(2)
-			}
-			command = os.Args[3:]
-		}
-		if err := serveWithAgent(os.Stdin, os.Stdout, command); err != nil {
+		if err := serve(os.Stdin, os.Stdout); err != nil {
 			turn.CloseMCP()
 			fmt.Fprintln(os.Stderr, "yap:", err)
 			os.Exit(1)
@@ -241,10 +232,6 @@ func serveLog(format string, args ...any) {
 // connections, background jobs) across turns and frames all Go→Lua traffic on
 // one stdout channel (R-framed-stream).
 func serve(in io.Reader, out io.Writer) error {
-	return serveWithAgent(in, out, nil)
-}
-
-func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 	tools.SubagentReplies = make(map[string]chan tools.SubagentReply)
 	tools.SubagentProgresses = make(map[string]chan tools.SubagentProgress)
 	tools.NewSubagentStop()
@@ -257,17 +244,8 @@ func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 	}()
 	oldOut := wire.SetFrameWriter(out)
 	defer wire.SetFrameWriter(oldOut)
-	type queuedTurn struct {
-		line   []byte
-		ctx    context.Context
-		cancel context.CancelFunc
-	}
-	requests := make(chan queuedTurn, serveQueueCapacity)
+	requests := make(chan []byte, serveQueueCapacity)
 	readErr := make(chan error, 1)
-	var external acp.Client
-	defer external.Close()
-	connection, closeConnection := context.WithCancel(context.Background())
-	defer closeConnection()
 
 	// Mid-turn injections: a channel the currently-running turn polls for
 	// steering messages and model switches. Scoped to one turn at a time —
@@ -298,8 +276,6 @@ func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 	}
 
 	go func() {
-		defer closeConnection()
-		var cancelACP context.CancelFunc
 		scanner := bufio.NewScanner(in)
 		scanner.Buffer(make([]byte, 4096), 16*1024*1024)
 		for scanner.Scan() {
@@ -356,12 +332,6 @@ func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 						push(ch, boundaryUpdate{provider: reply.Provider, model: reply.Model})
 					}
 				case "cancel":
-					if len(command) != 0 {
-						if cancelACP != nil {
-							cancelACP()
-						}
-						continue
-					}
 					stopMu.Lock()
 					stopRequested = true
 					stopMu.Unlock()
@@ -369,17 +339,9 @@ func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 					tools.BroadcastSubagentStop()
 				}
 			case "turn":
-				req := queuedTurn{line: line}
-				if len(command) != 0 {
-					req.ctx, req.cancel = context.WithCancel(connection)
-				}
 				select {
-				case requests <- req:
-					cancelACP = req.cancel
+				case requests <- line:
 				default:
-					if req.cancel != nil {
-						req.cancel()
-					}
 					serveLog("too many pending turns (capacity %d)", serveQueueCapacity)
 				}
 			default:
@@ -393,24 +355,15 @@ func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 	// Native history for this session's buffer (R-prompt-cache).
 	var native turn.NativeHistory
 
-	for queued := range requests {
+	for line := range requests {
 		var req serveRequest
-		err := json.Unmarshal(queued.line, &req)
+		err := json.Unmarshal(line, &req)
 		if err != nil {
 			err = wire.CodedError{Code: wire.CodeParse, Err: err}
 		} else if req.V != 1 {
 			err = wire.CodedError{Code: wire.CodeInvalidReq, Err: fmt.Errorf("unsupported protocol version %d (want 1)", req.V)}
 		} else if req.Provider == "" || req.Model == "" {
 			err = wire.CodedError{Code: wire.CodeInvalidParam, Err: fmt.Errorf("provider and model are required")}
-		} else if len(command) != 0 {
-			if req.Provider != "acp" || req.Tools != nil || req.System != "" {
-				err = wire.CodedError{Code: wire.CodeInvalidParam, Err: fmt.Errorf("ACP sessions use the external agent's tools and instructions")}
-			} else {
-				wire.SeedApprovalSeq(req.ApprovalSeq)
-				err = external.Run(queued.ctx, command, req.Cwd, req.Transcript, req.Context)
-			}
-		} else if req.Provider == "acp" {
-			err = wire.CodedError{Code: wire.CodeInvalidParam, Err: fmt.Errorf("ACP requires a configured agent command")}
 		} else {
 			wire.SeedApprovalSeq(req.ApprovalSeq)
 			updateMu.Lock()
@@ -434,9 +387,6 @@ func serveWithAgent(in io.Reader, out io.Writer, command []string) error {
 				updateCh = nil
 			}
 			updateMu.Unlock()
-		}
-		if queued.cancel != nil {
-			queued.cancel()
 		}
 		emitTerminal(err)
 	}

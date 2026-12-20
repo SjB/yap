@@ -269,14 +269,9 @@ function M.new(opts)
   vim.b[buf].yap_model = opts.model or model
   vim.b[buf].yap_project_cwd = vim.fs.normalize(vim.fn.getcwd())
 
-  local lines = { "# @user", "" }
-  if vim.b[buf].yap_provider == "acp" then
-    vim.b[buf].yap_acp_new = not (opts.hidden or opts.agent or opts.system or opts.tools)
-  else
-    lines = { "# @system", "" }
-    vim.list_extend(lines, vim.split(vim.b[buf].yap_system or system.prompt(), "\n", { plain = true }))
-    vim.list_extend(lines, { "", "# @user", "" })
-  end
+  local lines = { "# @system", "" }
+  vim.list_extend(lines, vim.split(vim.b[buf].yap_system or system.prompt(), "\n", { plain = true }))
+  vim.list_extend(lines, { "", "# @user", "" })
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   frontmatter.sync(buf) -- prepend the session's model state (R-buffer-only-state: it lives in the buffer)
   -- Create the session file up front so the buffer is file-backed from
@@ -441,9 +436,6 @@ function M.fork(name)
   local source = vim.api.nvim_get_current_buf()
   if not vim.b[source].yap then
     return nil, ":YapFork only works in a yap session"
-  end
-  if vim.b[source].yap_provider == "acp" then
-    return nil, "open a fresh ACP session with :Yap acp"
   end
   local path, err = session.fork(source, name, running[source] ~= nil)
   if not path then

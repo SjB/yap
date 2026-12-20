@@ -403,24 +403,6 @@ local function check_mcp()
   return item(name, "ok", lines)
 end
 
-local function check_acp()
-  local name = "ACP agents"
-  local profiles = vim.tbl_keys(require("harness").config.acp_agents)
-  if #profiles == 0 then
-    return item(name, "info", { "none configured" })
-  end
-  table.sort(profiles)
-  local lines, status = {}, "ok"
-  for _, profile in ipairs(profiles) do
-    local command, err = require("harness.client.acp").command(profile)
-    if err then
-      status = "warn"
-    end
-    lines[#lines + 1] = profile .. ": " .. (err or command[1])
-  end
-  return item(name, status, lines)
-end
-
 -- ─── entry points ──────────────────────────────────────────────────────────
 
 --- Every check, in report order, as { name, status, lines } items. Status is
@@ -438,7 +420,6 @@ function M.collect()
     { "Session data", check_sessions },
     { "Model cache", check_model_cache },
     { "MCP servers", check_mcp },
-    { "ACP agents", check_acp },
   }
   local out = {}
   for _, c in ipairs(checks) do

@@ -6,10 +6,6 @@ vim.g.loaded_yap = true
 vim.api.nvim_create_user_command("Yap", function(cmd)
   local opts = {}
   local arg = cmd.args and vim.trim(cmd.args) or ""
-  if arg == "acp" or arg:match("^acp:") then
-    require("harness.client.acp").open(arg:match("^acp:(.*)$"))
-    return
-  end
   if arg ~= "" then
     -- A transcript anywhere: `:Yap path/to/file.md` opens the session at
     -- that file, `:Yap path/to/dir` drops `session.md` inside it. Everything

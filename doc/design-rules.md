@@ -10,9 +10,9 @@ The send pipeline: the buffer becomes a request and comes back as a reply.
 
 #### R-buffer-only-state — The buffer is the only conversation state
 
-Neither the Lua side nor the Go binary may keep native conversation state between turns.
-The validated native-replay cache (R-prompt-cache) derives from the buffer. Optional
-external agent sessions follow R-acp-sessions.
+Neither the Lua side nor the Go binary may keep message state between turns — the one
+sanctioned exception is the validated native-replay cache (R-prompt-cache), which is a
+cache, never conversation state.
 
 An explicit `![FILE: name](file:///...)` reference in a user message is an image
 attachment: on send, standalone absolute PNG/JPEG paths in user messages are imported
@@ -23,26 +23,6 @@ is self-contained on another machine.
 
 Why: branching by deletion, prefill by editing, and undo-tree navigation only work if
 the buffer is the single source of truth.
-
-#### R-acp-sessions — An explicit ACP profile delegates conversation state to the external agent
-
-An ACP profile is a user-configured argv list and uses agent-owned authentication,
-instructions, models, tools, permissions, and conversation state. The saved markdown
-records what happened. It can be reopened for reading. A new ACP conversation starts
-from an empty session. A follow-up sends only the live trailing user draft and any
-request-only context, with the original working directory and unchanged sent history.
-Yap compares a digest of the transcript prefix and detects edits during streaming.
-The agent session ID is process-local. A stop, failure, or lost connection requires a
-fresh ACP session. This prevents a local transcript from silently disagreeing with
-the context an agent retained.
-
-Go hosts the ACP v1 subprocess and projects its stream onto existing Yap frames.
-Client-side filesystem and terminal capabilities are omitted. Permission callbacks
-require explicit, one-time decisions. The first stop cancels the external prompt and
-settles pending permissions as cancelled. Queue works after successful completion.
-Native model switches, steering, cost estimates, tool allowlists, subagent delegation,
-context clearing, compaction and forks apply to native sessions. ACP attachments use
-the existing image conversion when the external agent advertises image support.
 
 #### R-markers-not-sent — `<!-- yap:* -->` marker regions are never sent as buffer text
 
@@ -145,7 +125,7 @@ through `harness.model.context`; its output is evaluated at send time and append
 the most recent user message, never stored in the buffer. A changing tail can break
 cross-turn prefix reuse because it is absent from the stored transcript
 (R-prompt-cache). The `# About Yap` boilerplate is the first system message of every
-native turn, independent of `agents_file` and never written into the session file. Its session-files
+turn, independent of `agents_file` and never written into the session file. Its session-files
 section reports runtime paths and storage semantics; scratch workflow and deliverable
 conventions belong in the configured `agents_file`, not the built-in prompt.
 
@@ -223,7 +203,7 @@ turn. Any miss — edited assistant prose, tool result or thinking block, `:YapC
 falls back to the flattening path, and the buffer stays fully editable: an edit to any
 visible part takes effect on the next send (R-buffer-only-state).
 
-#### R-cost-guard — Every native agent turn reaches the cost guard, and a subagent is never blocked
+#### R-cost-guard — Every send path goes through the pre-send cost guard, and a subagent is never blocked
 
 `stream.send()` is the single funnel for a turn: the send key, a queued `# @queue`, a
 `# @steer`, and a subagent's first turn all reach it. The cost guard
@@ -244,8 +224,7 @@ Two consequences that are easy to break by accident:
 Two bounded one-shot `yap send` routes bypass the guard: session titling
 (`describe.lua`) and `:YapEval!` (`eval.lua`). Both send one tool-less request with no
 history, so they carry no re-billing risk; a new model route must either call the guard
-or be justified here as an equally bounded one-shot. ACP routes use agent-owned pricing
-and configuration (R-acp-sessions). The estimate (context × 2 steps at
+or be justified here as an equally bounded one-shot. The estimate (context × 2 steps at
 the uncached input rate) errs high and is never an accounting figure — the audit's
 `usage` lines are. No price in the catalog means no guard.
 
@@ -282,7 +261,7 @@ first reply. Saves follow every turn exit, including errors and a cancelled stop
 go through `:write!` (not `writefile()`): the buffer owns the file, so `:w`, mtime
 bookkeeping and E13 behave normally.
 
-For native turns, the first stop finishes the current model response and its tool calls without cancelling
+The first stop finishes the current model response and its tool calls without cancelling
 them, then stops before another model step; the serve backend survives. A second stop
 while that work runs terminates the backend and its tracked tool processes, finishing
 the turn as cancelled and starting a new backend on the next send. While a stop is

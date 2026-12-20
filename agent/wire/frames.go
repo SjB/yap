@@ -149,14 +149,6 @@ func EmitApprovalRequest(id, command, tool, reason string) {
 	writeFrameLocked(map[string]any{"type": "approval_request", "id": id, "command": command, "tool": tool, "reason": reason})
 }
 
-func EmitManualApprovalRequest(command, tool, reason string) string {
-	id := fmt.Sprintf("approval-%d", approvalSeq.Add(1))
-	frameMu.Lock()
-	defer frameMu.Unlock()
-	writeFrameLocked(map[string]any{"type": "approval_request", "id": id, "command": command, "tool": tool, "reason": reason, "manual": true})
-	return id
-}
-
 // EmitSubagentRequest writes one `subagent_request` frame — a request the
 // frontend answers with a subagent_result.
 func EmitSubagentRequest(id, name, system, model, task string, tools []string) {
