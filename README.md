@@ -153,8 +153,10 @@ and MCP setup.
 | `<leader>g` | Open or close Yap Board.                            |
 | `+` / `g+`  | Pick a saved session in this project / all projects. |
 | `<C-Enter>` | Pick a template.                                    |
+| `<leader>k` | Pick and merge a skill, including user-only skills.  |
 
-In scratch, `<C-Enter>` inserts template text at the cursor without sending.
+In scratch, `<C-Enter>` inserts template text and `<leader>k` inserts a skill
+body at the cursor without sending.
 All shortcuts are configurable through `setup({ keymaps = ... })`.
 See `:help yap-keymaps` for the full set.
 

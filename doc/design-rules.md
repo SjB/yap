@@ -349,12 +349,25 @@ re-derived from the audit log on open (and a fork restarts it).
 wrapped automatically; a leading `# @role` heading (including `# @user`) is used as-is,
 and append_message reuses the trailing heading when it already has that role, so a
 `# @user` heading never duplicates. A plain template insert sends immediately; a
-mid-turn insert steers. `skills_dir` files merge into the `# @system` message and so
-carry no `# @user`/`# @assistant` headings of their own (except an agent skill that
-quotes the message format). A skill's optional frontmatter may carry `description:` for
-the skills intro (`skills_intro_lines`) and is stripped on insert. Nothing else is
-auto-loaded: the name-and-description list is injected request-only through the About
-Yap prefix, never the buffer.
+mid-turn insert steers. Skills are always discovered from both `skills_dir` and the
+current Neovim cwd's `.agents/skills`, accepting `<name>.md` and `<name>/SKILL.md`
+in either root. Project-local skills win duplicate names; within one root the flat
+file wins over the same-name directory. Discovery refreshes on every send and cwd
+change. `insert(name)` uses discovered skills, but templates win name collisions.
+`pick_skill()` opens a skills-only picker, including user-only skills, and applies
+its selected skill directly even when a template shares its name. Its configurable
+`keymaps.pick_skill` binding defaults to `<leader>k` in normal and insert mode in
+sessions and scratch; scratch inserts the body at the cursor without sending.
+Skill bodies merge into the `# @system` message and so carry no
+`# @user`/`# @assistant` headings of their own (except an agent skill that quotes the
+message format). Optional frontmatter may carry `description:` and is stripped on
+insert. Only the skills intro (`skills_intro_lines`), listing names, descriptions and
+actual file paths, is injected request-only through the About Yap prefix, never the
+buffer; full skill bodies are not auto-loaded. A skill with frontmatter
+`disable-model-invocation: true` is omitted entirely from this intro (name,
+description and path), but remains available through explicit user `insert(name)`.
+Filtering happens after name precedence, so a disabled project-local skill does not
+expose a same-name configured skill.
 
 Why: the buffer stays the only state (R-buffer-only-state), and templates and skills are
 just text, so one insert command covers compaction, snippets and skills.

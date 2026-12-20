@@ -504,6 +504,16 @@ function M.scratch_toggle(buf, anchor)
         insert_template()
       end, { buf = scratch, silent = true, desc = "yap: insert template in scratch" })
     end
+    if cfg.keymaps.pick_skill ~= "" then
+      local pick_skill = function()
+        require("harness").pick_skill({ at_cursor = true })
+      end
+      vim.keymap.set("n", cfg.keymaps.pick_skill, pick_skill, { buf = scratch, silent = true, desc = "yap: pick skill" })
+      vim.keymap.set("i", cfg.keymaps.pick_skill, function()
+        vim.cmd.stopinsert()
+        pick_skill()
+      end, { buf = scratch, silent = true, desc = "yap: pick skill" })
+    end
     if cfg.keymaps.send ~= "" then
       vim.keymap.set("n", cfg.keymaps.send, function()
         M.scratch_send(scratch)
