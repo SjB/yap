@@ -219,11 +219,11 @@ local function frontmatter_candidates(p)
   return {}
 end
 
---- A `read` whose target lies under skills_dir is a skill load, worth its own
+--- A `read` whose target lies under a skill root is a skill load, worth its own
 --- marker. Detection keys off the tool header (name + arguments), so it uses
 --- the transcript's own record and never guesses from result content.
 local function normalize_path(p)
-  return paths.expand_home(p):gsub("/+$", "")
+  return (paths.expand_home(p):gsub("/+$", ""))
 end
 
 -- The read tool accepts a trailing :START-END line range on the path; strip
@@ -285,14 +285,12 @@ local function skill_candidate(p, buf, start)
   if type(path) ~= "string" or path == "" then
     return nil
   end
-  local dir = require("harness").config.skills_dir
-  if not dir or dir == "" then
-    return nil
-  end
-  dir = normalize_path(dir)
-  path = normalize_path(strip_line_range(path))
-  if path == dir or vim.startswith(path, dir .. "/") then
-    return badge("skill", "[skill] ", "YapBadgeComment", RANK.skill)
+  path = vim.fs.abspath(normalize_path(strip_line_range(path)))
+  for _, dir in ipairs(require("harness.client.template").skill_dirs()) do
+    dir = normalize_path(dir)
+    if path == dir or vim.startswith(path, dir .. "/") then
+      return badge("skill", "[skill] ", "YapBadgeComment", RANK.skill)
+    end
   end
   return nil
 end

@@ -65,4 +65,11 @@ local errored = sign_for(
 )
 assert(errored and errored.text == "󰅙" and errored.hl == "YapBadgeError", vim.inspect(errored))
 
+local project = sign_for(header("p", '{"file_path":".agents/skills/review/SKILL.md:2-5"}'))
+assert(project and project.text == "󱓷", vim.inspect(project))
+local project_abs = sign_for(header("pa", vim.json.encode({ file_path = vim.fn.getcwd() .. "/.agents/skills/local.md" })))
+assert(project_abs and project_abs.text == "󱓷", vim.inspect(project_abs))
+local sibling = sign_for(header("ps", '{"file_path":".agents/skills-other/review.md"}'))
+assert(sibling == nil, vim.inspect(sibling))
+
 print("OK skill badge")

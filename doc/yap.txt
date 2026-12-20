@@ -406,6 +406,7 @@ are no `:Yap...` commands for them. Bind them to keys or call them directly:
   require("harness").live()                 -- open the live tool tail
   require("harness").guard()                -- open/close the Board
   require("harness").insert(name)           -- insert a template / merge a skill
+  require("harness").pick_skill()           -- pick and merge a skill
   require("harness").change_model(combo)    -- set this session's provider/model
   require("harness").sessions()            -- pick a saved session (current project)
   require("harness").sessions("all")       -- pick a saved session (all projects)
@@ -442,8 +443,11 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
 
   <leader>j             Toggle the scratch buffer (see |yap-scratch|).
   <C-Enter> (n, i)      Pick a template (see insert()). A template is inserted
-                        and sent; to merge a skill, call insert(name) instead.
-                        In scratch, insert the raw file at the cursor instead.
+                        and sent. In scratch, insert the raw file at the cursor.
+  <leader>k        (n, i)    Pick a skill, including user-only skills (pick_skill()).
+                        Merge into the system message, or steer a running turn.
+                        In scratch, insert its body at the cursor without sending.
+                        Configure with keymaps.pick_skill; "" disables it.
   +                     Pick a saved session to resume (current project).
   g+                    Same as +, but every project.
   g?                    Show the current Yap shortcuts in a searchable
@@ -987,15 +991,24 @@ session, use `%!v:lua.require('harness').overview()` in a statusline or tabline.
 ==============================================================================
 10. TEMPLATES & SKILLS                                      *yap-templates*
 
-A template or skill is just a markdown file: the filename (minus `.md`) is
-the name, the body is what gets inserted. They live in:
+Templates are markdown files in `templates_dir` (default
+`$XDG_CONFIG_HOME/yap/templates`, or `~/.config/yap/templates`). A template's
+filename minus `.md` is its name.
 
-  ~/.config/yap/templates/     generic text (insert())
-  ~/.config/yap/skills/        system-prompt material (insert())
+Skills are always discovered from both configured `skills_dir` (default
+`$XDG_CONFIG_HOME/yap/skills`, or `~/.config/yap/skills`) and the current
+Neovim cwd's `.agents/skills`. Both roots accept `<name>.md` and
+`<name>/SKILL.md`. Project-local skills take precedence for duplicate names;
+within either root, a flat file wins over a same-name directory. Discovery
+refreshes on every send and cwd change. The About Yap prefix lists eligible
+skills with descriptions and file paths; it does not load their bodies.
 
-Configure these paths with `templates_dir` / `skills_dir`. `<C-Enter>` picks
-a template; insert(name) also accepts skills. In scratch, `<C-Enter>` inserts
-at the cursor without sending.
+Use insert(name) to insert a template or discovered skill; templates win
+name collisions. `<C-Enter>` opens the picker, which lists templates only.
+`<leader>k` or `require("harness").pick_skill()` opens the skills-only picker,
+including skills with `disable-model-invocation: true`. Selecting a skill
+uses it directly, even when a template shares its name. In scratch, both
+pickers insert the selected body at the cursor instead of sending it.
 
 HOW TO WRITE A TEMPLATE                                      *yap-template*
 
@@ -1023,9 +1036,9 @@ between them. Snippet templates are not sent automatically.
 HOW TO WRITE A SKILL                                          *yap-skill*
 
 A skill is instructions for the system prompt, not the message history. Its
-body merges into the `# @system` message. Optional YAML frontmatter
-contributes one `description:` line to the `## Skills` list in the About Yap
-prefix (refreshed on every send) and is stripped before merging: >
+body merges into the `# @system` message on insert, not automatically.
+Optional YAML frontmatter contributes one `description:` line to the
+`## Skills` list in the About Yap prefix and is stripped before merging: >
 
   ---
   description: Review frontend code for accessibility and semantics
@@ -1044,6 +1057,16 @@ prefix (refreshed on every send) and is stripped before merging: >
 Everything after the second `---` is the body. Omitting the frontmatter is
 fine. Do not include a `# @user` (or `# @assistant`) heading in a skill: it
 would start a new message and split the instructions.
+
+Set `disable-model-invocation: true` in the frontmatter to make a skill
+user-invoked only. Its name, description and path are omitted from the
+automatic context list. Explicitly load it from a Yap buffer with: >
+
+  :lua require('harness').insert('skill_name')
+<
+This merges its body into the system message without sending; send when
+ready. Yap does not currently expand pi-style `/skill:skill_name` commands.
+A disabled project-local skill still shadows a same-name configured skill.
 
 WHAT INSERT DOES
 

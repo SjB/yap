@@ -70,6 +70,10 @@ function M.insert(name, opts)
   return template.insert(name, opts)
 end
 
+function M.pick_skill(opts)
+  return template.pick_skill(opts)
+end
+
 --- Evaluate a visual selection through the model (one-shot, no tools): the
 --- selected lines are replaced by the model's output. See |:YapEval|.
 function M.eval(opts)
