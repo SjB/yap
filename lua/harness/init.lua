@@ -346,15 +346,22 @@ end
 --- With an argument: "provider/model". Without: pick from `yap models`,
 --- which discovers reachable providers from the backend settings and credentials.
 function M.change_model(combo)
+  local buf = vim.api.nvim_get_current_buf()
+  if vim.b[buf].yap_provider == "acp" then
+    vim.notify("yap: select the model in the external ACP agent's configuration", vim.log.levels.WARN)
+    return
+  end
   if not combo then
     config.pick(function(choice)
       M.change_model(choice)
     end)
     return
   end
-  local buf = vim.api.nvim_get_current_buf()
   local provider, model = config.parse_combo(combo)
-  if not provider then
+  if provider == "acp" then
+    vim.notify("yap: open a fresh ACP session with :Yap acp", vim.log.levels.WARN)
+    return
+  elseif not provider then
     vim.notify("yap: expected provider/model, got: " .. combo, vim.log.levels.ERROR)
     return
   end

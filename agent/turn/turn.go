@@ -116,7 +116,7 @@ func buildLLMMessages(msgs []document.Message) ([]llm.Message, error) {
 		var content []llm.Part
 		if m.Content != "" {
 			if role == llm.RoleUser {
-				c, err := userParts(m.Content)
+				c, err := UserParts(m.Content)
 				if err != nil {
 					return nil, err
 				}

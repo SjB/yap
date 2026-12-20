@@ -160,6 +160,10 @@ function M.steer(buf, text)
     return true
   end
   local turn = running[buf]
+  if turn and turn.acp then
+    vim.notify("yap: use # @queue for a follow-up to an ACP turn", vim.log.levels.WARN)
+    return false
+  end
   local proc = turn and turn.process
   local ok = pcall(function()
     proc:write(vim.json.encode({ type = "steer", text = text }) .. "\n")

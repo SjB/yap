@@ -7,6 +7,7 @@ local paths = require("harness.path")
 
 M.defaults = {
   bin = "yap", -- path to the yap binary
+  acp_agents = {},
   -- System prompt for new buffers: read from agents_file if it exists
   -- (pi-style ~/.config/yap/AGENTS.md), otherwise this fallback.
   system = "You are a helpful coding assistant. Answer concisely.",

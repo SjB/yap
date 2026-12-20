@@ -19,7 +19,8 @@ const maxImageBytes = 10 << 20
 // transcript contains no encoded bytes.
 var imageReference = regexp.MustCompile(`!\[FILE: ([^\]\n]+)\]\((file:///[^\s)]+)\)`)
 
-func userParts(text string) ([]llm.Part, error) {
+// UserParts expands explicit transcript image references into text and images.
+func UserParts(text string) ([]llm.Part, error) {
 	var parts []llm.Part
 	start := 0
 	for _, match := range imageReference.FindAllStringSubmatchIndex(text, -1) {

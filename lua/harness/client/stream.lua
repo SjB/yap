@@ -1,5 +1,6 @@
 local M = {}
 
+local acp = require("harness.client.acp")
 local state = require("harness.state")
 local document = require("harness.model.document")
 local event = require("harness.model.event")
@@ -36,6 +37,7 @@ local servers = state.servers
 local subagent_children = state.subagent_children
 local subagent_done = state.subagent_done
 local pending_approvals = state.pending_approvals
+local acp_history = {}
 local turn_start_ns = vim.api.nvim_create_namespace("yap_turn_start")
 
 -- A hard stop within this window discards the partial (R-error-surface).
@@ -139,6 +141,12 @@ local function answer_approval(buf, approved, auto)
   if not ev then
     return
   end
+  if ev.manual then
+    if auto then
+      return
+    end
+    auto = false
+  end
   pending_approvals[buf] = nil
   -- No live backend means the call can no longer be answered; never approve
   -- a stale call.
@@ -194,7 +202,7 @@ local function handle_approval_request(buf, ev)
       auto = state.auto_accept[parent]
     end
   end
-  if auto then
+  if auto and not ev.manual then
     answer_approval(buf, true, true)
   else
     notify_approval(buf, ev)
@@ -539,6 +547,12 @@ local function follow_tail(turn)
   document.follow_windows(turn.buf, turn.followers, turn.expected_follow)
 end
 
+local function check_acp_edit(turn)
+  if turn.acp_tick and vim.api.nvim_buf_get_changedtick(turn.buf) ~= turn.acp_tick then
+    turn.acp_edited = true
+  end
+end
+
 local function flush_pending(turn, final)
   if turn.pending == "" then
     return
@@ -549,8 +563,12 @@ local function flush_pending(turn, final)
     data, turn.pending = document.split_stream_tail(turn.buf, data)
   end
   if data ~= "" then
+    check_acp_edit(turn)
     sync_followers(turn)
     document.append_text(turn.buf, data)
+    if turn.acp_tick then
+      turn.acp_tick = vim.api.nvim_buf_get_changedtick(turn.buf)
+    end
     follow_tail(turn)
   end
 end
@@ -639,6 +657,7 @@ local function complete(turn, result)
   if running[buf] ~= turn then
     return
   end
+  check_acp_edit(turn)
   stop_flush(turn)
   flush_pending(turn, true)
   sync_followers(turn)
@@ -668,6 +687,9 @@ local function complete(turn, result)
     scratchmod.finish_queue(buf, false)
   end
   close_stream(turn, outcome, err, code)
+  if turn.acp then
+    acp_history[buf] = outcome == "ok" and not turn.acp_edited and acp.history(buf) or nil
+  end
   follow_tail(turn)
   if outcome ~= "ok" then
     if result.cancelled then
@@ -682,10 +704,14 @@ local function complete(turn, result)
     maintain.clear(buf, queued_clear)
     session.save(buf)
   end
-  describe.refresh(buf, "answer")
+  if not turn.acp then
+    describe.refresh(buf, "answer")
+  end
   -- Bound the request for the next send: when the conversation outgrows the
   -- budget, clear old tool-result bodies in the background (no model call).
-  require("harness.client.autoclear").after_turn(buf)
+  if not turn.acp then
+    require("harness.client.autoclear").after_turn(buf)
+  end
   -- Emit after the fresh user prompt and any queued clear are saved.
   vim.api.nvim_exec_autocmds("User", {
     pattern = "YapTurnDone",
@@ -786,12 +812,17 @@ end
 
 -- Pipe framing belongs to the backend. Frames and flush timers belong to
 -- the currently active turn, which changes each time the pipe is reused.
-local function start_server(buf)
+local function start_server(buf, agent_command)
   local partial, stderr_partial, stderr_chunks = "", "", {}
+  local command = { harness().config.bin, "serve" }
+  if agent_command then
+    command[#command + 1] = "--acp"
+    vim.list_extend(command, agent_command)
+  end
   local handle
   local ok, started = pcall(
     vim.system,
-    { harness().config.bin, "serve" },
+    command,
     {
       stdin = true,
       text = true,
@@ -819,7 +850,11 @@ local function start_server(buf)
                   stderr = table.concat(stderr_chunks, "\n"):gsub("%s+$", "")
                   stderr_chunks = {}
                 end
+                check_acp_edit(turn)
                 handle_frame(turn, frame, stderr ~= "" and stderr or nil)
+                if turn.acp_tick and running[buf] == turn then
+                  turn.acp_tick = vim.api.nvim_buf_get_changedtick(buf)
+                end
               end
             else
               -- A non-frame line on stdout is unexpected (the agent emits
@@ -879,6 +914,7 @@ end
 function M.forget(buf)
   local turn, process = running[buf], servers[buf]
   running[buf], servers[buf] = nil, nil
+  acp_history[buf] = nil
   if turn then
     stop_flush(turn)
   end
@@ -925,6 +961,34 @@ function M.send(buf, override)
     lsp.warn_missing_bin()
     return false
   end
+  local provider, model = config.current_combo(buf)
+  local is_acp = provider == "acp"
+  local agent_command
+  if is_acp then
+    local err
+    agent_command, err = acp.command(model)
+    local history, heading_count, has_draft = acp.history(buf)
+    if not err and not history then
+      err = "write under the trailing # @user heading"
+    elseif not err and vim.b[buf].yap_acp_new then
+      if heading_count ~= 1 then
+        err = "start the ACP session with a single user prompt"
+      end
+    elseif not err and (not servers[buf] or not acp_history[buf]) then
+      err = "open a fresh ACP session with :Yap acp"
+    elseif not err and acp_history[buf] ~= history then
+      err = "ACP conversation history was edited; restore it or open a fresh session with :Yap acp"
+    elseif not err and (vim.b[buf].yap_last_send or {}).cwd ~= vim.fn.getcwd() then
+      err = "the working directory changed; open a fresh ACP session with :Yap acp"
+    end
+    if not err and not has_draft then
+      err = "write under the trailing # @user heading"
+    end
+    if err then
+      vim.notify("yap: " .. err, vim.log.levels.WARN)
+      return false
+    end
+  end
   -- Import standalone photo paths before parsing or starting the turn. The
   -- resulting reference is visible in the buffer and survives later sends.
   local imported, attach_err = require("harness.client.attachment").import_paths(buf)
@@ -936,6 +1000,10 @@ function M.send(buf, override)
   -- frontmatter with an empty/missing list must never become unrestricted.
   local fm_end = frontmatter.end_line(buf)
   local fm = fm_end and frontmatter.parse(vim.api.nvim_buf_get_lines(buf, 0, fm_end, false))
+  if is_acp and (not fm or fm.provider ~= provider or fm.model ~= model or fm.tools or fm.subagent_parent) then
+    vim.notify("yap: ACP sessions use the external agent's tools and configured profile", vim.log.levels.WARN)
+    return false
+  end
   if fm and fm.subagent_parent and (not fm.tools or #fm.tools == 0) then
     vim.notify("yap: subagent has no permitted tools; set tools in frontmatter", vim.log.levels.WARN)
     return false
@@ -945,7 +1013,7 @@ function M.send(buf, override)
   -- conversion is Go-owned (R-single-reader). One query, two consumers.
   -- nil means no document server is attached, so the backend validates the
   -- request itself and titling is skipped.
-  local messages = document.messages(buf)
+  local messages = not is_acp and document.messages(buf) or nil
   if messages and #messages == 0 then
     vim.notify("yap: no message to send; write under # @user", vim.log.levels.WARN)
     return
@@ -953,21 +1021,25 @@ function M.send(buf, override)
 
   -- Label the session from the latest user message before transient context
   -- is appended, so the title model never sees a context tail.
-  describe.refresh(buf, "user", messages)
+  if not is_acp then
+    describe.refresh(buf, "user", messages)
+  end
 
   -- Transient context is appended to the trailing user message by the
   -- backend (R-request-context-tail), not here.
   local extra = context.snapshot()
   -- The harness's own boilerplate is a stable system prefix, kept first so
   -- it never perturbs the prompt cache.
-  local system_prompt = system.about(buf)
+  local system_prompt = not is_acp and system.about(buf) or nil
 
   -- A refused pre-flight send has not started a turn: keep the previous
   -- disposition until the cost guard has actually authorized this one.
   -- provider/model come from the buffer vars (set by new() /
   -- change_model()), falling back to config; sync them so the winbar
   -- and this send agree.
-  local provider, model = config.current_combo(buf)
+  if not is_acp then
+    provider, model = config.current_combo(buf)
+  end
   vim.b[buf].yap_provider = provider
   vim.b[buf].yap_model = model
   state.live_usage[buf] = nil
@@ -977,7 +1049,7 @@ function M.send(buf, override)
   -- nothing when the answer is no. Every send route funnels through here; a
   -- subagent is never blocked because it has nobody to answer (R-cost-guard).
   local combo = provider .. "/" .. model
-  if not costguard.check(buf, combo, messages, fm ~= nil and fm.subagent_parent ~= nil) then
+  if not is_acp and not costguard.check(buf, combo, messages, fm ~= nil and fm.subagent_parent ~= nil) then
     return false
   end
   errors[buf] = nil
@@ -995,7 +1067,9 @@ function M.send(buf, override)
     paused_follow = {},
     pending = "",
     started_at = vim.uv.now(),
+    acp = is_acp,
   }
+  local acp_transcript = is_acp and table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") or nil
   -- New assistant output adopts the current view: in view 1 it stays
   -- folded; in views 2/3 it is visible as it arrives.
   document.append_lines(buf, { "# @assistant", "" })
@@ -1011,7 +1085,7 @@ function M.send(buf, override)
   local process = servers[buf]
   if not process then
     local err
-    process, err = start_server(buf)
+    process, err = start_server(buf, agent_command)
     if not process then
       complete(turn, { error = tostring(err) })
       return false
@@ -1042,7 +1116,7 @@ function M.send(buf, override)
     -- send conversion (R-single-reader). System is the About Yap prefix;
     -- context is the transient tail appended to the trailing user
     -- message by the backend (R-request-context-tail).
-    transcript = table.concat(transcript, "\n"),
+    transcript = acp_transcript or table.concat(transcript, "\n"),
     system = system_prompt,
     context = extra,
     tools = tools,
@@ -1086,6 +1160,10 @@ function M.send(buf, override)
   vim.b[buf].yap_resume_pending = nil
   vim.b[buf].yap_last_send = { combo = combo, cwd = cwd }
   audit.append_event(buf, { type = "turn_start", combo = combo, cwd = cwd, ts = ts })
+  if is_acp then
+    vim.b[buf].yap_acp_new = nil
+    turn.acp_tick = vim.api.nvim_buf_get_changedtick(buf)
+  end
   return true
 end
 --- Cancel the in-flight turn for the current buffer (the backend survives).

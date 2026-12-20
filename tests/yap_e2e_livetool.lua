@@ -204,12 +204,13 @@ state.running[buf2].started_at = vim.uv.now() - 11000
 yap.stop()
 assert(state.stopped[buf2], "manual stop state not recorded")
 assert(vim.api.nvim_win_get_cursor(0)[1] == stop_row, "stop moved the cursor away from where it was parked")
--- M.stop() closes the stream immediately; the process exit callback may lag behind.
+-- The tool closer can arrive before the terminal frame opens the next prompt.
 th.wait_until(function()
-  return th.lines(buf2):match("<!%-%- /yap:tool %-%-%>") ~= nil
-end, "tool region not closed after stop", 5000, 20)
+  return not yap.is_running(buf2)
+end, "stopped turn did not settle", 5000, 20)
 
 local stopped_lines = vim.api.nvim_buf_get_lines(buf2, 0, -1, false)
+assert(th.lines(buf2):match("<!%-%- /yap:tool %-%-%>"), "tool region not closed after stop")
 assert(
   stopped_lines[#stopped_lines - 1] == "# @user" and stopped_lines[#stopped_lines] == "",
   "stopped stream did not end in a closed user block"

@@ -50,6 +50,33 @@ configuration, and the XDG config home (`$XDG_CONFIG_HOME/yap`, or
 `sessions_dir`. Set an option only when its default does not suit your setup.
 Use <leader>m to choose another configured provider/model.
 
+ACP AGENTS                                                     *yap-acp*
+
+Set `acp_agents` to a map of profile names to argv lists. Each command must
+run an ACP v1 agent on stdio. With OpenCode installed and signed in: >lua
+
+  require("harness").setup({
+    acp_agents = { opencode = { "opencode", "acp" } },
+  })
+<
+
+:Yap acp              Start a fresh ACP session. Pick a profile when there
+                        is more than one.
+:Yap acp:{profile}    Start a fresh ACP session with that profile.
+
+Type under # @user and press <C-s>. The profile supplies authentication,
+model selection, instructions, tools, and sandbox settings through the
+external agent. Yap shows the agent's permission requests on the guard
+board. Each available Run or Deny decision applies to one request.
+
+The transcript is saved as Markdown. Send follow-ups from the original open
+buffer in the same working directory. Restore any edits to the sent history
+before sending again. Reopened transcripts are available for reading and
+your next conversation starts with :Yap acp. <C-c> cancels the ACP prompt
+and retains the partial reply. Use # @queue for a follow-up after normal
+completion. Yap's model switching, steering, context clearing, compaction,
+forking, pricing, and subagent delegation apply to native sessions.
+
 
 `agents_file` supplies the system prompt for new buffers and is read per
 buffer, so edits apply to the next session. If it is missing or empty, Yap
@@ -315,6 +342,7 @@ success: visible edits, the winbar and pickers confirm ordinary actions.
                         gets `session.md` inside it) the transcript is created
                         there instead — a portable session whose audit log and
                         assets live in a central `data_dir` (|yap-sessions|).
+                        See |yap-acp| for :Yap acp and :Yap acp:{profile}.
 *:YapClear*
 :YapClear [keep]      Replace the result bodies of all but the last [keep]
                         (default 2) yap:tool regions with a one-line

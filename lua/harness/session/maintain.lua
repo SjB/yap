@@ -16,6 +16,10 @@ local running = state.running
 --- stay. (The sanctioned rewrite of existing lines: R-live-output-tail.)
 function M.clear(buf, keep, opts)
   buf = (buf and buf ~= 0) and buf or vim.api.nvim_get_current_buf()
+  if vim.b[buf].yap_provider == "acp" then
+    vim.notify("yap: the external ACP agent manages its own context", vim.log.levels.WARN)
+    return
+  end
   keep = keep or 2
   if running[buf] then
     -- A running turn owns the buffer: queue the clear for its completion
@@ -118,6 +122,10 @@ end
 function M.compact_buf(buf, instructions)
   if not vim.b[buf].yap then
     vim.notify("yap: not a yap buffer", vim.log.levels.WARN)
+    return
+  end
+  if vim.b[buf].yap_provider == "acp" then
+    vim.notify("yap: the external ACP agent manages its own context", vim.log.levels.WARN)
     return
   end
   if state.compact_queued[buf] ~= nil then
