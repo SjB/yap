@@ -32,7 +32,7 @@ For GitHub searches and reading GitHub code, repositories, issues, pull requests
 
 ## Skills
 
-Skills are reusable on-demand instructions in Markdown files under ]] .. harness().config.skills_dir .. [[ (`<name>.md`). Before working in a listed domain, `read` the matching skill file and follow it; read only what you need.]]
+Skills are reusable on-demand instructions in Markdown files under ]] .. table.concat(template.skill_dirs(), " and ") .. [[ (`<name>.md` or `<name>/SKILL.md`). Project-local skills take precedence over configured skills with the same name. Before working in a listed domain, `read` the matching skill file at its listed path and follow it; read only what you need.]]
   if skills then
     about = about .. "\n\n" .. table.concat(skills, "\n")
   end

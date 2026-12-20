@@ -15,6 +15,9 @@ end
 
 --- `*.md` files in `dir`, sorted by name; empty when the dir is missing.
 local function list_md(dir)
+  if not dir or dir == "" then
+    return {}
+  end
   dir = vim.fs.normalize(dir)
   local out = {}
   for name, type in vim.fs.dir(dir) do
@@ -28,6 +31,45 @@ local function list_md(dir)
     return a.name < b.name
   end)
   return out
+end
+
+--- Skill roots in lookup order, refreshed against the current working directory.
+function M.skill_dirs()
+  local dirs = { vim.fs.joinpath(vim.fn.getcwd(), ".agents", "skills") }
+  local dir = config().skills_dir
+  if dir and dir ~= "" then
+    dir = vim.fs.normalize(dir)
+    if dir ~= dirs[1] then
+      dirs[#dirs + 1] = dir
+    end
+  end
+  return dirs
+end
+
+local function skill_entries()
+  local entries, seen = {}, {}
+  for _, dir in ipairs(M.skill_dirs()) do
+    local candidates = list_md(dir)
+    for name, kind in vim.fs.dir(dir) do
+      if kind == "directory" and name:sub(1, 1) ~= "." then
+        local path = vim.fs.joinpath(dir, name, "SKILL.md")
+        local stat = vim.uv.fs_stat(path)
+        if stat and stat.type == "file" then
+          candidates[#candidates + 1] = { name = name, path = path }
+        end
+      end
+    end
+    for _, entry in ipairs(candidates) do
+      if not seen[entry.name] then
+        seen[entry.name] = true
+        entries[#entries + 1] = entry
+      end
+    end
+  end
+  table.sort(entries, function(a, b)
+    return a.name < b.name
+  end)
+  return entries
 end
 
 local function read_file(path)
@@ -56,9 +98,10 @@ local function header_parts(lines)
 end
 
 --- Split optional YAML frontmatter (`---` ... `---`) off a skill file and
---- return its `description:` key (feeds the intro list) plus the body lines.
+--- return its description, body lines and model-invocation opt-out.
 local function skill_parts(text)
   local description
+  local disable_model_invocation = false
   local lines = vim.split(text, "\n", { plain = true })
   local keys, body_start = header_parts(lines)
   for i = 2, #keys do
@@ -66,8 +109,12 @@ local function skill_parts(text)
     if d then
       description = d
     end
+    local disabled = keys[i]:match("^disable%-model%-invocation:%s*(.-)%s*$")
+    if disabled then
+      disable_model_invocation = disabled == "true" or disabled:match("^true%s+#") ~= nil
+    end
   end
-  return description, vim.list_slice(lines, body_start)
+  return description, vim.list_slice(lines, body_start), disable_model_invocation
 end
 
 --- All insertable entries: templates first, then skills (both resolvable by
@@ -77,7 +124,7 @@ local function template_entries()
   for _, t in ipairs(list_md(config().templates_dir)) do
     entries[#entries + 1] = { label = t.name, name = t.name, path = t.path, kind = "template" }
   end
-  for _, s in ipairs(list_md(config().skills_dir)) do
+  for _, s in ipairs(skill_entries()) do
     entries[#entries + 1] = { label = s.name, name = s.name, path = s.path, kind = "skill" }
   end
   return entries
@@ -193,11 +240,13 @@ end
 --- Returns nil when there are no skills.
 function M.skills_intro_lines()
   local lines = {}
-  for _, s in ipairs(list_md(config().skills_dir)) do
+  for _, s in ipairs(skill_entries()) do
     local text = read_file(s.path)
     if text then
-      local description = skill_parts(text)
-      lines[#lines + 1] = "- " .. s.name .. (description and (": " .. description) or "")
+      local description, _, disabled = skill_parts(text)
+      if not disabled then
+        lines[#lines + 1] = "- " .. s.name .. (description and (": " .. description) or "") .. " (`" .. s.path .. "`)"
+      end
     end
   end
   return #lines > 0 and lines or nil
@@ -210,8 +259,8 @@ end
 --- inserts remain editable. While the agent is mid-turn a template or skill
 --- steers the running turn (injected at the next tool boundary) instead of
 --- inserting; at-cursor inserts still refuse. With no name, pick from the
---- templates (skills stay reachable by name).
-function M.insert(name, opts)
+--- templates (use pick_skill() for the skills-only picker).
+function M.insert(name, opts, picker_kind)
   opts = opts or {}
   local buf = vim.api.nvim_get_current_buf()
   if not (vim.b[buf].yap or (vim.b[buf].yap_scratch_notes and opts.at_cursor)) then
@@ -293,21 +342,24 @@ function M.insert(name, opts)
     vim.notify("yap: no template/skill named: " .. name, vim.log.levels.WARN)
     return
   end
+  picker_kind = picker_kind or "template"
   local picker = {}
   for _, e in ipairs(entries) do
-    if e.kind == "template" then
+    if e.kind == picker_kind then
       picker[#picker + 1] = e
     end
   end
   if #picker == 0 then
-    vim.notify("yap: no templates in " .. config().templates_dir, vim.log.levels.INFO)
+    local dirs = picker_kind == "skill" and table.concat(M.skill_dirs(), " and ") or config().templates_dir
+    vim.notify("yap: no " .. picker_kind .. "s in " .. dirs, vim.log.levels.INFO)
     return
   end
   local items = {}
   for _, e in ipairs(picker) do
     items[#items + 1] = e.label
   end
-  vim.ui.select(items, { prompt = "yap insert" }, function(choice)
+  local prompt = picker_kind == "skill" and "yap skill" or "yap insert"
+  vim.ui.select(items, { prompt = prompt }, function(choice)
     if not choice then
       return
     end
@@ -318,6 +370,11 @@ function M.insert(name, opts)
       end
     end
   end)
+end
+
+--- Pick any discovered skill, including those hidden from automatic context.
+function M.pick_skill(opts)
+  return M.insert(nil, opts, "skill")
 end
 
 return M
