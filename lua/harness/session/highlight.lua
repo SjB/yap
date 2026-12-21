@@ -2,7 +2,7 @@ local M = {}
 
 -- Fence languages that get embedded syntax colouring. These all ship with
 -- Neovim; a fence tagged with anything else renders as plain code.
-local fenced = { "bash", "diff", "go", "javascript", "json", "lua", "python", "toml", "vim", "yaml" }
+local fenced = { "bash", "diff", "go", "javascript", "json", "lua", "mermaid", "python", "toml", "vim", "yaml" }
 
 --- `g:markdown_fenced_languages` is global — `syntax/markdown.vim` reads it
 --- while sourcing, per buffer — so extend whatever the user set rather than

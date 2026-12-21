@@ -30,6 +30,11 @@ local lines = {
   "```javascript", -- 24
   "const partial = () => { // truncated read", -- 25
   "```", -- 26
+  "```mermaid", -- 27
+  "sequenceDiagram", -- 28
+  "    participant A as Agent", -- 29
+  "    A->>A: Check", -- 30
+  "```", -- 31
 }
 
 local buf = api.nvim_create_buf(false, true)
@@ -111,6 +116,7 @@ assert(fenced:find("lua", 1, true), "lua missing from markdown_fenced_languages:
 assert(fenced:find("sql", 1, true), "user's fenced languages were replaced: " .. fenced)
 assert(fenced:find("go", 1, true), "go missing from markdown_fenced_languages: " .. fenced)
 assert(fenced:find("javascript", 1, true), "javascript missing from markdown_fenced_languages: " .. fenced)
+assert(fenced:find("mermaid", 1, true), "mermaid missing from markdown_fenced_languages: " .. fenced)
 assert(vim.bo[buf].syntax == "markdown", "syntax not set after fencing update")
 
 local function groups_at(row, col)
@@ -145,6 +151,9 @@ local go = groups_in_line(22)
 assert(go.goDeclaration or go.goComment, "partial ```go body not coloured by Go syntax: " .. vim.inspect(go))
 local js = groups_in_line(25)
 assert(js.javaScriptComment or js.javaScriptReserved, "partial ```javascript body not coloured: " .. vim.inspect(js))
+
+local mermaid = groups_in_line(28)
+assert(mermaid.mermaidKeyword, "```mermaid header not coloured by Mermaid syntax: " .. vim.inspect(mermaid))
 
 -- The model's reasoning is written as an HTML comment, and html.vim's comment
 -- region allows nothing inside it, so a fence in the reasoning used to render

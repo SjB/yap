@@ -713,7 +713,7 @@ tree-sitter highlighter, whose per-redraw range is `line('w0')..line('w$')`: wit
 closed that spans thousands of *buffer* rows, so its cost grows with session size and
 holding j/k stalls. The syntax engine only evaluates displayed lines and covers inline
 emphasis plus embedded fence languages (`g:markdown_fenced_languages`, extended with
-Go and JavaScript as well as diff and the other built-in fence syntaxes); only the
+Go, JavaScript and Mermaid as well as diff and the other built-in fence syntaxes); only the
 highlighter is stopped (`session/highlight.lua`), and each syntax group is merged with
 the tree-sitter capture for the same construct (a `hi def link` would be ignored,
 because `syntax/markdown.vim` already links most of them).
