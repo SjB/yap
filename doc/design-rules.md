@@ -122,6 +122,21 @@ cross-turn prefix reuse because it is absent from the stored transcript
 turn, independent of `agents_file` and never written into the session file. Its session-files
 section reports runtime paths and storage semantics; scratch workflow and deliverable
 conventions belong in the configured `agents_file`, not the built-in prompt.
+Project instruction files are a separate append (R-project-context) and do not
+replace `agents_file`.
+
+#### R-project-context — Project instruction files are appended to the system prefix
+
+On every send, after the About Yap boilerplate, Yap appends project instruction
+files discovered from the session's captured project directory (`yap_project_cwd`,
+the working directory when the session opened). It walks parent directories up to
+and including the git toplevel. Outside a git repository only the starting
+directory is checked, so a home or filesystem-root file is not pulled in. Each
+directory contributes the first existing file among `AGENTS.override.md`,
+`AGENTS.md`, `AGENTS.MD`, `CLAUDE.md`, and `CLAUDE.MD`; a directory or unreadable
+path is skipped. A discovered path that is the configured `agents_file` is skipped
+so the global prompt is not injected twice. Files are included outermost first.
+The text is request-only and never written into the session file.
 
 #### R-compaction-anchor — A `yap:compact` region bounds the request, never the file
 
