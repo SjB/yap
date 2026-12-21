@@ -13,6 +13,115 @@ local function harness()
   return require("harness")
 end
 
+-- First existing name in a directory wins (R-project-context).
+local CONTEXT_FILES = {
+  "AGENTS.override.md",
+  "AGENTS.md",
+  "AGENTS.MD",
+  "CLAUDE.md",
+  "CLAUDE.MD",
+}
+
+local function read_text(path)
+  local f = io.open(path, "r")
+  if not f then
+    return nil
+  end
+  local text = f:read("*a")
+  f:close()
+  if not text then
+    return nil
+  end
+  return (text:gsub("^\239\187\191", ""):gsub("%s+$", ""))
+end
+
+local function agents_file_path()
+  local path = harness().config.agents_file
+  if type(path) ~= "string" or path == "" then
+    return nil
+  end
+  return vim.fs.normalize(path)
+end
+
+local function context_file(dir)
+  local global = agents_file_path()
+  for _, name in ipairs(CONTEXT_FILES) do
+    local path = vim.fs.joinpath(dir, name)
+    local st = vim.uv.fs_stat(path)
+    if st and st.type == "file" then
+      if global and vim.fs.normalize(path) == global then
+        return nil
+      end
+      local text = read_text(path)
+      if text then
+        return vim.fs.normalize(path), text
+      end
+    end
+  end
+end
+
+local function git_toplevel(start)
+  local found = vim.fs.find(".git", { upward = true, path = start, limit = 1 })
+  if not found[1] then
+    return nil
+  end
+  return vim.fs.normalize(vim.fs.dirname(found[1]))
+end
+
+local function under(root, dir)
+  return dir == root or dir:sub(1, #root + 1) == root .. "/"
+end
+
+local function project_start(buf)
+  local cwd = buf and vim.b[buf].yap_project_cwd
+  if type(cwd) ~= "string" or cwd == "" then
+    cwd = vim.fn.getcwd()
+  end
+  return vim.fs.normalize(cwd)
+end
+
+local function attr(text)
+  return (text:gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;"))
+end
+
+local function project_instructions(buf)
+  local start = project_start(buf)
+  local stop = git_toplevel(start)
+  if stop and not under(stop, start) then
+    stop = nil
+  end
+  local found = {}
+  local function add(dir)
+    local path, text = context_file(dir)
+    if path and text ~= "" then
+      found[#found + 1] = { path = path, text = text }
+    end
+  end
+  add(start)
+  if stop and stop ~= start then
+    for parent in vim.fs.parents(start) do
+      parent = vim.fs.normalize(parent)
+      add(parent)
+      if parent == stop then
+        break
+      end
+    end
+  end
+  if #found == 0 then
+    return nil
+  end
+  local parts = { "Project-specific instructions and guidelines:" }
+  for i = #found, 1, -1 do
+    local file = found[i]
+    parts[#parts + 1] = '<project_instructions path="'
+      .. attr(file.path)
+      .. '">\n'
+      .. file.text
+      .. "\n</project_instructions>"
+  end
+  return table.concat(parts, "\n\n")
+end
+
 --- The "About Yap" boilerplate, independent of agents_file (the user's rules)
 --- and never stored in the session file. `buf` is used only for the per-send
 --- location hints (this session's files, and the parent's for a fork/subagent).
@@ -97,6 +206,11 @@ When delegating independent subtasks, issue the `subagent` calls together in one
         .. paths.cache_dir_for(parent_dir)
         .. '`. For relevant parent history, use `sessions` with `action="read"` and `path` set to the parent directory above. Keep your own writes in this session\'s assets/cache dirs.'
     end
+  end
+  -- R-project-context: after the stable prefix, never stored in the session.
+  local project = project_instructions(buf)
+  if project then
+    about = about .. "\n\n" .. project
   end
   return about
 end

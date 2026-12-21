@@ -57,6 +57,23 @@ uses `system`. Like other data paths, it accepts a leading `~`, rejects a
 relative path, and uses an absolute path verbatim. The default is
 `$XDG_CONFIG_HOME/yap/AGENTS.md` (or `~/.config/yap/AGENTS.md`).
 
+*yap-project-context*
+On every send, Yap appends project instruction files to the system prefix,
+after the About Yap boilerplate and independent of `agents_file`. Discovery
+starts at the session's project directory (the working directory when the
+session opened) and walks parent directories up to and including the git
+toplevel. Outside a git repository only that starting directory is checked,
+so an `AGENTS.md` in the home directory or at the filesystem root is not
+loaded. Each directory contributes at most one file, the first that exists
+among `AGENTS.override.md`, `AGENTS.md`, `AGENTS.MD`, `CLAUDE.md`, and
+`CLAUDE.MD`. A path that is the configured `agents_file` is skipped. Ancestor
+files come first and the current directory last. The text is rebuilt on each
+send and is not written into the session.
+
+`sessions_dir` defaults under `$XDG_CONFIG_HOME/yap/`
+(`~/.config/yap/`). A leading `~` resolves to your home directory; an absolute
+path is used verbatim.
+
 `notify_done` defaults to true and notifies when a successful turn completes
 in a hidden buffer, except children reporting to a running parent or sessions
 closing themselves. `User YapTurnDone` carries `{ buf, turn, close_requested }`;
