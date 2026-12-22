@@ -5,10 +5,12 @@ local util = require("harness.util")
 local picker = require("harness.ui.picker")
 local session = require("harness.session")
 local frontmatter = require("harness.model.frontmatter")
+local paths = require("harness.path")
 local remembered = {}
+local discovered = {}
 
 local function loaded(buf)
-  return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap
+  return type(buf) == "number" and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap
 end
 
 --- Retain a child's identity and outcome, never its conversation or tool history.
@@ -22,8 +24,55 @@ function M.remember(child, parent)
   }
 end
 
+--- Discover saved descendants once per opened parent, without adopting them.
+function M.discover(buf)
+  if discovered[buf] then
+    return
+  end
+  local path = session.display_path(buf)
+  if not path or path == "" then
+    return
+  end
+  local scope = paths.session_dir(vim.b[buf].yap_project_cwd or vim.fn.getcwd())
+  if paths.under_sessions_root(path) then
+    scope = vim.fn.fnamemodify(path, ":h")
+    while scope ~= paths.sessions_root() and vim.fn.fnamemodify(scope, ":h") ~= paths.sessions_root() do
+      scope = vim.fn.fnamemodify(scope, ":h")
+    end
+  end
+  local candidates, children = {}, {}
+  discovered[buf] = children
+  for _, dir in ipairs(paths.session_dirs(scope)) do
+    local transcript = paths.transcript_in(dir)
+    local ok, lines = pcall(vim.fn.readfile, transcript, "", 200)
+    local fm = ok and frontmatter.parse(lines)
+    if fm and fm.kind ~= "eval" and fm.subagent_parent and fm.subagent_parent ~= "" then
+      candidates[vim.fs.normalize(transcript)] = {
+        parent_dir = paths.expand_home(fm.subagent_parent),
+        label = fm.agent or session.label(transcript, fm.description),
+        path = vim.fs.normalize(transcript),
+        project = vim.b[buf].yap_project_cwd,
+        status = "done",
+      }
+    end
+  end
+  local dirs = { [vim.fs.normalize(vim.fn.fnamemodify(path, ":h"))] = true }
+  local added = true
+  while added do
+    added = false
+    for child, meta in pairs(candidates) do
+      local dir = vim.fs.normalize(vim.fn.fnamemodify(child, ":h"))
+      if dirs[meta.parent_dir] and not dirs[dir] then
+        children[child], dirs[dir], added = meta, true, true
+        candidates[child] = nil
+      end
+    end
+  end
+end
+
 --- Release retained children when their parent closes (also safe for a child).
 function M.forget(buf)
+  discovered[buf] = nil
   local meta = remembered[buf]
   if not meta or not loaded(meta.parent) then
     remembered[buf] = nil
@@ -91,12 +140,12 @@ local function details(node, parent)
   end
 end
 
---- Ordered nested nodes: {key, kind, buf, depth, text, hl?, children}.
+--- Ordered nested nodes: {key, kind, buf?, depth, text, hl?, children}.
 --- Session nodes also expose status and (roots only) auto_accept. Roots and
---- siblings sort by buffer ID; current activities precede child sessions.
+--- siblings sort by buffer ID, then saved path; current activities precede child sessions.
 --- No windows, filesystem reads, timers, or finished tool history.
 function M.rows()
-  local open, by_dir, parents, nodes = {}, {}, {}, {}
+  local open, by_dir, parents, nodes, saved, by_path = {}, {}, {}, {}, {}, {}
   for buf in pairs(state.sessions) do
     if loaded(buf) then
       local e = frontmatter.end_line(buf)
@@ -106,8 +155,28 @@ function M.rows()
         open[buf] = fm
         local path = vim.b[buf].yap_path or session.display_path(buf)
         by_dir[vim.fs.normalize(vim.fn.fnamemodify(path, ":h"))] = buf
+        by_path[vim.fs.normalize(path)] = buf
       end
     end
+  end
+  for child, meta in pairs(remembered) do
+    if open[meta.parent] and meta.path and not by_path[vim.fs.normalize(meta.path)] then
+      by_path[vim.fs.normalize(meta.path)] = child
+      by_dir[vim.fs.normalize(vim.fn.fnamemodify(meta.path, ":h"))] = child
+    end
+  end
+  for owner, children in pairs(discovered) do
+    if open[owner] then
+      for path, meta in pairs(children) do
+        if not by_path[path] then
+          saved[path], nodes[path] = meta, true
+          by_dir[vim.fs.normalize(vim.fn.fnamemodify(path, ":h"))] = path
+        end
+      end
+    end
+  end
+  for path, meta in pairs(saved) do
+    parents[path] = by_dir[meta.parent_dir]
   end
   for buf, fm in pairs(open) do
     local parent = vim.b[buf].yap_subagent_parent
@@ -121,7 +190,7 @@ function M.rows()
     nodes[buf] = true
   end
   for child, meta in pairs(remembered) do
-    if not nodes[child] and open[meta.parent] then
+    if not nodes[child] and open[meta.parent] and by_path[vim.fs.normalize(meta.path)] == child then
       nodes[child], parents[child] = true, meta.parent
     end
   end
@@ -137,25 +206,31 @@ function M.rows()
     end
   end
   local ids = vim.tbl_keys(nodes)
-  table.sort(ids)
+  table.sort(ids, function(a, b)
+    if type(a) ~= type(b) then
+      return type(a) == "number"
+    end
+    return a < b
+  end)
   local roots = {}
   local function build(buf, depth, owner)
     owner = owner or buf
     local parent = parents[buf]
-    local status = open[buf] and picker.state(buf) or remembered[buf].status
+    local meta = saved[buf] or remembered[buf]
+    local status = open[buf] and picker.state(buf) or meta.status
     if state.pending_approvals[buf] then
       status = "approval"
     end
-    local label = open[buf] and (vim.b[buf].yap_agent or session.live_label(buf, parent)) or remembered[buf].label
+    local label = open[buf] and (vim.b[buf].yap_agent or session.live_label(buf, parent)) or meta.label
     local node = {
       key = "session:" .. buf,
       kind = "session",
-      buf = buf,
+      buf = type(buf) == "number" and buf or nil,
       owner = owner,
       depth = depth,
-      path = open[buf] and session.display_path(buf) or remembered[buf].path,
+      path = open[buf] and session.display_path(buf) or meta.path,
       status = status,
-      project = open[buf] and vim.b[buf].yap_project_cwd or (remembered[buf] and remembered[buf].project),
+      project = open[buf] and vim.b[buf].yap_project_cwd or (meta and meta.project),
       children = {},
     }
     if not parent then

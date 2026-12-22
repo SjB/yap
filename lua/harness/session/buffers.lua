@@ -321,6 +321,7 @@ end
 --- a file under the configured sessions directory.
 local function adopt(buf, path)
   if vim.b[buf].yap then
+    require("harness.ui.work").discover(buf)
     return buf
   end
   local e = frontmatter.end_line(buf)
@@ -376,6 +377,7 @@ local function adopt(buf, path)
   require("harness.client.scratch").ensure_file(buf)
   audit.ensure(buf) -- the live tool tail (empty until a tool runs)
   audit.seed_session_usage(buf) -- durable all-time totals from the audit log
+  require("harness.ui.work").discover(buf)
   return buf
 end
 M.adopt = adopt

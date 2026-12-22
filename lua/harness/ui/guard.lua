@@ -22,6 +22,7 @@ local HL = {
   granted = "YapGuardGranted",
   denied = "YapGuardDenied",
   meta = "YapGuardMeta",
+  history = "YapGuardHistory",
   hint = "YapGuardHint",
   key = "YapGuardKey",
   command = "YapGuardCommand",
@@ -33,6 +34,18 @@ view.link(HL.approval, "DiagnosticWarn")
 view.link(HL.granted, "DiagnosticOk")
 view.link(HL.denied, "DiagnosticError")
 view.link(HL.meta, "Comment")
+local function history_highlight()
+  vim.api.nvim_set_hl(0, HL.history, {
+    fg = vim.api.nvim_get_hl(0, { name = "Comment", link = false }).fg,
+    italic = false,
+    bold = false,
+  })
+end
+history_highlight()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("YapGuardHistoryHighlight", { clear = true }),
+  callback = history_highlight,
+})
 view.link(HL.hint, "Comment")
 -- The mnemonic keycap letters are cursive like the words but carry a fixed
 -- synthetic accent so they still pop. No semantic link (Keyword, Special,
@@ -281,8 +294,16 @@ local function pending_lines(row, expanded)
   for _, segments in ipairs(lines) do
     segments[1].text = ""
   end
-  if expanded and row.reason ~= "" then
-    lines[#lines + 1] = { { text = "  " .. view.collapse(row.reason), hl = HL.meta } }
+  local reason = view.collapse(row.reason)
+  if reason ~= "" then
+    local summary = reason:gsub(" target outside allowed write paths %(pre%-run%)$", " outside allowed paths")
+    if row.tool and summary:sub(1, #row.tool + 1) == row.tool .. " " then
+      summary = summary:sub(#row.tool + 2)
+    end
+    lines[1][#lines[1] + 1] = { text = " · " .. summary, hl = HL.approval }
+    if expanded then
+      lines[#lines + 1] = { { text = "  " .. reason, hl = HL.meta } }
+    end
   end
   return table.remove(lines, 1), lines
 end
@@ -294,8 +315,8 @@ local OUTCOME = { granted = "Allowed", denied = "Denied", timeout = "Timed out" 
 local function history_summary(row)
   local outcome = row.auto and row.kind == "granted" and "Auto-allowed" or OUTCOME[row.kind]
   return {
-    { text = "    " .. outcome .. "  ", hl = HL.meta },
-    { text = (row.tool or "tool") .. " " .. view.collapse(row.raw_command or ""), hl = HL.meta },
+    { text = "    " .. outcome .. "  ", hl = HL.history },
+    { text = (row.tool or "tool") .. " " .. view.collapse(row.raw_command or ""), hl = HL.history },
   }
 end
 
@@ -384,7 +405,7 @@ local function render(board)
   board.approval_lines, board.root_lines, board.parents = {}, {}, {}
   local function emit_node(node, parent_key, rail, last)
     rail = rail or ""
-    node.path = node.path or (vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
+    node.path = node.path or (node.buf and vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
     node.call = node.kind == "activity" and state.last_tool_call[node.buf] or nil
     local collapsed = board.collapsed[node.key]
     local settled = node.depth == 0 and node.path and state.settled_approvals[node.path] or {}
@@ -433,7 +454,7 @@ local function render(board)
       if ev then
         local row = approval_row(node.buf, ev)
         row.owner = node.owner
-        local segs, detail = pending_lines(row, board.approval_open[row.key] ~= false)
+        local segs, detail = pending_lines(row, board.approval_open[row.key] == true)
         local has_next = #settled > 0
         for _, child in ipairs(node.children) do
           has_next = has_next or child.kind == "session"
@@ -459,12 +480,12 @@ local function render(board)
     end
     if node.kind == "session" and node.depth == 0 and node.path then
       if #settled > 0 then
-        emit_segments({ { text = detail_indent .. "└─ Recent approvals", hl = HL.meta } })
+        emit_segments({ { text = detail_indent .. "  └─ Recent approvals", hl = HL.history } })
       end
       for _, row in ipairs(settled) do
         row.owner = node.owner
         local summary = history_summary(row)
-        summary[1].text = detail_indent .. "     " .. summary[1].text:gsub("^%s+", "")
+        summary[1].text = detail_indent .. "       " .. summary[1].text:gsub("^%s+", "")
         emit_row(row, summary, {})
         board.parents[row.key] = node.key
       end
@@ -675,7 +696,7 @@ local function install_keymaps(owner, board)
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
     if row and row.kind == "approval" then
-      board.approval_open[row.key] = board.approval_open[row.key] == false
+      board.approval_open[row.key] = not board.approval_open[row.key]
       M.touch(owner)
     elseif row and row.kind == "session" and row.expandable then
       board.collapsed[row.key] = not board.collapsed[row.key] or nil

@@ -42,9 +42,13 @@ local board = vim.api.nvim_get_current_buf()
 assert(board == guard.buf(chat), "guard board did not open")
 local text = th.lines(board)
 assert(text:find("git push", 1, true), "board missing approval command")
-assert(text:find("publishes to a remote", 1, true), "approval reason should start visible")
+assert(
+  text:find("git push --force origin main · publishes to a remote", 1, true),
+  "compact reason must accompany the command"
+)
+local collapsed_count = vim.api.nvim_buf_line_count(board)
 vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
-assert(not th.lines(board):find("publishes to a remote", 1, true), "Tab did not hide approval reason")
+assert(vim.api.nvim_buf_line_count(board) == collapsed_count + 1, "Tab did not reveal full approval reason")
 assert(th.lines(board):find("git push", 1, true), "Tab hid the command")
 guard.toggle() -- close (defer)
 
@@ -52,11 +56,15 @@ guard.toggle() -- close (defer)
 -- approval: it navigates the session, never a modal or the audit log.
 guard.toggle()
 board = guard.buf(chat)
-assert(not th.lines(board):find("publishes to a remote", 1, true), "reopen forgot hidden reason")
+assert(vim.api.nvim_buf_line_count(board) == collapsed_count + 1, "reopen forgot expanded reason")
 vim.api.nvim_feedkeys("za", "mtx", false)
-assert(th.lines(board):find("publishes to a remote", 1, true), "za did not restore reason")
+assert(vim.api.nvim_buf_line_count(board) == collapsed_count, "za did not collapse full reason")
 guard.touch()
-assert(th.lines(board):find("publishes to a remote", 1, true), "refresh forgot visible reason")
+assert(vim.api.nvim_buf_line_count(board) == collapsed_count, "refresh forgot collapsed reason")
+assert(
+  th.lines(board):find("git push --force origin main · publishes to a remote", 1, true),
+  "collapse lost compact reason"
+)
 local row_line
 for i, l in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
   if l:find("git push", 1, true) then

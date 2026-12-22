@@ -54,8 +54,7 @@ end
 
 local initial = lines()
 assert(
-  initial[1]:find(yap.config.icons.running, 1, true) == 1
-    and initial[1]:find("  ▾ overview-alpha", 1, true),
+  initial[1]:find(yap.config.icons.running, 1, true) == 1 and initial[1]:find("  ▾ overview-alpha", 1, true),
   "first root must start on line one without headings"
 )
 assert(#initial == 3, "expected exactly three session rows without separators")
@@ -120,21 +119,21 @@ vim.o.columns = 200
 guard.touch()
 assert(lines()[1]:match("%d+[smh]$"), "widening did not restore elapsed time")
 
--- Pending rows lead with the actual target and show their reason by default.
+-- Pending rows combine the target and compact reason; full reasons expand on demand.
 state.pending_approvals[b] = {
   id = "approval-id-not-a-label",
   tool = "write",
   command = vim.json.encode({ path = "/var/lib/overview-target" }),
-  reason = "private approval explanation",
+  reason = "write target outside allowed write paths (pre-run)",
   ts = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
 }
 guard.touch(b)
 local pending, pending_text = row("/var/lib/overview-target")
 assert(
-  pending and pending_text:match("└─ write /var/lib/overview%-target$"),
+  pending and pending_text:match("└─ write /var/lib/overview%-target · outside allowed paths$"),
   "approval does not lead with its target"
 )
-assert(row("private approval explanation") == pending + 1, "approval reason must start visible")
+assert(not row("write target outside allowed write paths (pre-run)"), "full reason must start collapsed")
 assert(
   not pending_text:find("approval-id", 1, true) and not pending_text:match("%[.-%]"),
   "pending approval has an ID chip"
@@ -153,18 +152,22 @@ local function regression(name, check)
   end
 end
 regression("approval reason", function()
+  local reason = "write target outside allowed write paths (pre-run)"
   local before = vim.api.nvim_buf_line_count(board)
+  local cursor = vim.api.nvim_win_get_cursor(win)
   key("<Tab>")
-  assert(not row("private approval explanation"), "Tab did not hide approval reason")
+  assert(row(reason) == pending + 1, "Tab did not reveal the exact full reason")
   assert(row("/var/lib/overview-target") == pending, "Tab hid or moved command target")
-  assert(vim.api.nvim_buf_line_count(board) == before - 1, "reason should be one detail line")
-  assert(vim.api.nvim_win_get_cursor(win)[1] == pending, "reason collapse moved selection")
+  assert(vim.api.nvim_buf_line_count(board) == before + 1, "reason should be one detail line")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor), "reason expansion moved selection")
   guard.touch()
-  assert(not row("private approval explanation"), "refresh forgot hidden reason")
+  assert(row(reason) == pending + 1, "refresh forgot expanded reason")
   key("za")
-  assert(row("private approval explanation") == pending + 1, "za did not restore reason")
+  assert(not row(reason), "za did not collapse full reason")
+  assert(lines()[pending] == pending_text, "collapse changed compact approval row")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor), "reason collapse moved selection")
   guard.touch()
-  assert(row("private approval explanation"), "refresh forgot visible reason")
+  assert(not row(reason), "refresh forgot collapsed reason")
 end)
 
 regression("Enter inspection", function()

@@ -637,15 +637,23 @@ refresh the title styling without changing column widths.
 
 Each session's parked approval and newest-first settled approvals sit below its
 row. Pending approval entries and settled decisions use an additional two-space
-indentation level to distinguish them from session branches. Pending reasons are visible by default; `<Tab>` or `za` hides or shows the
-reason without hiding the command or target. No saved-session discovery runs here;
-`+` remains the archive picker. A loaded child without an open parent is a root.
+indentation level to distinguish them from session branches. A pending row combines
+the command or target with a concise reason, separated by a middle dot. Known
+outside-write-path wording is shortened; unknown policy wording stays intact.
+`<Tab>` or `za` reveals the exact reason below the row without hiding the target.
+Opening a parent discovers its saved descendants once from project-scoped metadata;
+redraws never scan the archive or load child buffers. Saved children remain under
+their parent and are replaced without duplication when opened. `+` remains the
+conversation archive picker. A loaded child without an open parent is a root.
 Live and finished children remain while their parent is open or the child itself
 is loaded.
 
 Only expandable session rows have disclosure arrows. `<Tab>` or `za` expands
 and collapses them, never `<CR>`. Recent approvals are flat, newest-first lines:
 Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
+The heading is indented one level below session branches, with decisions nested
+beneath it. A dedicated history highlight uses the muted Comment foreground but
+explicitly disables italic and bold, including after a colourscheme change.
 They have no folds, background, reason or age; inspect opens the full call.
 Incoming events never take focus or move the cursor to new work. Refreshes preserve
 the selected row, cursor column and screen position in each window, including on

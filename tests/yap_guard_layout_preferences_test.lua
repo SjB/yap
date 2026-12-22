@@ -129,33 +129,41 @@ check("finished child has no path", function()
   assert(col(unloaded, "D!") == 0, "unloaded child lost leading finished glyph")
   assert(not unloaded:find("/project/", 1, true), "remembered child shows path")
 end)
-check("selection survives default reason insertion", function()
+check("selection survives collapsed approval insertion and expansion", function()
   local before = row("layout-beta")
   vim.api.nvim_win_set_cursor(win, { before, 5 })
+  local reason = "custom policy: destination needs a human review"
   state.pending_approvals[a] = {
     id = "layout-reason",
     tool = "bash",
     command = '{"command":"echo target"}',
-    reason = "initial reason visible",
+    reason = reason,
   }
   guard.touch()
   assert(col(lines()[1], "A!") == 0, "approval glyph missing from first column")
-  assert(row("initial reason visible") == row("echo target") + 1, "new reason not visible by default")
-  assert(row("layout-beta") == before + 2, "fixture did not insert target and reason")
+  local approval, text = row("echo target")
+  assert(text:find("$ echo target · " .. reason, 1, true), "unknown policy reason was abbreviated")
+  assert(row("layout-beta") == before + 1, "collapsed approval must insert only its summary")
   assert(
     vim.deep_equal(vim.api.nvim_win_get_cursor(win), { row("layout-beta"), 5 }),
-    "reason insertion changed selected session or column"
+    "approval insertion changed selected session or column"
   )
   assert(vim.api.nvim_get_current_win() == win, "insertion stole focus")
-  vim.api.nvim_win_set_cursor(win, { row("initial reason visible"), 4 })
+  vim.api.nvim_win_set_cursor(win, { approval, 4 })
   key("<Tab>")
-  assert(not th.lines(board):find("initial reason visible", 1, true), "Tab from detail did not hide reason")
-  assert(vim.api.nvim_win_get_cursor(win)[1] == row("echo target"), "hidden reason did not fall back to command")
+  assert(vim.trim(lines()[approval + 1]):sub(-#reason) == reason, "Tab did not reveal full unknown reason")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { approval, 4 }), "expansion moved approval selection")
+  vim.api.nvim_win_set_cursor(win, { approval + 1, 4 })
+  key("<Tab>")
+  assert(row("layout-beta") == before + 1, "Tab from detail did not collapse reason")
+  assert(vim.api.nvim_win_get_cursor(win)[1] == approval, "hidden reason did not fall back to command")
   guard.touch()
-  assert(not th.lines(board):find("initial reason visible", 1, true), "refresh forgot hidden reason")
+  assert(row("layout-beta") == before + 1, "refresh forgot collapsed reason")
   key("za")
-  assert(row("initial reason visible") == row("echo target") + 1, "za did not restore reason")
+  assert(row("layout-beta") == before + 2, "za did not restore full reason")
+  assert(lines()[approval] == text, "expansion changed compact summary")
 end)
+
 check("missing cells do not leave trailing padding", function()
   vim.b[b].yap_project_cwd = ""
   guard.touch()

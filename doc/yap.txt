@@ -1209,11 +1209,15 @@ shows no cost or context usage and needs no new layout configuration.
 State changes never automatically sort the rows.
 
 Each session has its parked approval and recent settled approvals below its
-row. Pending reasons are visible by default; <Tab> or za hides or shows the
-reason. The command or target always stays visible. A loaded child without
-an open parent is a root. Live and finished children remain while the parent
-is open or the child is loaded. The board does not discover saved sessions;
-+ / g+ remain the archive pickers.
+row. A pending row combines the command or target with its reason:
+  write ~/Public/test.txt · outside allowed paths
+<Tab> or za reveals the exact policy wording below it. Unknown reasons keep
+their original wording. The command or target always stays visible.
+A loaded child without an open parent is a root. Live and finished children
+remain while the parent is open or the child is loaded. Opening a saved
+parent restores its child metadata once, without loading their transcripts;
+board redraws do not scan the archive. Open a saved child with Enter.
++ / g+ remain the conversation archive pickers.
 
 <leader>g works from any buffer. Outside a session, it toggles an existing
 Guard in this tab, moves it here from another tab, or opens below the current window. If there
@@ -1235,7 +1239,9 @@ Only rows with expandable content have a disclosure arrow. <Tab> and za
 expand or collapse those rows; <CR> opens the transcript, never expands.
 Recent approvals are ordinary, newest-first lines: Allowed, Auto-allowed,
 Denied or Timed out, followed by the tool and target. They have no folds,
-background, repeated reason or age. <CR> opens the full call in the transcript.
+background, repeated reason or age. The heading and entries are muted regular
+text, never italic, and nested a level deeper than session branches. <CR>
+opens the full call in the transcript.
 Incoming events never take focus or jump the cursor. Refreshes preserve the
 selected row, cursor column and scroll position in each window. A hidden
 selection falls back to its session; otherwise the nearest surviving line.
