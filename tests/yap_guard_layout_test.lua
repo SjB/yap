@@ -7,7 +7,10 @@ local a = yap.new({ provider = "mock", model = "m1", description = "session A" }
 local b = yap.new({ provider = "mock", model = "m1", description = "session B" })
 state.running[a] = {}
 guard.toggle(a)
-assert(vim.fn.getline(1) == "No approvals for this session yet.", "empty board needs a quiet line")
+local empty_lines = vim.api.nvim_buf_get_lines(guard.buf(a), 0, -1, false)
+assert(#empty_lines == 2, "idle sessions should each have a root row")
+assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "without approvals initial toggle should focus first root")
+assert(empty_lines[1]:match("^▾ ") and empty_lines[2]:match("^▾ "), "idle roots missing expansion controls")
 guard.toggle(a)
 
 state.pending_approvals[a] = {
@@ -51,10 +54,10 @@ local park, newest, oldest = line_of("park-a"), line_of("hist-new"), line_of("hi
 assert(park and newest and oldest, "expected pending and history rows are missing")
 assert(not line_of("No approvals for this session yet."), "empty state leaked into a populated board")
 assert(park < newest and newest < oldest, "rows are not pending-first and latest-first")
-assert(lines[newest - 1] == "History" and lines[newest - 2] == "", "history needs a heading after a blank line")
+assert(lines[newest - 1]:match("^%s+History$"), "history needs a heading nested under its root")
 assert(vim.fn.foldclosed(newest - 1) == -1, "history heading should not fold")
-assert(not table.concat(lines, "\n"):find("session A", 1, true), "session group leaked into flat board")
-assert(lines[newest]:match("^▾ "), "historical row does not start with open chevron")
+assert(lines[1]:match("^▾ "), "session root missing from tree")
+assert(lines[newest]:match("^%s+▾ "), "historical row does not start with open chevron")
 assert(vim.fn.foldclosed(newest) == newest and vim.fn.foldclosed(oldest) == oldest, "history is not folded by entry")
 assert(vim.fn.foldclosed(park) == -1, "pending row is folded")
 assert(lines[park]:match("%[%d+%-%d+%]"), "pending row lost its [id] chip")
@@ -83,10 +86,15 @@ board = guard.buf(a)
 local reopened = line_of("hist-new")
 assert(vim.fn.foldclosed(reopened) == -1, "reopen lost historical fold state")
 
--- The other owner remains isolated and can be opened simultaneously.
+-- Another drawer projects the same global tree with its own native folds.
 guard.toggle(b)
 assert(guard.buf(b) ~= board, "second owner reused the first board buffer")
-assert(not th.lines(guard.buf(b)):find("park-a", 1, true), "A approval leaked into B board")
-assert(vim.fn.getline(1) == "History", "history-only board starts with an unnecessary blank line")
-assert(vim.fn.foldtextresult(2):find("Timed out · write", 1, true), "timeout is not labelled")
+assert(th.lines(guard.buf(b)):find("park-a", 1, true), "global B drawer lacks A approval")
+local timeout
+for i, line in ipairs(vim.api.nvim_buf_get_lines(guard.buf(b), 0, -1, false)) do
+  if line:find("timeout", 1, true) then
+    timeout = i
+  end
+end
+assert(timeout and vim.fn.foldtextresult(timeout):find("Timed out · write", 1, true), "timeout is not labelled")
 print("OK guard layout")

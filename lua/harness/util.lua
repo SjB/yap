@@ -23,6 +23,10 @@ end
 --- loop whenever the key arrives at the wrong microsecond. Anything else is a
 --- real error and still propagates.
 function M.redraw_status()
+  local guard = package.loaded["harness.ui.guard"]
+  if guard then
+    guard.request_refresh()
+  end
   local ok, err = pcall(vim.cmd.redrawstatus)
   if not ok and not tostring(err):find("Keyboard interrupt", 1, true) then
     error(err)

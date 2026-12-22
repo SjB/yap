@@ -40,20 +40,22 @@ vim.cmd("bd")
 vim.wait(50)
 assert(current() == idle, "ordinary :bd skipped the idle session: " .. cur_name())
 
--- An unloaded parent also closes its hidden child sessions.
+-- Unloading a parent stops delegated work but keeps loaded children available.
 local parent = yap.new()
 local child = yap.new()
 vim.b[child].yap_subagent_parent = parent
 state.awaiting[child] = true
 vim.api.nvim_set_current_buf(parent)
 vim.cmd("bd")
+assert(vim.api.nvim_buf_is_loaded(child), "deleting a parent should retain its loaded child")
+assert(state.running[child] == nil, "orphaned subagent should not keep a running request")
+local roots = require("harness.ui.work").rows()
 assert(
-  vim.wait(2000, function()
-    return not vim.api.nvim_buf_is_valid(child)
+  vim.iter(roots):any(function(row)
+    return row.buf == child
   end),
-  "deleting a parent session should close its subagent buffer"
+  "loaded child should become a root"
 )
-assert(state.running[child] == nil, "closed subagent should not keep a running request")
 
 -- Deleting a session leaves its panels open (manual control): the scratch
 -- and tail windows stay, and their buffers persist for a later reopen — they

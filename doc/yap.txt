@@ -840,7 +840,8 @@ output) to the unnamed (`"`) and clipboard (`+`) registers. The tail keeps
 streamed output in memory; the audit log stores the truncated tool result.
 Temporary streaming logs are removed at turn completion. Wiping the session
 buffer wipes its tail.
-guard() opens the current session's approval board; see |yap-guard-board|.
+guard() opens the invoking session owner's guard board with the shared live
+work tree; see |yap-guard-board|.
 
 The owning session's label sits in the tail window's 'winbar' and the shortcut
 line (`q` close, `Y` copy) is its 'statusline', mirroring the guard board.
@@ -912,8 +913,9 @@ because a closed fold is one visual row.
 Watching running sessions                              *yap-supervision*
 
 Use <leader>t for the current session's live tool output and <leader>g for
-the current session's guard board. Both keys work in every
-Yap panel. The panels stay in session → guard → log order regardless of
+the invoking session owner's guard board, showing the live work tree across
+open sessions (|yap-guard-board|). Both keys work in every Yap panel. The
+panels stay in session → guard → log order regardless of
 which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
 <leader>m to change the model (|change_model()|).
 
@@ -1188,28 +1190,41 @@ sandbox still applies inside the jail.
 
 GUARD BOARD                                              *yap-guard-board*
 
-<leader>g opens the current session's guard board. The session description
-appears in the winbar, with the session ID as a fallback. A parked approval
-stays visible at the top with its session ID and full command. Settled calls
-appear under History, newest first. Each closed fold shows the decision,
-tool, age, and reason. `za` or `<Tab>` toggles the call under the cursor to
-show or hide its full command.
+<leader>g toggles the invoking session owner's guard board in its existing
+bottom drawer. Every board shows the same live work tree of all open sessions
+in this Neovim, with nested running and finished subagents, activity, and each
+session's parked approval plus settled History. A loaded child without an
+open parent is a root. Finished children remain while the parent is open or
+the child is loaded. The board does not discover saved sessions; + / g+
+remain the archive pickers.
 
-`r` runs and `d` denies the parked approval. `i` jumps to the matching tool
-region. `]a` and `[a` jump to the parked approval. `Y` copies a bash command
-from the current entry, folded or open, to the unnamed (`"`) and clipboard
-(`+`) registers. `q` closes the board without answering the approval.
+<Tab>, <CR> and za expand or collapse tree rows by adding or removing real
+lines. Settled History remains newest-first with native manual folds; each
+closed call fold shows its decision, tool, age and reason. Incoming events
+never take focus or jump the cursor. Refreshes preserve the selected row by
+stable key, falling back to its nearest visible ancestor if needed, and keep
+History fold choices.
 
-`a` toggles auto-accept for this session, including any parked approval.
-Auto-accept ends with the session or Neovim. The board keeps this session's
-latest 30 settled decisions in memory and never reads the audit log back.
-A subagent has no board of its own: its parked approval and settled
-decisions appear on its parent's board, and the parent's `a` auto-accept
-covers the subagent too.
+  r / d       Run / deny only the selected approval.
+  i           Open the selected session, activity or tool transcript.
+  ]a / [a     Next / previous visible approval across the tree.
+  ]r / [r     Next / previous root.
+  s / t       Open scratch / live output for the selected session.
+  a           Toggle auto-accept for the selected row's session owner.
+  Y           Copy the current entry's bash command, folded or open, to the
+              unnamed (`"`) and clipboard (`+`) registers.
+  q           Close the board without answering approvals.
 
-The winbar also shows the parked and settled counts and the auto-accept
-indicator. The shortcuts sit in the statusline, or on the last buffer line
-when 'laststatus' is 0 or 3.
+A subagent inherits its parent's auto-accept owner. `a` includes that owner's
+parked approvals, never all sessions. Auto-accept ends with the session or
+Neovim and inherits to children as before. Each session keeps its latest 30
+settled decisions in memory; the board never reads the audit log back.
+
+The selected session owner's description appears in the winbar, with its ID
+as a fallback. It shows the global parked count, that owner's settled count
+and auto-accept indicator.
+The shortcuts sit in the statusline, or on the last buffer line when
+'laststatus' is 0 or 3.
 
 ==============================================================================
 12. TOOLS                                                      *yap-tools*

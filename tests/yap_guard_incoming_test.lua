@@ -26,20 +26,27 @@ local function row(board, reason)
   end
 end
 local first = assert(row(board_a, "park-a"))
-assert(not row(board_a, "park-b"), "B approval leaked into A board")
+assert(row(board_a, "park-b"), "B approval missing from global board")
 assert(vim.fn.foldclosed(first) == -1, "parked approval should never fold")
 vim.api.nvim_win_set_cursor(0, { first, 0 })
 assert(vim.api.nvim_win_get_cursor(0)[1] == first, "cursor did not focus the own approval")
--- [a/ ]a remain bound on the board even when there is only one own row.
+-- Approval navigation crosses session boundaries without leaving the board.
 vim.api.nvim_feedkeys("]a", "mtx", false)
 assert(vim.api.nvim_get_current_buf() == board_a, "]a escaped the owning board")
+assert(vim.api.nvim_win_get_cursor(0)[1] == row(board_a, "park-b"), "]a did not reach B approval")
+vim.api.nvim_feedkeys("[a", "mtx", false)
+assert(vim.api.nvim_win_get_cursor(0)[1] == first, "[a did not return to A approval")
+park(b, "third", "incoming-b")
+guard.touch(b)
+assert(vim.api.nvim_win_get_cursor(0)[1] == row(board_a, "park-a"), "incoming approval moved selection")
+assert(row(board_a, "incoming-b"), "incoming global approval not rendered")
 guard.toggle(a)
 
 -- A second board has independent parked state and can be focused at once.
 guard.toggle(b)
 local board_b = guard.buf(b)
-assert(board_b ~= board_a and row(board_b, "park-b"), "B board did not open independently")
-assert(not row(board_b, "park-a"), "A approval leaked into B board")
+assert(board_b ~= board_a and row(board_b, "incoming-b"), "B board did not open independently")
+assert(row(board_b, "park-a"), "A approval missing from B projection")
 vim.api.nvim_feedkeys("[a", "mtx", false)
 assert(vim.api.nvim_get_current_buf() == board_b, "[a escaped the owning board")
 guard.toggle(b)

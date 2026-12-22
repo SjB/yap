@@ -498,6 +498,8 @@ function M.setup(opts)
       describe.forget(args.buf)
       audit.forget(args.buf)
       guard.forget(args.buf)
+      require("harness.ui.work").forget(args.buf)
+      vim.schedule(guard.touch)
       winbar.clear_desc(args.buf)
     end,
   })
@@ -544,7 +546,10 @@ function M.setup(opts)
       local buf = args.buf
       if vim.b[buf].yap then
         vim.b[buf].yap_resume_pending = true
+        require("harness.ui.work").rows()
         subagent.close_children(buf)
+        require("harness.ui.work").forget(buf)
+        vim.schedule(guard.touch)
         M.stop(buf, { leaving = true })
       end
     end,

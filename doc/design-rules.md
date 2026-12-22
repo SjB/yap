@@ -608,14 +608,28 @@ confinement or a destination-scoped capability.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 
-Each session has its own guard board. The winbar shows its description and
-marks auto-accept with a shield-check icon. A subagent's active session winbar
-also shows the auto-approval label while its parent's auto-accept is enabled.
-A parked approval stays visible
-at the top with its session ID. Settled calls follow in a flat newest-first
-list and fold individually with `za`/`<Tab>`. `]a`/`[a` jump to the parked
-approval. An incoming approval moves the cursor within its own board; a
-history refresh preserves the selected entry and its fold state.
+Each invoking session owner keeps its existing bottom-drawer guard board, opened by
+`guard()` / `<leader>g`. Every board
+projects the same live work tree of all open sessions in this Neovim, with nested
+running and finished subagents, activity, and each session's parked approval and
+newest-first settled History. No saved-session discovery runs here; `+` remains the
+archive picker. A loaded child without an open parent is a root. Finished children
+remain while their parent is open or the child itself is loaded.
+
+Tree expansion inserts/removes real lines through `<Tab>`, `<CR>` or `za`; settled
+History keeps native manual folds and their open/closed state. Incoming events never
+take focus or move the cursor to new work. Refreshes preserve the selected row's
+stable key, falling back to its nearest visible ancestor when hidden or removed.
+
+`r`/`d` answer only the selected approval. `i` opens the selected session, activity
+or tool transcript; `Y` keeps copying the selected bash command. `]a`/`[a` navigate
+all visible approvals and `]r`/`[r` navigate roots. `s` opens scratch and `t` opens
+live output for the selected session, not the drawer's invoking owner. `a` toggles
+auto-accept only for the selected row's session owner; a subagent inherits its
+parent's owner. Auto-accept includes parked approvals, lasts for the session's
+lifetime and inherits to children as before, never to unrelated sessions.
+The session winbar keeps its auto-accept shield; a subagent's active winbar also
+shows the auto-approval label while its parent's auto-accept is enabled.
 
 bash's rules match the parsed command line (`safety.ParseShell`, on `mvdan.cc/sh/v3`),
 so wrappers, quoting, `~`/`$HOME` and `$(…)` nesting need no per-pattern handling. A

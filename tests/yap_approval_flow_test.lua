@@ -32,12 +32,12 @@ assert(not bar_b:match(icons.running .. "%d"), "parked session counted as runnin
 
 park(b, "approval-2", "write", vim.json.encode({ path = "~/.aws/credentials" }), "writes a secret path")
 
--- The board shows only its own parked approval.
+-- Every board shows parked approvals under their owning session.
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(board == guard.buf(b), "B guard board did not open")
 local text = th.lines(board)
-assert(not text:find("publishes to a remote", 1, true), "A approval leaked into B board")
+assert(text:find("publishes to a remote", 1, true), "global work tree lacks A approval")
 assert(text:find("writes a secret path", 1, true), "board missing second reason")
 assert(not vim.bo[board].modifiable, "guard board should be read-only")
 

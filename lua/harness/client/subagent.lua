@@ -153,6 +153,7 @@ function M.start(parent, ev)
   vim.b[child].yap_subagent_parent = parent
   vim.b[child].yap_subagent_id = ev.id
   vim.b[child].yap_subagent_task = ev.task
+  require("harness.ui.work").remember(child, parent)
   frontmatter.update(child, { subagent_parent = vim.fn.fnamemodify(parent_path, ":h") })
   require("harness.session").save(child)
   -- Confirm the child path immediately: the parent's serve process records it
@@ -178,18 +179,14 @@ function M.start(parent, ev)
   harness().send(child)
 end
 
---- Stop and wipe every child session when its parent is unloaded.
+--- Stop delegated work when its parent is unloaded.
 function M.close_children(parent)
   subagent_children[parent] = nil
   for _, child in ipairs(vim.api.nvim_list_bufs()) do
     if child ~= parent and vim.b[child].yap and vim.b[child].yap_subagent_parent == parent then
-      -- Closing a child must not send a late result into a parent being
-      -- closed; stop it before wiping its buffer.
+      -- A closed parent cannot receive late results.
       subagent_done[child] = nil
       harness().stop(child)
-      if vim.api.nvim_buf_is_valid(child) then
-        pcall(vim.api.nvim_buf_delete, child, { force = true })
-      end
     end
   end
 end

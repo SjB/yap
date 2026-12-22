@@ -23,8 +23,7 @@ guard.toggle(a)
 local board_a = guard.buf(a)
 local text_a = th.lines(board_a)
 assert(text_a:find("park-a", 1, true) and text_a:find("hist-a", 1, true), "A board missing own rows")
-assert(not text_a:find("park-b", 1, true) and not text_a:find("hist-b", 1, true), "B rows leaked into A board")
-assert(vim.api.nvim_win_get_cursor(0)[1] == vim.api.nvim_buf_get_lines(board_a, 0, -1, false)[1] and true or true)
+assert(text_a:find("park-b", 1, true) and text_a:find("hist-b", 1, true), "A board missing global B rows")
 local first = assert(text_a:find("park-a", 1, true) and (function()
   for i, l in ipairs(vim.api.nvim_buf_get_lines(board_a, 0, -1, false)) do
     if l:find("park-a", 1, true) then
@@ -32,15 +31,16 @@ local first = assert(text_a:find("park-a", 1, true) and (function()
     end
   end
 end)())
+assert(vim.api.nvim_win_get_cursor(0)[1] == first, "initial toggle did not focus first approval")
 assert(vim.fn.foldclosed(first) == -1, "parked approval should never fold")
 vim.api.nvim_feedkeys("a", "mtx", false)
 assert(state.auto_accept[a] == true and state.auto_accept[b] ~= true, "a was not scoped to A")
 
--- B has its own board and its own navigation set.
+-- B has its own board buffer but the same global navigation set.
 guard.toggle(b)
 local board_b = guard.buf(b)
 assert(board_b ~= board_a and th.lines(board_b):find("park-b", 1, true), "B board did not open independently")
-assert(not th.lines(board_b):find("park-a", 1, true), "A approval leaked into B board")
+assert(th.lines(board_b):find("hist-a", 1, true), "A history missing from B projection")
 vim.api.nvim_feedkeys("[a", "mtx", false)
 assert(vim.api.nvim_get_current_buf() == board_b, "[a moved outside the owning board")
 guard.toggle(b)

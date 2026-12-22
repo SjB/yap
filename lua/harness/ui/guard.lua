@@ -6,6 +6,7 @@ local util = require("harness.util")
 local view = require("harness.ui.view")
 local drawer = require("harness.ui.drawer")
 local bar = require("harness.ui.bar")
+local work = require("harness.ui.work")
 
 local function harness()
   return require("harness")
@@ -70,6 +71,7 @@ local HINT_SEGS = {
   hint_rest("cop"),
   hint_key("Y"),
   hint_rest(" · "),
+  hint_rest(" · Tab tree · s scratch · t live · "),
   hint_key("q"),
   hint_rest(" close"),
 }
@@ -126,16 +128,19 @@ function M.buf(owner)
 end
 
 local function capture_folds(board, win)
+  local open = board.open_by_win[win] or vim.deepcopy(board.open)
+  board.open_by_win[win] = open
   vim.api.nvim_win_call(win, function()
     if not vim.wo.foldenable then
       return
     end
     for _, fold in ipairs(board.folds) do
       if vim.fn.foldlevel(fold.start) > 0 then
-        board.open[fold.key] = vim.fn.foldclosed(fold.start) == -1 or nil
+        open[fold.key] = vim.fn.foldclosed(fold.start) == -1 or nil
       end
     end
   end)
+  board.open = vim.deepcopy(open)
 end
 
 local function ensure_board(owner)
@@ -144,7 +149,7 @@ local function ensure_board(owner)
     return boards[owner]
   end
   local buf = util.find_or_create_buffer(BOARD_NAME .. " #" .. owner, false, true)
-  local board = { buf = buf, folds = {}, open = {} }
+  local board = { buf = buf, folds = {}, open = {}, open_by_win = {}, collapsed = {} }
   boards[owner] = board
   vim.b[buf].yap_owner = owner
   vim.bo[buf].bufhidden = "hide"
@@ -229,40 +234,6 @@ local function approval_row(buf, ev)
     reason = ev.reason or "",
     ts = ev.ts or "",
   }
-end
-
---- The session buffers whose parked approvals this board shows: the owner's
---- own first, then its running subagents (sorted by buffer number so the row
---- order stays stable across renders).
-local function pending_sessions(owner)
-  local out = {}
-  if state.pending_approvals[owner] then
-    out[#out + 1] = owner
-  end
-  local children = state.subagent_children[owner]
-  if children then
-    local list = {}
-    for _, child in pairs(children) do
-      if vim.api.nvim_buf_is_valid(child) and state.pending_approvals[child] then
-        list[#list + 1] = child
-      end
-    end
-    table.sort(list, function(x, y)
-      return x < y
-    end)
-    for _, child in ipairs(list) do
-      out[#out + 1] = child
-    end
-  end
-  return out
-end
-
-local function pending_rows(owner)
-  local rows = {}
-  for _, s in ipairs(pending_sessions(owner)) do
-    rows[#rows + 1] = approval_row(s, state.pending_approvals[s])
-  end
-  return rows
 end
 
 --- Record a resolved approval in this Neovim process's board history. The
@@ -411,14 +382,10 @@ local function folded_summary(row)
   return table.concat(parts, " · ")
 end
 
---- Rebuild the flat approval list. The session description and the counts
---- stay on screen in the winbar, not in the buffer text.
-local function render(owner, board)
+local function render(board)
   local buf = board.buf
-  local pending = pending_rows(owner)
-  local history = state.settled_approvals[session_path(owner)] or {}
   local lines, highlights, row_map, key_lines = {}, {}, {}, {}
-  local folds, open = {}, {}
+  local folds = {}
 
   local function emit_segments(segs)
     local line = #lines -- 0-based index of the line about to be appended
@@ -449,31 +416,80 @@ local function render(owner, board)
     return start
   end
 
-  if #pending > 0 then
-    for i, row in ipairs(pending) do
-      local start = emit_row(row, pending_summary(row), detail_lines(row))
-      if i == 1 then
-        board.approval_line = start
+  board.approval_line = nil
+  board.approval_lines, board.root_lines, board.parents = {}, {}, {}
+  local function emit_node(node, parent_key)
+    local indent = string.rep("  ", node.depth)
+    node.path = node.path or (vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
+    node.call = node.kind == "activity" and state.last_tool_call[node.buf] or nil
+    local collapsed = board.collapsed[node.key]
+    local summary = {
+      {
+        text = indent .. (node.kind == "session" and (collapsed and CHEV_CLOSED or CHEV_OPEN) or "·") .. " ",
+        hl = HL.meta,
+      },
+      {
+        text = node.text,
+        hl = node.hl
+          or (node.status == "approval" and HL.approval)
+          or (node.status == "error" and HL.denied)
+          or HL.section,
+      },
+    }
+    if node.auto_accept then
+      summary[#summary + 1] = { text = " · " .. harness().config.icons.auto_accept .. " auto", hl = HL.approval }
+    end
+    local line = emit_row(node, summary, {})
+    board.parents[node.key] = parent_key
+    if node.depth == 0 then
+      board.root_lines[#board.root_lines + 1] = line
+    end
+    if collapsed then
+      return
+    end
+    if node.kind == "session" then
+      local ev = state.pending_approvals[node.buf]
+      if ev then
+        local row = approval_row(node.buf, ev)
+        row.owner = node.owner
+        local segs = pending_summary(row)
+        table.insert(segs, 1, { text = indent .. "  " })
+        local detail = detail_lines(row)
+        for _, segments in ipairs(detail) do
+          table.insert(segments, 1, { text = indent .. "  " })
+        end
+        local start = emit_row(row, segs, detail)
+        board.parents[row.key] = node.key
+        board.approval_line = board.approval_line or start
+        board.approval_lines[#board.approval_lines + 1] = start
       end
     end
-  else
-    board.approval_line = nil
-  end
-  if #history > 0 then
-    if #pending > 0 then
-      lines[#lines + 1] = ""
+    for _, child in ipairs(node.children) do
+      emit_node(child, node.key)
     end
-    emit_segments({ { text = "History", hl = HL.section } })
+    if node.kind == "session" and node.depth == 0 and node.path then
+      local settled = state.settled_approvals[node.path] or {}
+      if #settled > 0 then
+        emit_segments({ { text = "  History", hl = HL.section } })
+      end
+      for _, row in ipairs(settled) do
+        row.buf = node.buf
+        row.owner = node.owner
+        local summary = history_summary(row)
+        table.insert(summary, 1, { text = "  " })
+        local start = emit_row(row, summary, detail_lines(row))
+        board.parents[row.key] = node.key
+        folds[#folds + 1] = { start = start, finish = #lines, key = row.key }
+      end
+    end
   end
-  for _, row in ipairs(history) do
-    local start = emit_row(row, history_summary(row), detail_lines(row))
-    folds[#folds + 1] = { start = start, finish = #lines, key = row.key }
-    open[row.key] = board.open[row.key]
+  for _, node in ipairs(work.rows()) do
+    emit_node(node)
   end
-  board.folds, board.open = folds, open
+  board.folds = folds
 
   if #lines == 0 then
-    emit_segments({ { text = "No approvals for this session yet.", hl = HL.meta } })
+    emit_segments({ { text = "No open sessions.", hl = HL.meta } })
   end
 
   -- 'laststatus' 0 draws no statusline and 3 draws one for the whole editor,
@@ -486,17 +502,20 @@ local function render(owner, board)
     emit_segments(HINT_SEGS)
   end
 
+  local changed = not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), lines)
   vim.bo[buf].modifiable = true
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  if changed then
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  end
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(highlights) do
     vim.hl.range(buf, ns, h[2], { h[1], h[3] }, { h[1], h[4] })
   end
   vim.bo[buf].modifiable = false
 
-  board.rows = row_map
+  board.rows, board.key_lines = row_map, key_lines
 
-  return key_lines
+  return key_lines, changed
 end
 
 --- Show the owning session's description and counts. A reused drawer window
@@ -508,6 +527,12 @@ function M.winbar()
     return ""
   end
 
+  local board = boards[owner]
+  local row = board and board.rows and win and board.rows[vim.api.nvim_win_get_cursor(win)[1]]
+  owner = row and row.owner or owner
+  if not vim.api.nvim_buf_is_valid(owner) then
+    return bar.segment("Yap Guard", BAR.title)
+  end
   local label = require("harness.session").description(owner)
   if not label or label == "" then
     label = session_chip_text(session_path(owner)) or "Session"
@@ -516,7 +541,7 @@ function M.winbar()
   local left = bar.segment("Yap Guard ", BAR.title)
     .. bar.segment("· ", BAR.sep)
     .. bar.segment(label, BAR.description)
-  local parked_count = #pending_sessions(owner)
+  local parked_count = vim.tbl_count(state.pending_approvals)
   local history = #(state.settled_approvals[session_path(owner)] or {})
   local right, right_text = {}, {}
   if parked_count > 0 then
@@ -553,7 +578,7 @@ local function apply_folds(board, win)
     vim.cmd("normal! zE")
     for _, fold in ipairs(board.folds) do
       vim.cmd(("%d,%dfold"):format(fold.start, fold.finish))
-      if board.open[fold.key] then
+      if (board.open_by_win[win] or board.open)[fold.key] then
         vim.cmd(("%dfoldopen"):format(fold.start))
       end
     end
@@ -618,28 +643,36 @@ local function install_keymaps(owner, board)
   end
 
   local function toggle_fold()
-    if vim.fn.foldlevel(vim.api.nvim_win_get_cursor(0)[1]) > 0 then
+    local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
+    if row and row.kind == "session" then
+      board.collapsed[row.key] = not board.collapsed[row.key] or nil
+      M.touch(owner)
+    elseif vim.fn.foldlevel(vim.api.nvim_win_get_cursor(0)[1]) > 0 then
       vim.cmd("normal! za")
     end
   end
-  vim.keymap.set("n", "za", toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })
-  vim.keymap.set("n", "<Tab>", toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })
-  -- A click on a closed row opens it; open content keeps native mouse
-  -- behavior (matches the session buffer).
-  vim.keymap.set("n", "<LeftMouse>", require("harness.ui.fold").mouse_left, {
-    buf = buf,
-    expr = true,
-    silent = true,
-    desc = "yap: open guard row on click",
-  })
-
-  local function jump_approval()
-    if board.approval_line then
-      vim.api.nvim_win_set_cursor(0, { board.approval_line, 0 })
+  for _, key in ipairs({ "za", "<Tab>", "<CR>" }) do
+    vim.keymap.set("n", key, toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })
+  end
+  local function jump(lines, backwards)
+    local cur = vim.api.nvim_win_get_cursor(0)[1]
+    local target = backwards and lines[#lines] or lines[1]
+    for _, line in ipairs(lines) do
+      if backwards and line < cur then
+        target = line
+      elseif not backwards and line > cur then
+        target = line
+        break
+      end
+    end
+    if target then
+      vim.api.nvim_win_set_cursor(0, { target, 0 })
     end
   end
-  for _, key in ipairs({ "]a", "[a" }) do
-    vim.keymap.set("n", key, jump_approval, { buf = buf, silent = true, desc = "yap: jump to parked approval" })
+  for key, backwards in pairs({ ["]a"] = false, ["[a"] = true, ["]r"] = false, ["[r"] = true }) do
+    vim.keymap.set("n", key, function()
+      jump(key:sub(2) == "a" and board.approval_lines or board.root_lines, backwards)
+    end, { buf = buf, silent = true, desc = "yap: next guard entry" })
   end
 
   local function act(action)
@@ -650,13 +683,65 @@ local function install_keymaps(owner, board)
       end
     end
   end
+  for key, action in pairs({ s = "scratch_toggle", t = "live" }) do
+    vim.keymap.set(
+      "n",
+      key,
+      act(function(row)
+        if row.buf and vim.api.nvim_buf_is_valid(row.buf) then
+          harness()[action](row.buf)
+        end
+      end),
+      { buf = buf, silent = true, desc = "yap: selected session " .. action }
+    )
+  end
   vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve guard row" })
   vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny guard row" })
   vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect guard row" })
   vim.keymap.set("n", "Y", act(copy_bash_command), { buf = buf, silent = true, desc = "yap: copy bash command" })
   vim.keymap.set("n", "a", function()
-    M.toggle_auto_accept(owner)
+    local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
+    if row and row.owner and vim.api.nvim_buf_is_valid(row.owner) then
+      M.toggle_auto_accept(row.owner)
+    end
   end, { buf = buf, silent = true, desc = "yap: toggle per-session auto-accept" })
+end
+
+local timer = vim.uv.new_timer()
+local function sync_timer()
+  local visible = false
+  for _, board in pairs(boards) do
+    visible = visible or #vim.fn.win_findbuf(board.buf) > 0
+  end
+  if visible and work.refresh_needed() then
+    timer:start(
+      1000,
+      1000,
+      vim.schedule_wrap(function()
+        M.touch()
+      end)
+    )
+  else
+    timer:stop()
+  end
+end
+vim.api.nvim_create_autocmd({ "BufWinEnter", "BufWinLeave", "WinClosed" }, {
+  group = vim.api.nvim_create_augroup("YapGuardRefresh", { clear = true }),
+  callback = function()
+    M.request_refresh()
+  end,
+})
+
+local refresh_pending = false
+function M.request_refresh()
+  if refresh_pending then
+    return
+  end
+  refresh_pending = true
+  vim.defer_fn(function()
+    refresh_pending = false
+    M.touch()
+  end, 80)
 end
 
 --- Toggle the owning session's drawer, above its live tail when it is open.
@@ -675,11 +760,10 @@ function M.toggle(buf)
   end
   vim.wo[win].winbar = "%!v:lua.require'harness.ui.guard'.winbar()"
   vim.wo[win].statusline = hint_statusline()
-  render(owner, board)
+  render(board)
   install_keymaps(owner, board)
   apply_folds(board, win)
-  local pending = pending_rows(owner)
-  board.parked = pending[1] and pending[1].ev or nil
+  sync_timer()
   vim.api.nvim_win_set_cursor(win, { board.approval_line or 1, 0 })
 end
 
@@ -705,28 +789,48 @@ function M.toggle_auto_accept(owner)
   M.touch(owner)
 end
 
---- Refresh a visible board. A new approval retakes focus within its drawer;
---- otherwise keep the cursor on the same entry, without stealing window focus.
-function M.touch(owner)
-  owner = board_owner(owner)
-  local buf = M.buf(owner)
-  local win = buf and vim.fn.win_findbuf(buf)[1]
-  if not win then
-    return
+--- Refresh every visible projection without changing the selected target.
+function M.touch()
+  for owner, board in pairs(boards) do
+    local wins = vim.fn.win_findbuf(board.buf)
+    if #wins > 0 then
+      local selected = {}
+      for _, win in ipairs(wins) do
+        local cursor = vim.api.nvim_win_get_cursor(win)
+        local row = board.rows and board.rows[cursor[1]]
+        selected[win] = row
+          and {
+            key = row.key,
+            offset = cursor[1] - board.key_lines[row.key],
+            col = cursor[2],
+          }
+      end
+      for _, win in ipairs(wins) do
+        capture_folds(board, win)
+      end
+      local parents = board.parents or {}
+      local key_lines, changed = render(board)
+      if changed then
+        for _, win in ipairs(wins) do
+          apply_folds(board, win)
+          local selection = selected[win]
+          local key = selection and selection.key
+          while key and not key_lines[key] do
+            key = parents[key]
+          end
+          local line, col = key and key_lines[key] or 1, 0
+          if selection and key == selection.key then
+            local detail = board.rows[line + selection.offset]
+            if detail and detail.key == key then
+              line, col = line + selection.offset, selection.col
+            end
+          end
+          vim.api.nvim_win_set_cursor(win, { line, col })
+        end
+      end
+    end
   end
-  local board = boards[owner]
-  local cur = vim.api.nvim_win_get_cursor(win)[1]
-  local row = board.rows[cur]
-  local pending = pending_rows(owner)
-  local first_ev = pending[1] and pending[1].ev or nil
-  local fresh = first_ev and first_ev ~= board.parked
-  board.parked = first_ev
-  capture_folds(board, win)
-  local key_lines = render(owner, board)
-  apply_folds(board, win)
-  local line = fresh and board.approval_line or (row and key_lines[row.key]) or 1
-  vim.api.nvim_win_set_cursor(win, { line, 0 })
-  util.redraw_status()
+  sync_timer()
 end
 
 return M

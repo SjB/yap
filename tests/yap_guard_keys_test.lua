@@ -36,7 +36,7 @@ for _, key in ipairs({ "r", "d", "i", "Y", "a" }) do
   assert(m and m.buffer == 1, "guard board missing direct '" .. key .. "' keymap")
 end
 
--- Y copies the full command from a folded bash approval to both registers.
+-- Y copies the full command from a bash approval to both registers.
 vim.fn.setreg('"', "old unnamed")
 vim.fn.setreg("+", "old clipboard")
 vim.api.nvim_feedkeys("Y", "mtx", false)
@@ -59,18 +59,21 @@ assert(state.pending_approvals[a] == nil, "d did not deny the approval under the
 -- Non-bash rows and board chrome leave both registers untouched.
 park(a, "key-read", "read", "file.txt", "read-only")
 guard.touch(a)
+vim.api.nvim_win_set_cursor(0, { assert(row_line(board, "read-only")), 0 })
 vim.fn.setreg('"', "keep unnamed")
 vim.fn.setreg("+", "keep clipboard")
 vim.api.nvim_feedkeys("Y", "mtx", false)
 assert(vim.fn.getreg('"') == "keep unnamed" and vim.fn.getreg("+") == "keep clipboard", "Y copied a non-bash row")
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 vim.api.nvim_feedkeys("Y", "mtx", false)
-assert(vim.fn.getreg('"') == "keep unnamed" and vim.fn.getreg("+") == "keep clipboard", "Y copied board chrome")
+assert(vim.fn.getreg('"') == "keep unnamed" and vim.fn.getreg("+") == "keep clipboard", "Y copied a session root")
 state.pending_approvals[a] = nil
 
 -- Copy preserves the original command, including literal escapes and newlines.
 park(a, "key-3", "bash", "printf 'first\\nsecond'\necho done", "multiline")
 guard.touch(a)
+assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "fresh approval stole root selection")
+vim.api.nvim_win_set_cursor(0, { assert(row_line(board, "multiline")), 0 })
 vim.fn.setreg('"', "old unnamed")
 vim.fn.setreg("+", "old clipboard")
 vim.api.nvim_feedkeys("Y", "mtx", false)

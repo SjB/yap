@@ -55,7 +55,10 @@ guard.record_result(a, {
 guard.touch(a)
 text = th.lines(board)
 assert(text:find("new-decision", 1, true), "new decision not reflected in board: " .. text)
-assert(not text:find("b-history", 1, true), "other session history leaked into A cap test")
+assert(text:find("b-history", 1, true), "global board is missing B history")
+local histories = state.settled_approvals
+assert(#histories[vim.b[a].yap_path] == 30, "A history cap changed")
+assert(#histories[vim.b[b].yap_path] == 1, "A cap changed B history storage")
 guard.toggle(b)
 assert(th.lines(guard.buf(b)):find("b-history", 1, true), "A cap dropped B's history")
 guard.toggle(b)

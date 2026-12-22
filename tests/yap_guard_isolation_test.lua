@@ -39,12 +39,13 @@ local board_a = guard.buf(a)
 assert(board_a and vim.fn.bufname(board_a) ~= "Yap Guard", "A board name is not unique")
 assert(vim.fn.bufname(board_a):find("Yap Guard", 1, true), "A board name is not recognizable")
 assert(th.lines(board_a):find("only-a", 1, true), "A board lacks its approval")
-assert(not th.lines(board_a):find("only-b", 1, true), "B approval leaked into A board")
+assert(th.lines(board_a):find("only-b", 1, true), "global A board lacks B approval")
+assert(bar_for(a):find("Parked 2", 1, true), "global parked count missing")
 local bar_a = bar_for(a)
 assert(bar_a:find("alpha", 1, true), "winbar does not show owner description")
 assert(not bar_a:find("accept All", 1, true), "global accept action remains in winbar")
 
--- `a` acts on the owner of the board, not on all parked sessions.
+-- Initial selection is A: `a` acts on that row, not all parked sessions.
 vim.api.nvim_feedkeys("a", "mtx", false)
 assert(state.auto_accept[a] == true and state.auto_accept[b] ~= true, "auto-accept was not session-local")
 assert(state.pending_approvals[a] == nil and state.pending_approvals[b] ~= nil, "a swept the wrong session")
@@ -53,14 +54,14 @@ assert(bar_for(a):find(icon .. " auto", 1, true), "auto indicator is missing or 
 assert(not bar_for(a):find("auto all", 1, true), "global auto indicator remains")
 assert(not vim.fn.maparg("A", "n", false, true).buffer, "obsolete A mapping remains")
 
--- Open B at the same time and verify its board and counts remain independent.
+-- Open B at the same time: buffers are independent, parked counts are global.
 guard.toggle(b)
 local board_b = guard.buf(b)
 assert(board_b ~= board_a, "simultaneous owners share a board buffer")
 assert(th.lines(board_b):find("only-b", 1, true), "B board lacks its approval")
-assert(not th.lines(board_b):find("only-a", 1, true), "A approval leaked into B board")
-assert(bar_for(b):find("Parked 1", 1, true), "B count is not session-local")
-assert(not bar_for(a):find("Parked 1", 1, true), "A count leaked after its sweep")
+assert(not th.lines(board_b):find("only-a", 1, true), "swept A approval remains in B board")
+assert(bar_for(b):find("Parked 1", 1, true), "B global count is incorrect")
+assert(bar_for(a):find("Parked 1", 1, true), "A board did not reflect remaining global approval")
 
 -- Both close independently, and the API remains owner-addressable.
 guard.toggle(b)

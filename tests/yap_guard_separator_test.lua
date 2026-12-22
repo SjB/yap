@@ -41,15 +41,14 @@ end
 assert(cmd_line, "bash entry missing its `$ command` header")
 assert(cont_line == cmd_line + 1, "command continuation not directly under the header")
 
--- Flat rendering has no separators or session groups; every parked row is
--- simply followed by the next row's content.
+-- Tree roots group sessions without adding horizontal separators.
 local sep = 0
 for _, l in ipairs(lines) do
   if l == "---" or l:find("─", 1, true) then
     sep = sep + 1
   end
 end
-assert(sep == 0, "flat board contains a separator")
+assert(sep == 0, "tree board contains a separator")
 
 -- Each parked summary carries its session as a [id] chip.
 local chips = 0
@@ -58,7 +57,7 @@ for _, l in ipairs(lines) do
     chips = chips + 1
   end
 end
-assert(chips == 1, "expected one parked row with a session chip, got " .. chips)
+assert(chips == 2, "expected both global parked rows with session chips, got " .. chips)
 
 -- Prompt is muted, command bright — the same split the tail uses.
 local ns = vim.api.nvim_get_namespaces()["yap.guard.hl"]
@@ -78,7 +77,13 @@ assert(groups_on(cmd_line).YapGuardPrompt, "bash `$ ` prompt should be muted")
 assert(groups_on(cmd_line).YapGuardCommand, "bash command should be bright")
 guard.toggle(b)
 board = guard.buf(b)
-local write_line = 2
+local write_line
+for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
+  if line:find("write ~/.ssh", 1, true) then
+    write_line = i
+  end
+end
+assert(write_line, "write detail missing")
 assert(th.lines(board):find("write ~/.ssh", 1, true), "write entry missing its tool-name prompt")
 assert(groups_on(write_line).YapGuardPrompt, "write tool-name prompt should be muted")
 assert(groups_on(write_line).YapGuardCommand, "write path should be bright")
