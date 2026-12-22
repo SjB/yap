@@ -621,8 +621,7 @@ selection, viewport and collapsed branches on reopening. Guard is a read-only ov
 of all open sessions in this Neovim. Session and subagent rows form an aligned table
 without headings, row IDs or blank separators. Unicode `├─`, `└─` and `│` rails
 connect child sessions, approvals and history to their owners.
-The configured status icon and a short state lead each row: Running, Ready, Done,
-Needs you, Failed, Stopped or Idle. The title follows, with its disclosure arrow
+The configured status icon alone leads each row; no repeated state word. The title follows, with its disclosure arrow
 and depth indentation. Titles use at most 45 display columns and shrink with the
 window. Project paths are not displayed. Children use their assigned name instead of a redundant generated
 title. Current activity combines the live tool or phase with pending markers;

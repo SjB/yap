@@ -32,7 +32,13 @@ state.live[child] = { name = "read", since = os.time() }
 guard.toggle(a)
 local board, win = guard.buf(a), vim.api.nvim_get_current_win()
 local function lines()
-  return vim.api.nvim_buf_get_lines(board, 0, -1, false)
+  local result = vim.api.nvim_buf_get_lines(board, 0, -1, false)
+  for _, line in ipairs(result) do
+    for _, word in ipairs({ "Running", "Ready", "Done", "Needs you", "Failed", "Stopped", "Idle" }) do
+      assert(not line:find(word, 1, true), "status word leaked into glyph-only board: " .. line)
+    end
+  end
+  return result
 end
 local function row(needle)
   for i, line in ipairs(lines()) do
@@ -61,10 +67,10 @@ check("content-sized columns", function()
   local ci, scout = row("scout")
   local bi, beta = row("layout-beta")
   assert(ai == 1 and ci == 2 and bi == 3, "unexpected headings or root separator")
-  local status_col = col(alpha, "R! Running")
+  local status_col = col(alpha, "R!")
   assert(status_col == 0, "status must be the first column")
-  assert(col(scout, "R! Running") == status_col and col(beta, "I! Idle") == status_col, "state alignment differs")
-  local title_col = status_col + #"R! Running" + 2
+  assert(col(scout, "R!") == status_col and col(beta, "I!") == status_col, "state alignment differs")
+  local title_col = status_col + vim.fn.strdisplaywidth("R!") + 2
   assert(col(alpha, "layout-alpha") == title_col + 2, "title must follow status and disclosure")
   assert(col(beta, "layout-beta") == title_col + 2, "root titles misaligned")
   assert(col(scout, "scout") == title_col + 4, "child indentation must stay with title")
@@ -86,7 +92,8 @@ check("responsive thresholds", function()
     local _, alpha = row("layout-alpha")
     assert(not alpha:find("/project/root", 1, true), "project path shown")
     assert((alpha:match("%d+[smh]") ~= nil) == (width >= 85), "elapsed threshold incorrect at " .. width)
-    assert(alpha:find("R! Running", 1, true), "narrow layout lost configured icon/state")
+    assert(col(alpha, "R!") == 0, "narrow layout lost leading configured glyph")
+    assert(vim.fn.strdisplaywidth(alpha) <= width, "responsive row exceeds window at " .. width)
   end
 end)
 vim.o.columns = 240
@@ -95,13 +102,13 @@ check("title cap and responsive shrink", function()
   fm.update(a, { description = string.rep("界", 40) })
   guard.touch()
   local wide = lines()[1]
-  assert(col(wide, "R! Running") == 0, "long title moved status column")
-  assert(col(wide, "bash") == #"R! Running" + 2 + 45 + 2, "title cap must be 45 display columns")
+  assert(col(wide, "R!") == 0, "long title moved status column")
+  assert(col(wide, "bash") == vim.fn.strdisplaywidth("R!") + 2 + 45 + 2, "title cap must be 45 display columns")
   assert(not wide:find(string.rep("界", 40), 1, true), "long title not truncated")
   vim.o.columns = 50
   guard.touch()
   local narrow = lines()[1]
-  assert(col(narrow, "R! Running") == 0, "narrow title moved status column")
+  assert(col(narrow, "R!") == 0, "narrow title moved status column")
   assert(col(narrow, "bash") < col(wide, "bash"), "title did not shrink")
   assert(vim.fn.strdisplaywidth(narrow) <= 50, "narrow row exceeds window")
 end)
@@ -113,13 +120,13 @@ check("finished child has no path", function()
   state.awaiting[child] = true
   guard.touch()
   local _, loaded = row("scout")
-  assert(loaded:find("D! Done", 1, true), "finished loaded child lost state")
+  assert(col(loaded, "D!") == 0, "finished loaded child lost leading configured glyph")
   assert(not loaded:find("/project/", 1, true), "loaded child shows path")
   work.remember(child, a)
   vim.api.nvim_buf_delete(child, { unload = true, force = true })
   guard.touch()
   local _, unloaded = row("scout")
-  assert(unloaded:find("D! Done", 1, true), "unloaded child lost finished state")
+  assert(col(unloaded, "D!") == 0, "unloaded child lost leading finished glyph")
   assert(not unloaded:find("/project/", 1, true), "remembered child shows path")
 end)
 check("selection survives default reason insertion", function()
@@ -132,7 +139,7 @@ check("selection survives default reason insertion", function()
     reason = "initial reason visible",
   }
   guard.touch()
-  assert(lines()[1]:find("A! Needs you", 1, true), "approval icon/state missing")
+  assert(col(lines()[1], "A!") == 0, "approval glyph missing from first column")
   assert(row("initial reason visible") == row("echo target") + 1, "new reason not visible by default")
   assert(row("layout-beta") == before + 2, "fixture did not insert target and reason")
   assert(
@@ -168,8 +175,8 @@ check("empty optional columns disappear", function()
   local _, beta = row("layout-beta")
   assert(alpha:match("layout%-alpha$") and beta:match("layout%-beta$"), "empty columns leave trailing cells")
   assert(row("layout-beta") == row("layout-alpha") + 1, "single-row sessions have a blank separator")
-  assert(col(alpha, "I! Idle") == 0, "empty optional columns moved status")
-  assert(col(alpha, "layout-alpha") == #"I! Idle" + 4, "empty optional columns affect title position")
+  assert(col(alpha, "I!") == 0, "empty optional columns moved status")
+  assert(col(alpha, "layout-alpha") == vim.fn.strdisplaywidth("I!") + 4, "empty optional columns affect title position")
 end)
 state.running[a], state.running[child] = nil, nil
 assert(#failures == 0, table.concat(failures, "\n"))

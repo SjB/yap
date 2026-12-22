@@ -54,7 +54,7 @@ end
 
 local initial = lines()
 assert(
-  initial[1]:find(yap.config.icons.running .. " Running", 1, true) == 1
+  initial[1]:find(yap.config.icons.running, 1, true) == 1
     and initial[1]:find("  ▾ overview-alpha", 1, true),
   "first root must start on line one without headings"
 )
@@ -77,11 +77,11 @@ assert(
   display_col(beta, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),
   "second root state column is misaligned"
 )
-assert(alpha:find(yap.config.icons.running .. " Running", 1, true), "running icon/state missing")
-assert(beta:find(yap.config.icons.idle .. " Idle", 1, true), "idle icon/state missing")
+assert(alpha:find(yap.config.icons.running, 1, true) == 1, "leading running glyph missing")
+assert(beta:find(yap.config.icons.idle, 1, true) == 1, "leading idle glyph missing")
 assert(alpha:find("bash; steer pending", 1, true), "combined activity missing")
 assert(alpha:match("%d+[smh]$"), "running session lacks elapsed time before project")
--- Leaves cannot expand; a completed reply uses the short Ready state.
+-- Leaves cannot expand; a completed reply uses the configured waiting glyph.
 select("scout")
 local leaf_lines = lines()
 key("<Tab>")
@@ -90,11 +90,12 @@ assert(vim.api.nvim_win_get_cursor(win)[1] == ci, "leaf Tab moved selection")
 state.awaiting[b] = true
 guard.touch()
 local _, ready = row("overview-beta")
-assert(ready:find(yap.config.icons.waiting .. " Ready", 1, true), "completed reply is not Ready")
+assert(ready:find(yap.config.icons.waiting, 1, true) == 1, "completed reply lacks leading waiting glyph")
+assert(not ready:find("Ready", 1, true), "completed reply must not spell out its state")
 state.awaiting[b] = nil
 guard.touch()
 local text = th.lines(board)
-for _, forbidden in ipairs({ "$12.34", "876543", "123456", "Context", "Cost", "Tokens" }) do
+for _, forbidden in ipairs({ "$12.34", "876543", "123456", "Context", "Cost", "Tokens", "Running", "Idle" }) do
   assert(not text:find(forbidden, 1, true), "overview exposes cost/context usage: " .. forbidden)
 end
 local _, count = text:gsub("steer pending", "")

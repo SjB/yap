@@ -336,15 +336,6 @@ local function render(board)
   local win = vim.fn.win_findbuf(buf)[1]
   local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local glyphs = require("harness.ui.picker").glyphs()
-  local state_labels = {
-    running = "Running",
-    waiting = "Ready",
-    done = "Done",
-    approval = "Needs you",
-    error = "Failed",
-    stopped = "Stopped",
-    idle = "Idle",
-  }
   local name_width, status_width, activity_width, time_width = 0, 0, 0, 0
   local visible = {}
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -353,7 +344,7 @@ local function render(board)
     end
   end
   local function measure(node)
-    node.state_text = (glyphs[node.status] or "") .. " " .. state_labels[node.status]
+    node.state_text = glyphs[node.status] or ""
     node.activity_text = node.activity or ""
     if node.auto_accept then
       node.activity_text = "AUTO-ACCEPT ON" .. (node.activity_text ~= "" and "; " .. node.activity_text or "")
@@ -381,7 +372,8 @@ local function render(board)
     return size > 0 and size + 2 or 0
   end
   local available = width - status_width - 2 - extra(time_width)
-  name_width = math.min(name_width, math.max(8, math.floor(available * 0.6)))
+  local title_budget = activity_width > 0 and math.floor(available * 0.6) or available
+  name_width = math.min(name_width, math.max(8, title_budget))
   activity_width = math.min(activity_width, math.max(0, available - name_width - 2))
   local function cell(text, size)
     text = view.truncate_display(text, size)

@@ -71,7 +71,8 @@ assert(nested_text:find("│ └─  nested-child", 1, true), "nested child lack
 assert(last_text:find("└─  last-child", 1, true), "last child lacks end connector")
 for _, text in ipairs(vim.api.nvim_buf_get_lines(board_a, 0, -1, false)) do
   assert(text ~= "", "Guard has a blank separator")
-  assert(text:find(yap.config.icons.idle .. " Idle", 1, true) == 1, "status icon and word must lead every session row")
+  assert(text:find(yap.config.icons.idle, 1, true) == 1, "configured idle glyph must lead every session row")
+  assert(not text:find("Idle", 1, true), "idle state word must not appear in session rows")
 end
 select(board_a, "singleton-alpha")
 key("<Tab>")

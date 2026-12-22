@@ -1196,9 +1196,9 @@ GUARD BOARD                                              *yap-guard-board*
 Neovim: toggling closes it in this tab or moves it here from another tab.
 Guard is a read-only overview of all open sessions in this Neovim. Session and subagent rows form an aligned table without headings
 or row IDs, with no blank separators. Unicode tree rails connect children and details. The configured
-status icon and a short state lead each row: Running, Ready, Done, Needs you,
-Failed, Stopped or Idle. The title follows, with its disclosure arrow and depth
-indentation. Titles use at most 45 display columns and shrink with the window.
+status icon alone leads each row, without a repeated state word. The title
+follows, with its disclosure arrow and depth indentation. Titles use at most
+45 display columns and shrink with the window.
 Project paths are not displayed. Children use their assigned name instead of a generated title.
 
 Current activity combines the live tool or phase with pending markers.

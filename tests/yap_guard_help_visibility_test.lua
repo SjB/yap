@@ -171,7 +171,11 @@ assert(not row_text("visibility-child"):find(" · visible", 1, true), "visibilit
 state.pending_approvals[child] = { id = "visible-child", tool = "bash", command = '{"command":"echo child"}' }
 guard.touch()
 visibility(false, true, false)
-assert(row_text("visibility-root"):find("Needs you", 1, true), "parent did not aggregate child status")
+assert(
+  row_text("visibility-root"):find(yap.config.icons.approval, 1, true) == 1,
+  "parent did not aggregate child's approval glyph"
+)
+assert(not row_text("visibility-root"):find("Needs you", 1, true), "approval state must remain glyph-only")
 state.pending_approvals[child] = nil
 guard.touch()
 
