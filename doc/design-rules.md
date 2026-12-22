@@ -629,13 +629,13 @@ title. Current activity combines the live tool or phase with pending markers;
 elapsed time appears only while running. Activity and time columns fit their
 content rather than stretching across the window, and empty columns disappear
 entirely. Narrow windows prioritize title and state, dropping time first. Guard shows no cost or context usage and adds no layout configuration.
-Completed children from earlier parent turns sit under a muted “Earlier
-subagents · N” branch, collapsed initially. Tab/za toggles ordinary lines,
-not native folds: no fold background or italic label. Current-turn children
-stay visible after finishing until the next turn. Running, failed and
-approval-blocked children (and their ancestors) never enter this group.
-Saved finished children start in the earlier group. The selected child stays
-in place until the cursor leaves it; expansion choices survive refreshes.
+Saved children not yet loaded in this Neovim instance sit under a muted
+“Earlier subagents · N” branch, collapsed initially. Tab/za toggles ordinary
+lines, not native folds: no fold background or italic label. Spawned or loaded
+children stay in the main tree across turns, completion, unload and parent
+reopening. Opening an earlier child permanently promotes it for this Neovim
+instance. Running, failed and approval-blocked children (and their ancestors)
+never enter this group. Expansion choices survive refreshes.
 
 Row order stays stable; state changes never trigger automatic sorting.
 A bold, accent-coloured title marks the exact session or subagent transcript
@@ -660,8 +660,8 @@ is loaded.
 Only expandable session rows have disclosure arrows. `<Tab>` or `za` expands
 and collapses them, never `<CR>`. Recent approvals are flat, newest-first lines:
 Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
-The heading is indented one level below session branches, with decisions nested
-beneath it. A dedicated history highlight uses the muted Comment foreground but
+The history heading shares the sibling rail with child sessions and Earlier
+subagents, with decisions nested beneath it. A dedicated history highlight uses the muted Comment foreground but
 explicitly disables italic and bold, including after a colourscheme change.
 They have no folds, background, reason or age; inspect opens the full call.
 Incoming events never take focus or move the cursor to new work. Refreshes preserve

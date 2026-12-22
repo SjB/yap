@@ -111,7 +111,7 @@ state.sessions[parent] = true
 work.forget(parent)
 assert(not find(work.rows()[1].children, child))
 
--- Turn grouping is metadata only; repeated redraws must retain creation identity.
+-- Loaded children stay in the main tree for this Neovim instance.
 local grouping = buffer("grouping")
 state.running[grouping] = { started_at = 100 }
 local current = buffer("current", "worker")
@@ -124,13 +124,13 @@ local function grouped(buf)
 end
 assert(grouped(current).earlier == false)
 state.running[grouping] = nil
-assert(grouped(current).earlier == false, "completion must not discard the parent's generation")
+assert(grouped(current).earlier == false, "parent completion must not hide a loaded child")
 work.remember(current, grouping)
 assert(grouped(current).earlier == false)
 state.running[grouping] = { started_at = 200 }
-assert(grouped(current).earlier == true, "next parent turn must age completed children")
+assert(grouped(current).earlier == false, "next parent turn must not age loaded children")
 work.remember(current, grouping)
-assert(grouped(current).earlier == true, "remember must not reassign the creation turn")
+assert(grouped(current).earlier == false, "remember must preserve promotion")
 local next_child = buffer("next-current", "worker")
 vim.b[next_child].yap_subagent_parent = grouping
 state.awaiting[next_child] = true
@@ -144,7 +144,7 @@ for _, status in ipairs({ "done", "stopped", "waiting", "idle" }) do
   state.stopped[current] = status == "stopped" or nil
   vim.b[current].yap_agent = status ~= "waiting" and "worker" or nil
   local node = grouped(current)
-  assert(node.status == status and node.earlier == true, status .. " should be earlier")
+  assert(node.status == status and node.earlier == false, status .. " loaded child must stay in the main tree")
 end
 for _, status in ipairs({ "running", "approval", "error" }) do
   state.running[current] = status == "running" and {} or nil
@@ -162,14 +162,14 @@ for _, status in ipairs({ "running", "approval", "error" }) do
   state.pending_approvals[deep] = status == "approval" and {} or nil
   state.errors[deep] = status == "error" and "failed" or nil
   local node = grouped(current)
-  assert(node.earlier == false, "old ancestor must retain nested " .. status)
+  assert(node.earlier == false, "loaded ancestor must retain nested " .. status)
   assert(find(node.children, descendant).earlier == false)
 end
 state.running[deep], state.pending_approvals[deep], state.errors[deep] = nil, nil, nil
-assert(grouped(current).earlier == true)
--- A reused running table with a new start time is also a new turn.
+assert(grouped(current).earlier == false, "settled descendants must not hide a loaded ancestor")
+-- Neither replacing nor mutating a parent turn changes loaded-child membership.
 state.running[grouping].started_at = 400
-assert(grouped(next_child).earlier == true)
+assert(grouped(next_child).earlier == false)
 for _, buf in ipairs({ grouping, current, next_child, descendant, deep }) do
   state.sessions[buf] = nil
   work.forget(buf)

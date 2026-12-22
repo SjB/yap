@@ -109,17 +109,33 @@ assert(#list == 2, "flat picker must exclude both saved children")
 -- A loaded grandchild can nest through an unloaded metadata parent.
 local grandchild = assert(buffers.open(nested_path))
 assert(tree().children[1].buf == nil and tree().children[1].children[1].buf == grandchild)
+assert(tree().children[1].earlier == true, "loading a descendant must not promote its never-loaded ancestor")
+assert(tree().children[1].children[1].earlier == false, "loaded grandchild was not promoted")
+for _, status in ipairs({ "running", "approval", "error" }) do
+  state.running[grandchild] = status == "running" and {} or nil
+  state.pending_approvals[grandchild] = status == "approval" and { tool = "bash" } or nil
+  state.errors[grandchild] = status == "error" and "failed" or nil
+  local ancestor = tree().children[1]
+  assert(ancestor.buf == nil and ancestor.earlier == false, "saved ancestor hid descendant needing " .. status)
+  assert(ancestor.children[1].earlier == false, "attention-needed descendant entered Earlier")
+end
+state.running[grandchild], state.pending_approvals[grandchild], state.errors[grandchild] = nil, nil, nil
+assert(tree().children[1].earlier == true, "settled descendant must return never-loaded ancestor to Earlier")
 vim.api.nvim_buf_delete(grandchild, { force = true })
+assert(tree().children[1].children[1].earlier == false, "wiping a loaded descendant lost promotion")
 -- Opening a discovered child replaces metadata, not an additional row.
 state.running[parent] = { started_at = vim.uv.now() }
 local live_child = assert(buffers.open(child_path))
 node = tree()
-assert(node.children[1].earlier == true, "opening a saved child during a turn must not make it current")
+assert(node.children[1].earlier == false, "opening a saved child must promote it to the main tree")
 assert(#node.children == 1 and node.children[1].buf == live_child)
 assert(node.children[1].owner == parent and node.children[1].children[1].path == nested_path)
 assert(node.children[1].children[1].buf == nil)
 state.running[parent] = nil
-assert(tree().children[1].earlier == true)
+assert(tree().children[1].earlier == false, "parent completion lost saved-child promotion")
+state.running[parent] = { started_at = vim.uv.now() + 1 }
+assert(tree().children[1].earlier == false, "next parent turn aged a promoted child")
+state.running[parent] = nil
 -- A loaded saved child and an unloaded metadata grandchild must render together.
 guard.toggle(parent)
 board = assert(guard.buf(parent))
@@ -134,10 +150,21 @@ guard.touch(parent)
 assert(vim.api.nvim_get_current_buf() == board, "mixed child refresh changed buffers")
 guard.toggle(parent)
 
+-- Unloading and reopening an alias of the same normalized path preserves promotion.
+vim.api.nvim_buf_delete(live_child, { force = true, unload = true })
+assert(tree().children[1].earlier == false, "unloading a promoted child hid it")
+local alias = vim.fn.fnamemodify(child_path, ":h")
+  .. "/../"
+  .. vim.fn.fnamemodify(child_path, ":h:t")
+  .. "/saved-child.md"
+live_child = assert(buffers.open(alias))
+assert(#tree().children == 1 and tree().children[1].buf == live_child, "normalized reopen duplicated a child")
+assert(tree().children[1].earlier == false, "normalized reopen lost promotion")
 -- Reloading a previously loaded child must also replace its retained identity.
 vim.api.nvim_buf_delete(live_child, { force = true })
 live_child = assert(buffers.open(child_path))
 assert(#tree().children == 1 and tree().children[1].buf == live_child)
+assert(tree().children[1].earlier == false, "reopening a child lost promotion")
 -- Loading the grandchild replaces only its own metadata row.
 local nested = assert(buffers.open(nested_path))
 assert(tree().children[1].children[1].buf == nested)
@@ -146,6 +173,10 @@ vim.api.nvim_buf_delete(nested, { force = true })
 vim.api.nvim_buf_delete(live_child, { force = true })
 node = tree()
 assert(#node.children == 1 and node.children[1].path == child_path)
+assert(
+  node.children[1].earlier == false and node.children[1].children[1].earlier == false,
+  "wiping promoted children hid them"
+)
 guard.toggle(parent)
 board = assert(guard.buf(parent))
 assert(table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n"):find("scout", 1, true))
@@ -154,6 +185,8 @@ vim.api.nvim_buf_delete(parent, { force = true })
 assert(#work.rows() == 0)
 parent = assert(buffers.open(parent_path))
 assert(tree().children[1].path == child_path)
+assert(tree().children[1].earlier == false, "reopening parent lost lifetime promotion of unloaded child")
+assert(tree().children[1].children[1].earlier == false, "rediscovery lost descendant promotion")
 -- A child already loaded before its parent reopens must not get a saved duplicate.
 live_child = assert(buffers.open(child_path))
 vim.api.nvim_buf_delete(parent, { force = true })

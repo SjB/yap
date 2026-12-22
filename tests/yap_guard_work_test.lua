@@ -66,8 +66,7 @@ local function roots()
   end
   return out
 end
-select("Earlier subagents · 1")
-key("<Tab>")
+assert(not th.lines(board):find("Earlier subagents", 1, true), "loaded children must not form an Earlier group")
 assert(#roots() == 2, "expected two global roots")
 select("work-alpha")
 local _, child_line = row("work-scout")

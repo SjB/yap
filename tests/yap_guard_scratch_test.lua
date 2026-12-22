@@ -71,7 +71,7 @@ local function check_open(target)
   assert(vim.api.nvim_get_current_win() == boardwin, "scratch close did not return to Guard")
   assert(#vim.api.nvim_tabpage_list_wins(0) == count, "scratch close left its window open")
 end
-select("Earlier subagents · 2")
+select("Earlier subagents · 1")
 key("<Tab>")
 for _, open_key in ipairs({ "s", (vim.g.mapleader or "\\") .. "j" }) do
   for _, target in ipairs({ { "scratch-selected", selected }, { "live-scout", child } }) do
@@ -93,5 +93,7 @@ for _, open_key in ipairs({ "s", (vim.g.mapleader or "\\") .. "j" }) do
   assert(vim.deep_equal(vim.fn.readfile(child_path), saved_text), "scratch modified saved transcript on disk")
   vim.api.nvim_buf_delete(adopted, { force = true, unload = true })
   guard.touch()
+  assert(not th.lines(board):find("Earlier subagents", 1, true), "unloading adopted child lost promotion")
+  assert(th.lines(board):find("saved-scout", 1, true), "unloaded adopted child left main tree")
 end
 print("OK Guard scratch keys route loaded and saved sessions without revealing transcripts")

@@ -573,12 +573,12 @@ local function render(board)
     end
     if node.kind == "session" and node.depth == 0 and node.path then
       if #settled > 0 then
-        emit_segments({ { text = detail_indent .. "  └─ Recent approvals", hl = HL.history } })
+        emit_segments({ { text = detail_indent .. "└─ Recent approvals", hl = HL.history } })
       end
       for _, row in ipairs(settled) do
         row.owner = node.owner
         local summary = history_summary(row)
-        summary[1].text = detail_indent .. "       " .. summary[1].text:gsub("^%s+", "")
+        summary[1].text = detail_indent .. "     " .. summary[1].text:gsub("^%s+", "")
         emit_row(row, summary, {})
         board.parents[row.key] = node.key
       end

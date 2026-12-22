@@ -1,5 +1,6 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
-local yap = th.boot({ plugin = true, model_groups = th.MOCK })
+local root = vim.fn.tempname()
+local yap = th.boot({ plugin = true, sessions_dir = root, model_groups = th.MOCK })
 local guard = require("harness.ui.guard")
 local work = require("harness.ui.work")
 local state = require("harness.state")
@@ -18,12 +19,34 @@ local function session(label, parent)
 end
 local parent = session("earlier-parent-session")
 state.running[parent] = { started_at = 100 }
-local old = session("old", parent)
-local selected = session("selected", parent)
+local parent_path = require("harness.session").display_path(parent)
+local function saved(label)
+  local path = vim.fn.fnamemodify(parent_path, ":h") .. "-" .. label .. "/session.md"
+  vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+  vim.fn.writefile({
+    "---",
+    "provider: mock",
+    "model: m1",
+    "agent: " .. label,
+    "subagent_parent: " .. vim.fn.fnamemodify(parent_path, ":h"),
+    "---",
+    "",
+    "# @user",
+    "task",
+    "",
+    "# @assistant",
+    "done",
+  }, path)
+  return path
+end
+local old_path, selected_path = saved("old"), saved("selected")
+work.forget(parent)
+work.discover(parent)
+local loaded = session("loaded", parent)
 local active = session("busy", parent)
 local failed = session("fault", parent)
 local approval = session("ask", parent)
-for _, child in ipairs({ old, selected, active, failed, approval }) do
+for _, child in ipairs({ loaded, active, failed, approval }) do
   state.awaiting[child] = true
 end
 state.running[active] = { started_at = 100 }
@@ -45,47 +68,44 @@ end
 local function key(keys)
   vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
 end
-assert(row("old") and row("selected"), "current-turn finished children were hidden")
-assert(not row("Earlier subagents"), "current-turn completion created an Earlier group")
-state.running[parent] = nil
-guard.touch()
-assert(row("old") and not row("Earlier subagents"), "parent completion aged its current children")
-
--- Keep a child selected while a new parent turn ages its siblings.
-select("selected", 3)
-state.running[parent] = { started_at = 200 }
-guard.touch()
-assert(not row("old"), "previous-turn child remained outside the collapsed Earlier group")
-assert(row("Earlier subagents · 1"), "Earlier count included a selected or attention-needed child")
-assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { assert(row("selected")), 3 }), "aging moved selected child")
-for _, label in ipairs({ "busy", "fault", "ask", "echo parked" }) do
-  assert(row(label), "Earlier group hid attention-needed work: " .. label)
-end
-for _ = 1, 3 do
+assert(row("loaded"), "spawned finished child was hidden")
+assert(not row("old") and not row("selected"), "saved children must start collapsed")
+assert(row("Earlier subagents · 2"), "saved children did not form an Earlier group")
+assert(vim.fn.bufnr(old_path) == -1 and vim.fn.bufnr(selected_path) == -1, "discovery loaded saved children")
+select("loaded", 3)
+for _, turn in ipairs({ false, { started_at = 200 }, false, { started_at = 300 } }) do
+  state.running[parent] = turn or nil
   guard.touch()
-  assert(row("selected") and row("Earlier subagents · 1"), "refresh prematurely grouped selected child")
+  assert(row("loaded") and row("Earlier subagents · 2"), "parent lifecycle aged a loaded child")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { assert(row("loaded")), 3 }), "refresh moved selected child")
+  for _, label in ipairs({ "busy", "fault", "ask", "echo parked" }) do
+    assert(row(label), "Earlier group hid attention-needed work: " .. label)
+  end
 end
 select("earlier-parent-session")
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
-th.wait_until(function()
-  return row("Earlier subagents · 2") ~= nil and row("selected") == nil
-end, "selected child did not join Earlier after cursor left", 2000, 10)
+guard.touch()
+assert(row("loaded"), "leaving a loaded child grouped it as Earlier")
 
 local current = session("now", parent)
 state.running[current] = { started_at = 200 }
 guard.touch()
-assert(row("now"), "new current-turn child is missing")
+assert(row("now"), "new spawned child is missing")
 state.running[current] = nil
 state.awaiting[current] = true
 guard.touch()
-assert(row("now") and row("Earlier subagents · 2"), "current completion was grouped with previous turns")
+assert(row("now") and row("Earlier subagents · 2"), "spawned completion was grouped with saved children")
 
 local function check_group(expanded)
   local line, text = row("Earlier subagents · 2")
   assert(line and text:find(expanded and "▾ Earlier" or "▸ Earlier", 1, true), "wrong Earlier disclosure")
   assert(not vim.wo[win].foldenable and vim.fn.foldclosed(line) == -1, "Earlier used native folds")
   local marks = vim.api.nvim_buf_get_extmarks(
-    board, vim.api.nvim_create_namespace("yap.guard.hl"), { line - 1, 0 }, { line - 1, -1 }, { details = true }
+    board,
+    vim.api.nvim_create_namespace("yap.guard.hl"),
+    { line - 1, 0 },
+    { line - 1, -1 },
+    { details = true }
   )
   local muted = false
   for _, mark in ipairs(marks) do
@@ -106,7 +126,7 @@ select("Earlier subagents · 2")
 local collapsed_lines = vim.api.nvim_buf_line_count(board)
 key("<Tab>")
 check_group(true)
-assert(row("old") and row("selected"), "Tab did not reveal previous-turn children")
+assert(row("old") and row("selected"), "Tab did not reveal saved children")
 assert(vim.api.nvim_buf_line_count(board) == collapsed_lines + 2, "Earlier expansion did not insert ordinary rows")
 for _ = 1, 3 do
   guard.touch()
@@ -121,4 +141,23 @@ assert(not row("old") and not row("selected"), "za did not collapse Earlier chil
 key("za")
 check_group(true)
 assert(row("old") and row("selected"), "za did not expand Earlier children")
-print("OK Guard earlier subagents grouping, attention, styling and selection deferral")
+-- History and Earlier are siblings; the rail must continue to history.
+guard.record_result(parent, { tool = "bash", command = '{"command":"echo history"}' }, true)
+guard.touch()
+local function check_history_rails()
+  local _, group = row("Earlier subagents · 2")
+  local _, history = row("Recent approvals")
+  assert(group:match("^%s*├─"), "Earlier must continue to its history sibling")
+  assert(history:match("^%s*└─"), "history must close the sibling rail")
+  assert(#group:match("^%s*") == #history:match("^%s*"), "history branch is offset from Earlier")
+  local _, entry = row("Allowed  bash echo history")
+  assert(#entry:match("^%s*") == #history:match("^%s*") + 5, "decision is not nested under history")
+end
+check_history_rails()
+select("Earlier subagents · 2")
+key("<Tab>")
+check_history_rails()
+key("<Tab>")
+check_history_rails()
+vim.fn.delete(root, "rf")
+print("OK Guard saved-only Earlier grouping, attention, styling and stable selection")
