@@ -1,8 +1,5 @@
 # Contributing
 
-Thanks for taking the time. This is a small, single-maintainer project, so
-the bar is deliberately low-key.
-
 ## What gets merged
 
 Bugfixes are the priority. Clear reproductions, failing tests, and small
@@ -24,9 +21,7 @@ Any of these are useful:
 
 ## Practical notes
 
-- Read `AGENTS.md` before changing behavior; it documents the wire protocol,
-  design rules, and test instructions. Update it when a change affects those
-  contracts.
+- Read `AGENTS.md` for design rules and test instructions before changing behavior.
 - Keep changes small and focused. One problem per pull request.
 - Add or update tests for the behavior you change.
 - Describe what you changed and why in the pull request.

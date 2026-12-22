@@ -7,11 +7,10 @@ in [doc/design-rules.md](doc/design-rules.md). This applies to AI agents.
 
 Before changing a subsystem, read the relevant sections of
 [doc/design-rules.md](doc/design-rules.md), including any rules they reference.
-The rules are the design contract, identified by stable `R-...` slugs (not ordinal
-numbers), so they can move between sections and new ones can be added without
-renumbering anything. Code, tests, and discussions refer to them by slug. For a behavior
-change, find the relevant rule, update it with the implementation, and add or adjust the
-corresponding tests; preserve the reason for the rule, not just the current mechanics.
+The rules use stable `R-...` slugs; code, tests, and discussions refer to them by slug.
+For a behavior change, find the relevant rule, update it with the implementation,
+and add or adjust the corresponding tests; preserve the reason for the rule, not
+just the current mechanics.
 
 Code comments may add local clarity and may name a rule by slug to anchor a local
 choice, but they must not restate a rule's contract, and they must not carry
@@ -22,7 +21,6 @@ or the filename, delete it.
 
 ## Running the tests
 
-Yap requires Neovim 0.13 or newer (`vim.uri`, `vim.fs.mkdir`, string buffer writes).
 The devShell includes Neovim, Go, Python and mini.nvim:
 
 ```sh
@@ -53,12 +51,9 @@ The floor is Neovim 0.13. Use its URI helpers, `buf` autocmd/keymap options,
 `nvim_win_resize`, `args.win`, and string-valued buffer writes directly; no
 fallbacks for older versions are needed. The devShell pins the minimum release
 so tests exercise the supported floor rather than an ambient nightly editor.
-Keep the floor here, in `README.md`, the health check, and `flake.nix` in sync.
+Keep the floor here, in `README.md`, the health check, and `nix/dev-shell.nix` in sync.
 
 ## Design-rule index
-
-The full contracts and rationale live in [doc/design-rules.md](doc/design-rules.md).
-Keep their `R-*` slugs stable when moving or updating rules.
 
 - [Conversation document and persistence](doc/design-rules.md#conversation-document-and-persistence):
   parsing, attachments, context, caching, cost guards, session files,

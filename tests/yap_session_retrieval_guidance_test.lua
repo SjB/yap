@@ -9,6 +9,9 @@ local parent_dir = vim.fn.fnamemodify(vim.b[parent].yap_path, ":h")
 local child = yap.new({ provider = "mock", model = "m1", system = "Inspect prior decisions." })
 frontmatter.update(child, { subagent_parent = parent_dir })
 local about = system.about(child)
+local root = vim.fs.normalize(vim.env.YAP_ROOT or vim.fn.getcwd())
+assert(about:find("in the plugin (" .. root .. ")", 1, true), "self-help must point at the plugin root")
+assert(not about:find("not re-executed or re-sent", 1, true), "tool history is re-sent as transcript text")
 for _, text in ipairs({
   "Children do not inherit your conversation history",
   "grant `sessions`",

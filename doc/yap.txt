@@ -50,21 +50,17 @@ configuration, and the XDG config home (`$XDG_CONFIG_HOME/yap`, or
 `sessions_dir`. Set an option only when its default does not suit your setup.
 Use <leader>m to choose another configured provider/model.
 
-
 `agents_file` supplies the system prompt for new buffers and is read per
 buffer, so edits apply to the next session. If it is missing or empty, Yap
 uses `system`. Like other data paths, it accepts a leading `~`, rejects a
 relative path, and uses an absolute path verbatim. The default is
 `$XDG_CONFIG_HOME/yap/AGENTS.md` (or `~/.config/yap/AGENTS.md`).
 
-`sessions_dir` defaults under `$XDG_CONFIG_HOME/yap/`
-(`~/.config/yap/`). A leading `~` resolves to your home directory; an absolute
-path is used verbatim.
-
-`notify_done` defaults to true and calls `vim.notify` when a turn completes
-in a buffer no window shows. The `User YapTurnDone` event also carries the
-`turn_end` payload (model, tokens, cost, ms). Set `notify_done = false` to
-replace the notification with your own event handler.
+`notify_done` defaults to true and notifies when a successful turn completes
+in a hidden buffer, except children reporting to a running parent or sessions
+closing themselves. `User YapTurnDone` carries `{ buf, turn, close_requested }`;
+`turn` is the `turn_end` payload (model, tokens, cost, ms). Set
+`notify_done = false` to use your own handler.
 
 `builtin_completion` defaults to true and enables Neovim's native LSP
 completion popup in Yap sessions. Set it to false for an external completion
@@ -86,8 +82,9 @@ MODEL GROUPS                                                *yap-models*
 
 `model_groups` has two tiers. `agent` starts regular conversations, including
 `:YapEval` sessions. `flash` handles one-shot, no-tools `:YapEval!` edits and
-short session titles (the initial label and updates after each turn). Set
-`flash = ""` to disable automatic titles and use `agent` for `:YapEval!`.
+short session descriptions (the initial label and updates after success). Set
+`flash = ""` to disable generated descriptions and use `agent` for `:YapEval!`.
+
 Changing the session model                              *change_model()*
 
 Use <leader>m or `require("harness").change_model(combo)`. While idle, the
@@ -99,17 +96,7 @@ The picker queries configured providers through `yap models`. Its preview
 shows input, output, cached-input rates per 1M tokens, and the context window.
 For permanent session titles, see |yap-session-files|.
 
-`price_guard` prompts before `stream.send()` sends a turn when `context x 2
-steps x the model's uncached input rate` exceeds `max_usd`: >lua
-
-  price_guard = { enabled = true, max_usd = 2.0 },  -- default
-<
-
-“Send anyway” approves that combo for the session. Switching models re-arms
-the prompt. Subagents are never blocked, and models absent from the price
-catalog are never estimated. The estimate intentionally errs high because
-caching can only lower the bill; use the audit log for accounting.
-
+                                                             *yap-auto-clear*
 `auto_clear` reduces repeated input by clearing old tool-result bodies after
 an over-budget turn. It runs the same rewrite as |:YapClear| without a model
 call or popup. The buffer keeps a one-line pointer to the result in the audit
@@ -127,10 +114,9 @@ log:
 Set `enabled = false` to turn it off. Auto-clear compares the last turn's
 reported prompt size against the smaller of `budget_tokens` and
 `budget_ratio` of the model's catalog window. Without a known window, it uses
-`budget_tokens` alone. A large window no longer delays clearing, but only old
-tool-result bodies can be cleared. Clearing runs silently without a summary
-request. A clear can reduce cache reuse on the next send, so fewer input
-tokens do not always mean a cheaper turn. See |yap-auto-clear|.
+`budget_tokens` alone. Clearing is silent and undoable. A clear can reduce
+cache reuse on the next send, so fewer input tokens do not always mean a
+cheaper turn.
 `:YapCompact` remains the manual, summary-based option (|yap-compact|).
 
 `keymaps` maps each action in |yap-keymaps| to its key; set one to `""` to
@@ -140,8 +126,7 @@ disable it. `templates_dir`/`skills_dir` configure
 CONFIGURATION FILES                                         *yap-setup*
 
 Config and data files default under `$XDG_CONFIG_HOME/yap`
-(`~/.config/yap` when `$XDG_CONFIG_HOME` is unset). Configure each path with
-`setup()`:
+(`~/.config/yap` when `$XDG_CONFIG_HOME` is unset):
 
   $XDG_CONFIG_HOME/yap/settings.json   Providers: >json
 
@@ -174,7 +159,7 @@ Config and data files default under `$XDG_CONFIG_HOME/yap`
 
   Native providers need no `base_url`; set one only for a proxy. Anthropic's
   URL takes no `/v1`, and Google's takes no `/v1beta`. Direct Anthropic IDs
-  use dashes (`claude-sonnet-5-5`); OpenRouter uses dots. API keys come from
+  use dashes; OpenRouter IDs may differ. API keys come from
   the named environment variables. Prices come from `agent/price/pricing.json`.
 
   A provider can also set `"options"` to pass extra request options through
@@ -189,9 +174,9 @@ Config and data files default under `$XDG_CONFIG_HOME/yap`
 <
 
   `"options"` are merged with any options the login route requires (a
-  ChatGPT-plan login forces `store=false`), and an explicit user option wins
+  ChatGPT-plan login defaults to `store=false`). Explicit user options win
   on conflict. Keys are provider-native: OpenAI takes `reasoning_effort`
-  (`low`/`medium`/`high`), Anthropic takes `effort`, and so on — Yap forwards
+  (`low`/`medium`/`high`), Anthropic takes `effort`, and so on: Yap forwards
   the exact keys you write rather than translating them.
 
 AUTHENTICATION                                               *yap-auth*
@@ -214,14 +199,12 @@ to a login method (`"chatgpt"` today) and omit `api_key_env`. Run
   Yap stores the refreshable credential at
   `$XDG_CONFIG_HOME/yap/chatgpt.json` (or `~/.config/yap/chatgpt.json`) with
   mode 0600. Requests use the public Responses API and the same model IDs as
-  an API key (`gpt-5.4`); that route forces `store` to false. Set the plan
+  an API key; that route defaults `store` to false. Set the plan
   limit in ChatGPT settings → Usage → App limits. Run `yap login chatgpt`
   again to reauthorize, or delete the file to forget the account.
 
-  Auth methods serialize login and token renewal across Yap processes. Each
-  uses a persistent lock file under the Yap config directory; waiting requests
-  can be canceled and process exit releases the lock. Restart existing
-  backends after upgrading so they use this locking.
+  Login and token renewal are serialized across Yap processes with a lock
+  file under the Yap config directory. Waiting requests can be canceled.
 
 MCP SERVERS                                                   *yap-mcp*
 
@@ -235,12 +218,9 @@ MCP SERVERS                                                   *yap-mcp*
   which of the server's tools to expose (omit for all). `lazy` (default
   false) defers a server's tool definitions: it exposes a single `mcp_<server>`
   loader tool whose description summarizes what the server offers, and the
-  definitions enter context only once they are needed. Calling a listed tool
-  directly also works: the call activates the server and then runs, so a lazy
-  server never costs a round-trip. Activation persists for the session's
-  backend, and changing the server's config re-arms it. Use
-  it for situational servers (a debugger, reverse-engineering tool, ...)
-  whose definitions would otherwise bloat every turn's context. >json
+  definitions enter context when needed. Calling a listed tool directly
+  activates the server and runs it. Activation persists for the session's
+  backend; changing the server's config re-arms it. >json
 
     {
       "mcp": {
@@ -255,9 +235,8 @@ MCP SERVERS                                                   *yap-mcp*
       }
     }
 <
-  MCP servers stay connected for the backend's lifetime; `stop()` cancels an
-  in-flight call without closing them. MCP calls pass through the same static
-  gate as every tool, but no rules are declared for MCP tools by default. Their
+  MCP servers stay connected for the backend's lifetime. MCP calls pass
+  through the same static gate as every tool, but no rules are declared for MCP tools by default. Their
   reach is therefore whatever the server and its credentials permit until a
   rule is added. A server may still gate its own side effects: its separate
   MCP elicitation request is routed through the guard gate's human Run/Deny
@@ -288,8 +267,8 @@ SANDBOX CONFIGURATION
   disable it. Without bubblewrap or off Linux, bash runs unsandboxed.
   `allow_write` extends the writable allowlist beyond the live project
   directory (|:pwd|, so it follows |:cd|) and the session assets directory.
-  The same list bounds `write` and `edit`. `deny_read` adds empty mounts beyond
-  the built-in, always-shadowed secret directories (`~/.ssh`, `~/.gnupg`,
+  `allow_write` also extends the file-tool allowlist. `deny_read` adds empty
+  mounts beyond the built-in secret directories (`~/.ssh`, `~/.gnupg`,
   `~/.aws`, `~/.config/sops`, `/etc/ssh`, `/run/agenix`, `/run/agenix.d`,
   `/etc/agenix`).
 
@@ -303,18 +282,17 @@ SANDBOX CONFIGURATION
 ==============================================================================
 3. COMMANDS                                                  *yap-commands*
 
-Commands act on the current buffer unless otherwise noted. They are quiet on
-success: visible edits, the winbar and pickers confirm ordinary actions.
+Commands act on the current buffer unless otherwise noted.
 
 *:Yap*
 :Yap [path]           Open a new session buffer with a system message and an
                         empty `# @user` prompt. Nothing is sent until you type
                         there and send().
                         With no argument the session lands under the sessions
-                        root as usual. With a file path (or a directory, which
-                        gets `session.md` inside it) the transcript is created
-                        there instead — a portable session whose audit log and
-                        assets live in a central `data_dir` (|yap-sessions|).
+                        root. A file path creates the transcript there; an
+                        existing directory gets `session.md`. Existing files
+                        reopen instead. Sidecars live in a central `data_dir`
+                        (|yap-sessions|).
 *:YapClear*
 :YapClear [keep]      Replace the result bodies of all but the last [keep]
                         (default 2) yap:tool regions with a one-line
@@ -329,29 +307,17 @@ success: visible edits, the winbar and pickers confirm ordinary actions.
 *:YapCompact* *yap-compact*
 :YapCompact [instructions]
                         Insert the built-in compact prompt, append any custom
-                        instructions, send, and — once the summary has
-                        streamed in — offer to delete the superseded history
+                        instructions, and send. After the summary streams in,
+                        offer to delete the superseded history
                         or keep it behind a cut marker. During a turn, this
                         queues compaction and shows the queue icon. Run it
                         again to cancel. A queued scratch reply goes first;
                         stopping the turn or an error drops the compaction.
-AUTO-CLEAR                                                    *yap-auto-clear*
-Automatic clearing is the |:YapClear| rewrite run for you in the background:
-after a turn whose provider-reported context outgrows the budget (see
-`auto_clear` in |yap-models|), the harness replaces the bodies of all but the
-last `keep` tool results with a one-line audit-log pointer. There is no model
-call and no prompt, and the full output stays in the audit log, so the model
-can read it back if it needs it. Clearing is silent and undoable; the sign
-column badges each cleared tool fold. It never interrupts a turn, and it is
-the automatic
-counterpart to the manual |:YapClear|.
 
-A `:YapCompact` still lets you summarize rather than clear: after the summary
-streams in, "Keep history" inserts a `yap:compact` cut marker above the
-summary (badged in the sign column). The marker drops everything above it from
-the next request while the buffer keeps the full conversation, so the request
-stays bounded without discarding the old text — the send-time cut is the only
-part that is not a visible buffer edit.
+"Keep history" inserts a `yap:compact` cut marker above the summary. On send,
+it excludes earlier user/assistant history while preserving system messages.
+The full conversation stays in the buffer.
+
 *:YapEval*
 :YapEval [instruction]
                         Open an interactive eval session in a split about
@@ -364,6 +330,7 @@ part that is not a visible buffer edit.
                         source buffer is never changed. With an instruction
                         the first turn is sent at once; without one the
                         cursor waits in the user turn for your question.
+*:YapEval!*
 :YapEval! [instruction]
                         Replace the selected lines with the model's output: a
                         one-shot, no-tools call to `model_groups.flash` (or
@@ -371,7 +338,7 @@ part that is not a visible buffer edit.
                         (a visual selection via `:'<,'>` or an explicit
                         `:1,5`); with a selection and no instruction it
                         applies a default transform ("Improve this text"),
-                        and with no range it prompts for an instruction. In a
+                        and with no range or instruction it prompts. In a
                         yap buffer the replacement is wrapped as a single
                         `# @assistant` message (select a run of turns to
                         summarize them); in any other buffer it is plain text
@@ -383,26 +350,6 @@ part that is not a visible buffer edit.
                         and apply status. It can be reopened directly with
                         :edit, but is omitted from + / g+ and the winbar
                         overview. No default keymap for either form.
-*:YapAgents*                                             *yap-agent-board*
-:YapAgents             Toggle a live right split for the current session's
-                        loaded descendants, including completed children.
-                        Each row shows task, state, model, catalog rate,
-                        elapsed time and reported cost. Completed replies
-                        have a short result preview. The header totals the
-                        parent's and each loaded descendant's saved usage
-                        plus live usage once. Unknown costs stay unknown;
-                        external-service charges are not included. Unloading
-                        a child removes it from this view and total. This is
-                        not a durable billing ledger or a spending limit.
-
-                        j/k selects lines; Enter opens that child's transcript.
-                        x requests cancellation of only that child; x again
-                        uses the normal force-stop behaviour. Stopping does
-                        not undo file changes. q closes the split without
-                        cancelling any work. The view refreshes while visible
-                        and stops its timer when hidden or closed. No default
-                        keymap; Lua: require("harness").agents().
-
 *:YapSetup*
 :YapSetup              Guide native-provider configuration with async pickers.
                         Choose OpenAI, Anthropic, Gemini or DeepSeek, then a
@@ -424,9 +371,7 @@ part that is not a visible buffer edit.
                         the write. Cancellation leaves settings unchanged.
                         No downloads, login or paid probe run automatically.
                         Afterwards run :checkhealth harness before :Yap.
-                        Bash containment requires bubblewrap on Linux and an
-                        enabled sandbox; it does not contain MCP servers or
-                        every editor action. Binary installation remains manual.
+                        Binary installation remains manual.
 
 *:YapDelete*
 :YapDelete             Permanently delete the current session's transcript,
@@ -502,27 +447,24 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
   ]t  [t                Next / previous tool call or thinking region (opens it).
   ]c  [c                Next / previous thinking region (opens it).
   ]e  [e                Next / previous error region (opens it).
-  ]]  [[		Next # heading (default Neovim markdown behavior)
 
   <leader>1             Fold all agent messages; user prompts stay open.
   <leader>2             Fold all tool calls and thinking regions.
   <leader>3             Unfold everything.
 
   Text objects (operator-pending and visual mode):
-    im / am             inner / a message — the body without its `# @role`
+    im / am             inner / a message: the body without its `# @role`
                         heading, or the whole message. `cim` replaces a
                         message body; `dam` drops a message.
-    it / at             inner / a thinking, tool or error region — the content
+    it / at             inner / a thinking, tool or error region: the content
                         without its markers, or the whole region.
 
 View 2 is the default; the system prompt stays folded in views 1 and 2
 (|yap-folding|).
 
 Right-click opens the |popup-menu| (with `'mousemodel'` `popup` or
-`popup_setpos`). Over a Yap buffer it carries the session verbs — Send, Stop,
-Scratch, Guard Board and Live Tool Output — at the top;
-elsewhere those entries are hidden, so a right-click in an ordinary buffer is
-unchanged. In Visual mode the menu offers "Explain selection" in any buffer,
+`popup_setpos`). Over a Yap buffer, Send, Stop, Scratch, Guard Board and
+Live Tool Output appear at the top. Elsewhere those entries are hidden. In Visual mode the menu offers "Explain selection" in any buffer,
 running |:YapEval| on the selection.
 
 ==============================================================================
@@ -536,7 +478,7 @@ A yap buffer is plain markdown. Headings delimit messages: >
 <
 
 Everything between headings is message content. Everything before the first
-heading is ignored by the parser — that is where the session's state lives,
+heading is ignored by the parser: that is where the session's state lives,
 as YAML frontmatter: >
 
   ---
@@ -556,7 +498,7 @@ as YAML frontmatter: >
   ---
 <
 
-`description` is a generated summary, refreshed after every turn. To set a
+`description` is a generated summary, refreshed after successful turns. To set a
 permanent title, rename the transcript instead; see |yap-session-files|.
 The other frontmatter fields:
 
@@ -577,9 +519,7 @@ The other frontmatter fields:
   `created_at`/`updated_at`
                           Creation and last-completed-turn times (UTC). The
                           session picker orders rows by `updated_at`
-                          (falling back to `created_at`), not by the
-                          transcript's file mtime, so opening or hiding a
-                          session never moves it in the list.
+                          (falling back to `created_at`, then file mtime).
 
 `forked_from` and `subagent_parent` record the session's single parent as its
 directory (not its transcript filename), so a |:file| rename never breaks the
@@ -625,50 +565,25 @@ stop in the reply; a hard stop within the first ten seconds of the send
 records it after the restored prompt, where the partial was removed. A bash call that
 runs longer than ten seconds records its duration, and a bash call that exits
 nonzero or times out records its outcome, both inside the tool region. Every
-bash call also records its parsed program trail — the distinct command names
-it runs and whether any is reached through sudo/doas — with the other events,
-between the result and the closer, so the sign column can show which program
-ran (and flag the escalation) once the tool has finished.
+bash call also records the distinct command names it runs and whether any
+is reached through sudo/doas. These events sit between the result and the
+closer and supply the finished tool's program and escalation badges.
 
-A finished turn also records its own reading at the end of the answer it
-produced: the fill of the model's context window, the model that answered and
-the turn's cost. The winbar shows those for the latest turn only, so this
-marker is what lets each answer in the transcript keep its own. The answer's
-`# @assistant` heading carries the fill in the sign column, and its fold
-summary carries all three.
+A finished turn records context fill, model and cost at the end of its
+answer. The answer's fold summary shows all three; the winbar shows the
+latest turn only.
 
-A fold's leading badge lives in the sign column, the highest by precedence: an
-abnormal outcome (`[Error]`, `[Timed out]`, `[exit N]`) wins over a guard
-refusal (`[Denied]`), which wins over a privileged escalation (`[sudo]`), which
-wins over the muted context badges (`[Approved]`, `[Auto-approved]`,
-`[Cleared]`), which win over the informational markers — a skill-file read, an
-MCP tool call, a subagent delegation, a close_session request, a bash call's
-program icon (a curated allowlist of command glyphs, else a generic terminal),
-and a user-gap note (a send prelude, a finished-turn reading, cleared output,
-a stopped/cancelled turn, a fork record). The gutter also identifies `search`
-(magnifier), `glob` (file search), `fetch` (download), `models` (chip), and
-`sessions` (clock). Ordinary reads, edits, and writes have no identity icon.
-Each user-gap note carries its own muted gutter glyph — an information mark
-for the prelude, a gauge for a finished-turn reading, a broom for cleared
-output, a stop for a cancelled turn, a fork for a fork record; a close_session
-call shows a logout mark. An MCP call is
-any tool registered under the backend's reserved `mcp_` prefix — either
-`mcp_<server>_<tool>` or a lazy server's `mcp_<server>` loader, which pulls
-that server's definitions into context — so a new server needs no badge
-config. A fork also badges the frontmatter fold.
-Message headings (`# @assistant`, `# @user`, `# @system`) carry no badge.
-Each badge is two cells
-— one glyph plus a denial count when it fits — and appears beside the heading
-whether the fold is open or closed. Auto-approved calls use the guard board's
-shield icon without a suffix. An exit badge's glyph says what the code means — the plain
-error symbol for exit code `1` (the generic failure), a magnifier for `127`
-(command not found), a lock for `126` (not executable), a skull for
-`128+`/`-1` (killed by a signal), an alert for any other non-zero — and no
-exit badge carries a number (the full `[exit code N]` line stays in the tool
-body). A tool fold shows the latest guard decision time in muted text, a long
-bash call's duration, and an edit or write's added/removed line counts
-(`+3/-2`) in diff colors. Badges follow the colorscheme, and
-`nerd_font = false` swaps the glyphs for plain Unicode.
+The sign column shows one badge per fold, in this order of precedence:
+error/timeout/nonzero exit, denial, privilege escalation, approval or cleared
+output, then tool identity or session event. Message headings carry no badge.
+Search, glob, fetch, models, sessions, MCP calls and subagent delegations have
+identity icons; reads have one only for skill files. Bash uses a program icon
+or a generic terminal. Exit glyphs distinguish failure, command not found,
+not executable, and signal termination; the numeric code stays in the body.
+
+Tool folds also show the latest guard decision time, long bash durations,
+and edit/write line counts (`+3/-2`). Badges follow the colorscheme;
+`nerd_font = false` selects plain Unicode.
 
 Tool regions                                                *yap-tool-region*
 
@@ -686,8 +601,9 @@ A tool call and its result are ONE region inside an assistant message: >
   <!-- /yap:tool -->
 <
 
-  Header          The call as JSON. Short headers are single-line; longer
-                  ones are pretty-printed between `<!-- yap:tool` and `-->`
+  Header          The call as JSON. Edit/write content is abbreviated; full
+                  arguments stay in the audit log. Longer headers are
+                  pretty-printed between `<!-- yap:tool` and `-->`
                   and fold closed by default.
 
   Result text     What the model received. edit/write tools return short
@@ -698,7 +614,7 @@ A tool call and its result are ONE region inside an assistant message: >
 
   <!-- yap:ui   Optional display-only diff for edits and writes, fenced as
                   ```diff between paired one-line markers. It is pure
-                  decoration — editing or deleting it changes nothing.
+                  decoration: editing or deleting it changes nothing.
 
 The region is flattened into assistant transcript text (tool name, JSON
 arguments, result) when the buffer is sent. Editing or deleting the visible
@@ -706,7 +622,7 @@ markdown changes the transcript directly; a region outside an assistant
 message is skipped.
 
 Tool results from content-bearing tools (read, bash, fetch, search, glob)
-are wrapped in a fenced code block — read with a language info
+are wrapped in a fenced code block: read with a language info
 string detected from the path, fetch as ```markdown, the rest plain.
 write/edit return short confirmations and stay bare.
 
@@ -721,13 +637,13 @@ NAME, SAVE & REOPEN                                    *yap-session-files*
 
   Name      Use |:file| (short form :f), |:saveas|, or a file explorer to
             rename session.md. Views then show the filename instead of the
-            generated description, which is refreshed after every turn.
+            generated description.
   Save      Use |:write|. Yap also saves after each turn and when the buffer
             is no longer displayed in any window. The file is created when
             the buffer opens; normal modified-state and exit prompts apply.
   Reopen    Use |:edit| or `nvim <file>.md`, or pick a session with + / g+.
-            Yap adopts files with Yap frontmatter or a `# @system` heading;
-            ordinary Markdown is left alone.
+            External provider/model transcripts need a `data_dir` pointing
+            to their sidecars. Ordinary Markdown is left alone.
   Fork      Use |:YapFork| to copy the current conversation into an independent
             session. Edit or delete messages and send to take another path.
   Close     Use normal buffer commands. Deleting a buffer follows Neovim's
@@ -740,7 +656,7 @@ Each session has these sidecar files in its frontmatter `data_dir`:
 
   notes.md      File-backed scratch buffer, created with the session.
   audit.jsonl   Append-only tool and turn history; see |yap-audit|.
-  assets/       Retained attachments, useful deliverables and evidence. Synced.
+  assets/       Retained attachments, useful deliverables and evidence.
 
 Disposable scratch lives in the per-session cache folder under
 $XDG_CACHE_HOME/yap/sessions/ (normally ~/.cache/yap/sessions/), mirroring
@@ -751,7 +667,7 @@ sandbox. `TMPDIR` is <cache_dir>/tmp; use that absolute path for files needed
 across tool calls. Sandboxed bash has a private per-call /tmp. It is not a
 cache alias, and file tools do not translate /tmp paths.
 
-The cache is not synced. There is no automatic age- or size-based cleanup.
+There is no automatic age- or size-based cache cleanup.
 |:YapDelete| removes the cache when deleting an unshared data_dir within
 Yap's sessions root; shared or external data directories are left intact.
 
@@ -769,8 +685,7 @@ field. Scratch is never adopted as a transcript.
 The optional Linux session jail mounts session and cache roots at their
 actual absolute host paths. Its `programs.yap.jail.sessionsDir` must match
 harness `sessions_dir` when customized; the cache root follows XDG_CACHE_HOME.
-The former `sessionsInCwd` option is removed. Launch from the case directory
-to use it as |:pwd| without moving session storage into the project.
+Launch from the project directory to use it as |:pwd|.
 
 SESSION PICKER                                        *harness.sessions()*
 
@@ -780,11 +695,8 @@ SESSION PICKER                                        *harness.sessions()*
   g+   sessions("all")   Saved sessions across all projects; root rows
                          include the project to distinguish worktrees.
 
-`scope` may be `"all"` to include every project under the sessions root.
-
-Sessions from every project appear in one list. Custom-path transcripts
-appear only while open: Yap cannot discover their locations after closing,
-so reopen the file directly. They otherwise behave like ordinary sessions,
+Custom-path transcripts appear only while open. After closing, reopen the
+file directly. They otherwise behave like ordinary sessions,
 including in the winbar overview.
 
 Forks are top-level branches. Subagents nest while their parent is open and
@@ -794,11 +706,8 @@ excluded from the winbar overview. A session awaiting its next reply shows its
 completed turn count (`(14 turns · 1 subagent)`); a running session shows its
 elapsed time; closed rows append a relative age instead.
 
-Rows are ordered with sessions awaiting a reply first (the session most
-likely to be resumed), then other open sessions, then by last activity —
-the frontmatter `updated_at`/`created_at`, never the file mtime. Merely
-opening or hiding a session does not change its position; only a completed
-turn does.
+Rows sort by sessions awaiting a reply, then other open sessions, then last
+activity (`updated_at`, falling back to `created_at` and file mtime).
 
 A blank ordinary session appears while loaded. After unloading, it is hidden
 unless it has a prompt, completed turn, description, or renamed transcript.
@@ -924,20 +833,20 @@ within a turn from reuse across turns; see |yap-prompt-cache|.
 LIVE TOOL OUTPUT                                             *yap-live*
 
 
-The live tool tail (live()) is a separate, plain buffer that follows the
-running tool's output — a `$ command` header per bash call plus its streamed
+The live tool tail (live()) is a separate buffer that follows the
+running tool's output: a `$ command` header per bash call plus its streamed
 bytes. `Y` copies the command associated with the cursor line (header or
-output) to the unnamed (`"`) and clipboard (`+`) registers. It is never
-rebuilt from the audit log; the full streamed output lives in the tool's temp
-log, and the audit log carries the tail-truncated result. A tail lives only
-as long as its session: wiping the session buffer wipes the tail with it.
+output) to the unnamed (`"`) and clipboard (`+`) registers. The tail keeps
+streamed output in memory; the audit log stores the truncated tool result.
+Temporary streaming logs are removed at turn completion. Wiping the session
+buffer wipes its tail.
 guard() opens the current session's approval board; see |yap-guard-board|.
 
 The owning session's label sits in the tail window's 'winbar' and the shortcut
 line (`q` close, `Y` copy) is its 'statusline', mirroring the guard board.
 
-The session directory is kept mode 0700 and its files mode 0600 — transcripts
-and tool output routinely contain secrets.
+Session data directories under the sessions root are mode 0700; transcripts,
+notes and audit logs are mode 0600.
 
 PROMPT CACHE                                            *yap-prompt-cache*
 
@@ -960,11 +869,9 @@ previous turn's output was sent fresh. See |yap-audit|.
 
 `# @role` headings are folds; a closed fold shows the role and the first
 content line. A whole yap:tool region folds to one `▸ tool: <name>` line;
-thinking and error comment regions fold likewise. The user-gap notes — a send
-prelude (session resumed, a model or cwd change, a cost override), a finished
-turn's reading (context fill, model, cost), a cleared output, a stopped or
-cancelled turn, and a fork record — each fold to one line carrying their
-recorded text. The YAML frontmatter folds to a single
+thinking and error comment regions fold likewise. Session preludes, finished
+turn readings, cleared-output notes, stops and fork records each fold to one
+line carrying their recorded text. The YAML frontmatter folds to a single
 `▸ options` line. A fold's status badge lives in the sign column
 (see |yap-tool-region|), not in the fold text. A settled fold shows no line
 count; only a block that is still streaming in (its fold reaches the last
@@ -1010,35 +917,22 @@ Yap panel. The panels stay in session → guard → log order regardless of
 which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
 <leader>m to change the model (|change_model()|).
 
-The winbar keeps the session's state and work needing your attention visible. Its
-left icon shows idle, awaiting your reply, stopped, stopping, error, or a
-finished subagent. A stop keeps the partial answer; only a second, hard stop
-within the first ten seconds of the send removes the partial and restores the
-sent prompt. A
-failed turn keeps its partial reply and error marker, and excludes both from the
-next request. Stopped and error remain visible until the next send. While a turn
-streams, the icon animates; an inactive window uses a static running icon
-instead.
+The winbar's left icon shows idle, awaiting your reply, stopped, stopping,
+error, or a finished subagent. Stopped and error remain until the next send.
+While a turn streams, the icon animates; inactive windows use a static icon.
 
-A running tool's elapsed time appears in its closed fold, in the busy
-beacon's animated color, after two seconds (see |yap-folding|). When
-session auto-accept is on (|yap-guard-board|), a muted middot and a bold,
-info-tinted `auto-approval` badge trail the overview island in the active
-window only. Subagent winbars also show the label when their parent's auto-accept
-is on. The caps, state icon, and their colors remain unchanged,
-including pending approvals.
+When session auto-accept is on (|yap-guard-board|), an `auto-approval` badge
+appears in the active window. Subagent winbars also show it when their
+parent's auto-accept is on.
 The other icons beside the state show a pending `# @steer`, queued
 `# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
 appears while the backend waits out a transient failure before retrying the
-step that had not yet produced output. The session's own id (its auto-generated directory name, e.g.
-`23-004`, the token that identifies it in `:ls`) is the first chip of the
-overview island, divided from the state counts by the same `│` the counts use
-among themselves, so a `:bd <id>` (or `:b <id>`) always has the number in view;
-it keeps the island at the narrowest widths, after the counts, when only the
-id remains. The overview island counts open Yap sessions, including the one
+step that had not yet produced output. The overview island starts with the
+session's directory ID (e.g. `23-004`), usable with `:b` or `:bd`.
+The overview island counts open Yap sessions, including the one
 in view, by state: approval, streaming, awaiting you, stopped, errored, or
-idle. Subagents and eval sessions are excluded; subagent activity appears in
-the parent instead.
+idle. Subagents and one-shot eval records are excluded; subagent activity
+appears in the parent instead.
 Fold views remain available through <leader>1..3 and do not occupy the winbar.
 
 The active window shows the session title (a renamed transcript's filename,
@@ -1081,16 +975,15 @@ session, use `%!v:lua.require('harness').overview()` in a statusline or tabline.
 ==============================================================================
 10. TEMPLATES & SKILLS                                      *yap-templates*
 
-A template or skill is just a markdown file — the filename (minus `.md`) is
+A template or skill is just a markdown file: the filename (minus `.md`) is
 the name, the body is what gets inserted. They live in:
 
   ~/.config/yap/templates/     generic text (insert())
   ~/.config/yap/skills/        system-prompt material (insert())
 
-Both configurable via `templates_dir` / `skills_dir`. Create the directory,
-drop a file in, then insert(name) to insert it. `<C-Enter>` opens the picker,
-which lists templates only; merge a skill with insert(name). In scratch,
-`<C-Enter>` inserts a template's raw file at the cursor instead of sending it.
+Configure these paths with `templates_dir` / `skills_dir`. `<C-Enter>` picks
+a template; insert(name) also accepts skills. In scratch, `<C-Enter>` inserts
+at the cursor without sending.
 
 HOW TO WRITE A TEMPLATE                                      *yap-template*
 
@@ -1111,9 +1004,6 @@ A prompt you reach for often, as a template: >
 
   Be concise; reference file:line for each finding.
 <
-A plain template is sent immediately after insertion. To prefill an assistant
-reply instead, start the file with `# @assistant`.
-
 A template containing LSP snippet syntax is expanded as a native Neovim
 snippet: `$1`/`${1:placeholder}` become tabstops, `<Tab>`/`<S-Tab>` jump
 between them. Snippet templates are not sent automatically.
@@ -1140,7 +1030,7 @@ prefix (refreshed on every send) and is stripped before merging: >
   one-line fix.
 <
 Everything after the second `---` is the body. Omitting the frontmatter is
-fine. Do not include a `# @user` (or `# @assistant`) heading in a skill — it
+fine. Do not include a `# @user` (or `# @assistant`) heading in a skill: it
 would start a new message and split the instructions.
 
 WHAT INSERT DOES
@@ -1157,8 +1047,6 @@ do not. While a send is in flight a template or skill steers instead: its body
 (a leading `# @role` heading stripped) is injected at the running turn's next
 model boundary as a `# @user` message, exactly like a <C-s> steer
 (|yap-scratch|). Raw insertion at the cursor is refused mid-turn.
-The `## Skills` section of the About Yap prefix lists names + descriptions,
-refreshed on every send.
 
 ==============================================================================
 11. THE GUARD GATE                                        *yap-guard-gate*
@@ -1208,8 +1096,8 @@ command is parsed (mvdan.cc/sh, the shfmt parser) and a rule matches on the
 command word, its arguments, its pipeline and its command substitutions, not
 on the raw text. Wrappers are stripped, so `sudo -n ssh host`, `timeout 20 ssh
 host` and `cd /tmp && ssh host` are each one ssh, while `git commit -m "… ssh
-…"` and `rg -n 'crontab -e' docs/` are arguments — never commands. A command
-that does not parse trips no shell rule (bash would not run it either).
+…"` and `rg -n 'crontab -e' docs/` are arguments: never commands. A command
+that does not parse trips no shell rule.
 
 The set today:
 
@@ -1221,44 +1109,30 @@ The set today:
                 (`git push`, a registry publish/push, a `gh` merge or
                 release); local destruction the sandbox permits (`git reset
                 --hard`, `git clean -f`); data leaving the machine (`curl`
-                with a local-file READ flag, an `env`/`printenv` dump); machine
+                with a local-file read flag, an `env`/`printenv` dump); curl/wget
+                output targets outside the file-tool allowlist; machine
                 state and privilege (`shutdown`, `systemctl reboot`, `sudo`);
-                fork bombs; and secret-reveal commands — decrypting
+                fork bombs; and secret-reveal commands: decrypting
                 (age/gpg/sops/openssl), generating or exporting a private
                 key, and reading a file under a secret directory.
-  read/write    a path that is, or resolves into, a secret directory
-  /edit/search  (~/.ssh, ~/.gnupg, ~/.aws, ~/.config/sops, /etc/ssh,
-                /run/agenix, /run/agenix.d, /etc/agenix) — approvable, never silently
-                read or written.
+  file tools    read/write/edit/search and sessions reads pause for secret
+                paths (~/.ssh, ~/.gnupg, ~/.aws, ~/.config/sops, /etc/ssh,
+                /run/agenix, /run/agenix.d, /etc/agenix).
   write/edit    a target outside the writable allowlist (the live |:pwd|,
-                the session assets dir, `sandbox.allow_write`, and the temp
-                dir) — pauses *before execution* with "write target outside
+                session assets/cache, `sandbox.allow_write`, and temp dirs):
+                pauses before execution with "write target outside
                 allowed write paths (pre-run)" or the corresponding edit
-                reason. `read` is deliberately NOT bounded — reading is not
+                reason. `read` is deliberately NOT bounded: reading is not
                 a write.
 
 Secret paths and secret-reveal commands are one system (agent/safety/secrets.go):
 adding a location to its list drives both surfaces, and scrub.go redacts any
 secret that still reaches a result as the backstop.
 
-The list deliberately does NOT restate the sandbox. A write outside the
-writable allowlist — `rm -rf /`, a redirect onto /etc, `chmod -R`, `dd` onto a
-device — is refused by the kernel and escalates through the same Run/Deny
-(|yap-sandbox|), so a rule for it would be a second prompt for one decision,
-and it would hide the fact that egress, remote side effects and privilege are
-the things nothing else covers. Rules also stay away from ordinary work
-(`git commit`, in-project `rm -rf`, `npm run build`, `nix build`): a prompt
-that fires on routine commands teaches you to approve without reading.
-
-A matching rule supplies the reason shown in the approval notification, the
-audit log and the guard board. The gate is a steerable safety net, not a
-security boundary on its own: a rule cannot see a command whose name is
-computed (`eval "$CMD"`, `xargs`, `bash -c "$VAR"` — the runner itself is what
-a rule can flag), and the path rules match text. The hard boundary is the
-bubblewrap sandbox below (|yap-sandbox|), which the kernel enforces. Adding a
-rule is a one-file change in the tool's source (recompile to pick it up);
-nothing else needs editing — the rule then appears in `yap guard`
-automatically.
+A matching rule supplies the approval reason in the notification, audit log
+and guard board. Shell rules cannot see computed command names (`eval "$CMD"`,
+`xargs`, `bash -c "$VAR"`). They are pre-flight checks, not a security boundary.
+Add rules in the tool's source and recompile; `yap guard` reads that registry.
 
 THE SANDBOX                                                     *yap-sandbox*
 
@@ -1271,16 +1145,15 @@ actual absolute host path, for cross-call files (see |yap-session-files|).
 File tools use literal paths without /tmp translation. The writable allowlist is
 the live |:pwd| (so it follows |:cd|),
 the session's assets dir, the session cache dir, the XDG cache home, and the
-off-XDG tool caches (Go modules, Cargo, rustup, npm, Maven, Gradle, pnpm) — so
-`go test`/`nix`/`cargo`/`npm` don't trip the barrier — and any `allow_write`
-entries from the `sandbox` config block.
+off-XDG tool caches (Go modules, Cargo, rustup, npm, Maven, Gradle, pnpm),
+and any `allow_write` entries from the `sandbox` config block.
 The project writable anchor comes from the frontend's live |:pwd|, falling
 back to the backend process cwd when no frontend cwd was supplied. The bash
 tool's `cwd` argument changes only where the command executes; it does not
 make that directory writable.
-The same allowlist also bounds the `write` and `edit` tools (see above), so
-every mutating path — bash, write, edit — shares one definition of "where the
-agent may write". File-path checks follow symlinks, including dangling links,
+The `write` and `edit` allowlist covers the project, session assets/cache,
+`sandbox.allow_write`, and host temp directories, not the extra build caches.
+File-path checks follow symlinks, including dangling links,
 before interpreting `..`. Resolution errors require approval. Writes create
 parents at the resolved destination. These checks do not prevent another
 process from changing the filesystem between approval and opening a file.
@@ -1294,16 +1167,10 @@ approval does not restore inherited secrets. This is best-effort filtering,
 not confidentiality isolation: unusual secret names, credential sockets,
 helpers and readable files remain separate risks.
 
-When a command's output contains "Read-only file system", the turn pauses
-with "bash hit read-only filesystem; rerun unsandboxed". This is the single
-path for every blocked write — the guard has no rule for one, since the
-barrier already caught it — but it does not identify the failed path:
-approving re-runs the entire command unsandboxed, while denying returns the
-read-only failure to the model. A command that already
-matched a static guard rule (e.g. `sudo`, `git push`) was approved
-before it ran, so it runs unsandboxed
-outright — the approval is the blessing to run it unconfined, and it never
-prompts twice for the same command.
+When a command exits nonzero and an output line ends with
+": Read-only file system", Yap asks to rerun the whole command unsandboxed.
+Deny returns the failure to the model. Commands approved by a static rule
+(e.g. `sudo`, `git push`) run unsandboxed from the outset.
 
 This is a write and read barrier, not a network or confidentiality boundary:
 the sandbox does not unshare the network namespace, so a command can still
@@ -1312,10 +1179,8 @@ denied-read list. It is on by default (disable with `sandbox.enabled = false`)
 and silently falls back to running bash unsandboxed when bwrap is
 absent or the platform is not Linux.
 
-Scope: this sandbox bounds the *tools*, not the session. `bash` writes are
-confined, but the backend, the editor and the other tools still run with the
-full rights of the user account. To contain a whole session — untrusted
-content, investigations — the flake ships `programs.yap.jail`, a launcher that
+The sandbox contains bash, not the editor, backend or MCP servers. The flake
+ships `programs.yap.jail`, a launcher that
 runs the editor under bubblewrap with only the launch directory and yap's own
 config mounted (so nothing else of the home directory is reachable); see the
 "Session jail" section of the README. The two compose: the per-tool
@@ -1370,8 +1235,8 @@ tools at runtime, named `mcp_<server>_<tool>`; they are discovered each turn
 and are not part of this compiled-in list.
 
 Independent read-only calls in one round run concurrently, up to four, as do
-subagent delegations (with each other and with read-only calls) — but never
-alongside write/bash, since children may write concurrently.
+subagent delegations (with each other and with read-only calls). Rounds
+containing write/bash or calls needing static approval run sequentially.
 
 A subagent is a separate session: it gets its own context, may run a different
 model, and returns only its answer to the parent. It does not inherit the
@@ -1399,7 +1264,7 @@ stops early if the child makes no progress for 3 minutes; a child parked on a
 human approval does not count as idle. That approval appears on the parent's
 guard board, and the parent's auto-accept answers it, so a child never needs
 its own board to be opened. Only the final answer reaches the
-parent's context — progress is UI and liveness, never re-sent to the model.
+parent's context: progress is UI and liveness, never re-sent to the model.
 
 ==============================================================================
 13. LANGUAGE SERVER                                            *yap-lsp*
@@ -1435,18 +1300,14 @@ The built-in `vim.lsp.completion` is enabled on Yap buffers by default. Set
 external completion engine so two popup menus do not compete. nvim-cmp and
 blink.cmp can consume Yap's completion items through their generic LSP source.
 
-The language server is optional: if the binary is unavailable (or predates
-`yap lsp`), editing is unaffected and the features simply stay off. Folding,
-text objects and navigation remain local and synchronous; the server does not
-participate in them. See R-language-intelligence in AGENTS.md for the
-Lua/Go ownership boundary.
+The language server is optional. Folding, text objects and navigation remain
+local and synchronous when it is unavailable.
 
 ==============================================================================
 14. TROUBLESHOOTING                                            *yap-health*
 
-`:checkhealth harness` reports the environment yap runs in, one line per check,
-with the fix when something is missing. It reads only what the plugin itself
-reads, so it works before the first session exists. The checks:
+`:checkhealth harness` reports the environment and fixes for missing
+requirements. It works before the first session exists. The checks:
 
   Neovim             version 0.13 or newer (URI helpers, resizing, streaming)
   yap binary         executable, and `yap tools` answers
@@ -1454,7 +1315,7 @@ reads, so it works before the first session exists. The checks:
                      providers; each api_key_env is marked set or NOT set
   Model group        model_groups.agent is a provider/model combo whose
                      provider is configured
-  ripgrep            rg on PATH (search, glob, sessions)
+  ripgrep            rg on PATH (search, glob)
   bash sandbox       bubblewrap present and able to create namespaces, or an
                      explicit warning that bash runs UNSANDBOXED
   Session data       the sessions root exists and is writable; a sample of
@@ -1476,39 +1337,32 @@ server's `Retry-After`), `out of credit` (a 429 for exhausted quota or
 balance, where retrying buys nothing), `network error`, `provider error` (a
 transient server-side failure), and `context window exceeded` (|:YapCompact|).
 
-A failure before the step produced any output is retried by the backend —
-three times, with jittered backoff of roughly 2s, 4s and 8s — so a six-second
-pause before the first token is expected. The `󰑓` icon beside the state shows
-it and each attempt is a `retry` record in the audit log (|yap-audit|). A
+Transient failures opening the response stream are retried by the backend:
+three times, with jittered backoff of roughly 2s, 4s and 8s. The `󰑓` icon
+shows the wait; each attempt is a `retry` record in the audit log (|yap-audit|). A
 failure after output has streamed is never retried: the partial reply is kept,
-marked, and excluded from the next request, so resending continues from it.
+marked, and excluded from the next request.
 
 ==============================================================================
 15. GLOSSARY                                                *yap-glossary*
 
-The canonical vocabulary for yap's features and mechanisms. Use these names in
-code, docs, and conversation; the right-hand column names the terms each
-replaces.
-
   session             One conversation: its Markdown file, audit log, and
                       scratch queue. The artifact you open, name, fork, and
-                      resume. (Not "chat", not "conversation".)
-  session buffer      The Neovim buffer editing a session. (Not "chat
-                      buffer".)
-  transcript          The message text that is (re-)sent each turn — the
+                      resume.
+  session buffer      The Neovim buffer editing a session.
+  transcript          The message text that is (re-)sent each turn: the
                       buffer's content with tool regions flattened into
                       assistant text. Distinct from the raw buffer, which also
                       holds frontmatter and marker regions.
-  message             A `# @role` heading plus its body. (Not "block".)
+  message             A `# @role` heading plus its body.
   heading             A `# @role` line (`# @system` / `# @user` /
                       `# @assistant`).
   role                The `system` / `user` / `assistant` tag on a message.
                       Reserved for messages only.
-  marker              A `<!-- yap:… -->` delimiter line. (Not "tag", "label".)
-  region              A marker-delimited span — tool, thinking, error, or ui.
-                      (Not "block", "detail".)
+  marker              A `<!-- yap:… -->` delimiter line.
+  region              A marker-delimited span: tool, thinking, error, or ui.
   tool region         One tool call + its result (header, result text,
-                      optional yap:ui section). (Not "tool block".)
+                      optional yap:ui section).
   send                The action (send(), `<C-s>`) and the in-flight
                       request it starts.
   turn                One completed send: one assistant reply, closed by a
@@ -1525,21 +1379,12 @@ replaces.
                       doesn't carry.
   tail viewer         The live tool tail live() opens: one read-only
                       buffer per session following the running tool's output.
-                      (Not "audit view", "live view", "audit drawer".)
-  approval            The gate outcome that pauses a turn for a Run/Deny/
-                      Inspect decision, triggered by a static guard rule.
-                      (Not "blocked request".)
+  approval            A paused tool call awaiting a human Run/Deny decision.
   guard rule          A static, deterministic condition declared in a tool's
                       source that pauses matching calls for approval (e.g.
                       bash's `sudo`). Listed in `yap guard`.
   subagent            A child session spawned by the `subagent` tool with a
                       task-specific system prompt and tool allowlist.
-
-"Block" survives only in standard Markdown/Vim senses unrelated to yap's
-structure: code block, block-level, block comment, block device, block
-element. "Blocked" as an ordinary verb (a blocked IP, a blocked read) also
-remains. In yap's own structure, a foldable span is a region and a
-role-delimited span is a message.
 
 ==============================================================================
 vim:tw=78:ts=8:noet:ft=help:norl:

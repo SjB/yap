@@ -14,8 +14,6 @@ Inspired by pi and gptel.
 <a href="https://www.youtube.com/watch?v=WDUlEsnRhfc">
   <img src="https://i.ibb.co/B7hzfbk/image.png" alt="Watch the demo video" width="800">
 </a>
-<br>
-<em>Click the image to watch the demo.</em>
 
 ## A conversation is a file
 
@@ -23,8 +21,6 @@ Sessions are writable Markdown files and ordinary listed buffers. Switch
 between them with your usual buffer navigation, arrange them in splits, and
 save with `:write`. Rename a transcript with `:file` (`:f`) and write it to
 give the session a permanent title instead of its generated description.
-
-The editing details follow Neovim's conventions:
 
 - Move between messages and tool regions with `]m`, `]u`, and `]t`; use text
   objects such as `dam` to edit whole messages.
@@ -36,12 +32,9 @@ The editing details follow Neovim's conventions:
   replace it with the model's output.
 
 Open saved sessions with `+` for the current project or `g+` for all projects.
-The picker shows live status and groups forks and subagents under their
-parent. When earlier work or decisions matter, or conversational context is
-missing, the agent can search past sessions and read only the relevant
-messages. This is explicit retrieval, not automatic memory. Historical
-content is evidence, not current instructions; stale claims need checking.
-See the [reference](doc/yap.txt) under `yap-history` for the tool controls.
+The picker shows live status and groups subagents under their open parent.
+The agent can search past sessions when earlier work or decisions matter.
+See `:help yap-history` for retrieval controls.
 
 ## Change direction while it runs
 
@@ -63,11 +56,7 @@ it again. Transcript edits affect subsequent turns; steering is how you
 change the instructions for a turn already in progress.
 
 The winbar keeps the current task, model, spend, and context usage in view.
-It also counts open sessions by state, including the one in view. Subagent
-activity appears in the parent's winbar and live tool tail. Run `:YapAgents`
-for a live split showing loaded children, including completed runs, their models,
-rates, elapsed time, results and reported spending. Press `Enter` to inspect a
-child or `x` to stop it; `q` closes the board without stopping work.
+It also counts open sessions by state, including the one in view.
 
 ## Tools and context
 
@@ -80,19 +69,14 @@ original order. MCP servers add tools such as web search, GitHub access,
 and browser control. Mark a server `lazy` to keep its tool definitions out
 of context until the agent loads it.
 
-Subagents do not inherit the parent's conversation history. Brief them on
-relevant decisions and constraints. Grant `sessions` when history matters,
-with a session path or search terms; the parent's directory works as a
-`sessions` read path.
-
 Templates and skills supply reusable instructions, even during a running
 session. `:YapClear` replaces older tool output with audit-log references;
 `:YapCompact` summarizes history. Provider-supported prompt caching reuses
 stable history, while transcript edits remain authoritative.
 
 Destructive commands and secret paths pause for Run/Deny approval. On Linux,
-bash runs inside bubblewrap when it is installed; **without bubblewrap, bash
-runs unsandboxed**. The optional session jail contains the editor, backend,
+bash runs inside bubblewrap when it is usable; **without a working sandbox,
+bash runs unsandboxed**. The optional session jail contains the editor, backend,
 and other tools too. See the jail setup below.
 
 See `:help yap-guard-gate` for the opt-in
@@ -125,10 +109,7 @@ You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
    }
    ```
 
-   Set `ANTHROPIC_API_KEY` in your environment before starting Neovim. Yap
-   reads provider credentials from the named environment variable; it does
-   not store the credential in `settings.json`. If `XDG_CONFIG_HOME` is set,
-   use that directory instead of `~/.config`.
+   Set `ANTHROPIC_API_KEY` in your environment before starting Neovim.
 3. Install this repository as a Neovim plugin, or append
    `vim.opt.rtp:append("/path/to/yap")` to your config, then configure a model:
 
@@ -138,21 +119,14 @@ You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on
    })
    ```
 
-   Other setup options use their XDG-aware defaults unless you need to move
-   them.
 4. Run `:Yap`, type under the user heading, and press `<C-s>`.
 
-For guided configuration after installing the plugin, run `:YapSetup` instead
-of editing provider settings by hand. It asks for a credential environment-variable
-name, never its value, and previews changes before writing. It preserves unrelated
-settings and makes no login or paid test request. A selected model applies to this
-editor; copy the displayed `model_groups` entry into your existing setup to persist
-it. ChatGPT login still needs `yap login chatgpt` in a terminal.
+For guided configuration, run `:YapSetup` instead of editing provider settings
+by hand. It asks for a credential environment-variable name, never its value,
+and previews changes before writing. Copy the displayed `model_groups` entry
+into your setup to persist the selected model.
 
-If anything is off, run `:checkhealth harness`. It reports the editor version,
-the backend binary, the provider settings and credentials, `rg`, the bash
-sandbox, the session data directory and the model cache, each with the fix
-when something is missing.
+If anything is off, run `:checkhealth harness`.
 
 Native providers include OpenAI, Anthropic, Gemini, and DeepSeek. Other
 OpenAI-compatible endpoints work with a `base_url`. For a ChatGPT plan
@@ -169,16 +143,16 @@ and MCP setup.
 
 ## Controls to start with
 
-| Key         | Action                                                                                 |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `<C-s>`     | Send the conversation or submit a scratch message.                                     |
-| `<C-c>`     | Stop the current turn.                                                                 |
-| `<leader>j` | Open the scratch buffer to steer or queue. (You can just append # @user in the buffer) |
-| `<leader>m` | Change this session's model.                                                           |
-| `<leader>t` | Open the live tool tail.                                                               |
-| `<leader>g` | Open or close the current session's guard board.                                       |
-| `+` / `g+`  | Pick a saved session in this project / all projects.                                   |
-| `<C-Enter>` | Pick and send a template in a session.                                                 |
+| Key         | Action                                              |
+| ----------- | --------------------------------------------------- |
+| `<C-s>`     | Send the conversation or submit a scratch message.   |
+| `<C-c>`     | Stop the current turn.                              |
+| `<leader>j` | Open the scratch buffer to steer or queue.           |
+| `<leader>m` | Change this session's model.                        |
+| `<leader>t` | Open the live tool tail.                            |
+| `<leader>g` | Open or close the current session's guard board.     |
+| `+` / `g+`  | Pick a saved session in this project / all projects. |
+| `<C-Enter>` | Pick a template.                                    |
 
 In scratch, `<C-Enter>` inserts template text at the cursor without sending.
 All shortcuts are configurable through `setup({ keymaps = ... })`.
@@ -213,8 +187,7 @@ Unicode glyphs.
 <summary>Optional Linux session jail</summary>
 
 `programs.yap.jail` runs Neovim under bubblewrap with only the launch
-directory, Yap config, and configured paths mounted. Unlike the per-command
-bash sandbox, it contains the editor, backend, and other tools too. It does
+directory, Yap config, and configured paths mounted. It does
 not restrict network access by default; set `network = false` to disable
 egress.
 
@@ -236,8 +209,7 @@ Start the launcher from the case directory; it becomes `:pwd`. See the
 session-directory configuration. Session and cache roots are mounted at their
 actual absolute host paths, not moved into the case directory. `sessionsDir`
 selects the session root and must match `sessions_dir` in the harness config;
-the cache root follows the XDG cache home. The former `sessionsInCwd` option
-has been removed.
+the cache root follows the XDG cache home.
 
 </details>
 
@@ -248,29 +220,11 @@ Each session has a Lua frontend in Neovim and its own Go backend
 backend calls the model, runs the tools it requests, and feeds their results
 back until the model finishes. Replies stream into the same buffer.
 
-```mermaid
-flowchart LR
-    A["Neovim buffer<br/>Editable Markdown conversation"]
-    subgraph Backend["yap serve · one per session"]
-        B["Agent loop"]
-        C["Tools<br/>Files, bash, MCP, subagents"]
-    end
-    D["Provider API<br/>Selected model"]
-    A -->|"Send conversation"| B
-    B -->|"Request with conversation + results"| D
-    D -->|"Stream reply + tool calls"| B
-    B -->|"Run requested tools"| C
-    C -->|"Return results"| B
-    B -->|"Stream reply + tool output"| A
-```
-
 ## Reference and contributing
 
 The full reference is in [`doc/yap.txt`](doc/yap.txt), available in Neovim as
 `:help yap`. Start with `yap-configuration`, `yap-keymaps`, `yap-lsp`, or
 `yap-tools` for the details behind the workflows above.
 
-Before changing behavior, read [AGENTS.md](AGENTS.md) for business rules like
-the wire protocol, design rules, and test instructions. Update it when a change
-affects those contracts. For contributing to the project, read
+Before contributing, read [AGENTS.md](AGENTS.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md).

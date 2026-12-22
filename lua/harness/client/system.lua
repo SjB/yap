@@ -7,7 +7,7 @@ local frontmatter = require("harness.model.frontmatter")
 -- The plugin's install root, derived from this file's location on the
 -- runtimepath, so the self-help hint points at the real README/doc wherever
 -- yap is installed instead of a hardcoded development path.
-local yap_install_root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h")
+local yap_install_root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h:h")
 
 local function harness()
   return require("harness")
@@ -24,7 +24,7 @@ You are running inside Yap, an agent harness for Neovim. The conversation is an 
 
 A `@path` file reference in the transcript (e.g. `@agent/tools/sessions.go`) is relative to the project's working directory (`:pwd`), never the home directory.
 
-Between turns, tool calls and their results are plain text in the transcript, not re-executed or re-sent. Tool results are scrubbed of secrets before they enter the transcript: a `[REDACTED]` in a tool result means `agent/safety/scrub.go` in this plugin replaced a value that matched its secret patterns (named keys, tokens, private keys) — that is expected redaction, not a bug in the tool, and not worth investigating.
+Between turns, tool calls and their results are plain text in the transcript, not re-executed. Tool results are scrubbed of secrets before they enter the transcript: a `[REDACTED]` in a tool result means `agent/safety/scrub.go` in this plugin replaced a value that matched its secret patterns (named keys, tokens, private keys) — that is expected redaction, not a bug in the tool, and not worth investigating.
 
 When asked about Yap itself, read `README.md` / `doc/yap.txt` in the plugin (]] .. yap_install_root .. [[) rather than guessing.
 

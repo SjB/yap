@@ -1,12 +1,6 @@
 # Design rules
 
-The invariants below are the design contract of this plugin. Each rule exists for a
-reason; change the code and the rule together. AI assistants editing this repository
-MUST keep this section up-to-date.
-
 ### Conversation document and persistence
-
-The send pipeline: the buffer becomes a request and comes back as a reply.
 
 #### R-buffer-only-state — The buffer is the only conversation state
 
@@ -98,7 +92,7 @@ next real message.
 The `yap lsp` server (agent/lsp) owns completion, diagnostics and code actions, plus the
 Go-owned frontmatter field inventory and the provider/model/tool catalogs those features
 draw on. The Lua harness owns only the plumbing: starting the client, attaching it to
-`b:yap` session buffers and the per-session scratch notes (for `@file` completion only),
+`b:yap` session buffers and the per-session scratch notes,
 never ordinary Markdown, and sending editor context (streaming state) over `yap/context`.
 Folding, text objects, navigation, the message overview (`symbols()`) and their
 synchronous structural parse stay in Lua; the server is optional and its failure must
@@ -208,7 +202,7 @@ visible part takes effect on the next send (R-buffer-only-state).
 `stream.send()` is the single funnel for a turn: the send key, a queued `# @queue`, a
 `# @steer`, and a subagent's first turn all reach it. The cost guard
 (`lua/harness/client/costguard.lua`) is called from there, so a turn that would cost
-more than `config.price_guard.max_usd` spends nothing until a human agrees.
+at least `config.price_guard.max_usd` spends nothing until a human agrees.
 
 Two consequences that are easy to break by accident:
 
@@ -359,9 +353,7 @@ auto-loaded: the name-and-description list is injected request-only through the 
 Yap prefix, never the buffer.
 
 Why: the buffer stays the only state (R-buffer-only-state), and templates and skills are
-just text, so one insert command covers compaction, snippets and skills. Compaction
-folds history into a visible summary, never an invisible rewrite: folding old messages
-away is rejected because the buffer is the truth.
+just text, so one insert command covers compaction, snippets and skills.
 
 #### R-scratch-sections — Scratch sections are parsed from the live `notes.md` buffer, never re-read from the saved file during dispatch
 
@@ -482,7 +474,7 @@ pretty-printed inside the marker) and the result text together, plus, before the
 the tool's display-only events (guard decisions, duration, outcome); parsing folds those
 events with the region but never flattens them into the result text. Deleting or editing
 the region edits that transcript directly, so persisted history never carries native
-tool_calls/tool messages — those exist only in memory during a single send.
+tool_calls/tool messages.
 
 Read results use a language-tagged fence detected from `file_path` (or the deprecated
 `path` alias), ignoring a trailing line-range selector. Unknown extensions keep a plain
@@ -830,10 +822,3 @@ the waiting count: an imperative UI hint like `errors`/`yap_usage`, not conversa
 (R-buffer-only-state), and reopened sessions seed it from their content. Why: a "working
 → blocked → idle" notification is a completion *event*, so an autocmd is the
 Neovim-native hook (noice/nf-notify, chaining a next send).
-
-## Lua ↔ Go protocol
-
-The protocol reference lives in `agent/wire/doc.go` (channels, `argv`, and the Lua→Go
-record vocabulary) and `agent/wire/frames.go` (the Go→Lua frame vocabulary and the error
-codes). Change the code and those docs together; this file states only the rule
-(R-framed-stream).
