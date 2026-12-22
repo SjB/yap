@@ -333,20 +333,21 @@ local function render(board)
   local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
   local name_width = math.max(16, math.min(48, math.floor(width * 0.45)))
   local show_time = width >= 85
-  local activity_width = math.max(8, width - name_width - 15 - (show_time and 8 or 0))
+  local picker = require("harness.ui.picker")
+  local glyphs = picker.glyphs()
+  local status_width = picker.icon_width(glyphs)
+  local activity_width = math.max(8, width - name_width - status_width - 5 - (show_time and 8 or 0))
   local function cell(text, size)
-    text = view.clip(text, size)
+    text = view.truncate_display(text, size)
     return text .. string.rep(" ", math.max(0, size - vim.fn.strdisplaywidth(text)))
   end
   if #roots > 0 then
     emit_segments({
       {
-        text = cell("SESSION", name_width)
-          .. "  "
-          .. cell("STATE", 10)
-          .. "  "
-          .. cell("ACTIVITY", activity_width)
-          .. (show_time and "  TIME" or ""),
+        text = cell("SESSION", name_width) .. "  " .. cell("", status_width) .. "  " .. cell(
+          "ACTIVITY",
+          activity_width
+        ) .. (show_time and "  TIME" or ""),
         hl = HL.meta,
       },
     })
@@ -359,15 +360,7 @@ local function render(board)
     node.path = node.path or (vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
     node.call = node.kind == "activity" and state.last_tool_call[node.buf] or nil
     local collapsed = board.collapsed[node.key]
-    local status = ({
-      approval = "Needs you",
-      running = "Running",
-      error = "Failed",
-      waiting = "Ready",
-      idle = "Idle",
-      done = "Done",
-      stopped = "Stopped",
-    })[node.status] or node.status
+    local status = glyphs[node.status] or ""
     local settled = node.depth == 0 and node.path and state.settled_approvals[node.path] or {}
     local expandable = state.pending_approvals[node.buf] ~= nil or #settled > 0
     for _, child in ipairs(node.children) do
@@ -382,7 +375,7 @@ local function render(board)
     local summary = {
       { text = cell(label, name_width) .. "  ", hl = HL.section },
       {
-        text = cell(status, 10) .. "  ",
+        text = cell(status, status_width) .. "  ",
         hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta,
       },
       { text = cell(activity, activity_width), hl = HL.meta },

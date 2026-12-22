@@ -67,14 +67,4 @@ function M.icon_width(icons)
   return w
 end
 
---- The fixed-column icon prefix: `icon` padded to `width`, then the
---- two-space gap before the title. An absent icon reserves the same column
---- so closed sessions align with open ones.
-function M.prefix(icon, width)
-  if not icon then
-    return string.rep(" ", width + 2)
-  end
-  return icon .. string.rep(" ", width - vim.fn.strdisplaywidth(icon)) .. "  "
-end
-
 return M

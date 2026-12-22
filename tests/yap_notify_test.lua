@@ -195,8 +195,7 @@ vim.notify = orig_notify
 vim.api.nvim_win_close(vim.fn.win_findbuf(buf)[1], true)
 vim.api.nvim_buf_delete(child_for_notice, { force = true })
 
--- sessions() marks open rows with a live status glyph; waiting and idle
--- states both render a fixed-column icon.
+-- The archive includes waiting and idle conversations without live glyphs.
 vim.cmd("enew")
 local items, fmt
 local orig_select = vim.ui.select
@@ -214,8 +213,11 @@ end
 local buf_item = by_path[vim.fs.normalize(vim.b[buf].yap_path)]
 local buf2_item = by_path[vim.fs.normalize(vim.b[buf2].yap_path)]
 assert(buf_item and buf2_item, "saved sessions missing from picker: " .. vim.inspect(items))
-assert(vim.startswith(fmt(buf_item), icons.waiting), "waiting row missing status glyph: " .. fmt(buf_item))
-assert(vim.startswith(fmt(buf2_item), icons.idle), "idle row missing status glyph: " .. fmt(buf2_item))
+for _, item in ipairs({ buf_item, buf2_item }) do
+  local row = fmt(item)
+  assert(vim.startswith(row, item.text .. "  ("), "archive row has a status prefix: " .. row)
+  assert(row:match(" ago%)$"), "archive age missing: " .. row)
+end
 
 -- A description replaces the name fallback in the picker label.
 local first_lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)

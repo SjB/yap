@@ -1,53 +1,67 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 assert(yap.config.icons.agent == nil, "subagent type glyph should be gone")
-local picker = require("harness.ui.picker")
-local glyphs = picker.glyphs()
 local session = require("harness.session")
-local frontmatter = require("harness.model.frontmatter")
+local fm = require("harness.model.frontmatter")
+local state = require("harness.state")
 
 local parent = yap.new()
+fm.update(parent, { description = "Parent" })
+session.save(parent)
 local parent_path = vim.b[parent].yap_path
-local child = yap.new({ agent = "scout", hidden = true, system = "Scout agent", tools = { "read" } })
-vim.b[child].yap_subagent_parent = parent
-vim.b[child].yap_subagent_task = "scan the tree"
-frontmatter.update(child, { subagent_parent = vim.fn.fnamemodify(parent_path, ":h") })
-session.save(child)
+local function child(fields, loaded_parent)
+  local buf = yap.new({ agent = "scout", hidden = true, system = "Scout agent", tools = { "read" } })
+  fm.update(buf, vim.tbl_extend("force", { description = "Child" }, fields or {}))
+  vim.b[buf].yap_subagent_parent = loaded_parent
+  session.save(buf)
+  return buf, vim.b[buf].yap_path
+end
+local linked, linked_path = child({ subagent_parent = vim.fn.fnamemodify(parent_path, ":h") })
+local orphan, orphan_path = child({ subagent_parent = vim.fn.fnamemodify(parent_path, ":h") .. "-missing" })
+local loaded, loaded_path = child(nil, parent)
+local standalone, standalone_path = child({ description = "Standalone scout" })
+-- Parent metadata excludes a child even when it has no agent role.
+local untyped = yap.new({ hidden = true })
+fm.update(untyped, { description = "Untyped child", subagent_parent = vim.fn.fnamemodify(parent_path, ":h") })
+session.save(untyped)
+local untyped_path = vim.b[untyped].yap_path
 
-local function rows()
+local function check()
   local captured
   vim.ui.select = function(items, opts)
     captured = { items = items, format = opts.format_item }
   end
   yap.sessions()
-  local out = {}
+  assert(captured, "archive did not open")
+  local found = {}
   for _, item in ipairs(captured.items) do
-    out[item.child_kind or "root"] = captured.format(item)
+    found[item.path] = item
+    assert(item.depth == nil and item.rail == nil and item.agents == nil, "tree fields remain: " .. vim.inspect(item))
+    assert(
+      item.path ~= linked_path and item.path ~= orphan_path and item.path ~= loaded_path and item.path ~= untyped_path,
+      "delegated child leaked: " .. vim.inspect(item)
+    )
+    local row = captured.format(item)
+    assert(row:match(" %(.* ago%)$"), "age missing: " .. row)
+    assert(not row:find("subagent", 1, true), "subagent badge remains: " .. row)
   end
-  return out
+  assert(found[parent_path], "parent missing")
+  assert(found[standalone_path], "standalone agent role hidden")
+  return found
 end
-
-local shown = rows()
-local agent_row = assert(shown.agent, "subagent row missing from the picker: " .. vim.inspect(shown))
-assert(agent_row:find("─ " .. glyphs.idle .. " ", 1, true), "subagent row lacks its state glyph: " .. agent_row)
-assert(not agent_row:find("^" .. glyphs.idle), "state glyph still in the status column: " .. agent_row)
-local state = require("harness.state")
-state.running[child] = {}
-local running_row = rows().agent
-assert(
-  running_row:find("─ " .. glyphs.running .. " ", 1, true),
-  "running subagent row lacks the running glyph: " .. running_row
-)
-state.running[child] = nil
-vim.api.nvim_buf_delete(child, { unload = true })
-local closed_row = assert(rows().agent, "closed subagent missing from the picker")
-local closed_item = vim.iter(session.list()):find(function(item)
-  return item.child_kind == "agent"
-end)
--- Closed rows keep rail + text (with the closed-row relative-age clause
--- appended) but drop the status glyph entirely.
-assert(
-  vim.startswith(closed_row, picker.prefix(nil, picker.icon_width(glyphs)) .. closed_item.rail .. closed_item.text),
-  "closed subagent should show no status glyph: " .. closed_row
-)
-print("OK picker tree")
+check()
+state.running[linked] = { started_at = vim.uv.now() }
+state.awaiting[orphan] = true
+check()
+state.running[linked], state.awaiting[orphan] = nil, nil
+vim.api.nvim_buf_delete(linked, { force = true })
+vim.api.nvim_buf_delete(orphan, { force = true })
+check()
+vim.api.nvim_buf_delete(parent, { force = true })
+check()
+-- A stale/nonexistent loaded parent still marks a delegated buffer.
+vim.b[loaded].yap_subagent_parent = 999999
+check()
+vim.api.nvim_buf_delete(standalone, { force = true })
+check()
+print("OK flat picker history")

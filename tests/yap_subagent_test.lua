@@ -10,8 +10,7 @@ assert(vim.fn.filereadable(child_path) == 1, "child not saved as markdown")
 assert(vim.b[child].yap_tools[1] == "read", "role tool allowlist missing")
 local lines = vim.fn.readfile(child_path)
 assert(table.concat(lines, "\n"):find("Scout agent", 1, true), "role prompt not saved")
--- A subagent records its parent as a directory link; the single session
--- picker nests it under that parent (never as a top-level row).
+-- Delegated sessions remain reopenable by path but stay out of history.
 require("harness.model.frontmatter").update(child, { subagent_parent = vim.fn.fnamemodify(parent_path, ":h") })
 require("harness.session").save(child)
 local captured
@@ -19,13 +18,12 @@ vim.ui.select = function(items)
   captured = items
 end
 yap.sessions()
-local open_agent = false
+local parent_found = false
 for _, item in ipairs(captured or {}) do
-  if item.path == child_path then
-    open_agent = item.depth > 0
-  end
+  assert(item.path ~= child_path, "delegated child leaked into archive")
+  parent_found = parent_found or item.path == parent_path
 end
-assert(open_agent, "subagent missing from the session picker under its parent")
+assert(parent_found, "parent missing from archive")
 yap.open(child_path)
 assert(vim.b[vim.api.nvim_get_current_buf()].yap, "child not reopenable")
 assert(vim.b[vim.api.nvim_get_current_buf()].yap_tools[1] == "read", "role permissions lost on reopen")

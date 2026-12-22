@@ -285,10 +285,14 @@ description is regenerated after each successful turn.
 
 `sessions(scope)` is the session picker: `"cwd"` (the default) lists the current
 project's sessions, `"all"` every session under the root (suffixing the project when the
-list spans more than one). Both mark open rows with a live status icon and nest
-subagents under their parent only while it is open; a fork is a top-level branch. Rows
-sort with sessions awaiting a reply first, then other open sessions, then by last
-activity (frontmatter `updated_at`, never file mtime). A
+list spans more than one). The picker is a flat conversation history: forks remain
+independent entries; delegated sessions with a parent link stay hidden whether open,
+closed or orphaned. Standalone agent roles are ordinary conversations. Child
+transcripts remain accessible through their parent's tool results and by file path.
+Rows show title and relative age, with no live status, elapsed time, turn counts or
+subagent counts. They sort by last activity (`updated_at`, then `created_at`, then
+file mtime), using path order to break ties, independent of buffer state. Guard owns
+live supervision. A
 blank session is listed while loaded and hidden once unloaded unless it has a prompt, a
 completed turn, a description or a renamed transcript; `kind: eval` records stay hidden
 even while loaded, but open by file path.
@@ -614,7 +618,7 @@ it toggles a visible Guard in the current tab or opens a board below the current
 window using the first open session. With no open sessions it reports that fact
 without opening an empty panel. Every board projects the same read-only, top-like overview
 of all open sessions in this Neovim. One row per session or subagent uses aligned
-SESSION, STATE, ACTIVITY and TIME columns, with a blank line between roots. Narrow
+SESSION, a compact status-icon column, ACTIVITY and TIME columns, with a blank line between roots. Narrow
 windows hide TIME; Guard shows no cost or context usage. Children use their assigned
 name instead of a redundant generated title. ACTIVITY combines the live tool or phase
 with pending markers. Each session's parked approval and newest-first settled History

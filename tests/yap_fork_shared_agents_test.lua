@@ -28,22 +28,6 @@ local function capture(call)
   return captured and captured.items or {}
 end
 
-local function below(rows, key, child, parent)
-  for i, row in ipairs(rows) do
-    if row[key] == parent then
-      for j = i + 1, #rows do
-        if rows[j].depth <= row.depth then
-          break
-        end
-        if rows[j][key] == child and rows[j].depth == row.depth + 1 then
-          return true
-        end
-      end
-    end
-  end
-  return false
-end
-
 -- Original -> fork -> leaf, with agents on three branches.
 local root = yap.new()
 title(root, "Original")
@@ -65,75 +49,58 @@ session.save(leaf)
 leaf_path = vim.b[leaf].yap_path
 local leaf_only, leaf_only_path = agent(leaf, "Lua UI review")
 
-local function check(rows, key, label)
-  local n = function(buf, path)
-    return key == "buf" and buf or path
-  end
-  local cases = {
-    { child = n(early, early_path), parent = n(root, root_path), want = true, msg = "original missing early" },
-    { child = n(early, early_path), parent = n(fork, fork_path), want = false, msg = "early inherited by fork" },
-    { child = n(early, early_path), parent = n(leaf, leaf_path), want = false, msg = "early inherited by leaf" },
-    { child = n(later, later_path), parent = n(fork, fork_path), want = true, msg = "fork missing later" },
-    { child = n(later, later_path), parent = n(root, root_path), want = false, msg = "later under original" },
-    { child = n(later, later_path), parent = n(leaf, leaf_path), want = false, msg = "later inherited by leaf" },
-    {
-      child = n(root_only, root_only_path),
-      parent = n(root, root_path),
-      want = true,
-      msg = "original missing root_only",
-    },
-    { child = n(root_only, root_only_path), parent = n(fork, fork_path), want = false, msg = "root_only under fork" },
-    { child = n(leaf_only, leaf_only_path), parent = n(leaf, leaf_path), want = true, msg = "leaf missing leaf_only" },
-  }
-  for _, c in ipairs(cases) do
-    local got = below(rows, key, c.child, c.parent)
-    if c.want then
-      assert(got, label .. ": " .. c.msg)
-    else
-      assert(not got, label .. ": " .. c.msg)
-    end
-  end
+local function check(rows, label)
+  local found = {}
   for _, row in ipairs(rows) do
-    assert(not row.text:find("[shared:", 1, true), label .. ": unexpected shared label: " .. row.text)
+    found[row.path] = row
+    assert(row.depth == nil and row.rail == nil and row.agents == nil, label .. ": tree fields remain")
+    assert(
+      row.path ~= early_path and row.path ~= later_path and row.path ~= root_only_path and row.path ~= leaf_only_path,
+      label .. ": delegated child leaked: " .. row.path
+    )
+    assert(not row.text:find("[shared:", 1, true), label .. ": shared label remains")
   end
+  assert(found[root_path] and found[fork_path] and found[leaf_path], label .. ": independent branch missing")
+  assert(
+    found[fork_path].icon == yap.config.icons.fork and found[leaf_path].icon == yap.config.icons.fork,
+    label .. ": fork icon missing"
+  )
 end
 
 check(
   capture(function()
     yap.sessions()
   end),
-  "path",
   "picker"
 )
 
-check(session.list(), "path", "saved")
+check(session.list(), "saved")
 
--- Selecting a subagent row opens its session.
+-- Selecting an independent fork row opens its session.
 local captured
 vim.ui.select = function(items, opts, callback)
   captured = { items = items, opts = opts, callback = callback }
 end
 yap.sessions()
 vim.ui.select = select
-local early_row
+local fork_row
 for _, row in ipairs(captured.items) do
-  if vim.fs.normalize(row.path) == vim.fs.normalize(early_path) then
-    early_row = row
+  if vim.fs.normalize(row.path) == vim.fs.normalize(fork_path) then
+    fork_row = row
   end
 end
-assert(early_row, "early agent row missing")
-captured.callback(early_row)
-assert(vim.api.nvim_get_current_buf() == early, "selecting an agent row must open its session")
+assert(fork_row, "fork row missing")
+captured.callback(fork_row)
+assert(vim.api.nvim_get_current_buf() == fork, "selecting a fork row must open its session")
 
--- Closing an agent's buffer does not remove it from the picker: its saved
--- file stays nested under its still-open parent.
+-- Closing a child preserves the same flat branch list.
 vim.api.nvim_buf_delete(early, { force = true })
-check(session.list(), "path", "saved-after-agent-close")
+check(session.list(), "saved-after-agent-close")
 
--- Closing the parent hides its subagents from saved history, so an inactive
--- conversation's row stays lean.
+-- Closing a parent does not hide forks or reveal delegated children.
 vim.api.nvim_buf_delete(root, { force = true })
-for _, row in ipairs(session.list()) do
-  assert(row.path ~= early_path and row.path ~= root_only_path, "subagent shown under a closed parent: " .. row.path)
-end
+check(session.list(), "saved-after-parent-close")
+vim.api.nvim_buf_delete(fork, { force = true })
+vim.api.nvim_buf_delete(leaf, { force = true })
+check(session.list(), "saved-after-forks-close")
 print("OK fork_shared_agents")

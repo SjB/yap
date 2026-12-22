@@ -1,43 +1,50 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
-local frontmatter = require("harness.model.frontmatter")
+local fm = require("harness.model.frontmatter")
 local state = require("harness.state")
+local session = require("harness.session")
 
--- Create both sessions before touching frontmatter: hiding the first by
--- opening the second would trigger the hide-save, which re-stamps `turns`
--- from the assistant headings (none here) and would clobber the fixture.
 local waiting = yap.new()
 local idle = yap.new()
-frontmatter.update(waiting, { turns = 3 })
-frontmatter.update(idle, { turns = 5 })
+fm.update(waiting, { description = "Waiting", turns = 3, updated_at = "2025-01-01T00:00:00Z" })
+fm.update(idle, { description = "Idle", turns = 5, updated_at = "2025-01-02T00:00:00Z" })
 state.awaiting[waiting] = true
 
-local captured
 local function capture()
+  local captured
   vim.ui.select = function(items, opts)
     captured = { items = items, format = opts.format_item }
   end
   yap.sessions()
-end
-local function row(buf)
+  local rows = {}
   for _, item in ipairs(captured.items) do
-    if item.path == vim.b[buf].yap_path then
-      return captured.format(item)
+    local row = captured.format(item)
+    assert(row:match("^" .. item.text .. "  %(.* ago%)$"), "archive label changed: " .. row)
+    for _, badge in ipairs({ "turn", "running", "subagent" }) do
+      assert(not row:find(badge, 1, true), "live badge leaked: " .. row)
     end
+    rows[item.path] = row
   end
+  assert(rows[vim.b[waiting].yap_path] and rows[vim.b[idle].yap_path], "session missing")
+  return rows
 end
-
-capture()
-local waiting_row = row(waiting)
-assert(waiting_row and waiting_row:find("3 turns", 1, true), "waiting row missing turn count: " .. tostring(waiting_row))
-local idle_row = row(idle)
-assert(idle_row and not idle_row:find("5 turns", 1, true), "idle open row showed a turn count: " .. tostring(idle_row))
-
--- A running session reports elapsed time, not its turn count.
+local before = capture()
 state.running[idle] = { started_at = vim.uv.now() - 5000 }
-capture()
-local running_row = row(idle)
-assert(running_row and running_row:find(" running", 1, true), "running row missing elapsed time: " .. tostring(running_row))
-assert(running_row and not running_row:find("5 turns", 1, true), "running row showed a turn count: " .. tostring(running_row))
+assert(vim.deep_equal(capture(), before), "running status changed archive labels")
+state.running[idle] = nil
+state.pending_approvals[idle] = {}
+state.stopped[waiting] = true
+assert(vim.deep_equal(capture(), before), "approval/stopped status changed archive labels")
+state.pending_approvals[idle], state.stopped[waiting], state.awaiting[waiting] = nil, nil, nil
 
-print("OK picker turn count")
+-- The wrapper forwards scope only; live UI callbacks belong outside history.
+local original_pick = session.pick
+local received
+session.pick = function(opts, on_choice)
+  received = opts
+  assert(type(on_choice) == "function", "open callback missing")
+end
+yap.sessions("all")
+session.pick = original_pick
+assert(vim.deep_equal(received, { scope = "all" }), "sessions passed live callbacks: " .. vim.inspect(received))
+print("OK picker archive labels")

@@ -1,7 +1,6 @@
 local M = {}
 
 local state = require("harness.state")
-local picker = require("harness.ui.picker")
 local session = require("harness.session")
 local drawer = require("harness.ui.drawer")
 local bar = require("harness.ui.bar")
@@ -16,9 +15,7 @@ local function normal_window(win, tab)
     return false
   end
   local buf = vim.api.nvim_win_get_buf(win)
-  return vim.api.nvim_win_get_config(win).relative == ""
-    and vim.bo[buf].buftype == ""
-    and not vim.b[buf].yap_owner
+  return vim.api.nvim_win_get_config(win).relative == "" and vim.bo[buf].buftype == "" and not vim.b[buf].yap_owner
 end
 
 local function remember_editing_window()
@@ -214,53 +211,9 @@ function M.reveal_call(path, call)
   focus_approval_call(buf, call, target)
 end
 
---- The open buffer for a saved session path, or nil when it is closed (its
---- buffer absent or not loaded). The picker treats a row as open on the same
---- condition, so every per-path annotation below shares this lookup.
-local function saved_session_buffer(path)
-  local normalized = vim.fs.normalize(path)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap then
-      local name = vim.b[buf].yap_path or vim.api.nvim_buf_get_name(buf)
-      if name ~= "" and vim.fs.normalize(name) == normalized then
-        return buf
-      end
-    end
-  end
-end
-
---- Live picker status glyph for a saved session, or nil when it is closed.
-local function saved_session_status(path)
-  local buf = saved_session_buffer(path)
-  return buf and picker.status(buf) or nil
-end
-
---- Live picker state token for a saved session, or nil when it is closed.
-local function saved_session_state(path)
-  local buf = saved_session_buffer(path)
-  return buf and picker.state(buf) or nil
-end
-
---- Elapsed seconds of the in-progress turn for a saved session, or nil when
---- its buffer is closed or not running.
-local function saved_session_running_sec(path)
-  local buf = saved_session_buffer(path)
-  if buf then
-    local turn = state.running[buf]
-    if turn and turn.started_at then
-      return math.max(0, math.floor((vim.uv.now() - turn.started_at) / 1000))
-    end
-  end
-end
-
 --- Pick a session and open it (scope "cwd"|"all": R-session-is-file).
 function M.sessions(scope)
-  session.pick({
-    scope = scope,
-    status = saved_session_status,
-    state = saved_session_state,
-    running = saved_session_running_sec,
-  }, function(path)
+  session.pick({ scope = scope }, function(path)
     buffers.open(path)
   end)
 end

@@ -66,8 +66,7 @@ assert(text:match("<!%-%- yap:error"), "no error marker in buffer")
 assert(not text:find("# @assistant", 1, true), "empty failed turn left a phantom assistant reply: " .. text)
 assert(text:find("hi", 1, true), "sent prompt was lost: " .. text)
 assert(text:match("# @user\n$"), "failed turn did not open a fresh prompt: " .. text)
--- Errors surface in the unified session picker with an error status icon.
--- The active session is intentionally omitted, so inspect from another buffer.
+-- Errors remain in history without turning archive rows into live status rows.
 vim.cmd("enew")
 local pick_items
 local orig_select = vim.ui.select
@@ -84,8 +83,9 @@ for _, item in ipairs(pick_items.items or {}) do
 end
 assert(found_error, "error session missing from session picker")
 assert(
-  vim.startswith(pick_items.format(found_error), icons.error),
-  "error status icon missing: " .. pick_items.format(found_error)
+  not vim.startswith(pick_items.format(found_error), icons.error)
+    and pick_items.format(found_error):match(" %(.* ago%)$"),
+  "archive row should show age, not error status: " .. pick_items.format(found_error)
 )
 -- next parse excludes the error
 local msgs2 = document.messages(buf2)

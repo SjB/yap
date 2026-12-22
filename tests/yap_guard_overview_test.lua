@@ -48,30 +48,39 @@ local function hints()
   return vim.api.nvim_eval_statusline(vim.wo[win].statusline, { winid = win }).str:match("^%s*(.-)%s*$")
 end
 local function display_col(line, text)
-  local byte = assert(line:find(text, 1, true), "missing cell: " .. text)
+  local byte = assert(line:find(text, 1, true), "missing cell: " .. text .. " in " .. line)
   return vim.fn.strdisplaywidth(line:sub(1, byte - 1))
 end
 
 local initial = lines()
-assert(initial[1]:match("^SESSION%s+STATE%s+ACTIVITY%s+TIME$"), "overview column header is missing")
+assert(initial[1]:match("^SESSION%s+ACTIVITY%s+TIME$"), "overview column header is missing")
 assert(initial[2] == "" and initial[3]:match("^▾ "), "overview needs two header lines before its roots")
 assert(#initial == 6, "expected only three session rows, a root separator, and two header lines")
 local ai, alpha = row("overview-alpha")
 local ci, scout = row("scout")
 local bi, beta = row("overview-beta")
 assert(ai == 3 and ci == 4 and bi == 6 and initial[5] == "", "roots are not separated by one blank line")
-assert(scout:match("^    scout%s+Idle"), "child must use its short assigned role, not a generated description")
+assert(scout:match("^    scout%s+"), "child must use its short assigned role, not a generated description")
 assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")
-assert(display_col(alpha, "Running") == display_col(initial[1], "STATE"), "root state column is misaligned")
-assert(display_col(scout, "Idle") == display_col(initial[1], "STATE"), "child state column is misaligned")
-assert(display_col(beta, "Idle") == display_col(initial[1], "STATE"), "second root state column is misaligned")
+assert(
+  display_col(alpha, yap.config.icons.running) == display_col(beta, yap.config.icons.idle),
+  "root state column is misaligned"
+)
+assert(
+  display_col(scout, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),
+  "child state column is misaligned"
+)
+assert(
+  display_col(beta, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),
+  "second root state column is misaligned"
+)
 assert(
   display_col(alpha, "bash; steer pending") == display_col(initial[1], "ACTIVITY"),
   "activity column is misaligned"
 )
 local elapsed = assert(alpha:match("(%d+[smh])%s*$"), "running session lacks elapsed time")
 assert(display_col(alpha, elapsed) == display_col(initial[1], "TIME"), "elapsed time column is misaligned")
-assert(not alpha:find(yap.config.icons.running, 1, true), "overview duplicates the running status icon")
+assert(not alpha:find("Running", 1, true), "overview repeats the state word")
 -- Leaves cannot expand; a completed reply uses the short Ready state.
 select("scout")
 local leaf_lines = lines()
@@ -81,7 +90,10 @@ assert(vim.api.nvim_win_get_cursor(win)[1] == ci, "leaf Tab moved selection")
 state.awaiting[b] = true
 guard.touch()
 local _, ready = row("overview-beta")
-assert(ready:match("%sReady%s") and not ready:find("Reply ready", 1, true), "completed reply is not Ready")
+assert(
+  ready:find(yap.config.icons.waiting, 1, true) and not ready:find("Reply ready", 1, true),
+  "completed reply is not Ready"
+)
 state.awaiting[b] = nil
 guard.touch()
 local text = th.lines(board)

@@ -29,21 +29,27 @@ assert(vim.api.nvim_get_current_buf() == parent, "child stole focus")
 assert(#vim.fn.win_findbuf(child) == 0, "child was shown before inspection")
 
 local function row()
-  local result
-  vim.ui.select = function(items, opts)
-    for _, item in ipairs(items) do
-      if item.path == vim.b[child].yap_path then
-        result = opts.format_item(item)
+  local function find(nodes)
+    for _, node in ipairs(nodes) do
+      if node.buf == child then
+        return node
+      end
+      local found = find(node.children or {})
+      if found then
+        return found
       end
     end
   end
-  yap.sessions()
-  assert(result, "child missing from picker")
-  return result
+  return assert(find(require("harness.ui.work").rows()), "child missing from live work view")
 end
 local function elapsed(expected)
-  local label = row()
-  assert(label:find(expected .. " running", 1, true), "incorrect child elapsed time: " .. label)
+  assert(row().elapsed == expected, "incorrect child elapsed time: " .. vim.inspect(row()))
+  vim.ui.select = function(items)
+    for _, item in ipairs(items) do
+      assert(item.path ~= vim.b[child].yap_path, "running delegated child leaked into archive")
+    end
+  end
+  yap.sessions()
 end
 
 elapsed("0s")
@@ -58,7 +64,7 @@ now = now + 60000
 elapsed("2m")
 
 state.running[child] = nil
-assert(not row():find(" running", 1, true), "finished child retained an elapsed timer")
+assert(row().elapsed == "", "finished child retained an elapsed timer")
 vim.uv.now = real_now
 vim.system = real_system
 print("OK subagent elapsed time")

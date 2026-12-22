@@ -5,9 +5,7 @@ local frontmatter = require("harness.model.frontmatter")
 local paths = require("harness.path")
 local state = require("harness.state")
 
--- Open sessions, distinguished by activity, plus one awaiting a reply. The
--- waiting session has the oldest activity of all three, so it can only sort
--- first because of its waiting state — not its age.
+-- Loaded, waiting and closed sessions share one activity ordering.
 local open_old = yap.new()
 local open_new = yap.new()
 local open_waiting = yap.new()
@@ -45,20 +43,39 @@ end
 write_closed("closed recent", "2025-03-01T00:00:00Z", 1000)
 write_closed("closed stale", "2025-01-15T00:00:00Z", 4000)
 
--- Expected: the waiting session first (despite the oldest activity), then
--- the remaining open rows by activity, then the closed rows by activity — so
--- closed "recent" (2025-03) beats closed "stale" (2025-01-15) even though the
--- stale file is the newest on disk.
-do
-  local shown = {}
-  for _, item in ipairs(session.list()) do
-    shown[#shown + 1] = item.text
+-- Equal activity uses the path, not load state, insertion order or mtime.
+write_closed("tie-z", "2025-02-01T00:00:00Z", 9000)
+write_closed("tie-a", "2025-02-01T00:00:00Z", 500)
+local function snapshot()
+  local rows = session.list()
+  assert(#rows == 7, "history lost or duplicated rows: " .. vim.inspect(rows))
+  local result = {}
+  for i, item in ipairs(rows) do
+    result[i] = item.path
+    assert(item.depth == nil and item.rail == nil and item.agents == nil, vim.inspect(item))
+    if i > 1 then
+      local previous = rows[i - 1]
+      assert(previous.activity >= item.activity, "activity order: " .. vim.inspect(rows))
+      if previous.activity == item.activity then
+        assert(previous.path < item.path, "path tie-break: " .. vim.inspect(rows))
+      end
+    end
   end
-  assert(
-    vim.deep_equal(shown, { "open waiting", "open new", "open old", "closed recent", "closed stale" }),
-    "unexpected picker order: " .. vim.inspect(shown)
-  )
+  assert(rows[1].text == "closed recent", "closed recent must lead: " .. vim.inspect(rows))
+  assert(rows[#rows].text == "open waiting", "waiting must not jump the queue: " .. vim.inspect(rows))
+  return result
 end
+local expected = snapshot()
+state.running[open_old] = { started_at = vim.uv.now() }
+state.pending_approvals[open_new] = {}
+state.awaiting[open_waiting] = nil
+assert(vim.deep_equal(snapshot(), expected), "status changes reordered history")
+state.running[open_old], state.pending_approvals[open_new] = nil, nil
+local old_path = vim.b[open_old].yap_path
+vim.api.nvim_buf_delete(open_old, { force = true })
+assert(vim.deep_equal(snapshot(), expected), "closing reordered history")
+yap.open(old_path)
+assert(vim.deep_equal(snapshot(), expected), "reopening reordered history")
 
 -- touch() advances `updated_at`; a fresh session's first activity is its
 -- creation time (set by frontmatter.sync), and a turn moves it forward.

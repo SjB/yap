@@ -115,7 +115,10 @@ for _, item in ipairs(saved_items) do
 end
 assert(fork_item, "saved fork missing: " .. vim.inspect(saved_items))
 assert(fork_item.text == "forked", "saved fork label wrong")
-assert(fork_item.depth == 0 and fork_item.rail == "", "saved fork not top-level: " .. vim.inspect(fork_item))
+assert(
+  fork_item.depth == nil and fork_item.rail == nil and fork_item.agents == nil,
+  "saved fork still has tree fields: " .. vim.inspect(fork_item)
+)
 assert(fork_item.icon == yap.config.icons.fork, "saved fork icon wrong")
 local select = vim.ui.select
 vim.api.nvim_set_current_buf(fork_buf)
@@ -173,7 +176,10 @@ for _, item in ipairs(nested_items) do
   end
 end
 assert(nested_child, "nested saved fork missing: " .. vim.inspect(nested_items))
-assert(nested_child.depth == 0 and nested_child.rail == "", "nested fork not top-level: " .. vim.inspect(nested_child))
+assert(
+  nested_child.depth == nil and nested_child.rail == nil and nested_child.agents == nil,
+  "nested fork still has tree fields: " .. vim.inspect(nested_child)
+)
 assert(nested_child.icon == yap.config.icons.fork, "nested fork icon wrong")
 assert(vim.wo.winbar == "%!v:lua.require'harness'.winbar()", "nested fork window has no yap winbar")
 local nested_buf = vim.api.nvim_get_current_buf()
@@ -190,10 +196,10 @@ end
 assert(
   saved_positions[original]
     and saved_positions[fork]
-    and saved_positions[fork].depth == 0
+    and saved_positions[fork].depth == nil
     and saved_positions[generated]
-    and saved_positions[generated].depth == 0,
-  "saved fork tree nests a fork from within its leaf: " .. vim.inspect(saved_capture)
+    and saved_positions[generated].depth == nil,
+  "independent fork missing or nested: " .. vim.inspect(saved_capture)
 )
 local visible = false
 for _, item in ipairs(require("harness.session").list()) do
@@ -265,12 +271,11 @@ assert(
 assert(th.lines(active):find("active question", 1, true), "running source was altered")
 
 local after_close = require("harness.session").list()
-local depth_by_path = {}
+local by_path = {}
 for _, item in ipairs(after_close) do
-  depth_by_path[item.path] = item.depth
+  by_path[item.path] = item
+  assert(item.depth == nil and item.rail == nil and item.agents == nil, "tree fields remain: " .. vim.inspect(item))
 end
-assert(
-  depth_by_path[original] == 0 and depth_by_path[fork] == 0 and depth_by_path[generated] == 0,
-  "saved history nested a fork after :bd: " .. vim.inspect(after_close)
-)
+assert(by_path[original] and by_path[fork] and by_path[generated], "fork missing from flat history")
+assert(by_path[fork].icon == yap.config.icons.fork and by_path[generated].icon == yap.config.icons.fork)
 print("OK fork")

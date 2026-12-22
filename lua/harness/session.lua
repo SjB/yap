@@ -16,19 +16,6 @@ local function icons()
   return require("harness").config.icons
 end
 
---- Box-drawing tree prefix for a nested picker row. `rails[i]` is true when the
---- ancestor at depth i is the last of its siblings, so its vertical rail stops
---- there; `is_last` picks the corner (`└─`) vs tee (`├─`). Every glyph is
---- single-width (3 columns per level), so popular pickers keep columns aligned.
-function M.rail_prefix(rails, is_last)
-  local parts = {}
-  for i = 1, #rails do
-    parts[#parts + 1] = rails[i] and "   " or "│  "
-  end
-  parts[#parts + 1] = is_last and "└─ " or "├─ "
-  return table.concat(parts)
-end
-
 --- Stamp `turns` before the buffer is written (R-frontmatter). Skipped
 --- when unchanged or with no frontmatter; `updated_at` is touch()'s job.
 local function stamp_turns(buf)
@@ -553,7 +540,7 @@ local function utc_epoch(s)
 end
 
 --- List saved sessions (scope "cwd"|"all": R-session-is-file). Items:
---- { path, activity, text, model, previous?, agents }.
+--- { path, activity, text, model, previous?, icon? }.
 function M.list(scope)
   -- Candidate transcripts: { path, project }, where `project` prefixes the
   -- label only in the "all" scope so sessions from different worktrees are
@@ -589,15 +576,7 @@ function M.list(scope)
     add(path)
   end
 
-  -- Directory -> transcript path: a parent/child link is recorded as a
-  -- directory, so it survives a `:file` rename (the filename changes, the
-  -- directory does not).
-  local by_dir = {}
-  for _, entry in ipairs(transcripts) do
-    by_dir[vim.fs.normalize(vim.fn.fnamemodify(entry.path, ":h"))] = entry.path
-  end
-
-  local items, children, owned_by, agents = {}, {}, {}, {}
+  local items = {}
   for _, entry in ipairs(transcripts) do
     -- Each candidate is already a resolved transcript path; the frontmatter
     -- supplies its description, model and fork/subagent link.
@@ -613,41 +592,20 @@ function M.list(scope)
     end
     local fm = frontmatter.parse(lines)
     local description = fm and fm.description or ""
-    local role = picker.agent(fm)
     local item = {
       path = path,
       activity = utc_epoch(fm and fm.updated_at) or utc_epoch(fm and fm.created_at) or vim.fn.getftime(path),
       text = M.label(path, description, entry.project),
       model = fm and fm.provider and fm.model and (fm.provider .. "/" .. fm.model) or nil,
-      turns = fm and fm.turns or nil,
       previous = fm and vim.tbl_count(fm.previous) > 1 and fm.previous or nil,
     }
     if fm and fm.kind == "eval" then
       -- One-shot evals are files, not entries in the conversation picker.
+    elseif (fm and fm.subagent_parent) or (loaded_buf and vim.b[loaded_buf].yap_subagent_parent) then
+      -- Delegated transcripts remain accessible through their parent's calls.
     elseif fm and fm.forked_from then
-      -- A fork is a top-level branch, not a child of its source: forking a
-      -- fork would otherwise nest each new branch one level deeper. The fork
-      -- icon still marks it as a fork.
       item.icon = icons().fork
       items[#items + 1] = item
-    elseif role and fm.subagent_parent then
-      -- A subagent nests only while its parent is open, so an inactive
-      -- conversation's row stays lean. Its count is still reported below.
-      local owner = by_dir[vim.fs.normalize(fm.subagent_parent)]
-      if owner then
-        agents[owner] = (agents[owner] or 0) + 1
-        if loaded[owner] then
-          item.text =
-            M.agent_label(role, M.file_title(path), description, M.task(lines), nil, M.label(path, description, nil))
-          -- No type glyph: the row shows the subagent's own state icon in
-          -- its place (see pick below) and the nesting already says it is a
-          -- subagent.
-          item.child_kind = "agent"
-          children[path] = item
-          owned_by[owner] = owned_by[owner] or {}
-          table.insert(owned_by[owner], path)
-        end
-      end
     elseif
       not empty_eval_scaffold(fm, description, path, lines, full)
       and (
@@ -662,65 +620,13 @@ function M.list(scope)
     end
   end
 
-  -- Waiting sessions first (the session awaiting its next reply is the one
-  -- the user is most likely to resume), then the remaining open sessions, then
-  -- by recency of last activity. `loaded` maps a path to its buffer, so an
-  -- open session is one whose buffer is loaded; picker.state reports "waiting"
-  -- for a loaded session that completed a turn and awaits the next prompt.
-  local function rank(item)
-    local buf = loaded[item.path]
-    if not buf then
-      return 2 -- closed
-    end
-    if picker.state(buf) == "waiting" then
-      return 0 -- awaiting a reply
-    end
-    return 1 -- open, not waiting
-  end
   table.sort(items, function(a, b)
-    local ra, rb = rank(a), rank(b)
-    if ra ~= rb then
-      return ra < rb
+    if a.activity == b.activity then
+      return a.path < b.path
     end
-    return (a.activity or 0) > (b.activity or 0)
+    return a.activity > b.activity
   end)
-  local result, shown = {}, {}
-  local function add(item, depth, ancestors, rails, is_last)
-    if ancestors[item.path] then
-      return -- malformed cycle in hand-edited frontmatter
-    end
-    shown[item.path] = true
-    local row = vim.deepcopy(item)
-    row.depth = depth
-    row.agents = agents[item.path] or 0
-    row.rail = depth > 0 and M.rail_prefix(rails, is_last) or ""
-    result[#result + 1] = row
-    local owned = {}
-    local visited = {}
-    for _, path in ipairs(owned_by[vim.fs.normalize(item.path)] or {}) do
-      local child = children[path]
-      if child and not visited[path] then
-        owned[#owned + 1] = child
-        visited[path] = true
-      end
-    end
-    table.sort(owned, function(a, b)
-      return (a.activity or 0) > (b.activity or 0)
-    end)
-    ancestors[item.path] = true
-    for i, child in ipairs(owned) do
-      local child_rails = vim.list_extend({}, rails)
-      if depth > 0 then
-        child_rails[#child_rails + 1] = is_last
-      end
-      add(child, depth + 1, ancestors, child_rails, i == #owned)
-    end
-    ancestors[item.path] = nil
-  end
-  for _, item in ipairs(items) do
-    add(item, 0, {}, {}, nil)
-  end
-  return result
+  return items
 end
 
 local function preview_item(item)
@@ -742,15 +648,6 @@ local function rel_age(epoch)
   return util.since(diff) .. " ago"
 end
 
---- "3 subagents" for a picker row: the agent sessions this conversation
---- spawned. Nested under an open parent they are already visible in the list,
---- but the count still names them for closed parents. Omitted when zero.
-local function subagents_label(agents)
-  if (agents or 0) > 0 then
-    return agents .. (agents == 1 and " subagent" or " subagents")
-  end
-end
-
 --- Pick a session; on_choice(path) is called with the selected file.
 function M.pick(opts, on_choice)
   opts = opts or {}
@@ -765,60 +662,24 @@ function M.pick(opts, on_choice)
   for _, item in ipairs(items) do
     projects[paths.project_cwd(item.path)] = true
   end
-  -- Reserve the status column even for closed rows (and when every row is
-  -- closed), so descendants never shift as sessions open and close.
-  local icon_width = picker.icon_width(picker.glyphs())
   local multiple_projects = scope == "all" and vim.tbl_count(projects) > 1
   vim.ui.select(items, {
     prompt = "Pick yap session (" .. scope_label .. ")",
     kind = "yap_session",
     format_item = function(item)
-      local icon = opts.status and opts.status(item.path)
-      -- Only closed rows show a relative age: an open session's age is not
-      -- meaningful, and the subagent branch below moves `icon` into `inline`.
-      local active = icon ~= nil
       local project = paths.project_cwd(item.path)
       local label = item.text
-      -- list("all") prefixes roots for callers; move that identity to a
-      -- suffix in the picker so titles remain aligned across projects.
-      if scope == "all" and item.depth == 0 and vim.startswith(label, project .. "  ") then
+      if scope == "all" and vim.startswith(label, project .. "  ") then
         label = label:sub(#project + 3)
       end
-      -- Show a subagent's live status after the rail, if it has one.
-      local inline = item.icon
-      if item.child_kind == "agent" then
-        inline = icon
-        icon = nil
+      if item.icon then
+        label = item.icon .. " " .. label
       end
-      label = (item.rail or "") .. (inline and inline .. " " or "") .. label
-      label = picker.prefix(icon, icon_width) .. label
-      local state_name = opts.state and opts.state(item.path) or nil
-      local subagents = subagents_label(item.agents)
-      local age = not active and rel_age(item.activity) or nil
-      local running_for = opts.running and opts.running(item.path) or nil
-      -- A session awaiting its next reply shows its completed turn count, so
-      -- an open-but-idle conversation reads its size at a glance; a running
-      -- row already shows elapsed time, and closed rows their age.
-      local turns = state_name == "waiting" and item.turns and item.turns > 0
-        and (item.turns .. (item.turns == 1 and " turn" or " turns"))
-        or nil
-      if turns or subagents or age or running_for then
-        local clauses = {}
-        if turns then
-          clauses[#clauses + 1] = turns
-        end
-        if running_for then
-          clauses[#clauses + 1] = util.since(running_for) .. " running"
-        end
-        if subagents then
-          clauses[#clauses + 1] = subagents
-        end
-        if age then
-          clauses[#clauses + 1] = age
-        end
-        label = label .. "  (" .. table.concat(clauses, " · ") .. ")"
+      local age = rel_age(item.activity)
+      if age ~= "" then
+        label = label .. "  (" .. age .. ")"
       end
-      if multiple_projects and item.depth == 0 then
+      if multiple_projects then
         label = label .. "  " .. project
       end
       return label

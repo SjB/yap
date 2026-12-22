@@ -523,8 +523,8 @@ The other frontmatter fields:
 
 `forked_from` and `subagent_parent` record the session's single parent as its
 directory (not its transcript filename), so a |:file| rename never breaks the
-link. A fork is a top-level branch in the picker; a subagent nests only
-while its parent is open, keeping an inactive conversation's row lean.
+link. Forks remain independent entries in the history picker. Delegated
+sessions stay out of the picker; their tool-result links still open them.
 
 The active combo is the buffer's own: read from the frontmatter when the
 session is opened, set by change_model(), else `model_groups.agent` for a new
@@ -692,23 +692,25 @@ SESSION PICKER                                        *harness.sessions()*
 `require("harness").sessions(scope)` opens the picker:
 
   +    sessions()        Saved sessions in the current project (default).
-  g+   sessions("all")   Saved sessions across all projects; root rows
+  g+   sessions("all")   Saved sessions across all projects; rows
                          include the project to distinguish worktrees.
 
 Custom-path transcripts appear only while open. After closing, reopen the
 file directly. They otherwise behave like ordinary sessions,
 including in the winbar overview.
 
-Forks are top-level branches. Subagents nest while their parent is open and
-remain reachable through the session link in the tool result.
-Open rows carry live status icons; closed subagents do not. Subagents are
-excluded from the winbar overview. A session awaiting its next reply shows its
-completed turn count (`(14 turns · 1 subagent)`); a running session shows its
-elapsed time; closed rows append a relative age instead.
+The picker is a flat conversation history. Each row shows its title and
+last-activity age, including sessions that are still open. Rows sort by last
+activity (`updated_at`, falling back to `created_at` and file mtime), with
+path order breaking ties. Opening or closing buffers does not change ranking.
+Renamed filenames take precedence over generated descriptions.
 
-Rows sort by sessions awaiting a reply, then other open sessions, then last
-activity (`updated_at`, falling back to `created_at` and file mtime).
-
+Forks remain independent entries. Delegated sessions are omitted even when
+their parent is closed or missing; standalone agent roles are still listed.
+Open a child through its parent's tool-result link or its file path. Guard
+handles live work and subagent supervision; the history picker has no live
+status, running timers, turn counts or subagent counts. Preview and Enter
+still let you inspect and resume a conversation.
 A blank ordinary session appears while loaded. After unloading, it is hidden
 unless it has a prompt, completed turn, description, or renamed transcript.
 An empty :YapEval stays hidden even while loaded; adding a question or
@@ -1193,7 +1195,7 @@ GUARD BOARD                                              *yap-guard-board*
 <leader>g toggles the invoking session owner's guard board in its existing
 bottom drawer. Every board is a read-only, top-like overview of all open
 sessions in this Neovim: one row per session or subagent, with aligned
-SESSION, STATE, ACTIVITY and TIME columns and a blank line between roots.
+SESSION, a compact status-icon column, ACTIVITY and TIME columns and a blank line between roots.
 Narrow windows hide TIME. Cost and context usage stay out of Guard. Child
 rows use their assigned name instead of a redundant generated title.
 ACTIVITY combines the live tool or phase with pending markers.

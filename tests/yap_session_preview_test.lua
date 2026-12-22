@@ -153,6 +153,7 @@ vim.api.nvim_buf_set_lines(saved, 0, -1, false, {
   "saved tool result",
   "<!-- /yap:tool -->",
 })
+require("harness.model.frontmatter").update(saved, { updated_at = "2025-01-01T00:00:00Z" })
 session.save(saved)
 local path = vim.b[saved].yap_path
 assert(path and vim.fn.filereadable(path) == 1, "session not saved")
@@ -184,13 +185,11 @@ for i, item in ipairs(captured.items) do
   end
 end
 assert(saved_index, "saved parent missing: " .. vim.inspect(captured.items))
-assert(
-  saved_child_index == saved_index + 1,
-  "saved subagent not nested beneath its open parent: " .. vim.inspect(captured.items)
-)
--- A saved row counts subagents and shows its age, but omits completed turns.
+assert(saved_child_index == nil, "delegated child leaked into archive: " .. vim.inspect(captured.items))
+-- Every row shows age without live counts.
 local saved_row = captured.opts.format_item(captured.items[saved_index])
-assert(saved_row:find("(1 subagent · ", 1, true), "subagent count or age missing: " .. saved_row)
+assert(saved_row:match("^Preview test  %(.* ago%)$"), "unexpected archive label: " .. saved_row)
+assert(not saved_row:find("subagent", 1, true), "subagent count remains: " .. saved_row)
 assert(not saved_row:find("1 turn", 1, true), "picker row showed a turn count: " .. saved_row)
 captured.on_choice(captured.items[saved_index])
 -- A subagent's identity is never cut off however long the task is.
@@ -212,7 +211,7 @@ assert(
 assert(saved_preview[#saved_preview] == "history answer", "saved last answer wrong: " .. vim.inspect(saved_preview))
 assert(not table.concat(saved_preview):find("saved reasoning", 1, true), "saved preview leaked thinking")
 
--- A description wins in session views; renamed children still prefer their
+-- A renamed filename wins in session views; renamed children still prefer their
 -- filename title over the task when they have no description yet.
 local dir = require("harness.path").session_dir(vim.fn.getcwd())
 local titled_parent = yap.new({ path = dir .. "/titled-history-parent/session.md" })
@@ -249,106 +248,52 @@ for i, item in ipairs(titled_items) do
 end
 assert(titled_positions[titled_parent_path], "titled parent missing: " .. vim.inspect(titled_items))
 assert(
-  titled_positions[titled_child_path] == titled_positions[titled_parent_path] + 1,
-  "titled subagent not nested beneath its open parent: " .. vim.inspect(titled_items)
+  titled_positions[titled_child_path] == nil,
+  "renamed delegated child leaked into archive: " .. vim.inspect(titled_items)
 )
 assert(
   titled_items[titled_positions[titled_parent_path]].text == "Pinned parent title",
   "filename fallback missing without a description: " .. vim.inspect(titled_items)
 )
-assert(
-  titled_items[titled_positions[titled_child_path]].text == "scout · Pinned child title",
-  "child should prefer its filename title: " .. vim.inspect(titled_items[titled_positions[titled_child_path]])
-)
+assert(session.live_label(titled_child, true) == "scout · Pinned child title", "renamed child identity lost")
 
--- The sessions picker annotates open sessions with their live status: a
--- pending approval wins over every other state, then running, stopped,
--- waiting, and idle.
+-- Archive labels and preview selection survive every live status and closing.
 local state = require("harness.state")
-local icons = yap.config.icons
-local function sessions_status(expected)
+local function archive_row()
   captured = nil
-  vim.ui.select = function(items, opts)
-    captured = { items = items, opts = opts }
+  vim.ui.select = function(items, opts, on_choice)
+    captured = { items = items, opts = opts, on_choice = on_choice }
   end
   yap.sessions()
   vim.ui.select = orig_select
-  local item
-  for _, candidate in ipairs(captured and captured.items or {}) do
-    if candidate.path == path then
-      item = candidate
+  for _, item in ipairs(captured.items) do
+    assert(item.path ~= saved_child_path, "delegated child leaked into history")
+    if item.path == path then
+      return captured.opts.format_item(item), item
     end
   end
-  assert(item, "expected saved sessions row: " .. vim.inspect(captured))
-  local rendered = captured.opts.format_item(item)
-  assert(rendered:find("^" .. expected .. "  ") == 1, "sessions icon is not in the fixed column: " .. rendered)
+  error("saved conversation missing")
 end
-state.pending_approvals[saved] = {}
-sessions_status(icons.approval)
-state.pending_approvals[saved] = nil
-state.running[saved] = {}
-sessions_status(icons.running)
-state.running[saved] = nil
-state.awaiting[saved] = true
-sessions_status(icons.waiting)
-state.stopped[saved] = true
-sessions_status(icons.stopped)
-state.awaiting[saved], state.stopped[saved] = nil, nil
-captured = nil
-vim.ui.select = function(items, opts)
-  captured = { items = items, opts = opts }
+local baseline = archive_row()
+assert(baseline:match("^Preview test  %(.* ago%)$"), baseline)
+for _, status in ipairs({ "pending_approvals", "running", "awaiting", "stopped", "errors" }) do
+  state[status][saved] = status == "running" and { started_at = vim.uv.now() - 5000 } or true
+  assert(archive_row() == baseline, status .. " changed archive label")
+  state[status][saved] = nil
 end
-yap.sessions()
-vim.ui.select = orig_select
-local idle_row
-for _, item in ipairs(captured.items) do
-  if item.path == path then
-    idle_row = captured.opts.format_item(item)
-  end
-end
-assert(
-  idle_row and idle_row:find("^" .. icons.idle .. "  ") == 1,
-  "open idle saved session needs a live icon: " .. tostring(idle_row)
-)
--- A closed session still reserves the status column; its title starts in
--- the same place as an open session's title.
 vim.api.nvim_buf_delete(saved, { force = true })
-captured = nil
-vim.ui.select = function(items, opts)
-  captured = { items = items, opts = opts }
-end
-yap.sessions()
-vim.ui.select = orig_select
-for _, item in ipairs(captured.items) do
-  local row = captured.opts.format_item(item)
-  if item.path == path then
-    assert(row:find("^   Preview test") == 1, "closed session title shifted: " .. row)
-  end
-end
--- A closed parent hides its subagents, so the child is no longer a row.
-for _, item in ipairs(captured.items) do
-  assert(item.path ~= saved_child_path, "subagent shown under a closed parent: " .. item.path)
-end
--- Closing the child leaves the closed parent's history unchanged.
+assert(archive_row() == baseline, "closing changed archive label")
 vim.api.nvim_buf_delete(saved_child, { force = true })
-captured = nil
-vim.ui.select = function(items, opts)
-  captured = { items = items, opts = opts }
-end
-yap.sessions()
-vim.ui.select = orig_select
-for _, item in ipairs(captured.items) do
-  local row = captured.opts.format_item(item)
-  if item.path == path then
-    assert(row:find("^   Preview test") == 1, "closed parent title moved: " .. row)
-  elseif item.path == saved_child_path then
-    error("closed agent session leaked into saved history: " .. row)
-  end
-end
+local closed_row, closed_item = archive_row()
+assert(closed_row == baseline, "closing child changed parent label")
+local closed_preview = preview_text(captured.opts.preview_item(closed_item))
+assert(vim.deep_equal(closed_preview, saved_preview), "closed preview changed")
+captured.on_choice(closed_item)
+assert(vim.b[vim.api.nvim_get_current_buf()].yap_path == path, "archive selection did not reopen conversation")
 
 -- The all-project picker lists every project under the sessions root and
--- places the project after each root title (not before the status column);
--- children keep their indented titles without repeating it.
+-- places the project after each title and age; delegated children stay hidden.
+local fork_path = assert(yap.fork("preview-fork"))
 local paths = require("harness.path")
 local other_dir = paths.session_dir("/tmp/yap-other-project")
 vim.fn.mkdir(other_dir .. "/other-project", "p")
@@ -359,9 +304,18 @@ vim.ui.select = function(items, opts)
 end
 yap.sessions("all")
 vim.ui.select = orig_select
-local all_parent, all_child, other_row
+local all_parent, all_child, other_row, fork_row
 for _, item in ipairs(captured.items) do
   local row = captured.opts.format_item(item)
+  local project = paths.project_cwd(item.path)
+  assert(vim.endswith(row, "  " .. project), "project suffix missing: " .. row)
+  local label = row:sub(1, #row - #project - 2)
+  assert(label:match(" ago%)$"), "all-project row age missing: " .. row)
+  if item.path == fork_path then
+    fork_row = row
+    assert(item.icon == yap.config.icons.fork, "fork icon missing from archive item")
+    assert(vim.startswith(row, item.icon .. " "), "fork icon missing from archive label: " .. row)
+  end
   if item.path == path then
     all_parent = row
   end
@@ -373,12 +327,13 @@ for _, item in ipairs(captured.items) do
   end
 end
 assert(
-  all_parent and all_parent:find("^   Preview test") == 1 and all_parent:find(paths.project_cwd(path), 1, true),
+  all_parent and all_parent:find("^Preview test") == 1 and all_parent:find(paths.project_cwd(path), 1, true),
   "sessions cwd should follow root title: " .. tostring(all_parent)
 )
+assert(fork_row, "fork missing from all-project archive")
 assert(all_child == nil, "agent session leaked into the all-project picker: " .. tostring(all_child))
 assert(
-  other_row and other_row:find("^   Preview test") == 1 and other_row:find("/tmp/yap/other/project", 1, true),
+  other_row and other_row:find("^Preview test") == 1 and other_row:find("/tmp/yap/other/project", 1, true),
   "other project prefix missing: " .. tostring(other_row)
 )
 
