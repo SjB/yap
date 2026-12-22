@@ -185,14 +185,19 @@ end
 --- Open a session and focus the tool region a guard row points at. `call` is
 --- the { id, occurrence } of the tool call (nil for rows without one). The
 --- guard board's Inspect action uses this for rows loaded from disk, whether
---- or not the session is already open.
-function M.reveal_call(path, call)
+--- or not the session is already open. `split` optionally creates a "vsplit"
+--- or "split" at the inspection destination before loading the transcript.
+function M.reveal_call(path, call, split)
   local source = vim.api.nvim_get_current_buf()
   local owner = vim.b[source].yap_owner
   local target
   if owner and guard.buf(owner) == source then
     target = inspection_window()
     vim.api.nvim_set_current_win(target)
+  end
+  if split == "vsplit" or split == "split" then
+    vim.cmd(split)
+    target = vim.api.nvim_get_current_win()
   end
   local buf = vim.fn.bufnr(path)
   if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then

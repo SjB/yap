@@ -44,7 +44,11 @@ vim.api.nvim_set_hl(0, HL.key, { fg = "#ffb454", bold = true, italic = true, def
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.section, "Title")
-view.link(HL.visible, "Special")
+vim.api.nvim_set_hl(
+  0,
+  HL.visible,
+  { fg = vim.api.nvim_get_hl(0, { name = "Special", link = false }).fg, bold = true, default = true }
+)
 
 -- The shortcut line, as alternating key/verb segments so each mnemonic letter
 -- stands out from the muted verb text. It lives in the window's statusline so
@@ -330,7 +334,7 @@ local function render(board)
 
   local roots = work.rows()
   local win = vim.fn.win_findbuf(buf)[1]
-  local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns) - 2
+  local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local glyphs = require("harness.ui.picker").glyphs()
   local state_labels = {
     running = "Running",
@@ -370,7 +374,7 @@ local function render(board)
     measure(root)
   end
   name_width = math.min(45, name_width)
-  if width + 2 < 85 then
+  if width < 85 then
     time_width = 0
   end
   local function extra(size)
@@ -385,8 +389,8 @@ local function render(board)
   end
   board.approval_line = nil
   board.approval_lines, board.root_lines, board.parents = {}, {}, {}
-  local function emit_node(node, parent_key)
-    local indent = string.rep("  ", node.depth)
+  local function emit_node(node, parent_key, rail, last)
+    rail = rail or ""
     node.path = node.path or (vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
     node.call = node.kind == "activity" and state.last_tool_call[node.buf] or nil
     local collapsed = board.collapsed[node.key]
@@ -395,14 +399,15 @@ local function render(board)
     for _, child in ipairs(node.children) do
       expandable = expandable or child.kind == "session"
     end
-    local label = indent .. (expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " ") .. " " .. node.text
+    local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
+    local label = branch .. (expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " ") .. " " .. node.text
     node.expandable = expandable
     local summary = {
-      { text = cell(label, name_width) .. "  ", hl = visible[node.buf] and HL.visible or HL.section },
       {
-        text = cell(node.state_text, status_width),
+        text = cell(node.state_text, status_width) .. "  ",
         hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta,
       },
+      { text = cell(label, name_width), hl = visible[node.buf] and HL.visible or HL.section },
     }
     local function column(text, size)
       if size > 0 then
@@ -428,15 +433,21 @@ local function render(board)
     if collapsed then
       return
     end
+    local child_rail = rail .. (parent_key and (last and "  " or "│ ") or "")
+    local detail_indent = string.rep(" ", status_width + 2) .. child_rail
     if node.kind == "session" then
       local ev = state.pending_approvals[node.buf]
       if ev then
         local row = approval_row(node.buf, ev)
         row.owner = node.owner
         local segs, detail = pending_lines(row, board.approval_open[row.key] ~= false)
-        table.insert(segs, 1, { text = indent .. "  " })
+        local has_next = #settled > 0
+        for _, child in ipairs(node.children) do
+          has_next = has_next or child.kind == "session"
+        end
+        table.insert(segs, 1, { text = detail_indent .. (has_next and "├─ " or "└─ "), hl = HL.meta })
         for _, segments in ipairs(detail) do
-          table.insert(segments, 1, { text = indent .. "  " })
+          table.insert(segments, 1, { text = detail_indent .. (has_next and "│  " or "   "), hl = HL.meta })
         end
         local start = emit_row(row, segs, detail)
         board.parents[row.key] = node.key
@@ -444,37 +455,30 @@ local function render(board)
         board.approval_lines[#board.approval_lines + 1] = start
       end
     end
+    local children = {}
     for _, child in ipairs(node.children) do
       if child.kind == "session" then
-        emit_node(child, node.key)
+        children[#children + 1] = child
       end
+    end
+    for i, child in ipairs(children) do
+      emit_node(child, node.key, child_rail, i == #children and #settled == 0)
     end
     if node.kind == "session" and node.depth == 0 and node.path then
       if #settled > 0 then
-        emit_segments({ { text = "  Recent approvals", hl = HL.section } })
+        emit_segments({ { text = detail_indent .. "└─ Recent approvals", hl = HL.section } })
       end
       for _, row in ipairs(settled) do
         row.owner = node.owner
-        emit_row(row, history_summary(row), {})
+        local summary = history_summary(row)
+        summary[1].text = detail_indent .. "   " .. summary[1].text:gsub("^%s+", "")
+        emit_row(row, summary, {})
         board.parents[row.key] = node.key
       end
     end
   end
-  local previous_expanded = false
-  for i, node in ipairs(roots) do
-    local expanded = false
-    if not board.collapsed[node.key] then
-      expanded = state.pending_approvals[node.buf] ~= nil
-        or #(node.path and state.settled_approvals[node.path] or {}) > 0
-      for _, child in ipairs(node.children) do
-        expanded = expanded or child.kind == "session"
-      end
-    end
-    if i > 1 and (previous_expanded or expanded) then
-      emit_segments({})
-    end
+  for _, node in ipairs(roots) do
     emit_node(node)
-    previous_expanded = expanded
   end
 
   if #lines == 0 then
@@ -509,15 +513,6 @@ local function render(board)
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(highlights) do
     vim.hl.range(buf, ns, h[2], { h[1], h[3] }, { h[1], h[4] })
-  end
-  for line, row in pairs(row_map) do
-    if row.kind == "session" and visible[row.buf] then
-      vim.api.nvim_buf_set_extmark(buf, ns, line - 1, 0, {
-        sign_text = "●",
-        sign_hl_group = HL.visible,
-        priority = 100,
-      })
-    end
   end
   vim.bo[buf].modifiable = false
 
@@ -565,7 +560,7 @@ function M.winbar()
   end
 
   -- Keep the session ID when the counts would not fit.
-  local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns) - 2
+  local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local sep = bar.segment(" · ", BAR.sep)
   local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0
   if right_w == 0 or vim.fn.strdisplaywidth(left_text) + right_w + 2 > width then
@@ -609,6 +604,10 @@ end
 -- ─── Board lifecycle ───────────────────────────────────────────────────────
 
 local function install_keymaps(owner, board)
+  if board.keys_installed then
+    return
+  end
+  board.keys_installed = true
   local buf = board.buf
   local cfg = harness().config
   vim.keymap.set("n", "q", function()
@@ -642,7 +641,9 @@ local function install_keymaps(owner, board)
       "Open",
       "  Enter / i   Open transcript in last editing window",
       "  t           Open session output (waits if no output yet)",
-      "  ●           Accented title: transcript displayed in this tab",
+      "  Bold accent Transcript displayed in this tab",
+      "  Ctrl-W v    Open transcript in a new vertical split",
+      "  Ctrl-W s    Open transcript in a new horizontal split",
       "  s           Open session scratch",
       "",
       "Review",
@@ -749,6 +750,18 @@ local function install_keymaps(owner, board)
   vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny guard row" })
   vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect guard row" })
   vim.keymap.set("n", "<CR>", act(inspect_row), { buf = buf, silent = true, desc = "yap: open selected session" })
+  for key, split in pairs({ ["<C-w>v"] = "vsplit", ["<C-w>s"] = "split" }) do
+    vim.keymap.set(
+      "n",
+      key,
+      act(function(row)
+        if row.path then
+          harness().reveal_call(row.path, row.call, split)
+        end
+      end),
+      { buf = buf, silent = true, desc = "yap: open transcript in new " .. split }
+    )
+  end
   vim.keymap.set("n", "Y", act(copy_bash_command), { buf = buf, silent = true, desc = "yap: copy bash command" })
   vim.keymap.set("n", "a", function()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
@@ -797,6 +810,19 @@ end
 
 --- Toggle Guard from a session or any editing buffer.
 function M.toggle(buf)
+  local tab = vim.api.nvim_get_current_tabpage()
+  for candidate, existing in pairs(boards) do
+    for _, win in ipairs(vim.fn.win_findbuf(existing.buf)) do
+      existing.saved_view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+      if vim.api.nvim_win_get_tabpage(win) == tab then
+        drawer.open_at(existing.buf, 1)
+        sync_timer()
+        return
+      end
+      drawer.close(existing.buf, candidate)
+      buf = candidate
+    end
+  end
   local owner = harness().session_of(buf or vim.api.nvim_get_current_buf())
   local outside = not owner
   if outside then
@@ -818,7 +844,8 @@ function M.toggle(buf)
   owner = board_owner(owner)
   local board = ensure_board(owner)
   local tail = not outside and drawer.win_in_tab(harness().tail_buffer(owner))
-  local anchor = outside and vim.api.nvim_get_current_win() or tail or drawer.owner_window(owner)
+  local anchor = outside and vim.api.nvim_get_current_win() or tail or drawer.win_in_tab(owner)
+  anchor = anchor or vim.api.nvim_get_current_win()
   local win = drawer.open_at(board.buf, drawer.half_screen(anchor), nil, tail and "above" or "below", anchor)
   if not win then
     return
@@ -829,9 +856,15 @@ function M.toggle(buf)
   install_keymaps(owner, board)
   vim.wo[win].foldmethod = "manual"
   vim.wo[win].foldenable = false
-  vim.wo[win].signcolumn = "yes:1"
+  vim.wo[win].signcolumn = "no"
   sync_timer()
-  vim.api.nvim_win_set_cursor(win, { board.approval_line or board.root_lines[1] or 1, 0 })
+  if board.saved_view then
+    vim.api.nvim_win_call(win, function()
+      vim.fn.winrestview(board.saved_view)
+    end)
+  else
+    vim.api.nvim_win_set_cursor(win, { board.approval_line or board.root_lines[1] or 1, 0 })
+  end
 end
 
 --- Auto-accept is session-lifetime only. Turning it on sweeps the session's

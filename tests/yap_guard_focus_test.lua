@@ -37,12 +37,12 @@ vim.api.nvim_feedkeys("a", "mtx", false)
 assert(state.auto_accept[a] == true and state.auto_accept[b] ~= true, "a was not scoped to A")
 
 -- B has its own board buffer but the same global navigation set.
-guard.toggle(b)
+guard.toggle(b) -- close the visible A projection, regardless of invoking owner
+guard.toggle(b) -- open B
 local board_b = guard.buf(b)
 assert(board_b ~= board_a and th.lines(board_b):find("echo second", 1, true), "B board did not open independently")
 assert(th.lines(board_b):find("bash echo ha", 1, true), "A history missing from B projection")
 vim.api.nvim_feedkeys("[a", "mtx", false)
 assert(vim.api.nvim_get_current_buf() == board_b, "[a moved outside the owning board")
 guard.toggle(b)
-guard.toggle(a)
 print("OK guard focus")

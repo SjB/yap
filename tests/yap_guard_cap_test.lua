@@ -61,11 +61,11 @@ assert(text:find("bash echo b", 1, true), "global board is missing B history")
 local histories = state.settled_approvals
 assert(#histories[vim.b[a].yap_path] == 30, "A history cap changed")
 assert(#histories[vim.b[b].yap_path] == 1, "A cap changed B history storage")
-guard.toggle(b)
+guard.toggle(b) -- close the visible A projection, regardless of invoking owner
+guard.toggle(b) -- open B
 assert(th.lines(guard.buf(b)):find("bash echo b", 1, true), "A cap dropped B's history")
 guard.toggle(b)
 
-guard.toggle(a) -- close
 state.pending_approvals[a] = nil
 state.running[a] = nil
 print("OK guard cap")

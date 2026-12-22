@@ -127,7 +127,7 @@ state.steer[child] = nil
 guard.touch()
 
 local function visible(label)
-  local line = row(label)
+  local line, text = row(label)
   local marks = vim.api.nvim_buf_get_extmarks(
     board,
     vim.api.nvim_create_namespace("yap.guard.hl"),
@@ -135,18 +135,27 @@ local function visible(label)
     { line - 1, -1 },
     { details = true }
   )
+  local accented = false
   for _, mark in ipairs(marks) do
-    if mark[4].sign_text and vim.trim(mark[4].sign_text) == "●" then
-      assert(mark[4].sign_hl_group == "YapGuardVisible", "visibility dot lacks accent")
-      return true
+    local detail = mark[4]
+    assert(not detail.sign_text, "visibility must not emit a sign")
+    if detail.hl_group == "YapGuardVisible" then
+      local title = assert(text:find(label, 1, true)) - 1
+      assert(mark[3] > 0 and mark[3] <= title, "visibility highlight overlaps status or misses title")
+      assert(detail.end_row == line - 1 and detail.end_col >= title + #label, "visibility highlight misses title")
+      accented = true
     end
   end
-  return false
+  assert(not text:find("●", 1, true), "visibility dot leaked into row text")
+  assert(vim.wo[win].signcolumn == "no", "Guard reserves a sign column")
+  local hl = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
+  assert(hl.bold and hl.fg, "visible title must be bold with an accent foreground")
+  return accented
 end
 local function visibility(r, c, o)
   th.wait_until(function()
     return visible("visibility-root") == r and visible("visibility-child") == c and visible("visibility-other") == o
-  end, "wrong visibility dots: " .. th.lines(board), 2000, 20)
+  end, "wrong visibility title highlights: " .. th.lines(board), 2000, 20)
   selected("visibility-other", 4)
 end
 select("visibility-other", 4)
@@ -205,7 +214,7 @@ assert(not visible("visibility-root") and not visible("visibility-child"), "TabE
 vim.api.nvim_set_current_tabpage(tab)
 visibility(false, false, false)
 
--- Closing a displayed transcript clears its suffix without touching Guard selection.
+-- Closing a displayed transcript clears its highlight without touching Guard selection.
 vim.api.nvim_set_current_win(editing)
 vim.cmd("belowright split")
 local transcript_win = vim.api.nvim_get_current_win()

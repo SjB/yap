@@ -62,17 +62,21 @@ assert(bar_for(a):find(icon .. " auto", 1, true), "auto indicator is missing or 
 assert(not bar_for(a):find("auto all", 1, true), "global auto indicator remains")
 assert(not vim.fn.maparg("A", "n", false, true).buffer, "obsolete A mapping remains")
 
--- Open B at the same time: buffers are independent, parked counts are global.
+-- Same-tab toggles close the visible board even when invoked for another owner.
+guard.toggle(b)
+assert(#vim.fn.win_findbuf(board_a) == 0, "foreign owner toggle left A visible")
 guard.toggle(b)
 local board_b = guard.buf(b)
-assert(board_b ~= board_a, "simultaneous owners share a board buffer")
+assert(board_b ~= board_a, "different owners share a board buffer")
 assert(th.lines(board_b):find("echo gb", 1, true), "B board lacks its approval")
 assert(not th.lines(board_b):find("echo ga", 1, true), "swept A approval remains in B board")
 assert(bar_for(b):find("Parked 1", 1, true), "B global count is incorrect")
-assert(bar_for(a):find("Parked 1", 1, true), "A board did not reflect remaining global approval")
+assert(
+  vim.api.nvim_buf_is_valid(board_a) and #vim.fn.win_findbuf(board_a) == 0,
+  "hidden A board was deleted or reopened"
+)
 
--- Both close independently, and the API remains owner-addressable.
-guard.toggle(b)
+-- The API remains owner-addressable even while both persistent buffers are hidden.
 guard.toggle(a)
 assert(#vim.fn.win_findbuf(board_a) == 0 and #vim.fn.win_findbuf(board_b) == 0, "owner board did not close")
 state.pending_approvals[b] = nil

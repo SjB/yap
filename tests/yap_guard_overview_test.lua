@@ -53,13 +53,17 @@ local function display_col(line, text)
 end
 
 local initial = lines()
-assert(initial[1]:match("^▾ overview%-alpha"), "first root must start on line one without headings")
-assert(#initial == 4, "expected three session rows and one root separator")
+assert(
+  initial[1]:find(yap.config.icons.running .. " Running", 1, true) == 1
+    and initial[1]:find("  ▾ overview-alpha", 1, true),
+  "first root must start on line one without headings"
+)
+assert(#initial == 3, "expected exactly three session rows without separators")
 local ai, alpha = row("overview-alpha")
 local ci, scout = row("scout")
 local bi, beta = row("overview-beta")
-assert(ai == 1 and ci == 2 and bi == 4 and initial[3] == "", "roots are not separated by one blank line")
-assert(scout:match("^    scout%s+"), "child must use its short assigned role, not a generated description")
+assert(ai == 1 and ci == 2 and bi == 3, "session rows must be contiguous")
+assert(scout:find("└─  scout", 1, true), "child must use its short assigned role, not a generated description")
 assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")
 assert(
   display_col(alpha, yap.config.icons.running) == display_col(beta, yap.config.icons.idle),
@@ -125,7 +129,10 @@ state.pending_approvals[b] = {
 }
 guard.touch(b)
 local pending, pending_text = row("/var/lib/overview-target")
-assert(pending and pending_text:match("^  write /var/lib/overview%-target$"), "approval does not lead with its target")
+assert(
+  pending and pending_text:match("└─ write /var/lib/overview%-target$"),
+  "approval does not lead with its target"
+)
 assert(row("private approval explanation") == pending + 1, "approval reason must start visible")
 assert(
   not pending_text:find("approval-id", 1, true) and not pending_text:match("%[.-%]"),

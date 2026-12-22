@@ -10,7 +10,10 @@ state.running[a] = {}
 guard.toggle(a)
 local empty_lines = vim.api.nvim_buf_get_lines(guard.buf(a), 0, -1, false)
 assert(#empty_lines == 2, "idle sessions should each have a root row")
-assert(empty_lines[1]:match("^  %S") and empty_lines[2]:match("^  %S"), "non-expandable roots must not have chevrons")
+assert(
+  not table.concat(empty_lines):find("▾", 1, true) and not table.concat(empty_lines):find("▸", 1, true),
+  "non-expandable roots must not have chevrons"
+)
 assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "without approvals initial toggle should focus first root")
 guard.toggle(a)
 
@@ -54,14 +57,17 @@ local park, newest, auto, oldest =
 assert(row("park-a") == park + 1, "pending reason must be visible below its command")
 assert(park and newest and auto and oldest, "expected pending and history rows are missing")
 assert(park < newest and newest < auto and auto < oldest, "rows are not pending-first and latest-first")
-assert(lines()[newest - 1] == "  Recent approvals", "history needs its nested Recent approvals heading")
+assert(lines()[newest - 1]:match("└─ Recent approvals$"), "history needs its nested Recent approvals heading")
 assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
-assert(lines()[1]:match("^▾ "), "root with approvals lacks expansion control")
+assert(lines()[1]:find("  ▾ ", 1, true), "root with approvals lacks expansion control")
 assert(not lines()[park]:match("%[%d+%-%d+%]"), "pending row has a redundant ID chip")
 local collapsed = raw:gsub("%s+", " ")
-assert(lines()[newest] == "    Allowed  bash " .. collapsed, "history did not show the full collapsed raw command")
+assert(
+  vim.trim(lines()[newest]) == "Allowed  bash " .. collapsed,
+  "history did not show the full collapsed raw command"
+)
 assert(auto == newest + 1 and oldest == auto + 1, "history must use exactly one ordinary line per entry")
-assert(#lines() == 11, "history emitted unexpected detail lines")
+assert(#lines() == 10, "history emitted unexpected detail lines")
 for _, forbidden in ipairs({ "hist-new", "hist-auto", "hist-old", "hist-timeout", "ago", "Approved" }) do
   assert(not th.lines(board):find(forbidden, 1, true), "history exposes reason/age/old label: " .. forbidden)
 end
@@ -118,7 +124,8 @@ assert(vim.deep_equal(lines(), before), "reexpand changed flat history")
 no_folds(win)
 
 -- Another owner projects all history without inheriting A's collapsed subtree.
-guard.toggle(b)
+guard.toggle(b) -- close the visible A projection, regardless of invoking owner
+guard.toggle(b) -- open B
 assert(guard.buf(b) ~= board, "second owner reused first board buffer")
 local global = th.lines(guard.buf(b))
 assert(

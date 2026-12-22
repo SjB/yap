@@ -612,25 +612,29 @@ confinement or a destination-scoped capability.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 
-Each invoking session owner keeps its existing bottom-drawer guard board, opened by
-`guard()` / `<leader>g`. The shortcut works from any buffer: outside a session,
-it toggles a visible Guard in the current tab or opens a board below the current
-window using the first open session. With no open sessions it reports that fact
-without opening an empty panel. Every board projects the same read-only overview
+Only one Guard window is visible across Neovim. `guard()` / `<leader>g` works
+from any buffer. If Guard is visible in the current tab, the toggle closes it;
+if it is in another tab, the toggle moves it here. With no visible Guard it opens
+below the current editing window or session. With no open sessions it reports
+that fact without opening an empty panel. Persistent board buffers retain their
+selection, viewport and collapsed branches on reopening. Guard is a read-only overview
 of all open sessions in this Neovim. Session and subagent rows form an aligned table
-without headings or row IDs, with a blank line around multi-row session groups only. Titles use at most
-45 display columns and shrink with the window. The configured status icon and a
-short state follow the title: Running, Ready, Done, Needs you, Failed, Stopped or
-Idle. Project paths are not displayed. Children use their assigned name instead of a redundant generated
+without headings, row IDs or blank separators. Unicode `├─`, `└─` and `│` rails
+connect child sessions, approvals and history to their owners.
+The configured status icon and a short state lead each row: Running, Ready, Done,
+Needs you, Failed, Stopped or Idle. The title follows, with its disclosure arrow
+and depth indentation. Titles use at most 45 display columns and shrink with the
+window. Project paths are not displayed. Children use their assigned name instead of a redundant generated
 title. Current activity combines the live tool or phase with pending markers;
 elapsed time appears only while running. Activity and time columns fit their
 content rather than stretching across the window, and empty columns disappear
 entirely. Narrow windows prioritize title and state, dropping time first. Guard shows no cost or context usage and adds no layout configuration.
 Row order stays stable; state changes never trigger automatic sorting.
-An accent-coloured dot in the fixed left gutter and an accented title mark the exact session or subagent transcript
+A bold, accent-coloured title marks the exact session or subagent transcript
 shown in a normal window in the current tab. Utility windows, floats and transcripts
-in other tabs do not count. Window and tab changes refresh the accent without changing row text or column widths.
-The dot conveys visibility without relying on colour alone; status colours remain independent.
+in other tabs do not count. Visibility adds no gutter or row text; bold remains a
+cue without colour. State indicators remain independent. Window and tab changes
+refresh the title styling without changing column widths.
 
 Each session's parked approval and newest-first settled approvals sit below its
 row. Pending reasons are visible by default; `<Tab>` or `za` hides or shows the
@@ -651,7 +655,10 @@ The toolbar identifies the selected session owner by its short ID, not its descr
 
 `r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
 activity or tool transcript like quickfix, in the last normal editing window in the
-current tab, falling back to a split above Guard. Guard stays open. `Y` keeps copying
+current tab, falling back to a split above Guard. Guard-local `Ctrl-W v` and
+`Ctrl-W s` open the selected transcript or call in a new vertical or horizontal
+split of that editing window, never of Guard. Focus moves to the new split.
+Guard stays open. `Y` keeps copying
 the selected bash command. `]a`/`[a` navigate all visible approvals and `]r`/`[r`
 navigate roots. `s` opens scratch and `t` opens
 the existing live tail for the selected row's actual session or subagent, not

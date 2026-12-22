@@ -44,7 +44,7 @@ assert(cont_line == cmd_line + 1, "command continuation not directly under the h
 -- Tree roots group sessions without adding horizontal separators.
 local sep = 0
 for _, l in ipairs(lines) do
-  if l == "---" or l:find("─", 1, true) then
+  if l == "---" or l:match("^%s*──+") then
     sep = sep + 1
   end
 end
@@ -75,7 +75,8 @@ local function groups_on(line)
 end
 assert(groups_on(cmd_line).YapGuardPrompt, "bash `$ ` prompt should be muted")
 assert(groups_on(cmd_line).YapGuardCommand, "bash command should be bright")
-guard.toggle(b)
+guard.toggle(b) -- close the visible A projection, regardless of invoking owner
+guard.toggle(b) -- open B
 board = guard.buf(b)
 local write_line
 for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
@@ -89,7 +90,6 @@ assert(groups_on(write_line).YapGuardPrompt, "write tool-name prompt should be m
 assert(groups_on(write_line).YapGuardCommand, "write path should be bright")
 
 guard.toggle(b) -- close
-guard.toggle(a) -- close
 state.pending_approvals[a] = nil
 state.pending_approvals[b] = nil
 state.running[a] = nil

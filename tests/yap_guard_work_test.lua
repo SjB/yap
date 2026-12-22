@@ -55,8 +55,12 @@ local function key(keys)
 end
 local function roots()
   local out = {}
+  local _, alpha = row("work-alpha")
+  local title_byte = assert(alpha:find("work-alpha", 1, true))
+  local title_col = vim.fn.strdisplaywidth(alpha:sub(1, title_byte - 1))
   for _, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
-    if line:match("^▾ ") or line:match("^▸ ") or line:match("^  work%-") then
+    local byte = line:find("work%-[%w%-]+")
+    if byte and vim.fn.strdisplaywidth(line:sub(1, byte - 1)) == title_col then
       out[#out + 1] = line
     end
   end
@@ -66,7 +70,10 @@ assert(#roots() == 2, "expected two global roots")
 select("work-alpha")
 local _, child_line = row("work-scout")
 local _, nested_line = row("work-nested")
-assert(child_line:match("^  ▾ ") and nested_line:match("^      work%-nested%s"), "children are not nested real lines")
+assert(
+  child_line:find("└─▾ work-scout", 1, true) and nested_line:find("  └─  work-nested", 1, true),
+  "children are not nested real lines"
+)
 select("review-alpha")
 key("]a")
 selected("review-beta")
@@ -91,11 +98,10 @@ assert(vim.api.nvim_buf_line_count(board) < expanded_count, "tree collapse used 
 selected("work-beta")
 guard.touch(b)
 assert(not row("work-scout"), "refresh forgot collapse state")
-guard.toggle(b)
+guard.toggle(b) -- close A
+guard.toggle(b) -- open independent B projection
 assert(th.lines(guard.buf(b)):find("work-scout", 1, true), "A collapse hid child from independent B projection")
-guard.toggle(b)
-vim.api.nvim_set_current_win(win)
-guard.toggle(a)
+guard.toggle(b) -- close B
 guard.toggle(a)
 win = vim.api.nvim_get_current_win()
 assert(not row("work-scout"), "reopen forgot collapse state")
@@ -273,7 +279,7 @@ selected("work-alpha")
 assert(not row("work-loaded-later"), "unloaded root remains in live tree")
 local _, orphan_line = row("work-orphan")
 assert(
-  orphan_line and orphan_line:match("^  work%-orphan%s") and #roots() == 3,
+  orphan_line and orphan_line:match("    work%-orphan%s*$") and #roots() == 3,
   "loaded child without open parent did not become a root"
 )
 vim.api.nvim_buf_delete(orphan, { force = true })
