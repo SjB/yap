@@ -636,7 +636,8 @@ cue without colour. State indicators remain independent. Window and tab changes
 refresh the title styling without changing column widths.
 
 Each session's parked approval and newest-first settled approvals sit below its
-row. Pending reasons are visible by default; `<Tab>` or `za` hides or shows the
+row. Pending approval entries and settled decisions use an additional two-space
+indentation level to distinguish them from session branches. Pending reasons are visible by default; `<Tab>` or `za` hides or shows the
 reason without hiding the command or target. No saved-session discovery runs here;
 `+` remains the archive picker. A loaded child without an open parent is a root.
 Live and finished children remain while their parent is open or the child itself

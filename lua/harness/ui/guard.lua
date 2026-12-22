@@ -294,7 +294,7 @@ local OUTCOME = { granted = "Allowed", denied = "Denied", timeout = "Timed out" 
 local function history_summary(row)
   local outcome = row.auto and row.kind == "granted" and "Auto-allowed" or OUTCOME[row.kind]
   return {
-    { text = "    " .. outcome .. "  ", hl = row.kind == "granted" and HL.meta or HL.denied },
+    { text = "    " .. outcome .. "  ", hl = HL.meta },
     { text = (row.tool or "tool") .. " " .. view.collapse(row.raw_command or ""), hl = HL.meta },
   }
 end
@@ -347,7 +347,8 @@ local function render(board)
     node.state_text = glyphs[node.status] or ""
     node.activity_text = node.activity or ""
     if node.auto_accept then
-      node.activity_text = "AUTO-ACCEPT ON" .. (node.activity_text ~= "" and "; " .. node.activity_text or "")
+      node.activity_text = harness().config.icons.auto_accept
+        .. (node.activity_text ~= "" and " " .. node.activity_text or "")
     end
     name_width = math.max(name_width, vim.fn.strdisplaywidth(node.text) + node.depth * 2 + 2)
     status_width = math.max(status_width, vim.fn.strdisplaywidth(node.state_text))
@@ -437,9 +438,9 @@ local function render(board)
         for _, child in ipairs(node.children) do
           has_next = has_next or child.kind == "session"
         end
-        table.insert(segs, 1, { text = detail_indent .. (has_next and "├─ " or "└─ "), hl = HL.meta })
+        table.insert(segs, 1, { text = detail_indent .. "  " .. (has_next and "├─ " or "└─ "), hl = HL.meta })
         for _, segments in ipairs(detail) do
-          table.insert(segments, 1, { text = detail_indent .. (has_next and "│  " or "   "), hl = HL.meta })
+          table.insert(segments, 1, { text = detail_indent .. "  " .. (has_next and "│  " or "   "), hl = HL.meta })
         end
         local start = emit_row(row, segs, detail)
         board.parents[row.key] = node.key
@@ -458,12 +459,12 @@ local function render(board)
     end
     if node.kind == "session" and node.depth == 0 and node.path then
       if #settled > 0 then
-        emit_segments({ { text = detail_indent .. "└─ Recent approvals", hl = HL.section } })
+        emit_segments({ { text = detail_indent .. "└─ Recent approvals", hl = HL.meta } })
       end
       for _, row in ipairs(settled) do
         row.owner = node.owner
         local summary = history_summary(row)
-        summary[1].text = detail_indent .. "   " .. summary[1].text:gsub("^%s+", "")
+        summary[1].text = detail_indent .. "     " .. summary[1].text:gsub("^%s+", "")
         emit_row(row, summary, {})
         board.parents[row.key] = node.key
       end

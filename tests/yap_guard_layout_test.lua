@@ -58,6 +58,12 @@ assert(row("park-a") == park + 1, "pending reason must be visible below its comm
 assert(park and newest and auto and oldest, "expected pending and history rows are missing")
 assert(park < newest and newest < auto and auto < oldest, "rows are not pending-first and latest-first")
 assert(lines()[newest - 1]:match("└─ Recent approvals$"), "history needs its nested Recent approvals heading")
+local heading_indent = #lines()[newest - 1]:match("^%s*")
+local entry_indent = #lines()[newest]:match("^%s*")
+assert(entry_indent == heading_indent + 5, "settled approval needs an extra indentation level")
+local pending_indent = #lines()[park]:match("^%s*")
+assert(pending_indent == heading_indent + 2, "pending approval needs an extra indentation level")
+
 assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
 assert(lines()[1]:find("  ▾ ", 1, true), "root with approvals lacks expansion control")
 assert(not lines()[park]:match("%[%d+%-%d+%]"), "pending row has a redundant ID chip")
