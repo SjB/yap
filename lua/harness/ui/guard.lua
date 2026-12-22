@@ -371,7 +371,13 @@ local function render(board)
       node.activity_text = harness().config.icons.auto_accept
         .. (node.activity_text ~= "" and " " .. node.activity_text or "")
     end
-    name_width = math.max(name_width, vim.fn.strdisplaywidth(node.text) + node.depth * 2 + 2)
+    name_width = math.max(
+      name_width,
+      vim.fn.strdisplaywidth(node.text)
+        + node.depth * 2
+        + 2
+        + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) + 2 or 0)
+    )
     status_width = math.max(status_width, vim.fn.strdisplaywidth(node.state_text))
     activity_width = math.max(activity_width, vim.fn.strdisplaywidth(node.activity_text))
     time_width = math.max(time_width, vim.fn.strdisplaywidth(node.elapsed or ""))
@@ -414,15 +420,31 @@ local function render(board)
       expandable = expandable or child.kind == "session"
     end
     local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
-    local label = branch .. (expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " ") .. " " .. node.text
+    local disclosure = expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " "
     node.expandable = expandable
-    local summary = {
-      {
-        text = cell(node.state_text, status_width) .. "  ",
-        hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta,
-      },
-      { text = cell(label, name_width), hl = visible[node.buf] and HL.visible or HL.section },
-    }
+    local status_hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta
+    local summary
+    if parent_key then
+      local prefix = string.rep(" ", status_width + 2) .. branch .. " "
+      local title = disclosure .. " " .. node.text
+      local used = vim.fn.strdisplaywidth(branch .. " " .. node.state_text .. " " .. title)
+      summary = {
+        { text = prefix, hl = HL.meta },
+        { text = node.state_text .. " ", hl = status_hl },
+        {
+          text = cell(title, math.max(1, name_width - used + vim.fn.strdisplaywidth(title))),
+          hl = visible[node.buf] and HL.visible or HL.section,
+        },
+      }
+    else
+      summary = {
+        { text = cell(node.state_text, status_width) .. "  ", hl = status_hl },
+        {
+          text = cell(disclosure .. " " .. node.text, name_width),
+          hl = visible[node.buf] and HL.visible or HL.section,
+        },
+      }
+    end
     local function column(text, size)
       if size > 0 then
         summary[#summary + 1] = { text = "  " .. cell(text, size), hl = HL.meta }
@@ -638,12 +660,30 @@ local function install_keymaps(owner, board)
     end, { buf = buf, silent = true, desc = "yap: guard board" })
   end
 
-  local help_win
+  local help_win, help_anchor, help_lines
+  local function position_help()
+    if not help_win or not vim.api.nvim_win_is_valid(help_win) or not vim.api.nvim_win_is_valid(help_anchor) then
+      return
+    end
+    local pos = vim.api.nvim_win_get_position(help_anchor)
+    local width = 1
+    for _, line in ipairs(help_lines) do
+      width = math.max(width, vim.fn.strdisplaywidth(line))
+    end
+    local height = math.min(#help_lines, math.max(1, pos[1] - 2))
+    vim.api.nvim_win_set_config(help_win, {
+      relative = "editor",
+      row = math.max(0, pos[1] - height - 2),
+      col = math.min(pos[2], math.max(0, vim.o.columns - width - 2)),
+      width = math.max(1, math.min(width, vim.o.columns - 2)),
+      height = height,
+    })
+  end
   local function close_help()
     if help_win and vim.api.nvim_win_is_valid(help_win) then
       vim.api.nvim_win_close(help_win, true)
     end
-    help_win = nil
+    help_win, help_anchor = nil, nil
   end
   vim.keymap.set("n", "?", function()
     if help_win and vim.api.nvim_win_is_valid(help_win) then
@@ -679,6 +719,7 @@ local function install_keymaps(owner, board)
     for _, line in ipairs(lines) do
       width = math.max(width, vim.fn.strdisplaywidth(line))
     end
+    help_anchor, help_lines = vim.api.nvim_get_current_win(), lines
     help_win = vim.api.nvim_open_win(help_buf, false, {
       relative = "editor",
       row = 1,
@@ -689,9 +730,12 @@ local function install_keymaps(owner, board)
       style = "minimal",
       border = "rounded",
     })
+    position_help()
   end, { buf = buf, silent = true, desc = "yap: guard shortcuts" })
 
   vim.api.nvim_create_autocmd("BufLeave", { buf = buf, callback = close_help })
+  vim.api.nvim_create_autocmd({ "WinResized", "VimResized", "WinScrolled" }, { callback = position_help })
+  vim.keymap.set("n", "<Esc>", close_help, { buf = buf, silent = true, desc = "yap: close help" })
 
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
@@ -735,16 +779,27 @@ local function install_keymaps(owner, board)
       end
     end
   end
-  vim.keymap.set(
-    "n",
-    "s",
-    act(function(row)
-      if row.buf and vim.api.nvim_buf_is_valid(row.buf) then
-        harness().scratch_toggle(row.buf)
+  local scratch = act(function(row)
+    local target = row.buf
+    if not target or not vim.api.nvim_buf_is_valid(target) or not vim.api.nvim_buf_is_loaded(target) then
+      if not row.path then
+        return
       end
-    end),
-    { buf = buf, silent = true, desc = "yap: selected session scratch" }
-  )
+      target = vim.fn.bufadd(row.path)
+      vim.fn.bufload(target)
+      require("harness.session.buffers").adopt(target, row.path)
+    end
+    harness().scratch_toggle(target, vim.api.nvim_get_current_win())
+  end)
+  vim.keymap.set("n", "s", scratch, { buf = buf, silent = true, desc = "yap: selected session scratch" })
+  if cfg.keymaps.scratch ~= "" then
+    vim.keymap.set(
+      "n",
+      cfg.keymaps.scratch,
+      scratch,
+      { buf = buf, silent = true, desc = "yap: selected session scratch" }
+    )
+  end
   vim.keymap.set(
     "n",
     "t",

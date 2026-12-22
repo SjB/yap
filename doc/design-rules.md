@@ -621,7 +621,8 @@ selection, viewport and collapsed branches on reopening. Guard is a read-only ov
 of all open sessions in this Neovim. Session and subagent rows form an aligned table
 without headings, row IDs or blank separators. Unicode `├─`, `└─` and `│` rails
 connect child sessions, approvals and history to their owners.
-The configured status icon alone leads each row; no repeated state word. The title follows, with its disclosure arrow
+The configured status icon leads root rows; child rows place their icon after
+the tree connector, beside the description. There is no repeated state word. The title follows, with its disclosure arrow
 and depth indentation. Titles use at most 45 display columns and shrink with the
 window. Project paths are not displayed. Children use their assigned name instead of a redundant generated
 title. Current activity combines the live tool or phase with pending markers;
@@ -670,8 +671,13 @@ Guard stays open. `Y` keeps copying
 the selected bash command. `]a`/`[a` navigate all visible approvals and `]r`/`[r`
 navigate roots. `s` opens scratch and `t` opens
 the existing live tail for the selected row's actual session or subagent, not
-the drawer's invoking owner or the subagent's parent. Output stays in a separate
-window below Guard; closing it returns to Guard. The contextual `t` hint appears
+the drawer's invoking owner or the subagent's parent. Scratch and output share one companion window below Guard; switching preserves
+both buffers. Closing the companion returns to Guard. `s` and `<leader>j` in
+Guard open scratch for the selected actual session, adopting saved children
+without replacing any transcript window. From a transcript, `<leader>j` opens
+scratch below that transcript. Invoking scratch from elsewhere focuses an already
+visible scratch in this tab; invoking from scratch closes it. Draft cursor and
+normal-mode entry are preserved. Other tabs are never selected by these toggles. The contextual `t` hint appears
 for loaded sessions, including before output arrives, and never on a parked approval.
 `t` on a parked approval explains that the call has not run. An empty tail says
 "No tool output yet" in its winbar and follows subsequent output. History
@@ -680,8 +686,8 @@ shortcut still opens an empty tail. The contextual footer contains only `r` appr
 `d` deny on approvals, `<CR>` open, `t` output for loaded sessions (never on parked
 approvals), and `?` help. The help popup lists the remaining shortcuts and labels
 `a` session auto-accept as dangerous. Help is a nonfocusable float that survives
-board redraws, timer ticks and cursor movement. `?` closes it; leaving Guard also
-closes it. `a` toggles
+board redraws, timer ticks and cursor movement. `?` or Esc closes it; leaving Guard also closes it. Help is anchored above
+Guard at its left edge, clamped to screen space, and follows window resizing. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
 lifetime and inherits to children as before, never to unrelated sessions.

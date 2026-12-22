@@ -66,12 +66,23 @@ visible(board_a, tab_a)
 local _, first_text = row(board_a, "first-child")
 local _, nested_text = row(board_a, "nested-child")
 local _, last_text = row(board_a, "last-child")
-assert(first_text:find("├─▾ first-child", 1, true), "non-last child lacks branch connector")
-assert(nested_text:find("│ └─  nested-child", 1, true), "nested child lacks ancestor rail and end connector")
-assert(last_text:find("└─  last-child", 1, true), "last child lacks end connector")
+assert(
+  first_text:find("├─ " .. yap.config.icons.idle .. " ▾ first-child", 1, true),
+  "non-last child lacks branch connector"
+)
+assert(
+  nested_text:find("│ └─ " .. yap.config.icons.idle .. "   nested-child", 1, true),
+  "nested child lacks ancestor rail and end connector"
+)
+assert(last_text:find("└─ " .. yap.config.icons.idle .. "   last-child", 1, true), "last child lacks end connector")
 for _, text in ipairs(vim.api.nvim_buf_get_lines(board_a, 0, -1, false)) do
   assert(text ~= "", "Guard has a blank separator")
-  assert(text:find(yap.config.icons.idle, 1, true) == 1, "configured idle glyph must lead every session row")
+  if text:find("─", 1, true) then
+    assert(text:find("─ " .. yap.config.icons.idle .. " ", 1, true), "child status must follow connector")
+    assert(text:find(yap.config.icons.idle, 1, true) > 1, "child status leaked into root status column")
+  else
+    assert(text:find(yap.config.icons.idle, 1, true) == 1, "configured idle glyph must lead root rows")
+  end
   assert(not text:find("Idle", 1, true), "idle state word must not appear in session rows")
 end
 select(board_a, "singleton-alpha")

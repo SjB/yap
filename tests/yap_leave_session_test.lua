@@ -38,7 +38,9 @@ assert(#vim.fn.win_findbuf(scratch) == 1 and #vim.fn.win_findbuf(tail) == 1, "de
 vim.fn.bufload(session)
 vim.api.nvim_win_set_buf(session_win, session)
 vim.api.nvim_set_current_win(session_win)
-yap.scratch_toggle(session) -- explicit toggle closes the notes, not the tail
+yap.scratch_toggle(session) -- external invocation focuses notes
+assert(vim.api.nvim_get_current_win() == scratch_win, "manual scratch invocation did not focus notes")
+yap.scratch_toggle(session) -- invocation from notes closes them, not the tail
 assert(
   #vim.fn.win_findbuf(scratch) == 0 and #vim.fn.win_findbuf(tail) == 1,
   "manual scratch toggle closed the wrong panel"
@@ -56,7 +58,9 @@ vim.api.nvim_set_current_win(session_win)
 vim.cmd("bwipeout! " .. session)
 vim.cmd("edit " .. vim.fn.fnameescape(session_path))
 local reopened = vim.api.nvim_get_current_buf()
-yap.scratch_toggle(reopened) -- closes the existing notes window
+yap.scratch_toggle(reopened) -- focuses the existing notes window
+assert(vim.api.nvim_get_current_buf() == scratch, "reopened session did not focus its existing scratch")
+yap.scratch_toggle(reopened) -- closes it from the scratch itself
 assert(#vim.fn.win_findbuf(scratch) == 0, "reopened session did not find its existing scratch")
 yap.scratch_toggle(reopened)
 assert(vim.api.nvim_get_current_buf() == scratch, "reopened session created a second scratch")

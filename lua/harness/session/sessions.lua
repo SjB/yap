@@ -104,12 +104,8 @@ function M.live(buf, anchor)
 
   local t = audit.ensure(owner)
   anchor = anchor or drawer.win_in_tab(guard.buf(owner), vim.api.nvim_get_current_tabpage())
-  local split = "below"
-  if not anchor then
-    anchor = drawer.owner_window(owner)
-  end
-
-  if not drawer.open_at(t.bufnr, drawer.half_screen(anchor), nil, split, anchor) then
+  local size_anchor = anchor or drawer.owner_window(owner)
+  if not drawer.utility(owner, t.bufnr, drawer.half_screen(size_anchor), nil, anchor) then
     return
   end
   audit.refresh(owner) -- a rule drawn while hidden may not match this window's width

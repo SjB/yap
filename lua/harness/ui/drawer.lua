@@ -122,16 +122,67 @@ end
 
 --- The window a drawer splits under by default: the current window when it
 --- shows `owner` (stay where the user toggled from), else the first window
---- showing `owner`, else nil (split the current window).
+--- showing `owner` in this tab, else nil (split the current window).
 function M.owner_window(owner)
-  local wins = vim.fn.win_findbuf(owner)
   local cur = vim.api.nvim_get_current_win()
-  if vim.tbl_contains(wins, cur) then
+  if vim.api.nvim_win_get_buf(cur) == owner then
     return cur
-  elseif #wins > 0 and vim.api.nvim_win_is_valid(wins[1]) then
-    return wins[1]
   end
-  return nil
+  return M.win_in_tab(owner)
+end
+
+local function utility_style(win, opts)
+  M.style(win, opts)
+  vim.wo[win].statusline = ""
+  vim.wo[win].spell = false
+  vim.wo[win].foldmethod = "manual"
+  vim.wo[win].foldenable = false
+end
+
+--- Tab-local utility toggle. `anchor` may name Guard's window; scratch and
+--- tail calls sharing it reuse one companion window. `focus` makes an external
+--- invocation focus an existing utility rather than close it.
+function M.utility(owner, bufnr, height, opts, anchor)
+  opts = opts or {}
+  local tab = vim.api.nvim_get_current_tabpage()
+  if anchor and (not vim.api.nvim_win_is_valid(anchor) or vim.api.nvim_win_get_tabpage(anchor) ~= tab) then
+    anchor = nil
+  end
+  local current = vim.api.nvim_get_current_win()
+  local visible = vim.api.nvim_win_get_buf(current) == bufnr and current or M.win_in_tab(bufnr, tab)
+  if visible then
+    if opts.focus and visible ~= vim.api.nvim_get_current_win() then
+      vim.api.nvim_set_current_win(visible)
+      return visible
+    end
+    local origin = vim.w[visible].yap_utility_origin
+    close_win(visible)
+    if origin and vim.api.nvim_win_is_valid(origin) and vim.api.nvim_win_get_tabpage(origin) == tab then
+      vim.api.nvim_set_current_win(origin)
+    end
+    return nil
+  end
+  if anchor then
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+      local slot = vim.w[win].yap_companion
+      if slot and slot.anchor == anchor and slot.buf == vim.api.nvim_win_get_buf(win) then
+        vim.api.nvim_win_set_buf(win, bufnr)
+        vim.api.nvim_set_current_win(win)
+        utility_style(win, opts)
+        vim.w[win].yap_companion = { anchor = anchor, buf = bufnr }
+        vim.w[win].yap_utility_origin = anchor
+        return win
+      end
+    end
+  end
+  local origin = anchor or M.owner_window(owner) or vim.api.nvim_get_current_win()
+  local win = M.open_at(bufnr, height, opts, "below", origin, true)
+  utility_style(win, opts)
+  vim.w[win].yap_utility_origin = origin
+  if anchor then
+    vim.w[win].yap_companion = { anchor = anchor, buf = bufnr }
+  end
+  return win
 end
 
 --- Open or close a fixed-height drawer below the session window. Anchoring the
@@ -148,10 +199,10 @@ end
 --- window to split. The guard board passes the live tail's window to stack
 --- above it; the live tail passes the guard window to stack below it — both
 --- sides of the one canonical session → guard → log column.
-function M.open_at(bufnr, height, opts, split, anchor)
+function M.open_at(bufnr, height, opts, split, anchor, opening)
   opts = opts or {}
   split = split or "below"
-  if close_windows(bufnr) then
+  if not opening and close_windows(bufnr) then
     return nil
   end
 

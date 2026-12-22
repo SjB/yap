@@ -71,7 +71,8 @@ select("work-alpha")
 local _, child_line = row("work-scout")
 local _, nested_line = row("work-nested")
 assert(
-  child_line:find("└─▾ work-scout", 1, true) and nested_line:find("  └─  work-nested", 1, true),
+  child_line:find("└─ " .. yap.config.icons.approval .. " ▾ work-scout", 1, true)
+    and nested_line:find("  └─ " .. yap.config.icons.idle .. "   work-nested", 1, true),
   "children are not nested real lines"
 )
 select("review-alpha")

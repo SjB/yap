@@ -58,7 +58,7 @@ assert(
   vim.api.nvim_win_get_position(scratch_win)[1] > vim.api.nvim_win_get_position(chat_win)[1],
   "scratch window is not below the chat"
 )
-assert(vim.wo.winbar == "", "scratch window inherited the yap winbar")
+assert(vim.wo.winbar:find("harness.client.scratch", 1, true), "scratch has no identity winbar")
 assert(vim.b[scratch].yap == nil, "scratch scratch was adopted as a yap session")
 assert(not require("harness.state").sessions[scratch], "scratch scratch registered as a session for the winbar rollup")
 assert(
@@ -91,8 +91,10 @@ vim.api.nvim_buf_set_lines(scratch, -1, -1, false, { "unsaved draft" })
 assert(vim.bo[scratch].modified, "unsaved draft should remain modified")
 assert(not table.concat(vim.fn.readfile(notes_file), "\n"):find("unsaved draft", 1, true), "draft autosaved")
 
--- content survives the toggle
+-- Invoking elsewhere focuses the visible scratch; only its own toggle closes.
 vim.api.nvim_set_current_win(chat_win)
+yap.scratch_toggle()
+assert(vim.api.nvim_get_current_win() == scratch_win, "external toggle did not focus scratch")
 yap.scratch_toggle()
 assert(#vim.fn.win_findbuf(scratch) == 0, "scratch did not close")
 assert(vim.api.nvim_buf_is_valid(scratch), "scratch was wiped on close")
@@ -110,7 +112,6 @@ vim.cmd("write")
 assert(vim.fn.maparg("<leader>j", "n", false, true).buffer == 1, "scratch has no <leader>j map")
 
 -- A recreated scratch reloads the saved file rather than starting fresh.
-vim.api.nvim_set_current_win(chat_win)
 yap.scratch_toggle()
 vim.api.nvim_buf_delete(scratch, { force = true })
 vim.b[buf].yap_scratch = nil
@@ -130,7 +131,6 @@ vim.bo[reloaded].buflisted = false -- restore the original navigation assumption
 -- A drawer is anchored below the chat's own window: when the chat is one
 -- pane of a vertical split the drawer stays in that column (not full-width),
 -- and closing it refocuses the chat.
-vim.api.nvim_set_current_win(chat_win)
 yap.scratch_toggle()
 vim.cmd("vsplit")
 vim.api.nvim_set_current_win(chat_win)
@@ -147,7 +147,6 @@ assert(
   vim.api.nvim_win_get_position(0)[2] == vim.api.nvim_win_get_position(chat_win)[2],
   "scratch drawer is not aligned with the chat column"
 )
-vim.api.nvim_set_current_win(chat_win)
 yap.scratch_toggle()
 assert(#vim.fn.win_findbuf(reloaded) == 0, "scratch did not close from the vertical split")
 assert(vim.api.nvim_win_get_buf(vim.api.nvim_get_current_win()) == buf, "closing scratch did not refocus chat")
@@ -173,7 +172,8 @@ assert(vim.fn.bufname(tail):match("^Yap Tail: "), "scratch <leader>t did not ope
 local session_path = vim.api.nvim_buf_get_name(buf)
 vim.api.nvim_buf_set_lines(reloaded, 0, -1, false, { "# @steer", "", "# @queue", "survives :bd" })
 vim.api.nvim_set_current_win(chat_win)
-yap.scratch_toggle() -- close the scratch window; the buffer and its draft survive
+yap.scratch_toggle() -- focus the visible scratch
+yap.scratch_toggle() -- close it; the buffer and its draft survive
 assert(#vim.fn.win_findbuf(reloaded) == 0, "scratch did not close")
 vim.cmd("bdelete " .. buf)
 assert(not vim.api.nvim_buf_is_loaded(buf), ":bd did not unload the session")

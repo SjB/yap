@@ -379,9 +379,12 @@ end
 --- while consumed sections are written immediately.
 local SCRATCH_HEIGHT = 12
 
-function M.scratch_toggle(buf)
+function M.scratch_toggle(buf, anchor)
   buf = buf or vim.api.nvim_get_current_buf()
-  if not vim.b[buf].yap then
+  if vim.b[buf].yap_scratch_notes then
+    buf = vim.b[buf].yap_owner
+  end
+  if not buf or not vim.api.nvim_buf_is_valid(buf) or not vim.b[buf].yap then
     vim.notify("yap: not a yap buffer", vim.log.levels.WARN)
     return
   end
@@ -434,6 +437,7 @@ function M.scratch_toggle(buf)
       callback = function()
         local win = vim.api.nvim_get_current_win()
         if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == scratch then
+          vim.b[scratch].yap_scratch_cursor = vim.api.nvim_win_get_cursor(win)
           vim.api.nvim_set_option_value("spell", false, { win = win, scope = "local" })
         end
       end,
@@ -515,11 +519,19 @@ function M.scratch_toggle(buf)
     vim.b[buf].yap_scratch = scratch
   end
 
-  -- Toggle: a visible queue closes back to the session; an invisible one opens
-  -- full-width below it (see harness.ui.drawer).
-  if not drawer.toggle(buf, scratch, SCRATCH_HEIGHT, { editable = true }) then
+  local visible = drawer.win_in_tab(scratch)
+  if not drawer.utility(buf, scratch, SCRATCH_HEIGHT, { editable = true, focus = true }, anchor) then
     return
   end
+  vim.cmd.stopinsert()
+  if not visible then
+    local cursor = vim.b[scratch].yap_scratch_cursor
+    if cursor then
+      cursor[1] = math.min(cursor[1], vim.api.nvim_buf_line_count(scratch))
+      vim.api.nvim_win_set_cursor(0, cursor)
+    end
+  end
+  vim.wo.winbar = "%!v:lua.require'harness.client.scratch'.winbar()"
   -- The drawer window is current once it opens; keep its fold and spell
   -- presentation out of every other window.
   vim.api.nvim_set_option_value("foldmethod", "expr", { win = 0, scope = "local" })
@@ -537,6 +549,16 @@ function M.scratch_toggle(buf)
   vim.api.nvim_set_option_value("foldenable", true, { win = 0, scope = "local" })
   vim.api.nvim_set_option_value("spell", true, { win = 0, scope = "local" })
   M.refresh(scratch)
+end
+
+function M.winbar()
+  local _, buf = require("harness.ui.bar").target(nil)
+  local owner = buf and vim.b[buf].yap_scratch_notes and vim.b[buf].yap_owner
+  if not owner or not vim.api.nvim_buf_is_valid(owner) or not vim.b[owner].yap then
+    return ""
+  end
+  local bar = require("harness.ui.bar")
+  return bar.segment(" Yap Scratch · " .. require("harness.session").live_label(owner), "WinBar")
 end
 
 return M

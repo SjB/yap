@@ -21,6 +21,8 @@ end
 local root = session("visibility-root")
 local child = session("visibility-child", root)
 local other = session("visibility-other")
+-- A nonzero left edge detects help accidentally anchored to the editor/cursor.
+vim.cmd("belowright vnew")
 local editing = vim.api.nvim_get_current_win()
 local scratch = vim.api.nvim_get_current_buf()
 local tab = vim.api.nvim_get_current_tabpage()
@@ -71,9 +73,31 @@ local function same_help()
     vim.api.nvim_win_get_buf(popup) == help_buf and th.lines(help_buf) == help_text,
     "refresh replaced help buffer"
   )
-  assert(vim.api.nvim_win_get_config(popup).focusable == false, "help is focusable")
+  local config = vim.api.nvim_win_get_config(popup)
+  assert(config.focusable == false, "help is focusable")
+  local position = vim.api.nvim_win_get_position(win)
+  assert(config.relative == "editor" and config.col == position[2], "help is not aligned with Guard's left edge")
+  assert(config.row + config.height + 2 <= position[1], "help overlaps Guard instead of sitting above it")
   assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == board, "help took focus")
 end
+same_help()
+assert(vim.api.nvim_win_get_position(win)[2] > 0, "help anchor fixture needs an offset Guard")
+for _, columns in ipairs({ 220, 180, 200 }) do
+  vim.o.columns = columns
+  vim.api.nvim_exec_autocmds("VimResized", {})
+  guard.touch()
+  same_help()
+end
+vim.api.nvim_win_set_height(win, 12)
+vim.api.nvim_exec_autocmds("WinResized", {})
+same_help()
+key("<Esc>")
+assert(not vim.api.nvim_win_is_valid(popup) and #floats() == 0, "Esc did not dismiss help")
+assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_win_get_buf(win) == board, "Esc closed or left Guard")
+key("?")
+popup = assert(floats()[1], "? did not reopen help after Esc")
+help_buf = vim.api.nvim_win_get_buf(popup)
+help_text = th.lines(help_buf)
 same_help()
 
 -- Insert new rows above the selection, rather than only refreshing unchanged text.

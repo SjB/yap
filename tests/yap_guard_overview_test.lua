@@ -62,15 +62,19 @@ local ai, alpha = row("overview-alpha")
 local ci, scout = row("scout")
 local bi, beta = row("overview-beta")
 assert(ai == 1 and ci == 2 and bi == 3, "session rows must be contiguous")
-assert(scout:find("└─  scout", 1, true), "child must use its short assigned role, not a generated description")
+assert(
+  scout:find("└─ " .. yap.config.icons.idle .. "   scout", 1, true),
+  "child must use its short assigned role, not a generated description"
+)
 assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")
 assert(
   display_col(alpha, yap.config.icons.running) == display_col(beta, yap.config.icons.idle),
   "root state column is misaligned"
 )
 assert(
-  display_col(scout, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),
-  "child state column is misaligned"
+  display_col(scout, yap.config.icons.idle)
+    == display_col(alpha, yap.config.icons.running) + vim.fn.strdisplaywidth(yap.config.icons.running) + 5,
+  "child status must follow its connector at description depth"
 )
 assert(
   display_col(beta, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),

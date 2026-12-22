@@ -1196,7 +1196,8 @@ GUARD BOARD                                              *yap-guard-board*
 Neovim: toggling closes it in this tab or moves it here from another tab.
 Guard is a read-only overview of all open sessions in this Neovim. Session and subagent rows form an aligned table without headings
 or row IDs, with no blank separators. Unicode tree rails connect children and details. The configured
-status icon alone leads each row, without a repeated state word. The title
+status icon leads roots; children place it after their tree connector beside
+the description. There is no repeated state word. The title
 follows, with its disclosure arrow and depth indentation. Titles use at most
 45 display columns and shrink with the window.
 Project paths are not displayed. Children use their assigned name instead of a generated title.
@@ -1233,7 +1234,8 @@ new split there and focus it, leaving Guard intact. Closing and reopening
 Guard preserves its selection and collapsed branches.
 
 ? opens nonfocusable shortcut help. It stays open during board refreshes and
-cursor movement; press ? again or leave Guard to close it.
+cursor movement; press ? again, Esc, or leave Guard to close it. It opens
+above Guard at its left edge and follows resizing, clamped to the screen.
 
 Only rows with expandable content have a disclosure arrow. <Tab> and za
 expand or collapse those rows; <CR> opens the transcript, never expands.
@@ -1265,8 +1267,13 @@ selection falls back to its session; otherwise the nearest surviving line.
 window in the current tab, or create a split above Guard if none remains.
 Guard stays open.
 
-Output opens in a separate window below Guard without closing the tree; q in
-the tail returns to Guard. A subagent row opens that subagent's tail, not its
+Scratch and output share a companion window below Guard, preserving their
+buffers when switching. Closing it returns to Guard. Both s and <leader>j
+from Guard target the selected actual session or subagent; saved children
+are adopted without replacing a transcript window. From a transcript,
+<leader>j opens scratch below it. Invoking scratch elsewhere focuses its
+existing window in this tab; invoking from scratch closes it. Draft cursor
+and normal-mode entry are preserved; other tabs are not selected. A subagent row opens that subagent's tail, not its
 parent's. The t hint appears for loaded sessions even before output arrives, never on
 a parked approval that has not run. Pressing t on a parked approval explains
 why there is no output. An empty tail says "No tool output yet" in its winbar
