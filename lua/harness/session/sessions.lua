@@ -46,8 +46,9 @@ end
 --- buffer that follows the running tool's output. Opens even before any tool
 --- has run (an empty tail that fills as tools execute). The tail stacks below
 --- the guard board when it is open in this tab, else below the session window
---- — the canonical session → guard → log column.
-function M.live(buf)
+--- — the canonical session → guard → log column. Guard may pass its current
+--- window as the anchor when the selected session belongs to another tree.
+function M.live(buf, anchor)
   buf = buf or vim.api.nvim_get_current_buf()
   local owner = M.session_of(buf)
   if not owner then
@@ -56,7 +57,7 @@ function M.live(buf)
   end
 
   local t = audit.ensure(owner)
-  local anchor = drawer.win_in_tab(guard.buf(owner), vim.api.nvim_get_current_tabpage())
+  anchor = anchor or drawer.win_in_tab(guard.buf(owner), vim.api.nvim_get_current_tabpage())
   local split = "below"
   if not anchor then
     anchor = drawer.owner_window(owner)

@@ -7,6 +7,7 @@ local view = require("harness.ui.view")
 local drawer = require("harness.ui.drawer")
 local bar = require("harness.ui.bar")
 local work = require("harness.ui.work")
+local audit = require("harness.client.audit")
 
 local function harness()
   return require("harness")
@@ -70,20 +71,10 @@ local HINT_SEGS = {
   hint_rest(" · "),
   hint_rest("cop"),
   hint_key("Y"),
-  hint_rest(" · "),
-  hint_rest(" · Tab tree · s scratch · t live · "),
+  hint_rest(" · Tab tree · s scratch · "),
   hint_key("q"),
   hint_rest(" close"),
 }
-
---- The shortcut line rendered for the window-local 'statusline'.
-local function hint_statusline()
-  local parts = {}
-  for _, seg in ipairs(HINT_SEGS) do
-    parts[#parts + 1] = bar.segment(seg.text, seg.hl)
-  end
-  return " " .. table.concat(parts) .. " "
-end
 
 -- Highlight groups for the window-local 'winbar' strip that carries the description
 -- and the live counts above the rows.
@@ -104,6 +95,38 @@ local ns = vim.api.nvim_create_namespace("yap.guard.hl")
 
 local boards = {} -- owner -> board projection
 local next_result = 0
+
+local function output_session(row)
+  if not row or row.kind == "approval" then
+    return nil
+  end
+  local buf = row.buf
+  local tail = buf and audit.view(buf)
+  if tail and vim.api.nvim_buf_is_valid(tail.bufnr) and #tail.commands > 0 then
+    return buf
+  end
+end
+
+local function hint_segments(row)
+  local segments = vim.deepcopy(HINT_SEGS)
+  if output_session(row) then
+    table.insert(segments, #segments - 1, hint_key("t"))
+    table.insert(segments, #segments - 1, hint_rest(" session output · "))
+  end
+  return segments
+end
+
+function M.statusline()
+  local win, buf = bar.target(vim.api.nvim_get_current_buf())
+  win = win or vim.api.nvim_get_current_win()
+  local board = boards[vim.b[buf].yap_owner]
+  local row = board and board.rows and board.rows[vim.api.nvim_win_get_cursor(win)[1]]
+  local parts = {}
+  for _, seg in ipairs(hint_segments(row)) do
+    parts[#parts + 1] = bar.segment(seg.text, seg.hl)
+  end
+  return " " .. table.concat(parts) .. " "
+end
 
 --- The session whose board shows `buf`'s guard state. A subagent has no board
 --- of its own: it shares its parent's, so every child event re-renders the
@@ -161,6 +184,14 @@ local function ensure_board(owner)
       local win = vim.api.nvim_get_current_win()
       if vim.api.nvim_win_get_buf(win) == buf then
         capture_folds(board, win)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("CursorMoved", {
+    buf = buf,
+    callback = function()
+      if vim.o.laststatus == 0 or vim.o.laststatus == 3 then
+        M.request_refresh()
       end
     end,
   })
@@ -260,6 +291,7 @@ function M.record_result(buf, req, approved, auto)
     kind = kind,
     key = "resolved:" .. next_result,
     path = session_path(buf),
+    buf = buf,
     call = state.last_tool_call[buf], -- { id, occurrence } of the gated tool call (or nil)
     tool = req.tool or "tool",
     raw_command = decode_raw(req.command),
@@ -473,7 +505,6 @@ local function render(board)
         emit_segments({ { text = "  History", hl = HL.section } })
       end
       for _, row in ipairs(settled) do
-        row.buf = node.buf
         row.owner = node.owner
         local summary = history_summary(row)
         table.insert(summary, 1, { text = "  " })
@@ -499,7 +530,9 @@ local function render(board)
     if #lines > 0 then
       lines[#lines + 1] = ""
     end
-    emit_segments(HINT_SEGS)
+    local win = vim.fn.win_findbuf(buf)[1]
+    local row = win and board.rows and board.rows[vim.api.nvim_win_get_cursor(win)[1]]
+    emit_segments(hint_segments(row))
   end
 
   local changed = not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), lines)
@@ -683,18 +716,27 @@ local function install_keymaps(owner, board)
       end
     end
   end
-  for key, action in pairs({ s = "scratch_toggle", t = "live" }) do
-    vim.keymap.set(
-      "n",
-      key,
-      act(function(row)
-        if row.buf and vim.api.nvim_buf_is_valid(row.buf) then
-          harness()[action](row.buf)
-        end
-      end),
-      { buf = buf, silent = true, desc = "yap: selected session " .. action }
-    )
-  end
+  vim.keymap.set(
+    "n",
+    "s",
+    act(function(row)
+      if row.buf and vim.api.nvim_buf_is_valid(row.buf) then
+        harness().scratch_toggle(row.buf)
+      end
+    end),
+    { buf = buf, silent = true, desc = "yap: selected session scratch" }
+  )
+  vim.keymap.set(
+    "n",
+    "t",
+    act(function(row)
+      local target = output_session(row)
+      if target then
+        harness().live(target, vim.api.nvim_get_current_win())
+      end
+    end),
+    { buf = buf, silent = true, desc = "yap: selected session output" }
+  )
   vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve guard row" })
   vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny guard row" })
   vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect guard row" })
@@ -759,7 +801,7 @@ function M.toggle(buf)
     return
   end
   vim.wo[win].winbar = "%!v:lua.require'harness.ui.guard'.winbar()"
-  vim.wo[win].statusline = hint_statusline()
+  vim.wo[win].statusline = "%!v:lua.require'harness.ui.guard'.statusline()"
   render(board)
   install_keymaps(owner, board)
   apply_folds(board, win)

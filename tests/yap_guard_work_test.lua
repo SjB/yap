@@ -144,6 +144,7 @@ key("d")
 assert(#answers == 2, "root action answered an approval")
 
 -- Direct live/scratch keys route by the selected session, not invoking A.
+require("harness.client.audit").tool_start(child, "echo child")
 local original_live, original_scratch = yap.live, yap.scratch_toggle
 local live_target, scratch_target
 yap.live = function(buf)

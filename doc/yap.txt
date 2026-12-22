@@ -1209,11 +1209,19 @@ History fold choices.
   i           Open the selected session, activity or tool transcript.
   ]a / [a     Next / previous visible approval across the tree.
   ]r / [r     Next / previous root.
-  s / t       Open scratch / live output for the selected session.
+  s           Open scratch for the selected session.
+  t           Open the selected session's existing live tail when available.
   a           Toggle auto-accept for the selected row's session owner.
   Y           Copy the current entry's bash command, folded or open, to the
               unnamed (`"`) and clipboard (`+`) registers.
   q           Close the board without answering approvals.
+
+Output opens in a separate window below Guard without closing the tree; q in
+the tail returns to Guard. A subagent row opens that subagent's tail, not its
+parent's. The t hint appears only when the session has tail content, never on
+a parked approval that has not run. History rows open their session's tail,
+not call-specific output. i still jumps to the transcript. <leader>t keeps
+its standalone behavior, including opening an empty tail before a tool runs.
 
 A subagent inherits its parent's auto-accept owner. `a` includes that owner's
 parked approvals, never all sessions. Auto-accept ends with the session or

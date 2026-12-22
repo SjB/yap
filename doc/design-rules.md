@@ -624,7 +624,12 @@ stable key, falling back to its nearest visible ancestor when hidden or removed.
 `r`/`d` answer only the selected approval. `i` opens the selected session, activity
 or tool transcript; `Y` keeps copying the selected bash command. `]a`/`[a` navigate
 all visible approvals and `]r`/`[r` navigate roots. `s` opens scratch and `t` opens
-live output for the selected session, not the drawer's invoking owner. `a` toggles
+the existing live tail for the selected row's actual session or subagent, not
+the drawer's invoking owner or the subagent's parent. Output stays in a separate
+window below Guard; closing it returns to Guard. The contextual `t` hint appears
+only when that session has tail content and never on a parked approval. History
+opens the session tail, not output stored for that call. The standalone live
+shortcut still opens an empty tail. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
 lifetime and inherits to children as before, never to unrelated sessions.
