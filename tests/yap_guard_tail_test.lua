@@ -20,10 +20,6 @@ end
 local invoking = session("output-invoking")
 local parent = session("output-parent")
 local child = session("output-child", parent)
-audit.tool_start(parent, "echo parent")
-audit.tool_start(child, "echo child")
-state.live_logs[child] = { log = { pending = "" } }
-audit.tool_output(child, "log", "child output\n")
 guard.toggle(invoking)
 local board = guard.buf(invoking)
 local win = vim.api.nvim_get_current_win()
@@ -55,10 +51,26 @@ local function check_open(target)
   assert(vim.api.nvim_get_current_win() == win, "closing output did not return to Guard")
 end
 select("output-invoking")
-assert(not hints():find("t output", 1, true), "empty session advertises output")
-local empty_tail = yap.tail_buffer(invoking)
+assert(hints():find("t output", 1, true), "loaded empty session lacks output hint")
+local before_output = yap.tail_buffer(invoking)
+assert(not before_output or not th.lines(before_output):find("$ ", 1, true), "empty session already has command output")
 key("t")
-assert(vim.api.nvim_get_current_win() == win and yap.tail_buffer(invoking) == empty_tail, "t opened an empty tail")
+assert(yap.tail_buffer(invoking), "t did not create an empty tail")
+assert(not th.lines(yap.tail_buffer(invoking)):find("$ ", 1, true), "empty tail contains a command")
+check_open(invoking)
+select("output-child")
+assert(hints():find("t output", 1, true), "empty child lacks output hint")
+local child_before_output = yap.tail_buffer(child)
+assert(
+  not child_before_output or not th.lines(child_before_output):find("$ ", 1, true),
+  "empty child already has command output"
+)
+key("t")
+check_open(child)
+audit.tool_start(parent, "echo parent")
+audit.tool_start(child, "echo child")
+state.live_logs[child] = { log = { pending = "" } }
+audit.tool_output(child, "log", "child output\n")
 select("output-child")
 assert(hints():find("t output", 1, true), "child tail not advertised")
 key("t")
@@ -76,8 +88,21 @@ state.pending_approvals[child] =
 guard.touch()
 select("$ echo parked")
 assert(not hints():find("t output", 1, true), "parked call advertises earlier output")
+local notify = vim.notify
+local notification
+vim.notify = function(message, level)
+  notification = { message, level }
+end
 key("t")
+vim.notify = notify
 assert(vim.api.nvim_get_current_win() == win, "parked call opened output")
+assert(
+  notification
+    and notification[1]:find("waiting for approval", 1, true)
+    and notification[1]:find("has not run yet", 1, true)
+    and notification[2] == vim.log.levels.INFO,
+  "parked call did not explain why output is unavailable"
+)
 local original_reveal = yap.reveal_call
 local inspected
 state.last_tool_call[child] = { id = "parked", occurrence = 1 }
@@ -105,9 +130,15 @@ guard.touch()
 assert(th.lines(board):find("t output", 1, true), "fallback lacks available output")
 select("output-invoking")
 guard.touch()
-assert(not th.lines(board):find("t output", 1, true), "fallback advertises empty output")
+assert(th.lines(board):find("t output", 1, true), "fallback lacks empty session output hint")
 
 -- Standalone live still opens a tail before any command runs.
 yap.live(invoking)
+local function tail_bar()
+  return vim.api.nvim_eval_statusline(vim.wo.winbar, { winid = vim.api.nvim_get_current_win(), use_winbar = true }).str
+end
+assert(tail_bar():find("No tool output yet", 1, true), "empty tail has no explanation")
+audit.tool_start(invoking, "echo first")
+assert(not tail_bar():find("No tool output yet", 1, true), "tail kept empty indicator after output arrived")
 check_open(invoking)
 print("OK contextual Guard tail")

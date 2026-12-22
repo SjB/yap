@@ -629,6 +629,10 @@ content rather than stretching across the window, and empty columns disappear
 entirely. Narrow windows prioritize title and state, dropping time and project
 first. Guard shows no cost or context usage and adds no layout configuration.
 Row order stays stable; state changes never trigger automatic sorting.
+An accent-coloured dot in the fixed left gutter and an accented title mark the exact session or subagent transcript
+shown in a normal window in the current tab. Utility windows, floats and transcripts
+in other tabs do not count. Window and tab changes refresh the accent without changing row text or column widths.
+The dot conveys visibility without relying on colour alone; status colours remain independent.
 
 Each session's parked approval and newest-first settled approvals sit below its
 row. Pending reasons are visible by default; `<Tab>` or `za` hides or shows the
@@ -655,12 +659,16 @@ navigate roots. `s` opens scratch and `t` opens
 the existing live tail for the selected row's actual session or subagent, not
 the drawer's invoking owner or the subagent's parent. Output stays in a separate
 window below Guard; closing it returns to Guard. The contextual `t` hint appears
-only when that session has tail content and never on a parked approval. History
+for loaded sessions, including before output arrives, and never on a parked approval.
+`t` on a parked approval explains that the call has not run. An empty tail says
+"No tool output yet" in its winbar and follows subsequent output. History
 opens the session tail, not output stored for that call. The standalone live
 shortcut still opens an empty tail. The contextual footer contains only `r` approve /
-`d` deny on approvals, `<CR>` open, `t` output when available (never on parked
+`d` deny on approvals, `<CR>` open, `t` output for loaded sessions (never on parked
 approvals), and `?` help. The help popup lists the remaining shortcuts and labels
-`a` session auto-accept as dangerous. `a` toggles
+`a` session auto-accept as dangerous. Help is a nonfocusable float that survives
+board redraws, timer ticks and cursor movement. `?` closes it; leaving Guard also
+closes it. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
 lifetime and inherits to children as before, never to unrelated sessions.

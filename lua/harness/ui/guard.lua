@@ -7,7 +7,6 @@ local view = require("harness.ui.view")
 local drawer = require("harness.ui.drawer")
 local bar = require("harness.ui.bar")
 local work = require("harness.ui.work")
-local audit = require("harness.client.audit")
 
 local function harness()
   return require("harness")
@@ -28,6 +27,7 @@ local HL = {
   command = "YapGuardCommand",
   prompt = "YapGuardPrompt",
   section = "YapGuardSection",
+  visible = "YapGuardVisible",
 }
 view.link(HL.approval, "DiagnosticWarn")
 view.link(HL.granted, "DiagnosticOk")
@@ -44,6 +44,7 @@ vim.api.nvim_set_hl(0, HL.key, { fg = "#ffb454", bold = true, italic = true, def
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.section, "Title")
+view.link(HL.visible, "Special")
 
 -- The shortcut line, as alternating key/verb segments so each mnemonic letter
 -- stands out from the muted verb text. It lives in the window's statusline so
@@ -80,8 +81,7 @@ local function output_session(row)
     return nil
   end
   local buf = row.buf
-  local tail = buf and audit.view(buf)
-  if tail and vim.api.nvim_buf_is_valid(tail.bufnr) and #tail.commands > 0 then
+  if buf and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap then
     return buf
   end
 end
@@ -330,7 +330,7 @@ local function render(board)
 
   local roots = work.rows()
   local win = vim.fn.win_findbuf(buf)[1]
-  local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
+  local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns) - 2
   local glyphs = require("harness.ui.picker").glyphs()
   local state_labels = {
     running = "Running",
@@ -342,6 +342,12 @@ local function render(board)
     idle = "Idle",
   }
   local name_width, status_width, activity_width, time_width, project_width = 0, 0, 0, 0, 0
+  local visible = {}
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.api.nvim_win_get_config(win).relative == "" then
+      visible[vim.api.nvim_win_get_buf(win)] = true
+    end
+  end
   local function measure(node)
     node.state_text = (glyphs[node.status] or "") .. " " .. state_labels[node.status]
     node.project_text = node.project and vim.fn.fnamemodify(node.project, ":~") or ""
@@ -367,10 +373,10 @@ local function render(board)
   end
   name_width = math.min(45, name_width)
   project_width = math.min(24, project_width)
-  if width < 85 then
+  if width + 2 < 85 then
     time_width = 0
   end
-  if width < 70 then
+  if width + 2 < 70 then
     project_width = 0
   end
   local function extra(size)
@@ -398,7 +404,7 @@ local function render(board)
     local label = indent .. (expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " ") .. " " .. node.text
     node.expandable = expandable
     local summary = {
-      { text = cell(label, name_width) .. "  ", hl = HL.section },
+      { text = cell(label, name_width) .. "  ", hl = visible[node.buf] and HL.visible or HL.section },
       {
         text = cell(node.state_text, status_width),
         hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta,
@@ -501,6 +507,15 @@ local function render(board)
   for _, h in ipairs(highlights) do
     vim.hl.range(buf, ns, h[2], { h[1], h[3] }, { h[1], h[4] })
   end
+  for line, row in pairs(row_map) do
+    if row.kind == "session" and visible[row.buf] then
+      vim.api.nvim_buf_set_extmark(buf, ns, line - 1, 0, {
+        sign_text = "●",
+        sign_hl_group = HL.visible,
+        priority = 100,
+      })
+    end
+  end
   vim.bo[buf].modifiable = false
 
   board.rows, board.key_lines = row_map, key_lines
@@ -547,7 +562,7 @@ function M.winbar()
   end
 
   -- Keep the session ID when the counts would not fit.
-  local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
+  local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns) - 2
   local sep = bar.segment(" · ", BAR.sep)
   local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0
   if right_w == 0 or vim.fn.strdisplaywidth(left_text) + right_w + 2 > width then
@@ -619,10 +634,12 @@ local function install_keymaps(owner, board)
       close_help()
       return
     end
-    local _, win = vim.lsp.util.open_floating_preview({
+    local help_buf = vim.api.nvim_create_buf(false, true)
+    local lines = {
       "Open",
       "  Enter / i   Open transcript in last editing window",
-      "  t           Open available session output",
+      "  t           Open session output (waits if no output yet)",
+      "  ●           Accented title: transcript displayed in this tab",
       "  s           Open session scratch",
       "",
       "Review",
@@ -636,9 +653,27 @@ local function install_keymaps(owner, board)
       "  ]r / [r     Next / previous root session",
       "  q           Close Guard",
       "  ?           Toggle this help",
-    }, "text", { focusable = false, border = "rounded", close_events = { "CursorMoved", "BufLeave" } })
-    help_win = win
+    }
+    vim.api.nvim_buf_set_lines(help_buf, 0, -1, false, lines)
+    vim.bo[help_buf].bufhidden = "wipe"
+    vim.bo[help_buf].modifiable = false
+    local width = 0
+    for _, line in ipairs(lines) do
+      width = math.max(width, vim.fn.strdisplaywidth(line))
+    end
+    help_win = vim.api.nvim_open_win(help_buf, false, {
+      relative = "editor",
+      row = 1,
+      col = 2,
+      width = math.min(width, vim.o.columns - 4),
+      height = math.min(#lines, vim.o.lines - 4),
+      focusable = false,
+      style = "minimal",
+      border = "rounded",
+    })
   end, { buf = buf, silent = true, desc = "yap: guard shortcuts" })
+
+  vim.api.nvim_create_autocmd("BufLeave", { buf = buf, callback = close_help })
 
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
@@ -699,6 +734,10 @@ local function install_keymaps(owner, board)
       local target = output_session(row)
       if target then
         harness().live(target, vim.api.nvim_get_current_win())
+      elseif row.kind == "approval" then
+        vim.notify("This call is waiting for approval and has not run yet", vim.log.levels.INFO)
+      else
+        vim.notify("Live output is unavailable: the session is no longer loaded", vim.log.levels.INFO)
       end
     end),
     { buf = buf, silent = true, desc = "yap: selected session output" }
@@ -734,7 +773,7 @@ local function sync_timer()
     timer:stop()
   end
 end
-vim.api.nvim_create_autocmd({ "BufWinEnter", "BufWinLeave", "WinClosed", "WinResized" }, {
+vim.api.nvim_create_autocmd({ "BufWinEnter", "BufWinLeave", "WinClosed", "WinResized", "TabEnter" }, {
   group = vim.api.nvim_create_augroup("YapGuardRefresh", { clear = true }),
   callback = function()
     M.request_refresh()
@@ -787,6 +826,7 @@ function M.toggle(buf)
   install_keymaps(owner, board)
   vim.wo[win].foldmethod = "manual"
   vim.wo[win].foldenable = false
+  vim.wo[win].signcolumn = "yes:1"
   sync_timer()
   vim.api.nvim_win_set_cursor(win, { board.approval_line or board.root_lines[1] or 1, 0 })
 end

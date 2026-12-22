@@ -283,7 +283,13 @@ function M.winbar()
   if not owner or not vim.api.nvim_buf_is_valid(owner) or not vim.b[owner].yap then
     return ""
   end
-  return bar.segment(" Yap Tail ", BAR.title) .. bar.segment("· ", BAR.sep) .. bar.segment(tail_id(owner), BAR.id)
+  local label = bar.segment(" Yap Tail ", BAR.title)
+    .. bar.segment("· ", BAR.sep)
+    .. bar.segment(tail_id(owner), BAR.id)
+  if vim.api.nvim_buf_line_count(buf) == 1 and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "" then
+    label = label .. bar.segment(" · No tool output yet", BAR.sep)
+  end
+  return label
 end
 
 --- The shortcut line for the tail's statusline.

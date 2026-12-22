@@ -1219,6 +1219,16 @@ is open or the child is loaded. The board does not discover saved sessions;
 Guard in this tab, or opens the overview below the current window. If there
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
+An accent-coloured dot in the left gutter and a matching title accent mean
+that exact transcript is shown
+in a normal window in this tab. Scratch, tail and floating windows do not
+count, nor do transcripts in another tab. The accent follows window changes without widening the state column.
+The dot remains useful without colour; running and approval states keep
+their own indicators.
+
+? opens nonfocusable shortcut help. It stays open during board refreshes and
+cursor movement; press ? again or leave Guard to close it.
+
 Only rows with expandable content have a disclosure arrow. <Tab> and za
 expand or collapse those rows; <CR> opens the transcript, never expands.
 Recent approvals are ordinary, newest-first lines: Allowed, Auto-allowed,
@@ -1234,7 +1244,7 @@ selection falls back to its session; otherwise the nearest surviving line.
   ]a / [a     Next / previous visible approval across the tree.
   ]r / [r     Next / previous root.
   s           Open scratch for the selected session.
-  t           Open the selected session's existing live tail when available.
+  t           Open the selected session's live tail, even before output arrives.
   a           Toggle session auto-accept (dangerous; see below).
   Y           Copy the current entry's bash command, folded or open, to the
               unnamed (`"`) and clipboard (`+`) registers.
@@ -1247,8 +1257,10 @@ Guard stays open.
 
 Output opens in a separate window below Guard without closing the tree; q in
 the tail returns to Guard. A subagent row opens that subagent's tail, not its
-parent's. The t hint appears only when the session has tail content, never on
-a parked approval that has not run. History rows open their session's tail,
+parent's. The t hint appears for loaded sessions even before output arrives, never on
+a parked approval that has not run. Pressing t on a parked approval explains
+why there is no output. An empty tail says "No tool output yet" in its winbar
+and starts following output as it arrives. History rows open their session's tail,
 not call-specific output. <leader>t keeps its standalone behavior, including
 opening an empty tail before a tool runs.
 
@@ -1261,7 +1273,7 @@ The selected session owner's short ID (for example 22-009) appears in the
 winbar, without repeating the description. It shows the global parked count, that owner's settled count
 and auto-accept indicator.
 The contextual footer shows only r approve / d deny on an approval, <CR>
-open, t output when available (never on a parked approval), and ? help.
+open, t output for loaded sessions (never on a parked approval), and ? help.
 The help popup lists the remaining shortcuts and labels a session auto-accept
 as dangerous. The footer sits in the statusline, or on the last buffer line
 when 'laststatus' is 0 or 3.

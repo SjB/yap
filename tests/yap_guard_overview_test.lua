@@ -101,7 +101,7 @@ assert(count == 1, "activity is duplicated outside the session row")
 
 -- The footer is deliberately small; the rest of the mappings live behind ?.
 select("overview-alpha")
-assert(hints() == "Enter open · ? help", "root footer includes non-contextual actions: " .. hints())
+assert(hints() == "Enter open · t output · ? help", "loaded root lacks output action: " .. hints())
 require("harness.client.audit").tool_start(child, "echo overview output")
 guard.touch()
 select("scout")
@@ -183,7 +183,7 @@ regression("Enter inspection", function()
 end)
 
 regression("help popup", function()
-  -- Help is non-focusable, leaves Guard active, and dismisses on cursor movement.
+  -- Help is non-focusable, leaves Guard active, and stays until toggled.
   select("overview-alpha")
   key("?")
   assert(
@@ -208,9 +208,9 @@ regression("help popup", function()
   assert(vim.api.nvim_win_get_cursor(win)[1] ~= previous_line, "help blocked cursor movement")
   -- This script remains inside one Lua command, so dispatch the movement event explicitly.
   vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
-  th.wait_until(function()
-    return not vim.api.nvim_win_is_valid(popup)
-  end, "help did not close on movement")
+  assert(vim.api.nvim_win_is_valid(popup), "help closed on cursor movement")
+  key("?")
+  assert(not vim.api.nvim_win_is_valid(popup), "? did not close help")
   assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_win_get_buf(win) == board, "closing help left Guard")
   assert(help:lower():find("danger", 1, true), "help must warn that session auto-accept is dangerous")
 end)
