@@ -2,6 +2,7 @@ local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ plugin = true, model_groups = th.MOCK })
 local state = require("harness.state")
 local guard = require("harness.ui.guard")
+vim.o.laststatus = 2
 
 local a = yap.new({ provider = "mock", model = "m1", description = "session A" })
 local b = yap.new({ provider = "mock", model = "m1", description = "session B" })
@@ -9,96 +10,123 @@ state.running[a] = {}
 guard.toggle(a)
 local empty_lines = vim.api.nvim_buf_get_lines(guard.buf(a), 0, -1, false)
 assert(#empty_lines == 5, "idle sessions should each have a root row")
-local initial_cursor = vim.api.nvim_win_get_cursor(0)[1]
 assert(
-  empty_lines[3]:match("^▾ ") and empty_lines[4] == "" and empty_lines[5]:match("^▾ "),
-  "idle roots missing expansion controls"
+  empty_lines[3]:match("^  %S") and empty_lines[4] == "" and empty_lines[5]:match("^  %S"),
+  "non-expandable roots must not have chevrons"
 )
+assert(vim.api.nvim_win_get_cursor(0)[1] == 3, "without approvals initial toggle should focus first root")
 guard.toggle(a)
 
 state.pending_approvals[a] = {
   id = "p1",
   tool = "bash",
-  command = vim.json.encode({ command = "rm -rf /tmp/x" }),
+  command = '{"command":"rm -rf /tmp/x"}',
   reason = "park-a",
-  ts = os.date("%Y-%m-%dT%H:%M:%S"),
 }
-guard.record_result(a, { id = "h1", tool = "bash", command = '{"command":"echo old"}', reason = "hist-old" }, false)
-guard.record_result(b, { id = "h3", tool = "write" }, nil)
--- An auto-approved decision is labelled distinctly in its folded summary.
-guard.record_result(
-  a,
-  { id = "h0", tool = "bash", command = '{"command":"echo auto"}', reason = "hist-auto" },
-  true,
-  true
-)
-guard.record_result(
-  a,
-  { id = "h2", tool = "bash", command = '{"command":"echo hist-one && echo hist-two"}', reason = "hist-new" },
-  true
-)
-
+guard.record_result(a, { tool = "bash", command = '{"command":"echo old"}', reason = "hist-old" }, false)
+guard.record_result(b, { tool = "write", command = '{"path":"/tmp/timeout-target"}', reason = "hist-timeout" }, nil)
+guard.record_result(a, { tool = "bash", command = '{"command":"echo auto"}', reason = "hist-auto" }, true, true)
+local raw = "printf 'first\\nsecond'\n  echo hist-one && echo hist-two\ncat <<'EOF'\nfull payload\nEOF"
+local call = { id = "history-call", occurrence = 2 }
+state.last_tool_call[a] = call
+guard.record_result(a, { tool = "bash", command = vim.json.encode({ command = raw }), reason = "hist-new" }, true)
+-- Inspect must retain the recorded call, not the latest tool in this session.
+state.last_tool_call[a] = { id = "later-call", occurrence = 1 }
 vim.api.nvim_set_current_buf(a)
 guard.toggle(a)
 local board = guard.buf(a)
-assert(board and vim.api.nvim_buf_is_valid(board), "guard.buf(owner) did not return A's board")
-assert(board ~= guard.buf(b), "board buffers are not unique per session")
-assert(vim.api.nvim_get_current_buf() == board, "guard did not open the owning board")
-
-local lines = vim.api.nvim_buf_get_lines(board, 0, -1, false)
-local function line_of(text)
-  for i, line in ipairs(lines) do
+local win = vim.api.nvim_get_current_win()
+local function lines()
+  return vim.api.nvim_buf_get_lines(board, 0, -1, false)
+end
+local function row(text)
+  for i, line in ipairs(lines()) do
     if line:find(text, 1, true) then
-      return i
+      return i, line
     end
   end
 end
-local park, newest, oldest = line_of("$ rm -rf /tmp/x"), line_of("hist-new"), line_of("hist-old")
-assert(park and newest and oldest, "expected pending and history rows are missing")
-assert(not line_of("No approvals for this session yet."), "empty state leaked into a populated board")
-assert(park < newest and newest < oldest, "rows are not pending-first and latest-first")
-assert(lines[newest - 1]:match("^%s+History$"), "history needs a heading nested under its root")
-assert(vim.fn.foldclosed(newest - 1) == -1, "history heading should not fold")
-assert(lines[3]:match("^▾ "), "session root missing from tree")
-assert(lines[newest]:match("^%s+▾ "), "historical row does not start with open chevron")
-assert(vim.fn.foldclosed(newest) == newest and vim.fn.foldclosed(oldest) == oldest, "history is not folded by entry")
-assert(vim.fn.foldclosed(park) == -1, "pending row is folded")
-assert(not lines[park]:match("%[%d+%-%d+%]"), "pending row has a redundant [id] chip")
-local folded = vim.fn.foldtextresult(newest)
-assert(folded:match("^▸ "), "foldtext does not use closed chevron: " .. folded)
-assert(folded:find("Approved · bash · ", 1, true), "foldtext lacks outcome or tool: " .. folded)
-assert(folded:find(" ago · hist-new", 1, true), "foldtext lacks age or reason: " .. folded)
-assert(not folded:find("echo hist-one", 1, true), "foldtext should not show the raw command")
-assert(vim.fn.foldtextresult(oldest):find("Denied · bash", 1, true), "denial is not labelled")
-local auto_line = line_of("hist-auto")
-assert(auto_line and newest < auto_line and auto_line < oldest, "auto-approved row is out of order")
-assert(vim.fn.foldtextresult(auto_line):find("Auto-approved · bash", 1, true), "auto-approval is not labelled")
-assert(lines[line_of("echo hist-one")]:match("^  "), "historical command body is not indented")
-assert(lines[line_of("&& echo hist-two")]:match("^  "), "wrapped command body is not indented")
-
--- Open a row, refresh, and close/reopen: its fold state must survive both.
-vim.api.nvim_win_set_cursor(0, { newest, 0 })
-vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
-assert(vim.fn.foldclosed(newest) == -1, "historical row did not open")
-assert(vim.fn.foldclosed(oldest) == oldest, "opening one call opened another")
-guard.touch(a)
-assert(vim.fn.foldclosed(newest) == -1, "refresh lost historical fold state")
-guard.toggle(a)
-guard.toggle(a)
-board = guard.buf(a)
-local reopened = line_of("hist-new")
-assert(vim.fn.foldclosed(reopened) == -1, "reopen lost historical fold state")
-
--- Another drawer projects the same global tree with its own native folds.
-guard.toggle(b)
-assert(guard.buf(b) ~= board, "second owner reused the first board buffer")
-assert(th.lines(guard.buf(b)):find("$ rm -rf /tmp/x", 1, true), "global B drawer lacks A approval")
-local timeout
-for i, line in ipairs(vim.api.nvim_buf_get_lines(guard.buf(b), 0, -1, false)) do
-  if line:find("timeout", 1, true) then
-    timeout = i
-  end
+local function key(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
 end
-assert(timeout and vim.fn.foldtextresult(timeout):find("Timed out · write", 1, true), "timeout is not labelled")
-assert(initial_cursor == 3, "without approvals initial toggle should focus first root")
+local function select(text)
+  vim.api.nvim_win_set_cursor(win, { assert(row(text), "missing row: " .. text), 0 })
+end
+local park, newest, auto, oldest =
+  row("$ rm -rf /tmp/x"), row("Allowed  bash printf"), row("Auto-allowed  bash echo auto"), row("Denied  bash echo old")
+assert(park and newest and auto and oldest, "expected pending and history rows are missing")
+assert(park < newest and newest < auto and auto < oldest, "rows are not pending-first and latest-first")
+assert(lines()[newest - 1] == "  Recent approvals", "history needs its nested Recent approvals heading")
+assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
+assert(lines()[3]:match("^▾ "), "root with approvals lacks expansion control")
+assert(not lines()[park]:match("%[%d+%-%d+%]"), "pending row has a redundant ID chip")
+local collapsed = raw:gsub("%s+", " ")
+assert(lines()[newest] == "    Allowed  bash " .. collapsed, "history did not show the full collapsed raw command")
+assert(auto == newest + 1 and oldest == auto + 1, "history must use exactly one ordinary line per entry")
+assert(#lines() == 12, "history emitted unexpected detail lines")
+for _, forbidden in ipairs({ "hist-new", "hist-auto", "hist-old", "hist-timeout", "ago", "Approved" }) do
+  assert(not th.lines(board):find(forbidden, 1, true), "history exposes reason/age/old label: " .. forbidden)
+end
+local function no_folds(target_win)
+  vim.api.nvim_win_call(target_win, function()
+    assert(not vim.wo.foldenable, "Guard enabled fold backgrounds")
+    for i = 1, vim.api.nvim_buf_line_count(board) do
+      assert(vim.fn.foldlevel(i) == 0 and vim.fn.foldclosed(i) == -1, "Guard contains a native history fold")
+    end
+  end)
+end
+no_folds(win)
+select("Allowed  bash printf")
+local before = lines()
+local cursor = vim.api.nvim_win_get_cursor(win)
+key("<Tab>")
+key("za")
+assert(vim.deep_equal(lines(), before), "history Tab/za must be a no-op")
+assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor), "history Tab/za moved selection")
+key("Y")
+assert(vim.fn.getreg('"') == raw, "history copy lost raw multiline payload")
+assert(vim.fn.getreg("+") == raw, "history clipboard lost raw multiline payload")
+local original_reveal = yap.reveal_call
+local inspected = {}
+yap.reveal_call = function(path, target)
+  inspected[#inspected + 1] = { path = path, call = target }
+end
+key("<CR>")
+key("i")
+assert(#inspected == 2, "Enter/i must both inspect history")
+for _, target in ipairs(inspected) do
+  assert(target.path == vim.b[a].yap_path and vim.deep_equal(target.call, call), "history inspected wrong call/session")
+end
+yap.reveal_call = original_reveal
+assert(vim.api.nvim_get_current_win() == win, "history action stole Guard focus")
+assert(vim.deep_equal(lines(), before), "inspect expanded history")
+guard.touch(a)
+assert(vim.api.nvim_win_get_cursor(win)[1] == row("Allowed  bash printf"), "refresh lost history selection")
+no_folds(win)
+
+-- Root collapse removes flat history, then refresh/reopen restores the same entries.
+vim.api.nvim_win_set_cursor(win, { 3, 0 })
+key("<Tab>")
+assert(not row("Allowed  bash printf") and not row("$ rm -rf /tmp/x"), "root collapse kept approval rows")
+guard.touch(a)
+assert(not row("Allowed  bash printf"), "refresh expanded collapsed root")
+guard.toggle(a)
+guard.toggle(a)
+win = vim.api.nvim_get_current_win()
+assert(not row("Allowed  bash printf"), "reopen forgot root collapse")
+vim.api.nvim_win_set_cursor(win, { 3, 0 })
+key("<Tab>")
+assert(vim.deep_equal(lines(), before), "reexpand changed flat history")
+no_folds(win)
+
+-- Another owner projects all history without inheriting A's collapsed subtree.
+guard.toggle(b)
+assert(guard.buf(b) ~= board, "second owner reused first board buffer")
+local global = th.lines(guard.buf(b))
+assert(
+  global:find("Allowed  bash printf", 1, true) and global:find("Timed out  write /tmp/timeout-target", 1, true),
+  "B drawer lacks global history"
+)
+assert(not vim.wo.foldenable, "second drawer enabled history folds")
+state.running[a] = nil
 print("OK guard layout")

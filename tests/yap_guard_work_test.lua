@@ -56,7 +56,7 @@ end
 local function roots()
   local out = {}
   for _, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
-    if line:match("^▾ ") or line:match("^▸ ") then
+    if line:match("^▾ ") or line:match("^▸ ") or line:match("^  work%-") then
       out[#out + 1] = line
     end
   end
@@ -66,7 +66,7 @@ assert(#roots() == 2, "expected two global roots")
 select("work-alpha")
 local _, child_line = row("work-scout")
 local _, nested_line = row("work-nested")
-assert(child_line:match("^  ▾ ") and nested_line:match("^    ▾ "), "children are not nested real lines")
+assert(child_line:match("^  ▾ ") and nested_line:match("^      work%-nested%s"), "children are not nested real lines")
 select("review-alpha")
 key("]a")
 selected("review-beta")
@@ -182,45 +182,49 @@ assert(not state.auto_accept[b] and not state.auto_accept[a], "root a did not di
 assert(state.pending_approvals[b] and state.pending_approvals[a], "disabling auto-accept swept approvals")
 yap.answer_approval = original_answer
 
--- A single board buffer can have independent native History folds in two windows.
+-- History selection survives insertion, refresh and root collapse without folds.
 guard.record_result(b, {
-  id = "fold-history",
+  id = "history-beta",
   tool = "bash",
   command = vim.json.encode({ command = "echo history && echo details" }),
-  reason = "fold-history-beta",
+  reason = "hidden-history-reason",
 }, true)
 guard.touch(b)
-local function fold_closed(target_win)
-  return vim.api.nvim_win_call(target_win, function()
-    local line = assert(row("fold-history-beta"))
-    assert(vim.fn.foldlevel(line) > 0, "History fixture has no native fold")
-    return vim.fn.foldclosed(line) ~= -1
-  end)
-end
-select("fold-history-beta")
-assert(fold_closed(win), "History must initially be closed")
-key("<Tab>")
-assert(not fold_closed(win), "History did not open")
+select("Allowed  bash echo history")
+local selected_history = assert(row("Allowed  bash echo history"))
+vim.api.nvim_win_set_cursor(win, { selected_history, 9 })
 vim.cmd("split")
 local other_win = vim.api.nvim_get_current_win()
-assert(other_win ~= win and vim.api.nvim_win_get_buf(other_win) == board)
-vim.cmd("normal! zc")
-assert(fold_closed(other_win) and not fold_closed(win), "fixture needs opposite window-local fold states")
-for _ = 1, 2 do
-  guard.touch(b)
-  assert(not fold_closed(win), "touch closed History in the open window")
-  assert(fold_closed(other_win), "touch opened History in the closed window")
-end
-vim.api.nvim_win_close(other_win, true)
+assert(other_win ~= win and vim.api.nvim_win_get_buf(other_win) == board, "split did not share board")
+vim.api.nvim_win_set_cursor(other_win, { assert(row("work-scout")), 5 })
 vim.api.nvim_set_current_win(win)
-
--- Removing History's real lines must not erase its remembered open state.
+guard.record_result(b, { tool = "write", command = '{"path":"/tmp/newer-history"}' }, false)
+guard.touch(b)
+selected("Allowed  bash echo history")
+assert(row("Allowed  bash echo history") == selected_history + 1, "fixture did not insert before history")
+assert(vim.api.nvim_win_get_cursor(win)[2] == 9, "history refresh lost cursor column")
+assert(
+  vim.deep_equal(vim.api.nvim_win_get_cursor(other_win), { assert(row("work-scout")), 5 }),
+  "history insertion changed another window's selection"
+)
+assert(not vim.wo[other_win].foldenable, "split enabled native history folds")
+vim.api.nvim_win_close(other_win, true)
+assert(vim.api.nvim_get_current_win() == win, "refresh changed active window")
+local history_text = th.lines(board)
+key("<Tab>")
+key("za")
+assert(th.lines(board) == history_text, "history Tab/za changed flat entries")
+selected("Allowed  bash echo history")
+assert(vim.api.nvim_win_get_cursor(win)[2] == 9, "history Tab/za moved cursor")
+assert(not vim.wo[win].foldenable, "history enabled native folds")
 select("work-beta")
 key("<Tab>")
-assert(not row("fold-history-beta"), "session collapse kept History lines")
+assert(not row("Allowed  bash echo history") and not row("/tmp/newer-history"), "session collapse kept history")
 guard.touch(b)
+selected("work-beta")
 key("<Tab>")
-assert(row("fold-history-beta") and not fold_closed(win), "session reexpand forgot open History")
+assert(row("Allowed  bash echo history") and row("/tmp/newer-history"), "reexpand lost history")
+assert(not row("hidden-history-reason"), "reexpand exposed history reason")
 
 -- Status-only events refresh work without a running-tool timer or explicit touch.
 select("work-alpha")
@@ -269,7 +273,7 @@ selected("work-alpha")
 assert(not row("work-loaded-later"), "unloaded root remains in live tree")
 local _, orphan_line = row("work-orphan")
 assert(
-  orphan_line and orphan_line:match("^▾ ") and #roots() == 3,
+  orphan_line and orphan_line:match("^  work%-orphan%s") and #roots() == 3,
   "loaded child without open parent did not become a root"
 )
 vim.api.nvim_buf_delete(orphan, { force = true })

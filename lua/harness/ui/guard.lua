@@ -56,8 +56,7 @@ local function hint_rest(s)
   return { text = s, hl = HL.hint }
 end
 
--- Highlight groups for the window-local 'winbar' strip that carries the description
--- and the live counts above the rows.
+-- Highlight groups for the session ID and live counts above the rows.
 local BAR = {
   title = "YapGuardBarTitle",
   sep = "YapGuardBarSep",
@@ -144,43 +143,18 @@ function M.buf(owner)
   return board and vim.api.nvim_buf_is_valid(board.buf) and board.buf or nil
 end
 
-local function capture_folds(board, win)
-  local open = board.open_by_win[win] or vim.deepcopy(board.open)
-  board.open_by_win[win] = open
-  vim.api.nvim_win_call(win, function()
-    if not vim.wo.foldenable then
-      return
-    end
-    for _, fold in ipairs(board.folds) do
-      if vim.fn.foldlevel(fold.start) > 0 then
-        open[fold.key] = vim.fn.foldclosed(fold.start) == -1 or nil
-      end
-    end
-  end)
-  board.open = vim.deepcopy(open)
-end
-
 local function ensure_board(owner)
   owner = board_owner(owner)
   if M.buf(owner) then
     return boards[owner]
   end
   local buf = util.find_or_create_buffer(BOARD_NAME .. " #" .. owner, false, true)
-  local board = { buf = buf, folds = {}, open = {}, open_by_win = {}, collapsed = {}, approval_open = {} }
+  local board = { buf = buf, collapsed = {}, approval_open = {} }
   boards[owner] = board
   vim.b[buf].yap_owner = owner
   vim.bo[buf].bufhidden = "hide"
   vim.bo[buf].modifiable = false
   vim.bo[buf].filetype = "" -- plain text; rows carry their own highlights
-  vim.api.nvim_create_autocmd("BufWinLeave", {
-    buf = buf,
-    callback = function()
-      local win = vim.api.nvim_get_current_win()
-      if vim.api.nvim_win_get_buf(win) == buf then
-        capture_folds(board, win)
-      end
-    end,
-  })
   vim.api.nvim_create_autocmd("CursorMoved", {
     buf = buf,
     callback = function()
@@ -215,31 +189,6 @@ local function decode_raw(args)
   return tostring(args)
 end
 
---- Parse an ISO timestamp into os.time, or nil when unparseable.
-local function ts_time(ts)
-  local y, mo, d, h, mi, s = ts:match("(%d+)%-(%d+)%-(%d+)T(%d+):(%d+):(%d+)")
-  if not y then
-    return nil
-  end
-  return os.time({ year = y, month = mo, day = d, hour = h, min = mi, sec = s })
-end
-
---- Human "how long ago" from an ISO timestamp; empty when unparseable.
-local function age(ts)
-  if not ts or ts == "" then
-    return ""
-  end
-  local then_t = ts_time(ts)
-  if not then_t then
-    return ""
-  end
-  local diff = os.difftime(os.time(), then_t)
-  if diff < 0 then
-    diff = 0
-  end
-  return util.since(diff)
-end
-
 -- ─── Rows ──────────────────────────────────────────────────────────────────
 
 local function session_path(buf)
@@ -269,7 +218,7 @@ end
 --- gated); it may be nil for a timeout with no parked request, so fields fall
 --- back. `approved` is true/false, or nil for a timeout. `auto` marks an
 --- approval the frontend granted without the human answering (auto-accept),
---- which the folded summary labels "Auto-approved" instead of "Approved".
+--- which the summary labels "Auto-allowed" instead of "Allowed".
 function M.record_result(buf, req, approved, auto)
   req = req or {}
   local kind = approved == nil and "timeout" or (approved and "granted" or "denied")
@@ -299,30 +248,6 @@ function M.record_result(buf, req, approved, auto)
 end
 
 -- ─── Rendering ─────────────────────────────────────────────────────────────
-
---- The glyph and its highlight for an approval/settled row.
-local function row_glyph(row)
-  if row.kind == "approval" then
-    return harness().config.icons.approval, HL.approval
-  elseif row.kind == "granted" then
-    if row.auto then
-      return harness().config.icons.auto_accept, HL.granted
-    end
-    return harness().config.icons.done, HL.granted
-  elseif row.kind == "denied" or row.kind == "timeout" then
-    return "✗", HL.denied
-  end
-  return nil, nil
-end
-
---- The session's short id as a `[07-001]` chip, or nil when there is none.
-local function session_chip_text(path)
-  local name = path and paths.session_name(path)
-  if not name or name == "" or name == "." or name == "/" then
-    return nil
-  end
-  return "[" .. name .. "]"
-end
 
 --- Detail lines for a row: the payload rendered like the live tail's
 --- `$ command` header — a muted prompt (`$ ` for bash, the tool name
@@ -358,49 +283,21 @@ local function pending_lines(row, expanded)
   return table.remove(lines, 1), lines
 end
 
--- Closed rows show decision metadata instead of reusing the expanded header.
 local CHEV_OPEN = "▾"
 local CHEV_CLOSED = "▸"
-local OUTCOME = { granted = "Approved", denied = "Denied", timeout = "Timed out" }
+local OUTCOME = { granted = "Allowed", denied = "Denied", timeout = "Timed out" }
 
 local function history_summary(row)
-  local glyph, glyph_hl = row_glyph(row)
-  local reason = view.clip(row.reason, 40)
-  if reason == "" then
-    reason = row.kind
-  end
-  local when = age(row.ts)
-  local segs = {
-    { text = CHEV_OPEN .. " ", hl = HL.section },
-    { text = glyph, hl = glyph_hl },
-    { text = "  " },
-    { text = reason, hl = glyph_hl },
+  local outcome = row.auto and row.kind == "granted" and "Auto-allowed" or OUTCOME[row.kind]
+  return {
+    { text = "    " .. outcome .. "  ", hl = row.kind == "granted" and HL.meta or HL.denied },
+    { text = (row.tool or "tool") .. " " .. view.collapse(row.raw_command or ""), hl = HL.meta },
   }
-  if when ~= "" then
-    segs[#segs + 1] = { text = "  " .. when, hl = HL.meta }
-  end
-  return segs
-end
-
-local function folded_summary(row)
-  local glyph = row_glyph(row)
-  local outcome = row.kind == "granted" and row.auto and "Auto-approved" or OUTCOME[row.kind]
-  local parts = { CHEV_CLOSED .. " " .. glyph .. "  " .. outcome, row.tool }
-  local when = age(row.ts)
-  if when ~= "" then
-    parts[#parts + 1] = when .. " ago"
-  end
-  local reason = view.collapse(row.reason)
-  if reason ~= "" then
-    parts[#parts + 1] = reason
-  end
-  return table.concat(parts, " · ")
 end
 
 local function render(board)
   local buf = board.buf
   local lines, highlights, row_map, key_lines = {}, {}, {}, {}
-  local folds = {}
 
   local function emit_segments(segs)
     local line = #lines -- 0-based index of the line about to be appended
@@ -466,12 +363,18 @@ local function render(board)
       approval = "Needs you",
       running = "Running",
       error = "Failed",
-      waiting = "Reply ready",
+      waiting = "Ready",
       idle = "Idle",
       done = "Done",
       stopped = "Stopped",
     })[node.status] or node.status
-    local label = indent .. (collapsed and CHEV_CLOSED or CHEV_OPEN) .. " " .. node.text
+    local settled = node.depth == 0 and node.path and state.settled_approvals[node.path] or {}
+    local expandable = state.pending_approvals[node.buf] ~= nil or #settled > 0
+    for _, child in ipairs(node.children) do
+      expandable = expandable or child.kind == "session"
+    end
+    local label = indent .. (expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " ") .. " " .. node.text
+    node.expandable = expandable
     local activity = node.activity or ""
     if node.auto_accept then
       activity = "AUTO-ACCEPT ON" .. (activity ~= "" and "; " .. activity or "")
@@ -517,17 +420,13 @@ local function render(board)
       end
     end
     if node.kind == "session" and node.depth == 0 and node.path then
-      local settled = state.settled_approvals[node.path] or {}
       if #settled > 0 then
-        emit_segments({ { text = "  History", hl = HL.section } })
+        emit_segments({ { text = "  Recent approvals", hl = HL.section } })
       end
       for _, row in ipairs(settled) do
         row.owner = node.owner
-        local summary = history_summary(row)
-        table.insert(summary, 1, { text = "  " })
-        local start = emit_row(row, summary, detail_lines(row))
+        emit_row(row, history_summary(row), {})
         board.parents[row.key] = node.key
-        folds[#folds + 1] = { start = start, finish = #lines, key = row.key }
       end
     end
   end
@@ -537,7 +436,6 @@ local function render(board)
     end
     emit_node(node)
   end
-  board.folds = folds
 
   if #lines == 0 then
     emit_segments({ { text = "No open sessions.", hl = HL.meta } })
@@ -555,10 +453,18 @@ local function render(board)
     emit_segments(hint_segments(row))
   end
 
-  local changed = not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), lines)
+  local previous = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local changed = not vim.deep_equal(previous, lines)
   vim.bo[buf].modifiable = true
   if changed then
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    local first, old_last, new_last = 1, #previous, #lines
+    while first <= old_last and first <= new_last and previous[first] == lines[first] do
+      first = first + 1
+    end
+    while old_last >= first and new_last >= first and previous[old_last] == lines[new_last] do
+      old_last, new_last = old_last - 1, new_last - 1
+    end
+    vim.api.nvim_buf_set_lines(buf, first - 1, old_last, false, vim.list_slice(lines, first, new_last))
   end
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(highlights) do
@@ -571,7 +477,7 @@ local function render(board)
   return key_lines, changed
 end
 
---- Show the owning session's description and counts. A reused drawer window
+--- Show the selected session owner's short ID and counts. A reused drawer window
 --- showing ordinary content must not wear the guard bar.
 function M.winbar()
   local win, buf = bar.target(vim.api.nvim_get_current_buf())
@@ -586,10 +492,7 @@ function M.winbar()
   if not vim.api.nvim_buf_is_valid(owner) then
     return bar.segment("Yap Guard", BAR.title)
   end
-  local label = require("harness.session").description(owner)
-  if not label or label == "" then
-    label = session_chip_text(session_path(owner)) or "Session"
-  end
+  local label = paths.session_name(session_path(owner)) or "Session"
   local left_text = "Yap Guard · " .. label
   local left = bar.segment("Yap Guard ", BAR.title)
     .. bar.segment("· ", BAR.sep)
@@ -612,7 +515,7 @@ function M.winbar()
     right_text[#right_text + 1] = auto_text
   end
 
-  -- The description wins the space: drop counts when both would not fit.
+  -- Keep the session ID when the counts would not fit.
   local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
   local sep = bar.segment(" · ", BAR.sep)
   local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0
@@ -620,28 +523,6 @@ function M.winbar()
     return left
   end
   return left .. "%=" .. table.concat(right, sep) .. " "
-end
-
-local function apply_folds(board, win)
-  vim.api.nvim_win_call(win, function()
-    vim.wo.foldmethod = "manual"
-    vim.wo.foldminlines = 0
-    vim.wo.foldcolumn = "0"
-    vim.wo.foldtext = "v:lua.require'harness.ui.guard'.foldtext()"
-    vim.cmd("normal! zE")
-    for _, fold in ipairs(board.folds) do
-      vim.cmd(("%d,%dfold"):format(fold.start, fold.finish))
-      if (board.open_by_win[win] or board.open)[fold.key] then
-        vim.cmd(("%dfoldopen"):format(fold.start))
-      end
-    end
-  end)
-end
-
-function M.foldtext()
-  local board = boards[vim.b.yap_owner]
-  local row = board and board.rows and board.rows[vim.v.foldstart]
-  return row and OUTCOME[row.kind] and folded_summary(row) or vim.fn.getline(vim.v.foldstart)
 end
 
 -- ─── Row actions ───────────────────────────────────────────────────────────
@@ -733,11 +614,9 @@ local function install_keymaps(owner, board)
     if row and row.kind == "approval" then
       board.approval_open[row.key] = not board.approval_open[row.key] or nil
       M.touch(owner)
-    elseif row and row.kind == "session" then
+    elseif row and row.kind == "session" and row.expandable then
       board.collapsed[row.key] = not board.collapsed[row.key] or nil
       M.touch(owner)
-    elseif vim.fn.foldlevel(vim.api.nvim_win_get_cursor(0)[1]) > 0 then
-      vim.cmd("normal! za")
     end
   end
   for _, key in ipairs({ "za", "<Tab>" }) do
@@ -843,16 +722,30 @@ function M.request_refresh()
   end, 80)
 end
 
---- Toggle the owning session's drawer, above its live tail when it is open.
+--- Toggle Guard from a session or any editing buffer.
 function M.toggle(buf)
   local owner = harness().session_of(buf or vim.api.nvim_get_current_buf())
-  if not owner then
-    return
+  local outside = not owner
+  if outside then
+    for candidate, board in pairs(boards) do
+      if drawer.win_in_tab(board.buf) then
+        owner = candidate
+        break
+      end
+    end
+    if not owner then
+      local roots = work.rows()
+      owner = roots[1] and roots[1].buf
+    end
+    if not owner then
+      vim.notify("No open Yap sessions", vim.log.levels.INFO)
+      return
+    end
   end
   owner = board_owner(owner)
   local board = ensure_board(owner)
-  local tail = drawer.win_in_tab(harness().tail_buffer(owner))
-  local anchor = tail or drawer.owner_window(owner)
+  local tail = not outside and drawer.win_in_tab(harness().tail_buffer(owner))
+  local anchor = outside and vim.api.nvim_get_current_win() or tail or drawer.owner_window(owner)
   local win = drawer.open_at(board.buf, drawer.half_screen(anchor), nil, tail and "above" or "below", anchor)
   if not win then
     return
@@ -861,7 +754,8 @@ function M.toggle(buf)
   vim.wo[win].statusline = "%!v:lua.require'harness.ui.guard'.statusline()"
   render(board)
   install_keymaps(owner, board)
-  apply_folds(board, win)
+  vim.wo[win].foldmethod = "manual"
+  vim.wo[win].foldenable = false
   sync_timer()
   vim.api.nvim_win_set_cursor(win, { board.approval_line or board.root_lines[1] or 1, 0 })
 end
@@ -895,36 +789,37 @@ function M.touch()
     if #wins > 0 then
       local selected = {}
       for _, win in ipairs(wins) do
-        local cursor = vim.api.nvim_win_get_cursor(win)
-        local row = board.rows and board.rows[cursor[1]]
-        selected[win] = row
-          and {
-            key = row.key,
-            offset = cursor[1] - board.key_lines[row.key],
-            col = cursor[2],
-          }
-      end
-      for _, win in ipairs(wins) do
-        capture_folds(board, win)
+        local saved = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+        local row = board.rows and board.rows[saved.lnum]
+        selected[win] = {
+          view = saved,
+          key = row and row.key,
+          offset = row and saved.lnum - board.key_lines[row.key] or 0,
+        }
       end
       local parents = board.parents or {}
       local key_lines, changed = render(board)
       if changed then
         for _, win in ipairs(wins) do
-          apply_folds(board, win)
           local selection = selected[win]
           local key = selection and selection.key
           while key and not key_lines[key] do
             key = parents[key]
           end
-          local line, col = key and key_lines[key] or 1, 0
-          if selection and key == selection.key then
+          local saved = selection.view
+          local line = key and key_lines[key] or math.min(saved.lnum, vim.api.nvim_buf_line_count(board.buf))
+          local col = saved.col
+          if key and key == selection.key then
             local detail = board.rows[line + selection.offset]
             if detail and detail.key == key then
-              line, col = line + selection.offset, selection.col
+              line = line + selection.offset
             end
           end
-          vim.api.nvim_win_set_cursor(win, { line, col })
+          saved.topline = math.max(1, saved.topline + line - saved.lnum)
+          saved.lnum, saved.col = line, col
+          vim.api.nvim_win_call(win, function()
+            vim.fn.winrestview(saved)
+          end)
         end
       end
     end

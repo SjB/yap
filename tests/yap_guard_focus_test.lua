@@ -22,8 +22,8 @@ guard.record_result(b, { id = "hb", tool = "bash", command = '{"command":"echo h
 guard.toggle(a)
 local board_a = guard.buf(a)
 local text_a = th.lines(board_a)
-assert(text_a:find("echo first", 1, true) and text_a:find("hist-a", 1, true), "A board missing own rows")
-assert(text_a:find("echo second", 1, true) and text_a:find("hist-b", 1, true), "A board missing global B rows")
+assert(text_a:find("echo first", 1, true) and text_a:find("bash echo ha", 1, true), "A board missing own rows")
+assert(text_a:find("echo second", 1, true) and text_a:find("bash echo hb", 1, true), "A board missing global B rows")
 local first = assert(text_a:find("echo first", 1, true) and (function()
   for i, l in ipairs(vim.api.nvim_buf_get_lines(board_a, 0, -1, false)) do
     if l:find("echo first", 1, true) then
@@ -40,7 +40,7 @@ assert(state.auto_accept[a] == true and state.auto_accept[b] ~= true, "a was not
 guard.toggle(b)
 local board_b = guard.buf(b)
 assert(board_b ~= board_a and th.lines(board_b):find("echo second", 1, true), "B board did not open independently")
-assert(th.lines(board_b):find("hist-a", 1, true), "A history missing from B projection")
+assert(th.lines(board_b):find("bash echo ha", 1, true), "A history missing from B projection")
 vim.api.nvim_feedkeys("[a", "mtx", false)
 assert(vim.api.nvim_get_current_buf() == board_b, "[a moved outside the owning board")
 guard.toggle(b)

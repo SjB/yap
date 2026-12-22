@@ -89,11 +89,11 @@ key("i")
 assert(inspected and inspected[2].id == "parked", "i did not inspect the parked transcript")
 yap.reveal_call = original_reveal
 
--- Child decisions live in parent History, but output still belongs to the child.
+-- Child decisions live in parent Recent approvals, but output still belongs to the child.
 guard.record_result(child, state.pending_approvals[child], true)
 state.pending_approvals[child] = nil
 guard.touch()
-select("not-run-yet")
+select("Allowed  bash echo parked")
 assert(hints():find("t output", 1, true), "History lacks session-tail hint")
 key("t")
 check_open(child)

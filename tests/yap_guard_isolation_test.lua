@@ -26,11 +26,17 @@ end
 park(a, "ga", "only-a")
 park(b, "gb", "only-b")
 
--- Outside a Yap session toggle is a no-op.
+-- Outside a Yap session the global shortcut opens and closes the overview.
 vim.cmd("enew")
 local outside = vim.api.nvim_get_current_buf()
-local ok = pcall(guard.toggle)
-assert(ok and vim.api.nvim_get_current_buf() == outside, "guard.toggle opened outside Yap")
+local outside_win = vim.api.nvim_get_current_win()
+vim.api.nvim_feedkeys(vim.keycode(yap.config.keymaps.guard), "mtx", false)
+assert(vim.api.nvim_get_current_buf() == guard.buf(a), "global shortcut did not open Guard outside Yap")
+assert(th.lines(guard.buf(a)):find("echo gb", 1, true), "outside Guard lacks other session")
+vim.api.nvim_set_current_win(outside_win)
+vim.api.nvim_feedkeys(vim.keycode(yap.config.keymaps.guard), "mtx", false)
+assert(vim.api.nvim_get_current_win() == outside_win, "closing Guard did not return to invoking window")
+assert(vim.api.nvim_get_current_buf() == outside, "closing Guard replaced editing buffer")
 vim.api.nvim_buf_delete(outside, { force = true })
 
 vim.api.nvim_set_current_buf(a)
@@ -42,7 +48,9 @@ assert(th.lines(board_a):find("echo ga", 1, true), "A board lacks its approval")
 assert(th.lines(board_a):find("echo gb", 1, true), "global A board lacks B approval")
 assert(bar_for(a):find("Parked 2", 1, true), "global parked count missing")
 local bar_a = bar_for(a)
-assert(bar_a:find("alpha", 1, true), "winbar does not show owner description")
+local path = require("harness.path")
+assert(bar_a:find(path.session_name(path.session_path(a)), 1, true), "winbar lacks selected session ID")
+assert(not bar_a:find("alpha", 1, true), "winbar repeats session description")
 assert(not bar_a:find("accept All", 1, true), "global accept action remains in winbar")
 
 -- Initial selection is A: `a` acts on that row, not all parked sessions.

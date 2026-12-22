@@ -60,7 +60,7 @@ local ai, alpha = row("overview-alpha")
 local ci, scout = row("scout")
 local bi, beta = row("overview-beta")
 assert(ai == 3 and ci == 4 and bi == 6 and initial[5] == "", "roots are not separated by one blank line")
-assert(scout:match("^  ▾ scout%s+Idle"), "child must use its short assigned role, not a generated description")
+assert(scout:match("^    scout%s+Idle"), "child must use its short assigned role, not a generated description")
 assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")
 assert(display_col(alpha, "Running") == display_col(initial[1], "STATE"), "root state column is misaligned")
 assert(display_col(scout, "Idle") == display_col(initial[1], "STATE"), "child state column is misaligned")
@@ -72,6 +72,18 @@ assert(
 local elapsed = assert(alpha:match("(%d+[smh])%s*$"), "running session lacks elapsed time")
 assert(display_col(alpha, elapsed) == display_col(initial[1], "TIME"), "elapsed time column is misaligned")
 assert(not alpha:find(yap.config.icons.running, 1, true), "overview duplicates the running status icon")
+-- Leaves cannot expand; a completed reply uses the short Ready state.
+select("scout")
+local leaf_lines = lines()
+key("<Tab>")
+assert(vim.deep_equal(lines(), leaf_lines), "Tab changed a leaf session")
+assert(vim.api.nvim_win_get_cursor(win)[1] == ci, "leaf Tab moved selection")
+state.awaiting[b] = true
+guard.touch()
+local _, ready = row("overview-beta")
+assert(ready:match("%sReady%s") and not ready:find("Reply ready", 1, true), "completed reply is not Ready")
+state.awaiting[b] = nil
+guard.touch()
 local text = th.lines(board)
 for _, forbidden in ipairs({ "$12.34", "876543", "123456", "Context", "Cost", "Tokens" }) do
   assert(not text:find(forbidden, 1, true), "overview exposes cost/context usage: " .. forbidden)

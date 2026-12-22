@@ -609,7 +609,10 @@ confinement or a destination-scoped capability.
 still reaches a result.
 
 Each invoking session owner keeps its existing bottom-drawer guard board, opened by
-`guard()` / `<leader>g`. Every board projects the same read-only, top-like overview
+`guard()` / `<leader>g`. The shortcut works from any buffer: outside a session,
+it toggles a visible Guard in the current tab or opens a board below the current
+window using the first open session. With no open sessions it reports that fact
+without opening an empty panel. Every board projects the same read-only, top-like overview
 of all open sessions in this Neovim. One row per session or subagent uses aligned
 SESSION, STATE, ACTIVITY and TIME columns, with a blank line between roots. Narrow
 windows hide TIME; Guard shows no cost or context usage. Children use their assigned
@@ -620,10 +623,15 @@ reason. No saved-session discovery runs here; `+` remains the archive picker. A 
 child without an open parent is a root. Finished children remain while their parent
 is open or the child itself is loaded.
 
-Tree expansion inserts/removes real lines through `<Tab>` or `za`, never `<CR>`;
-settled History keeps native manual folds and their open/closed state. Incoming events
-never take focus or move the cursor to new work. Refreshes preserve the selected row's
-stable key, falling back to its nearest visible ancestor when hidden or removed.
+Only expandable session rows have disclosure arrows. `<Tab>` or `za` expands
+and collapses them, never `<CR>`. Recent approvals are flat, newest-first lines:
+Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
+They have no folds, background, reason or age; inspect opens the full call.
+Incoming events never take focus or move the cursor to new work. Refreshes preserve
+the selected row, cursor column and screen position in each window, including on
+blank lines. Hidden selections fall back to their nearest visible ancestor;
+otherwise keep the nearest surviving line. Unchanged text is not rewritten.
+The toolbar identifies the selected session owner by its short ID, not its description.
 
 `r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
 activity or tool transcript like quickfix, in the last normal editing window in the

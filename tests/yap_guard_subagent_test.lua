@@ -58,13 +58,33 @@ assert(not swept:find("$ echo own", 1, true), "own approval still listed after s
 assert(not swept:find("$ rm -rf /", 1, true), "subagent approval still listed after sweep")
 
 -- A subagent's settled decision lands in the parent board's history.
+state.last_tool_call[child] = { id = "sub-settled-call", occurrence = 2 }
 guard.record_result(
   child,
   { id = "r1", tool = "bash", command = '{"command":"echo sub"}', reason = "sub-history" },
   true
 )
+state.last_tool_call[child] = { id = "later-child-call", occurrence = 1 }
 guard.touch(parent)
-assert(th.lines(board):find("sub-history", 1, true), "subagent decision missing from parent history")
+assert(th.lines(board):find("Allowed  bash echo sub", 1, true), "subagent decision missing from parent history")
+local original_reveal = yap.reveal_call
+local inspected
+yap.reveal_call = function(path, call)
+  inspected = { path = path, call = call }
+end
+for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
+  if line:find("Allowed  bash echo sub", 1, true) then
+    vim.api.nvim_win_set_cursor(0, { i, 0 })
+    break
+  end
+end
+vim.api.nvim_feedkeys("i", "mtx", false)
+assert(inspected and inspected.path == child_path, "settled child inspection opened parent transcript")
+assert(
+  inspected.call.id == "sub-settled-call" and inspected.call.occurrence == 2,
+  "settled child inspected latest call"
+)
+yap.reveal_call = original_reveal
 
 guard.toggle(parent) -- close
 state.auto_accept[parent] = nil

@@ -11,7 +11,7 @@ for i = 1, 31 do
   guard.record_result(a, {
     id = "r" .. i,
     tool = "bash",
-    command = '{"command":"echo"}',
+    command = vim.json.encode({ command = "echo resolved-" .. i }),
     reason = "resolved-" .. i,
   }, true)
 end
@@ -44,23 +44,25 @@ for _ in text:gmatch("resolved%-%d+") do
   n = n + 1
 end
 assert(n == 30, "expected 30 settled rows, got " .. n)
+assert(not text:match("resolved%-1%f[%D]"), "oldest settled row was not capped")
+assert(text:find("resolved-31", 1, true), "newest settled row was capped")
 
 -- A settled row recorded after the board is open shows on the next touch.
 guard.record_result(a, {
   id = "r32",
   tool = "bash",
-  command = "{}",
+  command = '{"command":"echo new-decision"}',
   reason = "new-decision",
 }, false)
 guard.touch(a)
 text = th.lines(board)
 assert(text:find("new-decision", 1, true), "new decision not reflected in board: " .. text)
-assert(text:find("b-history", 1, true), "global board is missing B history")
+assert(text:find("bash echo b", 1, true), "global board is missing B history")
 local histories = state.settled_approvals
 assert(#histories[vim.b[a].yap_path] == 30, "A history cap changed")
 assert(#histories[vim.b[b].yap_path] == 1, "A cap changed B history storage")
 guard.toggle(b)
-assert(th.lines(guard.buf(b)):find("b-history", 1, true), "A cap dropped B's history")
+assert(th.lines(guard.buf(b)):find("bash echo b", 1, true), "A cap dropped B's history")
 guard.toggle(b)
 
 guard.toggle(a) -- close
