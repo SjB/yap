@@ -166,7 +166,7 @@ local function ensure_board(owner)
     return boards[owner]
   end
   local buf = util.find_or_create_buffer(BOARD_NAME .. " #" .. owner, false, true)
-  local board = { buf = buf, collapsed = {}, approval_open = {} }
+  local board = { buf = buf, collapsed = {}, approval_open = {}, earlier_open = {} }
   boards[owner] = board
   vim.b[buf].yap_owner = owner
   vim.bo[buf].bufhidden = "hide"
@@ -175,9 +175,7 @@ local function ensure_board(owner)
   vim.api.nvim_create_autocmd("CursorMoved", {
     buf = buf,
     callback = function()
-      if vim.o.laststatus == 0 or vim.o.laststatus == 3 then
-        M.request_refresh()
-      end
+      M.request_refresh()
     end,
   })
   return board
@@ -354,6 +352,48 @@ local function render(board)
   end
 
   local roots = work.rows()
+  local selected_keys = {}
+  for _, window in ipairs(vim.fn.win_findbuf(buf)) do
+    local row = board.rows and board.rows[vim.api.nvim_win_get_cursor(window)[1]]
+    if row then
+      local ancestry, key, grouped = {}, row.key, false
+      while key do
+        ancestry[#ancestry + 1] = key
+        grouped = grouped or key:sub(-8) == ":earlier"
+        key = board.parents and board.parents[key]
+      end
+      if not grouped then
+        for _, ancestor in ipairs(ancestry) do
+          selected_keys[ancestor] = true
+        end
+      end
+    end
+  end
+  local function group_children(node)
+    local current, earlier = {}, {}
+    for _, child in ipairs(node.children) do
+      if child.kind == "session" or child.kind == "earlier" then
+        group_children(child)
+      end
+      local target = child.earlier and not selected_keys[child.key] and earlier or current
+      target[#target + 1] = child
+    end
+    if #earlier > 0 then
+      local key = node.key .. ":earlier"
+      current[#current + 1] = {
+        key = key,
+        kind = "earlier",
+        owner = node.owner,
+        depth = node.depth + 1,
+        text = "Earlier subagents · " .. #earlier,
+        children = earlier,
+      }
+    end
+    node.children = current
+  end
+  for _, root in ipairs(roots) do
+    group_children(root)
+  end
   local win = vim.fn.win_findbuf(buf)[1]
   local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local glyphs = require("harness.ui.picker").glyphs()
@@ -364,7 +404,16 @@ local function render(board)
       visible[vim.api.nvim_win_get_buf(win)] = true
     end
   end
-  local function measure(node)
+  local function measure(node, group_depth)
+    group_depth = group_depth or 0
+    if node.kind == "earlier" then
+      if board.earlier_open[node.key] then
+        for _, child in ipairs(node.children) do
+          measure(child, group_depth + 1)
+        end
+      end
+      return
+    end
     node.state_text = glyphs[node.status] or ""
     node.activity_text = node.activity or ""
     if node.auto_accept then
@@ -374,7 +423,7 @@ local function render(board)
     name_width = math.max(
       name_width,
       vim.fn.strdisplaywidth(node.text)
-        + node.depth * 2
+        + (node.depth + group_depth) * 2
         + 2
         + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) + 2 or 0)
     )
@@ -383,8 +432,8 @@ local function render(board)
     time_width = math.max(time_width, vim.fn.strdisplaywidth(node.elapsed or ""))
     if not board.collapsed[node.key] then
       for _, child in ipairs(node.children) do
-        if child.kind == "session" then
-          measure(child)
+        if child.kind == "session" or child.kind == "earlier" then
+          measure(child, group_depth)
         end
       end
     end
@@ -411,13 +460,35 @@ local function render(board)
   board.approval_lines, board.root_lines, board.parents = {}, {}, {}
   local function emit_node(node, parent_key, rail, last)
     rail = rail or ""
+    if node.kind == "earlier" then
+      local expanded = board.earlier_open[node.key]
+      emit_row(node, {
+        {
+          text = string.rep(" ", status_width + 2)
+            .. rail
+            .. (last and "└─ " or "├─ ")
+            .. (expanded and CHEV_OPEN or CHEV_CLOSED)
+            .. " "
+            .. node.text,
+          hl = HL.history,
+        },
+      }, {})
+      board.parents[node.key] = parent_key
+      if expanded then
+        local next_rail = rail .. (last and "  " or "│ ")
+        for i, child in ipairs(node.children) do
+          emit_node(child, node.key, next_rail, i == #node.children)
+        end
+      end
+      return
+    end
     node.path = node.path or (node.buf and vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
     node.call = node.kind == "activity" and state.last_tool_call[node.buf] or nil
     local collapsed = board.collapsed[node.key]
     local settled = node.depth == 0 and node.path and state.settled_approvals[node.path] or {}
     local expandable = state.pending_approvals[node.buf] ~= nil or #settled > 0
     for _, child in ipairs(node.children) do
-      expandable = expandable or child.kind == "session"
+      expandable = expandable or (child.kind == "session" or child.kind == "earlier")
     end
     local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
     local disclosure = expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " "
@@ -479,7 +550,7 @@ local function render(board)
         local segs, detail = pending_lines(row, board.approval_open[row.key] == true)
         local has_next = #settled > 0
         for _, child in ipairs(node.children) do
-          has_next = has_next or child.kind == "session"
+          has_next = has_next or (child.kind == "session" or child.kind == "earlier")
         end
         table.insert(segs, 1, { text = detail_indent .. "  " .. (has_next and "├─ " or "└─ "), hl = HL.meta })
         for _, segments in ipairs(detail) do
@@ -493,7 +564,7 @@ local function render(board)
     end
     local children = {}
     for _, child in ipairs(node.children) do
-      if child.kind == "session" then
+      if child.kind == "session" or child.kind == "earlier" then
         children[#children + 1] = child
       end
     end
@@ -670,10 +741,14 @@ local function install_keymaps(owner, board)
     for _, line in ipairs(help_lines) do
       width = math.max(width, vim.fn.strdisplaywidth(line))
     end
-    local height = math.min(#help_lines, math.max(1, pos[1] - 2))
+    local height = math.min(#help_lines, math.max(1, vim.o.lines - vim.o.cmdheight - 3))
+    local row = pos[1] - height - 2
+    if row < 0 then
+      row = math.max(0, math.min(pos[1], vim.o.lines - vim.o.cmdheight - height - 2))
+    end
     vim.api.nvim_win_set_config(help_win, {
       relative = "editor",
-      row = math.max(0, pos[1] - height - 2),
+      row = row,
       col = math.min(pos[2], math.max(0, vim.o.columns - width - 2)),
       width = math.max(1, math.min(width, vim.o.columns - 2)),
       height = height,
@@ -739,7 +814,10 @@ local function install_keymaps(owner, board)
 
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
-    if row and row.kind == "approval" then
+    if row and row.kind == "earlier" then
+      board.earlier_open[row.key] = not board.earlier_open[row.key]
+      M.touch(owner)
+    elseif row and row.kind == "approval" then
       board.approval_open[row.key] = not board.approval_open[row.key]
       M.touch(owner)
     elseif row and row.kind == "session" and row.expandable then

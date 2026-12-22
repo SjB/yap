@@ -1235,7 +1235,16 @@ Guard preserves its selection and collapsed branches.
 
 ? opens nonfocusable shortcut help. It stays open during board refreshes and
 cursor movement; press ? again, Esc, or leave Guard to close it. It opens
-above Guard at its left edge and follows resizing, clamped to the screen.
+above Guard at its left edge when space permits, otherwise as a full popup
+over the panel. It follows resizing and is clamped to the screen.
+
+Completed children from earlier parent turns sit under a muted “Earlier
+subagents · N” branch, collapsed initially. Tab/za toggles ordinary lines,
+not native folds: no fold background or italic label. Current-turn children
+stay visible after finishing until the next turn. Running, failed and
+approval-blocked children (and their ancestors) never enter this group.
+Saved finished children start in the earlier group. The selected child stays
+in place until the cursor leaves it; expansion choices survive refreshes.
 
 Only rows with expandable content have a disclosure arrow. <Tab> and za
 expand or collapse those rows; <CR> opens the transcript, never expands.

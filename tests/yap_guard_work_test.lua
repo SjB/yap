@@ -66,10 +66,13 @@ local function roots()
   end
   return out
 end
+select("Earlier subagents · 1")
+key("<Tab>")
 assert(#roots() == 2, "expected two global roots")
 select("work-alpha")
 local _, child_line = row("work-scout")
 local _, nested_line = row("work-nested")
+assert(nested_line, "missing expanded nested child:\n" .. th.lines(board))
 assert(
   child_line:find("└─ " .. yap.config.icons.approval .. " ▾ work-scout", 1, true)
     and nested_line:find("  └─ " .. yap.config.icons.idle .. "   work-nested", 1, true),

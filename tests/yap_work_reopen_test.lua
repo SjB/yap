@@ -44,6 +44,8 @@ assert(#node.children == 1 and child.text == "scout")
 assert(child.buf == nil and child.path == child_path and child.status == "done")
 assert(child.owner == parent and child.auto_accept == nil and child.depth == 1)
 assert(child.activity == "" and child.elapsed == "")
+assert(child.earlier == true and child.children[1].earlier == true, "saved descendants default to earlier")
+assert(node.earlier == false, "roots are never earlier")
 assert(child.children[1].text == "nested" and child.children[1].depth == 2)
 assert(child.children[1].owner == parent)
 assert(vim.fn.bufnr(child_path) == -1 and vim.fn.bufnr(nested_path) == -1, "discovery allocated child buffers")
@@ -76,6 +78,16 @@ end
 local function key(keys)
   vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
 end
+local function expand_earlier()
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
+    if line:find("▸ Earlier subagents", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { i, 0 })
+      key("<Tab>")
+      return expand_earlier()
+    end
+  end
+end
+expand_earlier()
 select_child()
 local reveal, inspected = yap.reveal_call, nil
 yap.reveal_call = function(path)
@@ -99,18 +111,23 @@ local grandchild = assert(buffers.open(nested_path))
 assert(tree().children[1].buf == nil and tree().children[1].children[1].buf == grandchild)
 vim.api.nvim_buf_delete(grandchild, { force = true })
 -- Opening a discovered child replaces metadata, not an additional row.
+state.running[parent] = { started_at = vim.uv.now() }
 local live_child = assert(buffers.open(child_path))
 node = tree()
+assert(node.children[1].earlier == true, "opening a saved child during a turn must not make it current")
 assert(#node.children == 1 and node.children[1].buf == live_child)
 assert(node.children[1].owner == parent and node.children[1].children[1].path == nested_path)
 assert(node.children[1].children[1].buf == nil)
+state.running[parent] = nil
+assert(tree().children[1].earlier == true)
 -- A loaded saved child and an unloaded metadata grandchild must render together.
 guard.toggle(parent)
 board = assert(guard.buf(parent))
+expand_earlier()
 local rendered = table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n")
 assert(
   rendered:find("scout", 1, true) and rendered:find("nested", 1, true),
-  "Guard lost mixed loaded/saved descendants"
+  "Guard lost mixed loaded/saved descendants:\n" .. rendered
 )
 select_child()
 guard.touch(parent)
@@ -145,6 +162,7 @@ parent = assert(buffers.open(parent_path))
 assert(#tree().children == 1 and tree().children[1].buf == live_child)
 guard.toggle(parent)
 board = assert(guard.buf(parent))
+expand_earlier()
 select_child()
 guard.touch(parent)
 assert(vim.api.nvim_get_current_buf() == board, "reopened loaded child Guard refresh changed buffers")

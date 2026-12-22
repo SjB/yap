@@ -38,7 +38,7 @@ local function row(label)
       return i, line
     end
   end
-  error("missing row: " .. label)
+  error("missing row: " .. label .. "\n" .. th.lines(board))
 end
 local function row_text(label)
   local _, text = row(label)
@@ -80,6 +80,17 @@ local function same_help()
   assert(config.row + config.height + 2 <= position[1], "help overlaps Guard instead of sitting above it")
   assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == board, "help took focus")
 end
+same_help()
+-- A tall Guard leaves too little room above it: use a complete overlay instead.
+local guard_height = vim.api.nvim_win_get_height(win)
+vim.api.nvim_win_set_height(win, vim.o.lines - 6)
+vim.api.nvim_exec_autocmds("WinResized", {})
+local tight = vim.api.nvim_win_get_config(popup)
+assert(tight.height == vim.api.nvim_buf_line_count(help_buf), "help collapsed to its first heading")
+assert(tight.row + tight.height + 2 <= vim.o.lines - vim.o.cmdheight, "help extends below the screen")
+assert(vim.api.nvim_get_current_win() == win, "help fallback stole focus")
+vim.api.nvim_win_set_height(win, guard_height)
+vim.api.nvim_exec_autocmds("WinResized", {})
 same_help()
 assert(vim.api.nvim_win_get_position(win)[2] > 0, "help anchor fixture needs an offset Guard")
 for _, columns in ipairs({ 220, 180, 200 }) do
@@ -182,6 +193,10 @@ local function visibility(r, c, o)
   end, "wrong visibility title highlights: " .. th.lines(board), 2000, 20)
   selected("visibility-other", 4)
 end
+select("visibility-other", 4)
+guard.touch()
+select("Earlier subagents · 1")
+key("<Tab>")
 select("visibility-other", 4)
 visibility(false, false, false)
 vim.api.nvim_win_set_buf(editing, root)

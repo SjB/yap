@@ -71,6 +71,8 @@ local function check_open(target)
   assert(vim.api.nvim_get_current_win() == boardwin, "scratch close did not return to Guard")
   assert(#vim.api.nvim_tabpage_list_wins(0) == count, "scratch close left its window open")
 end
+select("Earlier subagents · 2")
+key("<Tab>")
 for _, open_key in ipairs({ "s", (vim.g.mapleader or "\\") .. "j" }) do
   for _, target in ipairs({ { "scratch-selected", selected }, { "live-scout", child } }) do
     select(target[1])

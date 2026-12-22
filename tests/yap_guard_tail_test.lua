@@ -34,7 +34,7 @@ local function select(label)
       return
     end
   end
-  error("missing row: " .. label)
+  error("missing row: " .. label .. "\n" .. th.lines(board))
 end
 local function hints()
   return vim.api.nvim_eval_statusline(vim.wo[win].statusline, { winid = win }).str
@@ -50,6 +50,8 @@ local function check_open(target)
   key("q")
   assert(vim.api.nvim_get_current_win() == win, "closing output did not return to Guard")
 end
+select("Earlier subagents · 1")
+key("<Tab>")
 select("output-invoking")
 assert(hints():find("t output", 1, true), "loaded empty session lacks output hint")
 local before_output = yap.tail_buffer(invoking)

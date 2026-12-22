@@ -629,6 +629,14 @@ title. Current activity combines the live tool or phase with pending markers;
 elapsed time appears only while running. Activity and time columns fit their
 content rather than stretching across the window, and empty columns disappear
 entirely. Narrow windows prioritize title and state, dropping time first. Guard shows no cost or context usage and adds no layout configuration.
+Completed children from earlier parent turns sit under a muted “Earlier
+subagents · N” branch, collapsed initially. Tab/za toggles ordinary lines,
+not native folds: no fold background or italic label. Current-turn children
+stay visible after finishing until the next turn. Running, failed and
+approval-blocked children (and their ancestors) never enter this group.
+Saved finished children start in the earlier group. The selected child stays
+in place until the cursor leaves it; expansion choices survive refreshes.
+
 Row order stays stable; state changes never trigger automatic sorting.
 A bold, accent-coloured title marks the exact session or subagent transcript
 shown in a normal window in the current tab. Utility windows, floats and transcripts
@@ -687,7 +695,8 @@ shortcut still opens an empty tail. The contextual footer contains only `r` appr
 approvals), and `?` help. The help popup lists the remaining shortcuts and labels
 `a` session auto-accept as dangerous. Help is a nonfocusable float that survives
 board redraws, timer ticks and cursor movement. `?` or Esc closes it; leaving Guard also closes it. Help is anchored above
-Guard at its left edge, clamped to screen space, and follows window resizing. `a` toggles
+Guard at its left edge when there is room; otherwise it overlays the panel
+using available screen height instead of collapsing to a single heading. It follows resizing. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
 lifetime and inherits to children as before, never to unrelated sessions.

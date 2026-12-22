@@ -60,10 +60,22 @@ local function selection(board, title, col)
   )
 end
 
+local function expand_earlier(board)
+  for i, text in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
+    if text:find("▸ Earlier subagents", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { i, 0 })
+      key("<Tab>")
+      return expand_earlier(board)
+    end
+  end
+end
+
 guard.toggle(a)
 local board_a = guard.buf(a)
 visible(board_a, tab_a)
+expand_earlier(board_a)
 local _, first_text = row(board_a, "first-child")
+assert(row(board_a, "nested-child"), "missing expanded nested child:\n" .. th.lines(board_a))
 local _, nested_text = row(board_a, "nested-child")
 local _, last_text = row(board_a, "last-child")
 assert(
@@ -71,13 +83,15 @@ assert(
   "non-last child lacks branch connector"
 )
 assert(
-  nested_text:find("│ └─ " .. yap.config.icons.idle .. "   nested-child", 1, true),
+  nested_text:find("│   └─ " .. yap.config.icons.idle .. "   nested-child", 1, true),
   "nested child lacks ancestor rail and end connector"
 )
 assert(last_text:find("└─ " .. yap.config.icons.idle .. "   last-child", 1, true), "last child lacks end connector")
 for _, text in ipairs(vim.api.nvim_buf_get_lines(board_a, 0, -1, false)) do
   assert(text ~= "", "Guard has a blank separator")
-  if text:find("─", 1, true) then
+  if text:find("Earlier subagents", 1, true) then
+    assert(text:find("─ ▾ Earlier subagents", 1, true), "earlier group lacks an open disclosure")
+  elseif text:find("─", 1, true) then
     assert(text:find("─ " .. yap.config.icons.idle .. " ", 1, true), "child status must follow connector")
     assert(text:find(yap.config.icons.idle, 1, true) > 1, "child status leaked into root status column")
   else
@@ -139,6 +153,8 @@ guard.toggle(b)
 local board_b = guard.buf(b)
 assert(board_b and board_b ~= board_a, "owners lost independent persistent buffers")
 visible(board_b, tab_a)
+assert(row(board_b, "Earlier subagents"), "B lost A's descendants")
+expand_earlier(board_b)
 assert(row(board_b, "first-child"), "A collapse leaked into B projection")
 select(board_b, "last-child", 3)
 guard.toggle(first) -- a child of A must still close visible B

@@ -8,6 +8,17 @@ local frontmatter = require("harness.model.frontmatter")
 local paths = require("harness.path")
 local remembered = {}
 local discovered = {}
+local observed_turns = {}
+
+local function observe_turn(parent)
+  local turn = state.running[parent]
+  local observed = observed_turns[parent]
+  if turn and (not observed or observed.turn ~= turn or observed.started_at ~= turn.started_at) then
+    observed = { turn = turn, started_at = turn.started_at }
+    observed_turns[parent] = observed
+  end
+  return observed
+end
 
 local function loaded(buf)
   return type(buf) == "number" and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap
@@ -15,10 +26,31 @@ end
 
 --- Retain a child's identity and outcome, never its conversation or tool history.
 function M.remember(child, parent)
+  local generation = observe_turn(parent)
+  local previous = remembered[child]
+  local path = session.display_path(child)
+  if not previous then
+    for _, meta in pairs(remembered) do
+      if meta.parent == parent and meta.path == path then
+        previous = meta
+        break
+      end
+    end
+    for _, children in pairs(discovered) do
+      if path and children[vim.fs.normalize(path)] then
+        generation = nil
+        break
+      end
+    end
+  end
+  if previous then
+    generation = previous.generation
+  end
   remembered[child] = {
+    generation = generation,
     parent = parent,
     label = vim.b[child].yap_agent or session.live_label(child, parent),
-    path = session.display_path(child),
+    path = path,
     project = vim.b[child].yap_project_cwd,
     status = picker.state(child),
   }
@@ -73,6 +105,7 @@ end
 --- Release retained children when their parent closes (also safe for a child).
 function M.forget(buf)
   discovered[buf] = nil
+  observed_turns[buf] = nil
   local meta = remembered[buf]
   if not meta or not loaded(meta.parent) then
     remembered[buf] = nil
@@ -141,7 +174,8 @@ local function details(node, parent)
 end
 
 --- Ordered nested nodes: {key, kind, buf?, depth, text, hl?, children}.
---- Session nodes also expose status and (roots only) auto_accept. Roots and
+--- Session nodes also expose status, earlier (old settled children without
+--- attention-needed descendants), and (roots only) auto_accept. Roots and
 --- siblings sort by buffer ID, then saved path; current activities precede child sessions.
 --- No windows, filesystem reads, timers, or finished tool history.
 function M.rows()
@@ -153,6 +187,7 @@ function M.rows()
       fm = fm or {}
       if vim.b[buf].yap_kind ~= "eval" and fm.kind ~= "eval" then
         open[buf] = fm
+        observe_turn(buf)
         local path = vim.b[buf].yap_path or session.display_path(buf)
         by_dir[vim.fs.normalize(vim.fn.fnamemodify(path, ":h"))] = buf
         by_path[vim.fs.normalize(path)] = buf
@@ -236,12 +271,14 @@ function M.rows()
     if not parent then
       node.auto_accept = state.auto_accept[buf] == true
     end
+    local needs_attention = status == "running" or status == "approval" or status == "error"
     if open[buf] then
       details(node, parent)
     end
     for _, child in ipairs(ids) do
       if parents[child] == buf then
-        local child_node = build(child, depth + 1, owner)
+        local child_node, child_attention = build(child, depth + 1, owner)
+        needs_attention = needs_attention or child_attention
         node.children[#node.children + 1] = child_node
         if child_node.status == "approval" then
           node.status = "approval"
@@ -268,7 +305,12 @@ function M.rows()
     if approval then
       node.activity = (approval.tool or "tool") .. " approval" .. (node.activity ~= "" and "; " .. node.activity or "")
     end
-    return node
+    local settled = status == "done" or status == "stopped" or status == "waiting" or status == "idle"
+    node.earlier = parent ~= nil
+      and settled
+      and not needs_attention
+      and (not meta or meta.generation == nil or meta.generation ~= observed_turns[parent])
+    return node, needs_attention
   end
   for _, buf in ipairs(ids) do
     if not parents[buf] then

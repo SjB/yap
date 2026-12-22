@@ -111,6 +111,70 @@ state.sessions[parent] = true
 work.forget(parent)
 assert(not find(work.rows()[1].children, child))
 
+-- Turn grouping is metadata only; repeated redraws must retain creation identity.
+local grouping = buffer("grouping")
+state.running[grouping] = { started_at = 100 }
+local current = buffer("current", "worker")
+vim.b[current].yap_subagent_parent = grouping
+work.remember(current, grouping)
+state.awaiting[current] = true
+local function grouped(buf)
+  local root = assert(find(work.rows(), grouping))
+  return assert(find(root.children, buf))
+end
+assert(grouped(current).earlier == false)
+state.running[grouping] = nil
+assert(grouped(current).earlier == false, "completion must not discard the parent's generation")
+work.remember(current, grouping)
+assert(grouped(current).earlier == false)
+state.running[grouping] = { started_at = 200 }
+assert(grouped(current).earlier == true, "next parent turn must age completed children")
+work.remember(current, grouping)
+assert(grouped(current).earlier == true, "remember must not reassign the creation turn")
+local next_child = buffer("next-current", "worker")
+vim.b[next_child].yap_subagent_parent = grouping
+state.awaiting[next_child] = true
+work.remember(next_child, grouping)
+assert(grouped(next_child).earlier == false)
+state.running[grouping] = nil
+assert(grouped(next_child).earlier == false)
+state.running[grouping] = { started_at = 300 }
+for _, status in ipairs({ "done", "stopped", "waiting", "idle" }) do
+  state.awaiting[current] = status == "done" or status == "waiting" or nil
+  state.stopped[current] = status == "stopped" or nil
+  vim.b[current].yap_agent = status ~= "waiting" and "worker" or nil
+  local node = grouped(current)
+  assert(node.status == status and node.earlier == true, status .. " should be earlier")
+end
+for _, status in ipairs({ "running", "approval", "error" }) do
+  state.running[current] = status == "running" and {} or nil
+  state.pending_approvals[current] = status == "approval" and {} or nil
+  state.errors[current] = status == "error" and "failed" or nil
+  assert(grouped(current).earlier == false, status .. " needs attention")
+end
+state.running[current], state.pending_approvals[current], state.errors[current] = nil, nil, nil
+local descendant = buffer("attention-descendant", "worker")
+vim.b[descendant].yap_subagent_parent = current
+local deep = buffer("deep-attention", "worker")
+vim.b[deep].yap_subagent_parent = descendant
+for _, status in ipairs({ "running", "approval", "error" }) do
+  state.running[deep] = status == "running" and {} or nil
+  state.pending_approvals[deep] = status == "approval" and {} or nil
+  state.errors[deep] = status == "error" and "failed" or nil
+  local node = grouped(current)
+  assert(node.earlier == false, "old ancestor must retain nested " .. status)
+  assert(find(node.children, descendant).earlier == false)
+end
+state.running[deep], state.pending_approvals[deep], state.errors[deep] = nil, nil, nil
+assert(grouped(current).earlier == true)
+-- A reused running table with a new start time is also a new turn.
+state.running[grouping].started_at = 400
+assert(grouped(next_child).earlier == true)
+for _, buf in ipairs({ grouping, current, next_child, descendant, deep }) do
+  state.sessions[buf] = nil
+  work.forget(buf)
+end
+
 local eval = buffer("eval")
 vim.b[eval].yap_kind = "eval"
 local ordinary = vim.api.nvim_create_buf(false, true)
