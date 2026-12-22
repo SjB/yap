@@ -66,11 +66,9 @@ check("content-sized columns", function()
   assert(col(scout, "R! Running") == status_col and col(beta, "I! Idle") == status_col, "state alignment differs")
   assert(col(alpha, "bash") == status_col + #"R! Running" + 2, "activity column stretched")
   assert(col(scout, "read") == col(alpha, "bash"), "activity misaligned")
-  local elapsed = assert(alpha:match("(%d+[smh])%s+/project/root$"), "elapsed/project missing or reversed")
+  local elapsed = assert(alpha:match("(%d+[smh])$"), "running time missing")
   assert(col(alpha, elapsed) == col(alpha, "bash") + #"bash" + 2, "time column stretched")
-  assert(col(alpha, "/project/root") == col(alpha, elapsed) + vim.fn.strdisplaywidth(elapsed) + 2, "project stretched away from time")
-  assert(col(scout, "/project/child") == col(alpha, "/project/root"), "child project misaligned")
-  assert(not beta:match("%d+[smh]%s+/project/other$"), "idle session has elapsed time")
+  assert(not th.lines(board):find("/project/", 1, true), "Guard must not show project paths")
   for _, line in ipairs(lines()) do
     assert(not line:match("%s$"), "row has trailing padding: " .. vim.inspect(line))
     assert(not line:find("[", 1, true), "row has ID chip")
@@ -82,7 +80,7 @@ check("responsive thresholds", function()
     vim.o.columns = width
     guard.touch()
     local _, alpha = row("layout-alpha")
-    assert((alpha:find("/project/root", 1, true) ~= nil) == (width >= 70), "project threshold incorrect at " .. width)
+    assert(not alpha:find("/project/root", 1, true), "project path shown")
     assert((alpha:match("%d+[smh]") ~= nil) == (width >= 85), "elapsed threshold incorrect at " .. width)
     assert(alpha:find("R! Running", 1, true), "narrow layout lost configured icon/state")
   end
@@ -104,31 +102,37 @@ end)
 fm.update(a, { description = "layout-alpha" })
 vim.o.columns = 240
 guard.touch()
-check("finished child retains own cwd", function()
+check("finished child has no path", function()
   state.running[child], state.live[child] = nil, nil
   state.awaiting[child] = true
   guard.touch()
   local _, loaded = row("scout")
   assert(loaded:find("D! Done", 1, true), "finished loaded child lost state")
-  assert(loaded:match("/project/child$"), "loaded child uses parent's cwd")
+  assert(not loaded:find("/project/", 1, true), "loaded child shows path")
   work.remember(child, a)
   vim.api.nvim_buf_delete(child, { unload = true, force = true })
   guard.touch()
   local _, unloaded = row("scout")
   assert(unloaded:find("D! Done", 1, true), "unloaded child lost finished state")
-  assert(unloaded:match("/project/child$"), "remembered child lost originating cwd")
+  assert(not unloaded:find("/project/", 1, true), "remembered child shows path")
 end)
 check("selection survives default reason insertion", function()
   local before = row("layout-beta")
   vim.api.nvim_win_set_cursor(win, { before, 5 })
   state.pending_approvals[a] = {
-    id = "layout-reason", tool = "bash", command = '{"command":"echo target"}', reason = "initial reason visible",
+    id = "layout-reason",
+    tool = "bash",
+    command = '{"command":"echo target"}',
+    reason = "initial reason visible",
   }
   guard.touch()
   assert(lines()[1]:find("A! Needs you", 1, true), "approval icon/state missing")
   assert(row("initial reason visible") == row("echo target") + 1, "new reason not visible by default")
   assert(row("layout-beta") == before + 2, "fixture did not insert target and reason")
-  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { row("layout-beta"), 5 }), "reason insertion changed selected session or column")
+  assert(
+    vim.deep_equal(vim.api.nvim_win_get_cursor(win), { row("layout-beta"), 5 }),
+    "reason insertion changed selected session or column"
+  )
   assert(vim.api.nvim_get_current_win() == win, "insertion stole focus")
   vim.api.nvim_win_set_cursor(win, { row("initial reason visible"), 4 })
   key("<Tab>")
@@ -157,6 +161,7 @@ check("empty optional columns disappear", function()
   local _, alpha = row("layout-alpha")
   local _, beta = row("layout-beta")
   assert(alpha:match("I! Idle$") and beta:match("I! Idle$"), "empty columns leave trailing cells")
+  assert(row("layout-beta") == row("layout-alpha") + 1, "single-row sessions have a blank separator")
   assert(col(alpha, "I! Idle") == 16, "empty activity/time/project columns affect title measurement")
 end)
 state.running[a], state.running[child] = nil, nil

@@ -618,16 +618,14 @@ it toggles a visible Guard in the current tab or opens a board below the current
 window using the first open session. With no open sessions it reports that fact
 without opening an empty panel. Every board projects the same read-only overview
 of all open sessions in this Neovim. Session and subagent rows form an aligned table
-without headings or row IDs, with one blank line between roots. Titles use at most
+without headings or row IDs, with a blank line around multi-row session groups only. Titles use at most
 45 display columns and shrink with the window. The configured status icon and a
 short state follow the title: Running, Ready, Done, Needs you, Failed, Stopped or
-Idle. Project labels come from each session's originating cwd and appear on root
-and child rows. Children use their assigned name instead of a redundant generated
+Idle. Project paths are not displayed. Children use their assigned name instead of a redundant generated
 title. Current activity combines the live tool or phase with pending markers;
 elapsed time appears only while running. Activity and time columns fit their
 content rather than stretching across the window, and empty columns disappear
-entirely. Narrow windows prioritize title and state, dropping time and project
-first. Guard shows no cost or context usage and adds no layout configuration.
+entirely. Narrow windows prioritize title and state, dropping time first. Guard shows no cost or context usage and adds no layout configuration.
 Row order stays stable; state changes never trigger automatic sorting.
 An accent-coloured dot in the fixed left gutter and an accented title mark the exact session or subagent transcript
 shown in a normal window in the current tab. Utility windows, floats and transcripts

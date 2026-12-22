@@ -341,7 +341,7 @@ local function render(board)
     stopped = "Stopped",
     idle = "Idle",
   }
-  local name_width, status_width, activity_width, time_width, project_width = 0, 0, 0, 0, 0
+  local name_width, status_width, activity_width, time_width = 0, 0, 0, 0
   local visible = {}
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if vim.api.nvim_win_get_config(win).relative == "" then
@@ -350,7 +350,6 @@ local function render(board)
   end
   local function measure(node)
     node.state_text = (glyphs[node.status] or "") .. " " .. state_labels[node.status]
-    node.project_text = node.project and vim.fn.fnamemodify(node.project, ":~") or ""
     node.activity_text = node.activity or ""
     if node.auto_accept then
       node.activity_text = "AUTO-ACCEPT ON" .. (node.activity_text ~= "" and "; " .. node.activity_text or "")
@@ -359,7 +358,6 @@ local function render(board)
     status_width = math.max(status_width, vim.fn.strdisplaywidth(node.state_text))
     activity_width = math.max(activity_width, vim.fn.strdisplaywidth(node.activity_text))
     time_width = math.max(time_width, vim.fn.strdisplaywidth(node.elapsed or ""))
-    project_width = math.max(project_width, vim.fn.strdisplaywidth(node.project_text))
     if not board.collapsed[node.key] then
       for _, child in ipairs(node.children) do
         if child.kind == "session" then
@@ -372,17 +370,13 @@ local function render(board)
     measure(root)
   end
   name_width = math.min(45, name_width)
-  project_width = math.min(24, project_width)
   if width + 2 < 85 then
     time_width = 0
-  end
-  if width + 2 < 70 then
-    project_width = 0
   end
   local function extra(size)
     return size > 0 and size + 2 or 0
   end
-  local available = width - status_width - 2 - extra(time_width) - extra(project_width)
+  local available = width - status_width - 2 - extra(time_width)
   name_width = math.min(name_width, math.max(8, math.floor(available * 0.6)))
   activity_width = math.min(activity_width, math.max(0, available - name_width - 2))
   local function cell(text, size)
@@ -417,7 +411,6 @@ local function render(board)
     end
     column(node.activity_text, activity_width)
     column(node.elapsed or "", time_width)
-    column(node.project_text, project_width)
     -- Keep alignment between populated columns, never pad the end of a row.
     while #summary > 0 do
       local last = summary[#summary]
@@ -467,11 +460,21 @@ local function render(board)
       end
     end
   end
+  local previous_expanded = false
   for i, node in ipairs(roots) do
-    if i > 1 then
+    local expanded = false
+    if not board.collapsed[node.key] then
+      expanded = state.pending_approvals[node.buf] ~= nil
+        or #(node.path and state.settled_approvals[node.path] or {}) > 0
+      for _, child in ipairs(node.children) do
+        expanded = expanded or child.kind == "session"
+      end
+    end
+    if i > 1 and (previous_expanded or expanded) then
       emit_segments({})
     end
     emit_node(node)
+    previous_expanded = expanded
   end
 
   if #lines == 0 then

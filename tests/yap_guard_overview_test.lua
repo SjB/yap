@@ -76,7 +76,7 @@ assert(
 assert(alpha:find(yap.config.icons.running .. " Running", 1, true), "running icon/state missing")
 assert(beta:find(yap.config.icons.idle .. " Idle", 1, true), "idle icon/state missing")
 assert(alpha:find("bash; steer pending", 1, true), "combined activity missing")
-assert(alpha:match("%d+[smh]%s+%S"), "running session lacks elapsed time before project")
+assert(alpha:match("%d+[smh]$"), "running session lacks elapsed time before project")
 -- Leaves cannot expand; a completed reply uses the short Ready state.
 select("scout")
 local leaf_lines = lines()
@@ -86,10 +86,7 @@ assert(vim.api.nvim_win_get_cursor(win)[1] == ci, "leaf Tab moved selection")
 state.awaiting[b] = true
 guard.touch()
 local _, ready = row("overview-beta")
-assert(
-  ready:find(yap.config.icons.waiting .. " Ready", 1, true),
-  "completed reply is not Ready"
-)
+assert(ready:find(yap.config.icons.waiting .. " Ready", 1, true), "completed reply is not Ready")
 state.awaiting[b] = nil
 guard.touch()
 local text = th.lines(board)
@@ -116,7 +113,7 @@ local _, narrow_alpha = row("overview-alpha")
 assert(not narrow_alpha:match("%d+[smh]%s*$"), "narrow overview keeps elapsed time")
 vim.o.columns = 200
 guard.touch()
-assert(lines()[1]:match("%d+[smh]%s+%S"), "widening did not restore elapsed time")
+assert(lines()[1]:match("%d+[smh]$"), "widening did not restore elapsed time")
 
 -- Pending rows lead with the actual target and show their reason by default.
 state.pending_approvals[b] = {

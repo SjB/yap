@@ -1195,16 +1195,15 @@ GUARD BOARD                                              *yap-guard-board*
 <leader>g toggles the invoking session owner's guard board in its existing
 bottom drawer. Every board is a read-only overview of all open sessions in
 this Neovim. Session and subagent rows form an aligned table without headings
-or row IDs, with one blank line between roots. Titles use at most 45 display
+or row IDs, with a blank line around multi-row session groups only. Titles use at most 45 display
 columns and shrink with the window. The configured status icon and a short
 state follow the title: Running, Ready, Done, Needs you, Failed, Stopped or
-Idle. Project labels come from each session's originating cwd, on root and
-child rows. Children use their assigned name instead of a generated title.
+Idle. Project paths are not displayed. Children use their assigned name instead of a generated title.
 
 Current activity combines the live tool or phase with pending markers.
 Elapsed time appears only while running. Activity and time columns fit their
 content, not the full window; empty columns disappear entirely. Narrow
-windows prioritize title and state, dropping time and project first. Guard
+windows prioritize title and state, dropping time first. Guard
 shows no cost or context usage and needs no new layout configuration.
 State changes never automatically sort the rows.
 

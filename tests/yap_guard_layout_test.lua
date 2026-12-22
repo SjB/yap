@@ -9,11 +9,8 @@ local b = yap.new({ provider = "mock", model = "m1", description = "session B" }
 state.running[a] = {}
 guard.toggle(a)
 local empty_lines = vim.api.nvim_buf_get_lines(guard.buf(a), 0, -1, false)
-assert(#empty_lines == 3, "idle sessions should each have a root row")
-assert(
-  empty_lines[1]:match("^  %S") and empty_lines[2] == "" and empty_lines[3]:match("^  %S"),
-  "non-expandable roots must not have chevrons"
-)
+assert(#empty_lines == 2, "idle sessions should each have a root row")
+assert(empty_lines[1]:match("^  %S") and empty_lines[2]:match("^  %S"), "non-expandable roots must not have chevrons")
 assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "without approvals initial toggle should focus first root")
 guard.toggle(a)
 
