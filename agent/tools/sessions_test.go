@@ -143,9 +143,14 @@ func TestSessionsRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	for _, want := range []string{"Winbar fix", "hello world", "Fixed it.", "@user", "@assistant", "[tool: edit]"} {
+	for _, want := range []string{"Winbar fix", "hello world", "Fixed it.", "@user", "@assistant"} {
 		if !strings.Contains(r, want) {
 			t.Fatalf("read missing %q: %q", want, r)
+		}
+	}
+	for _, unwanted := range []string{"[tool:", "yap:tool", "\nok\n"} {
+		if strings.Contains(r, unwanted) {
+			t.Fatalf("tool call leaked into read: %q", r)
 		}
 	}
 	if strings.Contains(r, "secret thinking") {
@@ -398,7 +403,7 @@ func BenchmarkSessionsLongMessage(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		readMessages(doc, false)
+		readMessages(doc)
 	}
 }
 

@@ -729,7 +729,7 @@ claims that may be stale against current files or other live sources.
                    tool and thinking regions. Returns bounded snippets with
                    message numbers and source lines. `limit` defaults to 5
                    sessions and cannot exceed 20.
-  action="read"    Read prose with tools collapsed and thinking stripped.
+  action="read"    Read prose with tool calls omitted and thinking stripped.
                    Defaults to 7 messages, capped at 50. Use `around` with a
                    1-based message number for a centered read, or
                    `outline_only=true` to inspect structure (50 entries per
