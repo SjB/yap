@@ -9,12 +9,12 @@ local b = yap.new({ provider = "mock", model = "m1", description = "session B" }
 state.running[a] = {}
 guard.toggle(a)
 local empty_lines = vim.api.nvim_buf_get_lines(guard.buf(a), 0, -1, false)
-assert(#empty_lines == 5, "idle sessions should each have a root row")
+assert(#empty_lines == 3, "idle sessions should each have a root row")
 assert(
-  empty_lines[3]:match("^  %S") and empty_lines[4] == "" and empty_lines[5]:match("^  %S"),
+  empty_lines[1]:match("^  %S") and empty_lines[2] == "" and empty_lines[3]:match("^  %S"),
   "non-expandable roots must not have chevrons"
 )
-assert(vim.api.nvim_win_get_cursor(0)[1] == 3, "without approvals initial toggle should focus first root")
+assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "without approvals initial toggle should focus first root")
 guard.toggle(a)
 
 state.pending_approvals[a] = {
@@ -54,16 +54,17 @@ local function select(text)
 end
 local park, newest, auto, oldest =
   row("$ rm -rf /tmp/x"), row("Allowed  bash printf"), row("Auto-allowed  bash echo auto"), row("Denied  bash echo old")
+assert(row("park-a") == park + 1, "pending reason must be visible below its command")
 assert(park and newest and auto and oldest, "expected pending and history rows are missing")
 assert(park < newest and newest < auto and auto < oldest, "rows are not pending-first and latest-first")
 assert(lines()[newest - 1] == "  Recent approvals", "history needs its nested Recent approvals heading")
 assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
-assert(lines()[3]:match("^▾ "), "root with approvals lacks expansion control")
+assert(lines()[1]:match("^▾ "), "root with approvals lacks expansion control")
 assert(not lines()[park]:match("%[%d+%-%d+%]"), "pending row has a redundant ID chip")
 local collapsed = raw:gsub("%s+", " ")
 assert(lines()[newest] == "    Allowed  bash " .. collapsed, "history did not show the full collapsed raw command")
 assert(auto == newest + 1 and oldest == auto + 1, "history must use exactly one ordinary line per entry")
-assert(#lines() == 12, "history emitted unexpected detail lines")
+assert(#lines() == 11, "history emitted unexpected detail lines")
 for _, forbidden in ipairs({ "hist-new", "hist-auto", "hist-old", "hist-timeout", "ago", "Approved" }) do
   assert(not th.lines(board):find(forbidden, 1, true), "history exposes reason/age/old label: " .. forbidden)
 end
@@ -105,7 +106,7 @@ assert(vim.api.nvim_win_get_cursor(win)[1] == row("Allowed  bash printf"), "refr
 no_folds(win)
 
 -- Root collapse removes flat history, then refresh/reopen restores the same entries.
-vim.api.nvim_win_set_cursor(win, { 3, 0 })
+vim.api.nvim_win_set_cursor(win, { 1, 0 })
 key("<Tab>")
 assert(not row("Allowed  bash printf") and not row("$ rm -rf /tmp/x"), "root collapse kept approval rows")
 guard.touch(a)
@@ -114,7 +115,7 @@ guard.toggle(a)
 guard.toggle(a)
 win = vim.api.nvim_get_current_win()
 assert(not row("Allowed  bash printf"), "reopen forgot root collapse")
-vim.api.nvim_win_set_cursor(win, { 3, 0 })
+vim.api.nvim_win_set_cursor(win, { 1, 0 })
 key("<Tab>")
 assert(vim.deep_equal(lines(), before), "reexpand changed flat history")
 no_folds(win)

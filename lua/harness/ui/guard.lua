@@ -331,27 +331,57 @@ local function render(board)
   local roots = work.rows()
   local win = vim.fn.win_findbuf(buf)[1]
   local width = win and vim.api.nvim_win_get_width(win) or vim.o.columns
-  local name_width = math.max(16, math.min(48, math.floor(width * 0.45)))
-  local show_time = width >= 85
-  local picker = require("harness.ui.picker")
-  local glyphs = picker.glyphs()
-  local status_width = picker.icon_width(glyphs)
-  local activity_width = math.max(8, width - name_width - status_width - 5 - (show_time and 8 or 0))
+  local glyphs = require("harness.ui.picker").glyphs()
+  local state_labels = {
+    running = "Running",
+    waiting = "Ready",
+    done = "Done",
+    approval = "Needs you",
+    error = "Failed",
+    stopped = "Stopped",
+    idle = "Idle",
+  }
+  local name_width, status_width, activity_width, time_width, project_width = 0, 0, 0, 0, 0
+  local function measure(node)
+    node.state_text = (glyphs[node.status] or "") .. " " .. state_labels[node.status]
+    node.project_text = node.project and vim.fn.fnamemodify(node.project, ":~") or ""
+    node.activity_text = node.activity or ""
+    if node.auto_accept then
+      node.activity_text = "AUTO-ACCEPT ON" .. (node.activity_text ~= "" and "; " .. node.activity_text or "")
+    end
+    name_width = math.max(name_width, vim.fn.strdisplaywidth(node.text) + node.depth * 2 + 2)
+    status_width = math.max(status_width, vim.fn.strdisplaywidth(node.state_text))
+    activity_width = math.max(activity_width, vim.fn.strdisplaywidth(node.activity_text))
+    time_width = math.max(time_width, vim.fn.strdisplaywidth(node.elapsed or ""))
+    project_width = math.max(project_width, vim.fn.strdisplaywidth(node.project_text))
+    if not board.collapsed[node.key] then
+      for _, child in ipairs(node.children) do
+        if child.kind == "session" then
+          measure(child)
+        end
+      end
+    end
+  end
+  for _, root in ipairs(roots) do
+    measure(root)
+  end
+  name_width = math.min(45, name_width)
+  project_width = math.min(24, project_width)
+  if width < 85 then
+    time_width = 0
+  end
+  if width < 70 then
+    project_width = 0
+  end
+  local function extra(size)
+    return size > 0 and size + 2 or 0
+  end
+  local available = width - status_width - 2 - extra(time_width) - extra(project_width)
+  name_width = math.min(name_width, math.max(8, math.floor(available * 0.6)))
+  activity_width = math.min(activity_width, math.max(0, available - name_width - 2))
   local function cell(text, size)
     text = view.truncate_display(text, size)
     return text .. string.rep(" ", math.max(0, size - vim.fn.strdisplaywidth(text)))
-  end
-  if #roots > 0 then
-    emit_segments({
-      {
-        text = cell("SESSION", name_width) .. "  " .. cell("", status_width) .. "  " .. cell(
-          "ACTIVITY",
-          activity_width
-        ) .. (show_time and "  TIME" or ""),
-        hl = HL.meta,
-      },
-    })
-    emit_segments({})
   end
   board.approval_line = nil
   board.approval_lines, board.root_lines, board.parents = {}, {}, {}
@@ -360,7 +390,6 @@ local function render(board)
     node.path = node.path or (vim.api.nvim_buf_is_valid(node.buf) and session_path(node.buf))
     node.call = node.kind == "activity" and state.last_tool_call[node.buf] or nil
     local collapsed = board.collapsed[node.key]
-    local status = glyphs[node.status] or ""
     local settled = node.depth == 0 and node.path and state.settled_approvals[node.path] or {}
     local expandable = state.pending_approvals[node.buf] ~= nil or #settled > 0
     for _, child in ipairs(node.children) do
@@ -368,20 +397,29 @@ local function render(board)
     end
     local label = indent .. (expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " ") .. " " .. node.text
     node.expandable = expandable
-    local activity = node.activity or ""
-    if node.auto_accept then
-      activity = "AUTO-ACCEPT ON" .. (activity ~= "" and "; " .. activity or "")
-    end
     local summary = {
       { text = cell(label, name_width) .. "  ", hl = HL.section },
       {
-        text = cell(status, status_width) .. "  ",
+        text = cell(node.state_text, status_width),
         hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta,
       },
-      { text = cell(activity, activity_width), hl = HL.meta },
     }
-    if show_time then
-      summary[#summary + 1] = { text = "  " .. (node.elapsed or ""), hl = HL.meta }
+    local function column(text, size)
+      if size > 0 then
+        summary[#summary + 1] = { text = "  " .. cell(text, size), hl = HL.meta }
+      end
+    end
+    column(node.activity_text, activity_width)
+    column(node.elapsed or "", time_width)
+    column(node.project_text, project_width)
+    -- Keep alignment between populated columns, never pad the end of a row.
+    while #summary > 0 do
+      local last = summary[#summary]
+      last.text = last.text:gsub("%s+$", "")
+      if last.text ~= "" then
+        break
+      end
+      table.remove(summary)
     end
     local line = emit_row(node, summary, {})
     board.parents[node.key] = parent_key
@@ -396,7 +434,7 @@ local function render(board)
       if ev then
         local row = approval_row(node.buf, ev)
         row.owner = node.owner
-        local segs, detail = pending_lines(row, board.approval_open[row.key])
+        local segs, detail = pending_lines(row, board.approval_open[row.key] ~= false)
         table.insert(segs, 1, { text = indent .. "  " })
         for _, segments in ipairs(detail) do
           table.insert(segments, 1, { text = indent .. "  " })
@@ -605,7 +643,7 @@ local function install_keymaps(owner, board)
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
     if row and row.kind == "approval" then
-      board.approval_open[row.key] = not board.approval_open[row.key] or nil
+      board.approval_open[row.key] = board.approval_open[row.key] == false
       M.touch(owner)
     elseif row and row.kind == "session" and row.expandable then
       board.collapsed[row.key] = not board.collapsed[row.key] or nil

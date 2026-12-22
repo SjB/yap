@@ -53,13 +53,12 @@ local function display_col(line, text)
 end
 
 local initial = lines()
-assert(initial[1]:match("^SESSION%s+ACTIVITY%s+TIME$"), "overview column header is missing")
-assert(initial[2] == "" and initial[3]:match("^▾ "), "overview needs two header lines before its roots")
-assert(#initial == 6, "expected only three session rows, a root separator, and two header lines")
+assert(initial[1]:match("^▾ overview%-alpha"), "first root must start on line one without headings")
+assert(#initial == 4, "expected three session rows and one root separator")
 local ai, alpha = row("overview-alpha")
 local ci, scout = row("scout")
 local bi, beta = row("overview-beta")
-assert(ai == 3 and ci == 4 and bi == 6 and initial[5] == "", "roots are not separated by one blank line")
+assert(ai == 1 and ci == 2 and bi == 4 and initial[3] == "", "roots are not separated by one blank line")
 assert(scout:match("^    scout%s+"), "child must use its short assigned role, not a generated description")
 assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")
 assert(
@@ -74,13 +73,10 @@ assert(
   display_col(beta, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),
   "second root state column is misaligned"
 )
-assert(
-  display_col(alpha, "bash; steer pending") == display_col(initial[1], "ACTIVITY"),
-  "activity column is misaligned"
-)
-local elapsed = assert(alpha:match("(%d+[smh])%s*$"), "running session lacks elapsed time")
-assert(display_col(alpha, elapsed) == display_col(initial[1], "TIME"), "elapsed time column is misaligned")
-assert(not alpha:find("Running", 1, true), "overview repeats the state word")
+assert(alpha:find(yap.config.icons.running .. " Running", 1, true), "running icon/state missing")
+assert(beta:find(yap.config.icons.idle .. " Idle", 1, true), "idle icon/state missing")
+assert(alpha:find("bash; steer pending", 1, true), "combined activity missing")
+assert(alpha:match("%d+[smh]%s+%S"), "running session lacks elapsed time before project")
 -- Leaves cannot expand; a completed reply uses the short Ready state.
 select("scout")
 local leaf_lines = lines()
@@ -91,7 +87,7 @@ state.awaiting[b] = true
 guard.touch()
 local _, ready = row("overview-beta")
 assert(
-  ready:find(yap.config.icons.waiting, 1, true) and not ready:find("Reply ready", 1, true),
+  ready:find(yap.config.icons.waiting .. " Ready", 1, true),
   "completed reply is not Ready"
 )
 state.awaiting[b] = nil
@@ -111,7 +107,7 @@ guard.touch()
 select("scout")
 assert(hints() == "Enter open · t output · ? help", "output footer is not contextual: " .. hints())
 
--- Narrow layouts remove the whole TIME column, not just its heading.
+-- Narrow layouts remove elapsed time and restore it when widened.
 vim.o.columns = 70
 guard.touch()
 local narrow = lines()
@@ -120,9 +116,9 @@ local _, narrow_alpha = row("overview-alpha")
 assert(not narrow_alpha:match("%d+[smh]%s*$"), "narrow overview keeps elapsed time")
 vim.o.columns = 200
 guard.touch()
-assert(lines()[1]:find("TIME", 1, true), "widening did not restore TIME")
+assert(lines()[1]:match("%d+[smh]%s+%S"), "widening did not restore elapsed time")
 
--- Pending rows lead with the actual target and reveal their reason only on demand.
+-- Pending rows lead with the actual target and show their reason by default.
 state.pending_approvals[b] = {
   id = "approval-id-not-a-label",
   tool = "write",
@@ -133,7 +129,7 @@ state.pending_approvals[b] = {
 guard.touch(b)
 local pending, pending_text = row("/var/lib/overview-target")
 assert(pending and pending_text:match("^  write /var/lib/overview%-target$"), "approval does not lead with its target")
-assert(not row("private approval explanation"), "approval reason is expanded by default")
+assert(row("private approval explanation") == pending + 1, "approval reason must start visible")
 assert(
   not pending_text:find("approval-id", 1, true) and not pending_text:match("%[.-%]"),
   "pending approval has an ID chip"
@@ -154,13 +150,16 @@ end
 regression("approval reason", function()
   local before = vim.api.nvim_buf_line_count(board)
   key("<Tab>")
-  local reason = assert(row("private approval explanation"), "Tab did not reveal approval reason")
-  assert(reason == pending + 1 and vim.api.nvim_buf_line_count(board) == before + 1, "reason should be one detail line")
-  assert(vim.api.nvim_win_get_cursor(win)[1] == pending, "reason expansion moved selection")
+  assert(not row("private approval explanation"), "Tab did not hide approval reason")
+  assert(row("/var/lib/overview-target") == pending, "Tab hid or moved command target")
+  assert(vim.api.nvim_buf_line_count(board) == before - 1, "reason should be one detail line")
+  assert(vim.api.nvim_win_get_cursor(win)[1] == pending, "reason collapse moved selection")
   guard.touch()
-  assert(row("private approval explanation"), "refresh forgot reason expansion")
+  assert(not row("private approval explanation"), "refresh forgot hidden reason")
   key("za")
-  assert(not row("private approval explanation") and row("/var/lib/overview-target"), "za hid target instead of reason")
+  assert(row("private approval explanation") == pending + 1, "za did not restore reason")
+  guard.touch()
+  assert(row("private approval explanation"), "refresh forgot visible reason")
 end)
 
 regression("Enter inspection", function()

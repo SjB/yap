@@ -1193,18 +1193,27 @@ sandbox still applies inside the jail.
 GUARD BOARD                                              *yap-guard-board*
 
 <leader>g toggles the invoking session owner's guard board in its existing
-bottom drawer. Every board is a read-only, top-like overview of all open
-sessions in this Neovim: one row per session or subagent, with aligned
-SESSION, a compact status-icon column, ACTIVITY and TIME columns and a blank line between roots.
-Narrow windows hide TIME. Cost and context usage stay out of Guard. Child
-rows use their assigned name instead of a redundant generated title.
-ACTIVITY combines the live tool or phase with pending markers.
+bottom drawer. Every board is a read-only overview of all open sessions in
+this Neovim. Session and subagent rows form an aligned table without headings
+or row IDs, with one blank line between roots. Titles use at most 45 display
+columns and shrink with the window. The configured status icon and a short
+state follow the title: Running, Ready, Done, Needs you, Failed, Stopped or
+Idle. Project labels come from each session's originating cwd, on root and
+child rows. Children use their assigned name instead of a generated title.
 
-Each session has its parked approval and settled History below its row. The
-parked command or target stays visible; <Tab> toggles its reason. A loaded
-child without an open parent is a root. Finished children remain while the
-parent is open or the child is loaded. The board does not discover saved
-sessions; + / g+ remain the archive pickers.
+Current activity combines the live tool or phase with pending markers.
+Elapsed time appears only while running. Activity and time columns fit their
+content, not the full window; empty columns disappear entirely. Narrow
+windows prioritize title and state, dropping time and project first. Guard
+shows no cost or context usage and needs no new layout configuration.
+State changes never automatically sort the rows.
+
+Each session has its parked approval and recent settled approvals below its
+row. Pending reasons are visible by default; <Tab> or za hides or shows the
+reason. The command or target always stays visible. A loaded child without
+an open parent is a root. Live and finished children remain while the parent
+is open or the child is loaded. The board does not discover saved sessions;
++ / g+ remain the archive pickers.
 
 <leader>g works from any buffer. Outside a session, it toggles an existing
 Guard in this tab, or opens the overview below the current window. If there

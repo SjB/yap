@@ -64,7 +64,7 @@ vim.fn.setreg('"', "keep unnamed")
 vim.fn.setreg("+", "keep clipboard")
 vim.api.nvim_feedkeys("Y", "mtx", false)
 assert(vim.fn.getreg('"') == "keep unnamed" and vim.fn.getreg("+") == "keep clipboard", "Y copied a non-bash row")
-vim.api.nvim_win_set_cursor(0, { 3, 0 })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
 vim.api.nvim_feedkeys("Y", "mtx", false)
 assert(vim.fn.getreg('"') == "keep unnamed" and vim.fn.getreg("+") == "keep clipboard", "Y copied a session root")
 state.pending_approvals[a] = nil
@@ -72,7 +72,7 @@ state.pending_approvals[a] = nil
 -- Copy preserves the original command, including literal escapes and newlines.
 park(a, "key-3", "bash", "printf 'first\\nsecond'\necho done", "multiline")
 guard.touch(a)
-assert(vim.api.nvim_win_get_cursor(0)[1] == 3, "fresh approval stole root selection")
+assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "fresh approval stole root selection")
 vim.api.nvim_win_set_cursor(0, { assert(row_line(board, "printf")), 0 })
 vim.fn.setreg('"', "old unnamed")
 vim.fn.setreg("+", "old clipboard")

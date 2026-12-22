@@ -1,0 +1,164 @@
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
+local state = require("harness.state")
+local guard = require("harness.ui.guard")
+local work = require("harness.ui.work")
+local fm = require("harness.model.frontmatter")
+vim.o.columns, vim.o.lines, vim.o.laststatus = 240, 60, 2
+vim.o.hidden = true
+-- Distinct, non-default glyphs make hard-coded status symbols detectable.
+yap.config.icons.running = "R!"
+yap.config.icons.idle = "I!"
+yap.config.icons.waiting = "W!"
+yap.config.icons.done = "D!"
+yap.config.icons.approval = "A!"
+local function session(title, project, parent)
+  local buf = yap.new({ provider = "mock", model = "m1", hidden = true })
+  fm.update(buf, { description = title })
+  vim.b[buf].yap_project_cwd = project
+  if parent then
+    vim.b[buf].yap_agent = title
+    vim.b[buf].yap_subagent_parent = parent
+  end
+  return buf
+end
+local a = session("layout-alpha", "/project/root")
+local child = session("scout", "/project/child", a)
+local b = session("layout-beta", "/project/other")
+state.running[a] = { started_at = vim.uv.now() - 65000 }
+state.live[a] = { name = "bash", since = os.time() }
+state.running[child] = { started_at = vim.uv.now() - 5000 }
+state.live[child] = { name = "read", since = os.time() }
+guard.toggle(a)
+local board, win = guard.buf(a), vim.api.nvim_get_current_win()
+local function lines()
+  return vim.api.nvim_buf_get_lines(board, 0, -1, false)
+end
+local function row(needle)
+  for i, line in ipairs(lines()) do
+    if line:find(needle, 1, true) then
+      return i, line
+    end
+  end
+  error("missing row: " .. needle .. "\n" .. th.lines(board))
+end
+local function col(line, text)
+  local byte = assert(line:find(text, 1, true), "missing cell: " .. text .. " in " .. line)
+  return vim.fn.strdisplaywidth(line:sub(1, byte - 1))
+end
+local function key(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
+end
+local failures = {}
+local function check(name, fn)
+  local ok, err = pcall(fn)
+  if not ok then
+    failures[#failures + 1] = name .. ": " .. tostring(err)
+  end
+end
+check("content-sized columns", function()
+  local ai, alpha = row("layout-alpha")
+  local ci, scout = row("scout")
+  local bi, beta = row("layout-beta")
+  assert(ai == 1 and ci == 2 and bi == 4 and lines()[3] == "", "unexpected headings or root separator")
+  local status_col = col(alpha, "R! Running")
+  assert(status_col == 16, "title column is not measured from content")
+  assert(col(scout, "R! Running") == status_col and col(beta, "I! Idle") == status_col, "state alignment differs")
+  assert(col(alpha, "bash") == status_col + #"R! Running" + 2, "activity column stretched")
+  assert(col(scout, "read") == col(alpha, "bash"), "activity misaligned")
+  local elapsed = assert(alpha:match("(%d+[smh])%s+/project/root$"), "elapsed/project missing or reversed")
+  assert(col(alpha, elapsed) == col(alpha, "bash") + #"bash" + 2, "time column stretched")
+  assert(col(alpha, "/project/root") == col(alpha, elapsed) + vim.fn.strdisplaywidth(elapsed) + 2, "project stretched away from time")
+  assert(col(scout, "/project/child") == col(alpha, "/project/root"), "child project misaligned")
+  assert(not beta:match("%d+[smh]%s+/project/other$"), "idle session has elapsed time")
+  for _, line in ipairs(lines()) do
+    assert(not line:match("%s$"), "row has trailing padding: " .. vim.inspect(line))
+    assert(not line:find("[", 1, true), "row has ID chip")
+    assert(vim.fn.strdisplaywidth(line) < 80, "short content stretches across wide window")
+  end
+end)
+check("responsive thresholds", function()
+  for _, width in ipairs({ 85, 84, 70, 69 }) do
+    vim.o.columns = width
+    guard.touch()
+    local _, alpha = row("layout-alpha")
+    assert((alpha:find("/project/root", 1, true) ~= nil) == (width >= 70), "project threshold incorrect at " .. width)
+    assert((alpha:match("%d+[smh]") ~= nil) == (width >= 85), "elapsed threshold incorrect at " .. width)
+    assert(alpha:find("R! Running", 1, true), "narrow layout lost configured icon/state")
+  end
+end)
+vim.o.columns = 240
+guard.touch()
+check("title cap and responsive shrink", function()
+  fm.update(a, { description = string.rep("界", 40) })
+  guard.touch()
+  local wide = lines()[1]
+  assert(col(wide, "R! Running") == 47, "title cap must be 45 display columns plus gutter")
+  assert(not wide:find(string.rep("界", 40), 1, true), "long title not truncated")
+  vim.o.columns = 50
+  guard.touch()
+  local narrow = lines()[1]
+  assert(col(narrow, "R! Running") < col(wide, "R! Running"), "title did not shrink")
+  assert(vim.fn.strdisplaywidth(narrow) <= 50, "narrow row exceeds window")
+end)
+fm.update(a, { description = "layout-alpha" })
+vim.o.columns = 240
+guard.touch()
+check("finished child retains own cwd", function()
+  state.running[child], state.live[child] = nil, nil
+  state.awaiting[child] = true
+  guard.touch()
+  local _, loaded = row("scout")
+  assert(loaded:find("D! Done", 1, true), "finished loaded child lost state")
+  assert(loaded:match("/project/child$"), "loaded child uses parent's cwd")
+  work.remember(child, a)
+  vim.api.nvim_buf_delete(child, { unload = true, force = true })
+  guard.touch()
+  local _, unloaded = row("scout")
+  assert(unloaded:find("D! Done", 1, true), "unloaded child lost finished state")
+  assert(unloaded:match("/project/child$"), "remembered child lost originating cwd")
+end)
+check("selection survives default reason insertion", function()
+  local before = row("layout-beta")
+  vim.api.nvim_win_set_cursor(win, { before, 5 })
+  state.pending_approvals[a] = {
+    id = "layout-reason", tool = "bash", command = '{"command":"echo target"}', reason = "initial reason visible",
+  }
+  guard.touch()
+  assert(lines()[1]:find("A! Needs you", 1, true), "approval icon/state missing")
+  assert(row("initial reason visible") == row("echo target") + 1, "new reason not visible by default")
+  assert(row("layout-beta") == before + 2, "fixture did not insert target and reason")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { row("layout-beta"), 5 }), "reason insertion changed selected session or column")
+  assert(vim.api.nvim_get_current_win() == win, "insertion stole focus")
+  vim.api.nvim_win_set_cursor(win, { row("initial reason visible"), 4 })
+  key("<Tab>")
+  assert(not th.lines(board):find("initial reason visible", 1, true), "Tab from detail did not hide reason")
+  assert(vim.api.nvim_win_get_cursor(win)[1] == row("echo target"), "hidden reason did not fall back to command")
+  guard.touch()
+  assert(not th.lines(board):find("initial reason visible", 1, true), "refresh forgot hidden reason")
+  key("za")
+  assert(row("initial reason visible") == row("echo target") + 1, "za did not restore reason")
+end)
+check("missing cells do not leave trailing padding", function()
+  vim.b[b].yap_project_cwd = ""
+  guard.touch()
+  local _, beta = row("layout-beta")
+  assert(not beta:match("%s$"), "idle row without project has trailing padding: " .. vim.inspect(beta))
+  vim.b[b].yap_project_cwd = "/project/other"
+end)
+check("empty optional columns disappear", function()
+  state.pending_approvals[a], state.running[a], state.live[a] = nil, nil, nil
+  state.awaiting[child] = nil
+  vim.b[a].yap_project_cwd, vim.b[b].yap_project_cwd = "", ""
+  -- The finished child keeps its project, so collapse it out of the measured table.
+  vim.api.nvim_win_set_cursor(win, { 1, 0 })
+  key("<Tab>")
+  guard.touch()
+  local _, alpha = row("layout-alpha")
+  local _, beta = row("layout-beta")
+  assert(alpha:match("I! Idle$") and beta:match("I! Idle$"), "empty columns leave trailing cells")
+  assert(col(alpha, "I! Idle") == 16, "empty activity/time/project columns affect title measurement")
+end)
+state.running[a], state.running[child] = nil, nil
+assert(#failures == 0, table.concat(failures, "\n"))
+print("OK Guard layout preferences")

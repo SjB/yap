@@ -616,16 +616,26 @@ Each invoking session owner keeps its existing bottom-drawer guard board, opened
 `guard()` / `<leader>g`. The shortcut works from any buffer: outside a session,
 it toggles a visible Guard in the current tab or opens a board below the current
 window using the first open session. With no open sessions it reports that fact
-without opening an empty panel. Every board projects the same read-only, top-like overview
-of all open sessions in this Neovim. One row per session or subagent uses aligned
-SESSION, a compact status-icon column, ACTIVITY and TIME columns, with a blank line between roots. Narrow
-windows hide TIME; Guard shows no cost or context usage. Children use their assigned
-name instead of a redundant generated title. ACTIVITY combines the live tool or phase
-with pending markers. Each session's parked approval and newest-first settled History
-sit below its row. The parked command or target stays visible; `<Tab>` toggles its
-reason. No saved-session discovery runs here; `+` remains the archive picker. A loaded
-child without an open parent is a root. Finished children remain while their parent
-is open or the child itself is loaded.
+without opening an empty panel. Every board projects the same read-only overview
+of all open sessions in this Neovim. Session and subagent rows form an aligned table
+without headings or row IDs, with one blank line between roots. Titles use at most
+45 display columns and shrink with the window. The configured status icon and a
+short state follow the title: Running, Ready, Done, Needs you, Failed, Stopped or
+Idle. Project labels come from each session's originating cwd and appear on root
+and child rows. Children use their assigned name instead of a redundant generated
+title. Current activity combines the live tool or phase with pending markers;
+elapsed time appears only while running. Activity and time columns fit their
+content rather than stretching across the window, and empty columns disappear
+entirely. Narrow windows prioritize title and state, dropping time and project
+first. Guard shows no cost or context usage and adds no layout configuration.
+Row order stays stable; state changes never trigger automatic sorting.
+
+Each session's parked approval and newest-first settled approvals sit below its
+row. Pending reasons are visible by default; `<Tab>` or `za` hides or shows the
+reason without hiding the command or target. No saved-session discovery runs here;
+`+` remains the archive picker. A loaded child without an open parent is a root.
+Live and finished children remain while their parent is open or the child itself
+is loaded.
 
 Only expandable session rows have disclosure arrows. `<Tab>` or `za` expands
 and collapses them, never `<CR>`. Recent approvals are flat, newest-first lines:

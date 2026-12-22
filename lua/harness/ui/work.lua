@@ -17,6 +17,7 @@ function M.remember(child, parent)
     parent = parent,
     label = vim.b[child].yap_agent or session.live_label(child, parent),
     path = session.display_path(child),
+    project = vim.b[child].yap_project_cwd,
     status = picker.state(child),
   }
 end
@@ -154,6 +155,7 @@ function M.rows()
       depth = depth,
       path = open[buf] and session.display_path(buf) or remembered[buf].path,
       status = status,
+      project = open[buf] and vim.b[buf].yap_project_cwd or (remembered[buf] and remembered[buf].project),
       children = {},
     }
     if not parent then
