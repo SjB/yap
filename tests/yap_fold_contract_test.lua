@@ -24,6 +24,23 @@ end
 local closed = "<!-- /yap:tool -->"
 local fixture = { "# @assistant", "", tool("a"), "one", closed, "", tool("b"), "two", closed, "" }
 
+-- Message separators stay outside closed folds, including user-added blanks.
+for _, level in ipairs({ 1, 2 }) do
+  local gap = make({ "# @system", "", "instructions", "", "# @user", "", "question" }, level)
+  assert(fn.foldclosedend(1) == 3 and fn.foldlevel(4) == 0, "system separator hidden")
+  api.nvim_buf_set_lines(gap, 4, 4, false, { "", " " })
+  fold.reconcile(gap)
+  assert(fn.foldclosedend(1) == 3 and fn.foldlevel(6) == 0, "added separators hidden")
+  assert(
+    require("harness.model.structure").units(require("harness.model.structure").parse(gap))[1].finish == 6,
+    "fold spacing changed the message boundary"
+  )
+end
+local gap = make({ "# @assistant", "answer", "", "# @user", "question" }, 1)
+assert(fn.foldclosedend(1) == 2 and fn.foldlevel(3) == 0, "assistant separator hidden")
+gap = make({ "# @system", "instructions", "# @user", "question" })
+assert(fn.foldclosedend(1) == 2, "nonblank system content excluded")
+
 -- Mixing native commands and Yap commands must not resurrect old intent.
 local b = make(fixture)
 fold.toggle(3)

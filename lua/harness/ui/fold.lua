@@ -199,7 +199,15 @@ local function identify(buf, s, p)
       })
       s.records[id] = u.kind
     end
-    all[#all + 1] = { id = id, kind = u.kind, start = u.start, finish = u.finish }
+    local finish = u.finish
+    -- Keep separator blanks before the next heading editable and visible.
+    -- Do not trim the live tail: its fold must still grow with streaming.
+    if u.kind:match("^message:") and u.kind ~= "message:frontmatter" and finish < p.count then
+      while finish > u.start and vim.api.nvim_buf_get_lines(buf, finish - 1, finish, false)[1]:match("^%s*$") do
+        finish = finish - 1
+      end
+    end
+    all[#all + 1] = { id = id, kind = u.kind, start = u.start, finish = finish }
   end
   s.folds, s.tick = all, vim.api.nvim_buf_get_changedtick(buf)
   return all
