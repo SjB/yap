@@ -106,8 +106,8 @@ guard.touch(child)
 selected("work-alpha")
 assert(not row("hidden-incoming"), "collapsed subtree expanded on event")
 select("work-beta")
-key("<CR>")
-assert(row("hidden-incoming") and row("work-nested"), "CR did not restore subtree")
+key("<Tab>")
+assert(row("hidden-incoming") and row("work-nested"), "Tab did not restore subtree")
 key("za")
 assert(not row("work-scout"), "za did not collapse session")
 key("za")
@@ -117,6 +117,7 @@ assert(row("work-scout"), "za did not expand session")
 select("work-scout")
 local old_line = row("work-scout")
 state.errors[a] = "new alpha activity"
+state.pending_approvals[a].command = vim.json.encode({ command = "echo review-alpha && echo inserted" })
 park(b, "replacement-beta")
 guard.touch(a)
 selected("work-scout")
@@ -307,6 +308,7 @@ assert(not row("work-beta") and not row("work-scout"), "closed parent's retained
 assert(#roots() == 1 and row("work-alpha"), "closing another root removed A")
 -- A redraw preserves the exact cursor position within an approval's details.
 select("review-alpha")
+assert(row("&& echo inserted"), "multiline approval detail was lost")
 local detail_line = assert(row("review-alpha")) + 1
 vim.api.nvim_win_set_cursor(win, { detail_line, 3 })
 state.steer[a] = "redraw detail selection"

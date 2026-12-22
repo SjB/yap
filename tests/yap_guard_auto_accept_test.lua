@@ -42,7 +42,7 @@ local board_win = vim.api.nvim_get_current_win()
 assert(vim.wo[board_win].winbar:find("guard'.winbar()", 1, true), "board window has no guard winbar")
 assert(vim.wo[board_win].statusline:find("guard'.statusline()", 1, true), "board window has no shortcut statusline")
 local hints = vim.api.nvim_eval_statusline(vim.wo[board_win].statusline, { winid = board_win }).str
-assert(hints:find("accept session", 1, true), "board shortcut labels are wrong: " .. hints)
+assert(hints:find("r approve · d deny · Enter open · ? help", 1, true), "board shortcut labels are wrong: " .. hints)
 assert(not hints:find("accept All", 1, true), "obsolete accept-All shortcut remains: " .. hints)
 assert(bar_text():find("Guard test session", 1, true), "winbar missing description: " .. bar_text())
 assert(bar_text():find("Parked 1", 1, true), "winbar missing parked count")
@@ -55,7 +55,7 @@ assert(state.auto_accept[chat] == true, "`a` did not enable per-session auto-acc
 assert(state.pending_approvals[chat] == nil, "auto-accept did not sweep the parked approval")
 local text = board_text()
 assert(bar_text():find("auto", 1, true), "winbar missing auto-accept marker after toggle on")
-assert(not text:find("sweep me", 1, true), "swept approval still listed: " .. text)
+assert(not text:find("echo sweep", 1, true), "swept approval still listed: " .. text)
 
 -- `a` toggles off and the marker leaves the winbar. With the swept approval
 -- gone the board has no row for this session, so park a second approval

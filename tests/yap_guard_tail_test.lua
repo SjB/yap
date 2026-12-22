@@ -55,12 +55,12 @@ local function check_open(target)
   assert(vim.api.nvim_get_current_win() == win, "closing output did not return to Guard")
 end
 select("output-invoking")
-assert(not hints():find("session output", 1, true), "empty session advertises output")
+assert(not hints():find("t output", 1, true), "empty session advertises output")
 local empty_tail = yap.tail_buffer(invoking)
 key("t")
 assert(vim.api.nvim_get_current_win() == win and yap.tail_buffer(invoking) == empty_tail, "t opened an empty tail")
 select("output-child")
-assert(hints():find("t session output", 1, true), "child tail not advertised")
+assert(hints():find("t output", 1, true), "child tail not advertised")
 key("t")
 assert(th.lines(yap.tail_buffer(child)):find("child output", 1, true), "existing streamed output missing")
 audit.tool_output(child, "log", "more output\n")
@@ -74,8 +74,8 @@ check_open(parent)
 state.pending_approvals[child] =
   { id = "parked", tool = "bash", reason = "not-run-yet", command = '{"command":"echo parked"}' }
 guard.touch()
-select("not-run-yet")
-assert(not hints():find("session output", 1, true), "parked call advertises earlier output")
+select("$ echo parked")
+assert(not hints():find("t output", 1, true), "parked call advertises earlier output")
 key("t")
 assert(vim.api.nvim_get_current_win() == win, "parked call opened output")
 local original_reveal = yap.reveal_call
@@ -94,7 +94,7 @@ guard.record_result(child, state.pending_approvals[child], true)
 state.pending_approvals[child] = nil
 guard.touch()
 select("not-run-yet")
-assert(hints():find("t session output", 1, true), "History lacks session-tail hint")
+assert(hints():find("t output", 1, true), "History lacks session-tail hint")
 key("t")
 check_open(child)
 
@@ -102,10 +102,10 @@ check_open(child)
 vim.o.laststatus = 3
 select("output-child")
 guard.touch()
-assert(th.lines(board):find("t session output", 1, true), "fallback lacks available output")
+assert(th.lines(board):find("t output", 1, true), "fallback lacks available output")
 select("output-invoking")
 guard.touch()
-assert(not th.lines(board):find("t session output", 1, true), "fallback advertises empty output")
+assert(not th.lines(board):find("t output", 1, true), "fallback advertises empty output")
 
 -- Standalone live still opens a tail before any command runs.
 yap.live(invoking)

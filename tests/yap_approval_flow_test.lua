@@ -37,8 +37,8 @@ guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(board == guard.buf(b), "B guard board did not open")
 local text = th.lines(board)
-assert(text:find("publishes to a remote", 1, true), "global work tree lacks A approval")
-assert(text:find("writes a secret path", 1, true), "board missing second reason")
+assert(text:find("rm -rf /", 1, true), "global work tree lacks A approval")
+assert(text:find("~/.aws/credentials", 1, true), "board missing second target")
 assert(not vim.bo[board].modifiable, "guard board should be read-only")
 
 -- Closing the board defers: both approvals stay parked.

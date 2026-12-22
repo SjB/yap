@@ -64,27 +64,29 @@ vim.b[child].yap_session_usage = { cost = 1 }
 state.live_usage[child] = { cost = 0.25, context_prompt = 50, context_window = 100 }
 nested = find(work.rows()[1].children, child)
 assert(text(nested, "tool"):match("bash · [34]s"))
-assert(text(nested, "phase") == "tool · bash")
+assert(text(nested, "phase") == nil, "phase must not duplicate the live tool")
 assert(text(nested, "retry") == "retry 2/4")
 assert(text(nested, "error") == "failed request")
 for _, marker in ipairs({ "steer", "queue", "clear", "compact" }) do
   assert(text(nested, marker) == marker .. " pending")
 end
-assert(text(nested, "usage") == "$1.25 · ctx 50%")
+assert(text(nested, "usage") == nil, "work tree must not show usage accounting")
 assert(work.refresh_needed())
 state.pending_approvals[child] = {}
 assert(find(work.rows()[1].children, child).status == "approval")
 state.pending_approvals[child] = nil
 state.running[child], state.live[child], state.errors[child] = nil, nil, nil
 state.awaiting[child] = true
-assert(find(work.rows()[1].children, child).status == "done")
+local done = find(work.rows()[1].children, child)
+assert(done.status == "done")
+assert(text(done, "phase") == nil, "finished child must not advertise stale live activity")
 vim.api.nvim_buf_delete(child, { force = true, unload = true })
 assert(find(work.rows()[1].children, child).status == "done", "unloaded child remains")
 vim.api.nvim_buf_delete(child, { force = true })
 state.sessions[child] = nil
 nested = assert(find(work.rows()[1].children, child))
 assert(nested.status == "done" and #nested.children == 0)
-assert(nested.text:find("child", 1, true))
+assert(nested.text == "scout")
 assert(not work.refresh_needed())
 
 local linked = buffer("frontmatter-linked", "scout")
@@ -94,7 +96,7 @@ assert(linked_node.owner == parent)
 vim.api.nvim_buf_delete(linked, { force = true, unload = true })
 linked_node = assert(find(work.rows()[1].children, linked), "frontmatter-linked child disappeared after unload")
 assert(linked_node.owner == parent and linked_node.depth == 1 and #linked_node.children == 0)
-assert(linked_node.text:find("frontmatter-linked", 1, true), "retained child lost its label")
+assert(linked_node.text == "scout", "retained child lost its label")
 vim.api.nvim_buf_delete(linked, { force = true })
 state.sessions[linked] = nil
 assert(find(work.rows()[1].children, linked), "frontmatter-linked child disappeared after wipe")

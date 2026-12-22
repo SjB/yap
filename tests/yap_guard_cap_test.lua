@@ -36,7 +36,7 @@ state.pending_approvals[a] = {
 guard.toggle(a)
 local board = vim.api.nvim_get_current_buf()
 local text = th.lines(board)
-assert(text:find("parked-but-visible", 1, true), "parked approval dropped by cap: " .. text)
+assert(text:find("$ rm -rf /", 1, true), "parked approval dropped by cap: " .. text)
 
 -- Only the newest 30 settled rows are listed (the oldest is capped away).
 local n = 0

@@ -50,14 +50,14 @@ for _, l in ipairs(lines) do
 end
 assert(sep == 0, "tree board contains a separator")
 
--- Each parked summary carries its session as a [id] chip.
+-- The parent session row supplies identity; pending targets have no ID chips.
 local chips = 0
 for _, l in ipairs(lines) do
   if l:match("%[%d+%-%d+%]") then
     chips = chips + 1
   end
 end
-assert(chips == 2, "expected both global parked rows with session chips, got " .. chips)
+assert(chips == 0, "pending rows duplicate session identity in chips: " .. chips)
 
 -- Prompt is muted, command bright — the same split the tail uses.
 local ns = vim.api.nvim_get_namespaces()["yap.guard.hl"]

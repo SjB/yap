@@ -30,9 +30,9 @@ assert(board == guard.buf(parent), "parent board did not open")
 assert(guard.buf(child) == board, "subagent does not share the parent's board")
 local lines = vim.api.nvim_buf_get_lines(board, 0, -1, false)
 local text = table.concat(lines, "\n")
-assert(text:find("own-review", 1, true), "own approval missing from parent board")
-assert(text:find("subagent review", 1, true), "subagent approval missing from parent board: " .. text)
-assert(text:find("%[%d+%-%d+%-sub%]"), "subagent row lost its [id] chip: " .. text)
+assert(text:find("$ echo own", 1, true), "own approval missing from parent board")
+assert(text:find("$ rm -rf /", 1, true), "subagent approval missing from parent board: " .. text)
+assert(not text:find("%[%d+%-%d+%-sub%]"), "subagent approval has a redundant [id] chip: " .. text)
 local function line_of(needle)
   for i, l in ipairs(lines) do
     if l:find(needle, 1, true) then
@@ -40,7 +40,7 @@ local function line_of(needle)
     end
   end
 end
-assert(line_of("own-review") < line_of("subagent review"), "subagent row did not follow the owner's row")
+assert(line_of("$ echo own") < line_of("$ rm -rf /"), "subagent row did not follow the owner's row")
 
 -- The board winbar counts both parked approvals.
 local function bar_text()
@@ -54,11 +54,15 @@ assert(state.auto_accept[parent] == true, "parent auto-accept not enabled")
 assert(state.pending_approvals[parent] == nil, "parent `a` did not sweep its own approval")
 assert(state.pending_approvals[child] == nil, "parent `a` did not sweep the subagent approval")
 local swept = th.lines(board)
-assert(not swept:find("own-review", 1, true), "own approval still listed after sweep")
-assert(not swept:find("subagent review", 1, true), "subagent approval still listed after sweep")
+assert(not swept:find("$ echo own", 1, true), "own approval still listed after sweep")
+assert(not swept:find("$ rm -rf /", 1, true), "subagent approval still listed after sweep")
 
 -- A subagent's settled decision lands in the parent board's history.
-guard.record_result(child, { id = "r1", tool = "bash", command = '{"command":"echo sub"}', reason = "sub-history" }, true)
+guard.record_result(
+  child,
+  { id = "r1", tool = "bash", command = '{"command":"echo sub"}', reason = "sub-history" },
+  true
+)
 guard.touch(parent)
 assert(th.lines(board):find("sub-history", 1, true), "subagent decision missing from parent history")
 

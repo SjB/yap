@@ -1,6 +1,7 @@
 local M = {}
 
 local state = require("harness.state")
+local util = require("harness.util")
 local picker = require("harness.ui.picker")
 local session = require("harness.session")
 local frontmatter = require("harness.model.frontmatter")
@@ -14,7 +15,7 @@ end
 function M.remember(child, parent)
   remembered[child] = {
     parent = parent,
-    label = session.live_label(child, parent),
+    label = vim.b[child].yap_agent or session.live_label(child, parent),
     path = session.display_path(child),
     status = picker.state(child),
   }
@@ -52,15 +53,20 @@ end
 
 local function details(node, parent)
   local buf = node.buf
-  local live = state.running[buf] and state.live[buf]
+  local live = not state.pending_approvals[buf] and state.running[buf] and state.live[buf]
   if live then
     local ms = live.since and math.max(0, os.time() - live.since) * 1000 or live.ms or 0
-    activity(node, "tool", (live.name or "tool") .. string.format(" · %.0fs", ms / 1000))
+    local name = live.name or "tool"
+    if name:match("^subagent ·") then
+      name = "Waiting for subagent"
+    end
+    activity(node, "tool", name .. string.format(" · %.0fs", ms / 1000))
   end
   local id = vim.b[buf].yap_subagent_id
   local phase = parent and state.subagent_phase[parent]
-  if phase and phase[id] then
-    activity(node, "phase", phase[id]:gsub("|", " · "))
+  if state.running[buf] and not state.pending_approvals[buf] and not live and phase and phase[id] then
+    local status, detail = phase[id]:match("^([^|]+)|?(.*)$")
+    activity(node, "phase", status == "text" and "Writing response" or detail ~= "" and detail or status)
   end
   local retry = state.retrying[buf]
   if retry then
@@ -81,21 +87,6 @@ local function details(node, parent)
     if marker[2] ~= nil and marker[2] ~= false then
       activity(node, marker[1], marker[1] .. " pending", "YapNeeds")
     end
-  end
-  local usage = state.live_usage[buf] or state.last_turn[buf] or {}
-  local lifetime = vim.b[buf].yap_session_usage or {}
-  local cost = (state.live_usage[buf] or {}).cost
-  local readings = {}
-  if lifetime.cost ~= nil or cost ~= nil then
-    readings[#readings + 1] = string.format("$%.4g", (lifetime.cost or 0) + (cost or 0))
-  end
-  local window = tonumber(usage.context_window)
-  local prompt = tonumber(usage.context_prompt or usage.prompt)
-  if window and window > 0 and prompt and prompt > 0 then
-    readings[#readings + 1] = string.format("ctx %.0f%%", math.min(prompt / window * 100, 100))
-  end
-  if #readings > 0 then
-    activity(node, "usage", table.concat(readings, " · "))
   end
 end
 
@@ -154,7 +145,7 @@ function M.rows()
     if state.pending_approvals[buf] then
       status = "approval"
     end
-    local label = open[buf] and session.live_label(buf, parent) or remembered[buf].label
+    local label = open[buf] and (vim.b[buf].yap_agent or session.live_label(buf, parent)) or remembered[buf].label
     local node = {
       key = "session:" .. buf,
       kind = "session",
@@ -180,7 +171,26 @@ function M.rows()
         end
       end
     end
-    node.text = plain(picker.glyphs()[node.status] .. " " .. label .. " · " .. node.status)
+    node.text = plain(label)
+    local turn = state.running[buf]
+    node.elapsed = turn and turn.started_at and util.since(math.max(0, (vim.uv.now() - turn.started_at) / 1000)) or ""
+    local activity_text = {}
+    for _, child in ipairs(node.children) do
+      if child.kind == "activity" then
+        local text = child.text:gsub(" · %d+s$", "")
+        if text ~= "" then
+          activity_text[#activity_text + 1] = text
+        end
+      end
+    end
+    node.activity = table.concat(activity_text, "; ")
+    if node.activity == "" and turn and not state.pending_approvals[buf] then
+      node.activity = "Working"
+    end
+    local approval = state.pending_approvals[buf]
+    if approval then
+      node.activity = (approval.tool or "tool") .. " approval" .. (node.activity ~= "" and "; " .. node.activity or "")
+    end
     return node
   end
   for _, buf in ipairs(ids) do
@@ -193,7 +203,7 @@ end
 
 function M.refresh_needed()
   for buf in pairs(state.sessions) do
-    if loaded(buf) and state.running[buf] and state.live[buf] then
+    if loaded(buf) and state.running[buf] then
       return true
     end
   end

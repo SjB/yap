@@ -41,7 +41,10 @@ guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(board == guard.buf(chat), "guard board did not open")
 local text = th.lines(board)
-assert(text:find("publishes to a remote", 1, true), "board missing approval reason")
+assert(text:find("git push", 1, true), "board missing approval command")
+assert(not text:find("publishes to a remote", 1, true), "approval reason should start collapsed")
+vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
+assert(th.lines(board):find("publishes to a remote", 1, true), "Tab did not reveal approval reason")
 guard.toggle() -- close (defer)
 
 -- Inspect focuses the session's tool region without touching the parked
@@ -50,7 +53,7 @@ guard.toggle()
 board = guard.buf(chat)
 local row_line
 for i, l in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
-  if l:find("publishes to a remote", 1, true) then
+  if l:find("git push", 1, true) then
     row_line = i
     break
   end

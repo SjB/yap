@@ -1,0 +1,197 @@
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
+local guard = require("harness.ui.guard")
+local state = require("harness.state")
+local fm = require("harness.model.frontmatter")
+vim.o.columns = 200
+vim.o.lines = 60
+vim.o.laststatus = 2
+vim.o.hidden = true
+
+local a = yap.new({ provider = "mock", model = "m1", hidden = true })
+local b = yap.new({ provider = "mock", model = "m1", hidden = true })
+local child = yap.new({ provider = "mock", model = "m1", hidden = true, agent = "scout" })
+fm.update(a, { description = "overview-alpha" })
+fm.update(b, { description = "overview-beta" })
+fm.update(child, { description = "a redundant generated child description" })
+vim.b[child].yap_subagent_parent = a
+vim.b[child].yap_subagent_id = "scout"
+state.subagent_children[a] = { scout = child }
+state.running[a] = { started_at = vim.uv.now() - 65000 }
+state.live[a] = { name = "bash", since = os.time() - 5 }
+state.steer[a] = "next instruction"
+vim.b[a].yap_usage = { prompt = 876543, completion = 123456, cost = 12.34 }
+vim.b[a].yap_session_usage = { prompt = 876543, completion = 123456, cost = 12.34 }
+
+local editing = vim.api.nvim_get_current_win()
+guard.toggle(a)
+local board = guard.buf(a)
+local win = vim.api.nvim_get_current_win()
+local function lines()
+  return vim.api.nvim_buf_get_lines(board, 0, -1, false)
+end
+local function row(needle)
+  for i, line in ipairs(lines()) do
+    if line:find(needle, 1, true) then
+      return i, line
+    end
+  end
+end
+local function select(needle)
+  vim.api.nvim_set_current_win(win)
+  vim.api.nvim_win_set_cursor(win, { assert(row(needle), "missing row: " .. needle), 0 })
+end
+local function key(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
+end
+local function hints()
+  return vim.api.nvim_eval_statusline(vim.wo[win].statusline, { winid = win }).str:match("^%s*(.-)%s*$")
+end
+local function display_col(line, text)
+  local byte = assert(line:find(text, 1, true), "missing cell: " .. text)
+  return vim.fn.strdisplaywidth(line:sub(1, byte - 1))
+end
+
+local initial = lines()
+assert(initial[1]:match("^SESSION%s+STATE%s+ACTIVITY%s+TIME$"), "overview column header is missing")
+assert(initial[2] == "" and initial[3]:match("^▾ "), "overview needs two header lines before its roots")
+assert(#initial == 6, "expected only three session rows, a root separator, and two header lines")
+local ai, alpha = row("overview-alpha")
+local ci, scout = row("scout")
+local bi, beta = row("overview-beta")
+assert(ai == 3 and ci == 4 and bi == 6 and initial[5] == "", "roots are not separated by one blank line")
+assert(scout:match("^  ▾ scout%s+Idle"), "child must use its short assigned role, not a generated description")
+assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")
+assert(display_col(alpha, "Running") == display_col(initial[1], "STATE"), "root state column is misaligned")
+assert(display_col(scout, "Idle") == display_col(initial[1], "STATE"), "child state column is misaligned")
+assert(display_col(beta, "Idle") == display_col(initial[1], "STATE"), "second root state column is misaligned")
+assert(
+  display_col(alpha, "bash; steer pending") == display_col(initial[1], "ACTIVITY"),
+  "activity column is misaligned"
+)
+local elapsed = assert(alpha:match("(%d+[smh])%s*$"), "running session lacks elapsed time")
+assert(display_col(alpha, elapsed) == display_col(initial[1], "TIME"), "elapsed time column is misaligned")
+assert(not alpha:find(yap.config.icons.running, 1, true), "overview duplicates the running status icon")
+local text = th.lines(board)
+for _, forbidden in ipairs({ "$12.34", "876543", "123456", "Context", "Cost", "Tokens" }) do
+  assert(not text:find(forbidden, 1, true), "overview exposes cost/context usage: " .. forbidden)
+end
+local _, count = text:gsub("steer pending", "")
+assert(count == 1, "activity is duplicated outside the session row")
+
+-- The footer is deliberately small; the rest of the mappings live behind ?.
+select("overview-alpha")
+assert(hints() == "Enter open · ? help", "root footer includes non-contextual actions: " .. hints())
+require("harness.client.audit").tool_start(child, "echo overview output")
+guard.touch()
+select("scout")
+assert(hints() == "Enter open · t output · ? help", "output footer is not contextual: " .. hints())
+
+-- Narrow layouts remove the whole TIME column, not just its heading.
+vim.o.columns = 70
+guard.touch()
+local narrow = lines()
+assert(not narrow[1]:find("TIME", 1, true), "narrow overview keeps TIME heading")
+local _, narrow_alpha = row("overview-alpha")
+assert(not narrow_alpha:match("%d+[smh]%s*$"), "narrow overview keeps elapsed time")
+vim.o.columns = 200
+guard.touch()
+assert(lines()[1]:find("TIME", 1, true), "widening did not restore TIME")
+
+-- Pending rows lead with the actual target and reveal their reason only on demand.
+state.pending_approvals[b] = {
+  id = "approval-id-not-a-label",
+  tool = "write",
+  command = vim.json.encode({ path = "/var/lib/overview-target" }),
+  reason = "private approval explanation",
+  ts = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+}
+guard.touch(b)
+local pending, pending_text = row("/var/lib/overview-target")
+assert(pending and pending_text:match("^  write /var/lib/overview%-target$"), "approval does not lead with its target")
+assert(not row("private approval explanation"), "approval reason is expanded by default")
+assert(
+  not pending_text:find("approval-id", 1, true) and not pending_text:match("%[.-%]"),
+  "pending approval has an ID chip"
+)
+assert(not pending_text:find("ago", 1, true) and not pending_text:find("1h", 1, true), "pending approval shows age")
+select("/var/lib/overview-target")
+assert(
+  hints() == "r approve · d deny · Enter open · ? help",
+  "pending footer includes unrelated actions: " .. hints()
+)
+local failures = {}
+local function regression(name, check)
+  local ok, err = pcall(check)
+  if not ok then
+    failures[#failures + 1] = name .. ": " .. tostring(err)
+  end
+end
+regression("approval reason", function()
+  local before = vim.api.nvim_buf_line_count(board)
+  key("<Tab>")
+  local reason = assert(row("private approval explanation"), "Tab did not reveal approval reason")
+  assert(reason == pending + 1 and vim.api.nvim_buf_line_count(board) == before + 1, "reason should be one detail line")
+  assert(vim.api.nvim_win_get_cursor(win)[1] == pending, "reason expansion moved selection")
+  guard.touch()
+  assert(row("private approval explanation"), "refresh forgot reason expansion")
+  key("za")
+  assert(not row("private approval explanation") and row("/var/lib/overview-target"), "za hid target instead of reason")
+end)
+
+regression("Enter inspection", function()
+  -- Enter inspects, including from a collapsed root, and never expands the tree.
+  select("overview-alpha")
+  key("<Tab>")
+  assert(not row("scout"), "root collapse left child visible")
+  local collapsed_count = vim.api.nvim_buf_line_count(board)
+  local enter = vim.fn.maparg("<CR>", "n", false, true)
+  assert(enter.buffer == 1, "Guard lacks an Enter mapping")
+  key("<CR>")
+  assert(
+    vim.api.nvim_get_current_win() == editing and vim.api.nvim_get_current_buf() == a,
+    "Enter did not open transcript in last editing window"
+  )
+  assert(vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == board, "Enter replaced or closed Guard")
+  assert(vim.api.nvim_buf_line_count(board) == collapsed_count and not row("scout"), "Enter expanded the tree")
+  vim.api.nvim_set_current_win(win)
+  key("za")
+  assert(row("scout"), "za did not restore child after inspection")
+end)
+
+regression("help popup", function()
+  -- Help is non-focusable, leaves Guard active, and dismisses on cursor movement.
+  select("overview-alpha")
+  key("?")
+  assert(
+    vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == board,
+    "help took focus from Guard"
+  )
+  local popup
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.api.nvim_win_get_config(candidate).relative ~= "" then
+      assert(not popup, "help opened multiple popups")
+      popup = candidate
+    end
+  end
+  assert(popup, "? did not open help")
+  assert(vim.api.nvim_win_get_config(popup).focusable == false, "help popup is focusable")
+  local help = th.lines(vim.api.nvim_win_get_buf(popup))
+  for _, shortcut in ipairs({ "Enter / i", "Tab / za", "r / d", "Y", "auto-accept", "]a / [a", "]r / [r", "q" }) do
+    assert(help:find(shortcut, 1, true), "full help is missing " .. shortcut)
+  end
+  local previous_line = vim.api.nvim_win_get_cursor(win)[1]
+  key("j")
+  assert(vim.api.nvim_win_get_cursor(win)[1] ~= previous_line, "help blocked cursor movement")
+  -- This script remains inside one Lua command, so dispatch the movement event explicitly.
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
+  th.wait_until(function()
+    return not vim.api.nvim_win_is_valid(popup)
+  end, "help did not close on movement")
+  assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_win_get_buf(win) == board, "closing help left Guard")
+  assert(help:lower():find("danger", 1, true), "help must warn that session auto-accept is dangerous")
+end)
+state.running[a] = nil
+state.pending_approvals[b] = nil
+assert(#failures == 0, table.concat(failures, "\n"))
+print("OK Guard overview")

@@ -9,6 +9,55 @@ local audit = require("harness.client.audit")
 local guard = require("harness.ui.guard")
 local buffers = require("harness.session.buffers")
 
+local editing_windows = {} -- tab -> most recently visited normal windows
+
+local function normal_window(win, tab)
+  if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_tabpage(win) ~= tab then
+    return false
+  end
+  local buf = vim.api.nvim_win_get_buf(win)
+  return vim.api.nvim_win_get_config(win).relative == ""
+    and vim.bo[buf].buftype == ""
+    and not vim.b[buf].yap_owner
+end
+
+local function remember_editing_window()
+  local win, tab = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_tabpage()
+  if not normal_window(win, tab) then
+    return
+  end
+  local recent = editing_windows[tab] or {}
+  for i = #recent, 1, -1 do
+    if recent[i] == win or not normal_window(recent[i], tab) then
+      table.remove(recent, i)
+    end
+  end
+  table.insert(recent, 1, win)
+  editing_windows[tab] = recent
+end
+
+vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "WinLeave" }, {
+  group = vim.api.nvim_create_augroup("YapInspectWindow", { clear = true }),
+  callback = remember_editing_window,
+})
+remember_editing_window()
+
+local function inspection_window()
+  local tab = vim.api.nvim_get_current_tabpage()
+  for _, win in ipairs(editing_windows[tab] or {}) do
+    if normal_window(win, tab) then
+      return win
+    end
+  end
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+    if normal_window(win, tab) then
+      return win
+    end
+  end
+  vim.cmd("aboveleft new")
+  return vim.api.nvim_get_current_win()
+end
+
 local function harness()
   return require("harness")
 end
@@ -98,11 +147,11 @@ end
 --- even if the user later edits their transcript, so a missing region simply
 --- leaves the session cursor where it was. `call` is the { id, occurrence }
 --- of the tool call to reveal.
-local function focus_approval_call(buf, call)
+local function focus_approval_call(buf, call, win)
   if not call then
     return
   end
-  local win = vim.fn.win_findbuf(buf)[1]
+  win = win or vim.fn.win_findbuf(buf)[1]
   if not win then
     return
   end
@@ -141,14 +190,28 @@ end
 --- guard board's Inspect action uses this for rows loaded from disk, whether
 --- or not the session is already open.
 function M.reveal_call(path, call)
+  local source = vim.api.nvim_get_current_buf()
+  local owner = vim.b[source].yap_owner
+  local target
+  if owner and guard.buf(owner) == source then
+    target = inspection_window()
+    vim.api.nvim_set_current_win(target)
+  end
   local buf = vim.fn.bufnr(path)
   if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then
-    buffers.focus_buf(buf)
+    if target then
+      buffers.switch_buf(buf)
+    else
+      buffers.focus_buf(buf)
+    end
     buffers.adopt(buf, path)
+    if target then
+      require("harness.ui.winbar").apply(target)
+    end
   else
     buf = buffers.open(path)
   end
-  focus_approval_call(buf, call)
+  focus_approval_call(buf, call, target)
 end
 
 --- The open buffer for a saved session path, or nil when it is closed (its

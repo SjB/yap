@@ -8,9 +8,12 @@ local b = yap.new({ provider = "mock", model = "m1", description = "session B" }
 state.running[a] = {}
 guard.toggle(a)
 local empty_lines = vim.api.nvim_buf_get_lines(guard.buf(a), 0, -1, false)
-assert(#empty_lines == 2, "idle sessions should each have a root row")
-assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "without approvals initial toggle should focus first root")
-assert(empty_lines[1]:match("^▾ ") and empty_lines[2]:match("^▾ "), "idle roots missing expansion controls")
+assert(#empty_lines == 5, "idle sessions should each have a root row")
+local initial_cursor = vim.api.nvim_win_get_cursor(0)[1]
+assert(
+  empty_lines[3]:match("^▾ ") and empty_lines[4] == "" and empty_lines[5]:match("^▾ "),
+  "idle roots missing expansion controls"
+)
 guard.toggle(a)
 
 state.pending_approvals[a] = {
@@ -50,17 +53,17 @@ local function line_of(text)
     end
   end
 end
-local park, newest, oldest = line_of("park-a"), line_of("hist-new"), line_of("hist-old")
+local park, newest, oldest = line_of("$ rm -rf /tmp/x"), line_of("hist-new"), line_of("hist-old")
 assert(park and newest and oldest, "expected pending and history rows are missing")
 assert(not line_of("No approvals for this session yet."), "empty state leaked into a populated board")
 assert(park < newest and newest < oldest, "rows are not pending-first and latest-first")
 assert(lines[newest - 1]:match("^%s+History$"), "history needs a heading nested under its root")
 assert(vim.fn.foldclosed(newest - 1) == -1, "history heading should not fold")
-assert(lines[1]:match("^▾ "), "session root missing from tree")
+assert(lines[3]:match("^▾ "), "session root missing from tree")
 assert(lines[newest]:match("^%s+▾ "), "historical row does not start with open chevron")
 assert(vim.fn.foldclosed(newest) == newest and vim.fn.foldclosed(oldest) == oldest, "history is not folded by entry")
 assert(vim.fn.foldclosed(park) == -1, "pending row is folded")
-assert(lines[park]:match("%[%d+%-%d+%]"), "pending row lost its [id] chip")
+assert(not lines[park]:match("%[%d+%-%d+%]"), "pending row has a redundant [id] chip")
 local folded = vim.fn.foldtextresult(newest)
 assert(folded:match("^▸ "), "foldtext does not use closed chevron: " .. folded)
 assert(folded:find("Approved · bash · ", 1, true), "foldtext lacks outcome or tool: " .. folded)
@@ -89,7 +92,7 @@ assert(vim.fn.foldclosed(reopened) == -1, "reopen lost historical fold state")
 -- Another drawer projects the same global tree with its own native folds.
 guard.toggle(b)
 assert(guard.buf(b) ~= board, "second owner reused the first board buffer")
-assert(th.lines(guard.buf(b)):find("park-a", 1, true), "global B drawer lacks A approval")
+assert(th.lines(guard.buf(b)):find("$ rm -rf /tmp/x", 1, true), "global B drawer lacks A approval")
 local timeout
 for i, line in ipairs(vim.api.nvim_buf_get_lines(guard.buf(b), 0, -1, false)) do
   if line:find("timeout", 1, true) then
@@ -97,4 +100,5 @@ for i, line in ipairs(vim.api.nvim_buf_get_lines(guard.buf(b), 0, -1, false)) do
   end
 end
 assert(timeout and vim.fn.foldtextresult(timeout):find("Timed out · write", 1, true), "timeout is not labelled")
+assert(initial_cursor == 3, "without approvals initial toggle should focus first root")
 print("OK guard layout")

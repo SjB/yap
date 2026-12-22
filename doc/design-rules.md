@@ -609,27 +609,36 @@ confinement or a destination-scoped capability.
 still reaches a result.
 
 Each invoking session owner keeps its existing bottom-drawer guard board, opened by
-`guard()` / `<leader>g`. Every board
-projects the same live work tree of all open sessions in this Neovim, with nested
-running and finished subagents, activity, and each session's parked approval and
-newest-first settled History. No saved-session discovery runs here; `+` remains the
-archive picker. A loaded child without an open parent is a root. Finished children
-remain while their parent is open or the child itself is loaded.
+`guard()` / `<leader>g`. Every board projects the same read-only, top-like overview
+of all open sessions in this Neovim. One row per session or subagent uses aligned
+SESSION, STATE, ACTIVITY and TIME columns, with a blank line between roots. Narrow
+windows hide TIME; Guard shows no cost or context usage. Children use their assigned
+name instead of a redundant generated title. ACTIVITY combines the live tool or phase
+with pending markers. Each session's parked approval and newest-first settled History
+sit below its row. The parked command or target stays visible; `<Tab>` toggles its
+reason. No saved-session discovery runs here; `+` remains the archive picker. A loaded
+child without an open parent is a root. Finished children remain while their parent
+is open or the child itself is loaded.
 
-Tree expansion inserts/removes real lines through `<Tab>`, `<CR>` or `za`; settled
-History keeps native manual folds and their open/closed state. Incoming events never
-take focus or move the cursor to new work. Refreshes preserve the selected row's
+Tree expansion inserts/removes real lines through `<Tab>` or `za`, never `<CR>`;
+settled History keeps native manual folds and their open/closed state. Incoming events
+never take focus or move the cursor to new work. Refreshes preserve the selected row's
 stable key, falling back to its nearest visible ancestor when hidden or removed.
 
-`r`/`d` answer only the selected approval. `i` opens the selected session, activity
-or tool transcript; `Y` keeps copying the selected bash command. `]a`/`[a` navigate
-all visible approvals and `]r`/`[r` navigate roots. `s` opens scratch and `t` opens
+`r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
+activity or tool transcript like quickfix, in the last normal editing window in the
+current tab, falling back to a split above Guard. Guard stays open. `Y` keeps copying
+the selected bash command. `]a`/`[a` navigate all visible approvals and `]r`/`[r`
+navigate roots. `s` opens scratch and `t` opens
 the existing live tail for the selected row's actual session or subagent, not
 the drawer's invoking owner or the subagent's parent. Output stays in a separate
 window below Guard; closing it returns to Guard. The contextual `t` hint appears
 only when that session has tail content and never on a parked approval. History
 opens the session tail, not output stored for that call. The standalone live
-shortcut still opens an empty tail. `a` toggles
+shortcut still opens an empty tail. The contextual footer contains only `r` approve /
+`d` deny on approvals, `<CR>` open, `t` output when available (never on parked
+approvals), and `?` help. The help popup lists the remaining shortcuts and labels
+`a` session auto-accept as dangerous. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
 lifetime and inherits to children as before, never to unrelated sessions.
