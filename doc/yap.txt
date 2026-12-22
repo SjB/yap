@@ -1171,9 +1171,39 @@ contain; the sandbox enforces its filesystem boundary (|yap-sandbox|).
 
 Rules are compiled into the binary beside the tools they guard (see
 `tools.Gate` and `safety.Rule` in the agent source). `yap guard` prints the
-complete current list as JSON.
+complete current list as JSON, including the optional configured destination rule.
 
-bash is the one tool whose rules read the command line structurally: the
+Protected destination approval (opt-in): merge into settings.json: >
+
+  "guard": {
+    "network": {
+      "ask_domains": ["thuis", "corp.example"],
+      "ask_cidrs": ["10.10.0.0/16", "100.64.0.0/10",
+                    "fd7a:115c:a1e0::/48"]
+    }
+  }
+<
+Use your actual LAN CIDR; the ranges above are examples. Home Manager accepts
+these keys under `programs.yap.settings.guard.network`. Settings apply on the
+next turn. Empty or absent lists disable the reminder. Invalid domains/CIDRs
+are configuration errors. Domain entries are ASCII names without `*.` or a
+scheme: `thuis` matches itself and every subdomain, but not `evilthuis` or
+`thuis.example.com`. Matching ignores case and a trailing dot.
+
+After existing rules, this check inspects Bash command text, Fetch's initial
+URL hostname, and string values in MCP arguments (including nested values).
+A match asks Run/Deny with "mentions protected destination <name-or-IP>".
+Approval covers the whole tool call, not only that destination. Existing
+sandbox approval behavior and auto-accept still apply; Fetch's private-address
+restrictions remain unchanged even after approval.
+
+This is an argument reminder, not connection monitoring. Bash/MCP comments,
+paths and prose can trigger it. It does not inspect scripts or subprocesses,
+expand variables, decode encoded destinations, resolve DNS, check redirects,
+or see downstream connections from browsers and remote MCP servers. The tool
+may connect elsewhere after approval. No firewall or proxy is installed.
+
+bash is the one tool whose shell rules read the command line structurally: the
 command is parsed (mvdan.cc/sh, the shfmt parser) and a rule matches on the
 command word, its arguments, its pipeline and its command substitutions, not
 on the raw text. Wrappers are stripped, so `sudo -n ssh host`, `timeout 20 ssh

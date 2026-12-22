@@ -516,8 +516,9 @@ headers to the endpoint's origin and reject redirects changing scheme, hostname 
 effective port, before sending the redirected request. Same-origin redirects retain
 the headers and the standard redirect limit.
 
-MCP calls pass through the same static gate as every tool (`tools.Match` in `callTool`),
-but no rules are declared for MCP tools by default, so their reach is whatever the server and
+MCP calls pass through the same static gate as every tool (`tools.Match` in `callTool`).
+The optional protected-destination guard inspects MCP argument string values; otherwise
+no rules are declared for MCP tools by default, so their reach is whatever the server and
 its credentials permit until a rule is added. A server may still gate its own side effects: its MCP elicitation
 request is routed through the same human Run/Deny the guard gate uses (`agent/mcp`
 installs an `ElicitationHandler` calling `wire.RequestApproval`), so a server that
@@ -600,6 +601,18 @@ edit, search and sessions reads pause before touching a secret path (~/.ssh, ~/.
 Rules are declared in the tool's own file via `Gate`; `yap guard`, the guard board and
 `tools.Match` → `safety.MatchRules` all read that one registry, walking it in
 declaration order and taking the first match as the approval reason.
+The optional `guard.network` policy runs after existing rules. It matches configured
+ASCII domain suffixes and literal IP CIDRs in Bash command text, Fetch's initial URL
+hostname, and decoded MCP argument string values (including nested arrays/objects).
+Names normalize case and trailing dots; suffix matches respect label boundaries.
+Configuration is validated and installed on each turn; absent/empty policy matches
+nothing. The rule appears in `yap guard` and the guard board as configuration-dependent.
+It performs no DNS lookup, script inspection, runtime monitoring or redirect approval.
+Bash/MCP prose mentions can prompt; constructed names and delegated connections can
+escape notice. Denial prevents the matched tool call; approval authorizes the whole
+call, retains existing approval/sandbox semantics, and never overrides Fetch's SSRF
+checks. Existing auto-accept applies. This is a pre-flight reminder, not network
+confinement or a destination-scoped capability.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 

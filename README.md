@@ -95,6 +95,12 @@ bash runs inside bubblewrap when it is installed; **without bubblewrap, bash
 runs unsandboxed**. The optional session jail contains the editor, backend,
 and other tools too. See the jail setup below.
 
+See `:help yap-guard-gate` for the opt-in
+`guard.network` reminder: it asks when Bash commands, Fetch hostnames or MCP
+arguments explicitly mention configured domain suffixes or IP ranges. It does
+not monitor connections, inspect scripts or override Fetch's private-address
+restrictions.
+
 ## First run
 
 You need Neovim 0.13 or newer, Go to build the backend, and `rg` (ripgrep) on

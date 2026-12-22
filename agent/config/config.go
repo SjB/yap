@@ -14,6 +14,7 @@ import (
 
 	"boers.email/yap/agent/auth"
 	"boers.email/yap/agent/mcp"
+	"boers.email/yap/agent/safety"
 	"boers.email/yap/agent/utils"
 )
 
@@ -75,10 +76,16 @@ type Sandbox struct {
 	DenyRead   []string `json:"deny_read"`
 }
 
+type Guard struct {
+	Network safety.NetworkGuardConfig `json:"network"`
+}
+
 type Config struct {
-	Providers map[string]Provider         `json:"providers"`
-	MCP       map[string]mcp.ServerConfig `json:"mcp"`
-	Sandbox   Sandbox                     `json:"sandbox"`
+	Providers    map[string]Provider         `json:"providers"`
+	MCP          map[string]mcp.ServerConfig `json:"mcp"`
+	Sandbox      Sandbox                     `json:"sandbox"`
+	Guard        Guard                       `json:"guard"`
+	NetworkGuard *safety.NetworkGuard        `json:"-"`
 }
 
 func configPath() string {
@@ -114,6 +121,10 @@ func LoadConfig() (*Config, error) {
 	var cfg Config
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parse %s: %w (see :help yap-configuration)", path, err)
+	}
+	cfg.NetworkGuard, err = safety.NewNetworkGuard(cfg.Guard.Network)
+	if err != nil {
+		return nil, fmt.Errorf("guard.network: %w", err)
 	}
 	if len(cfg.Providers) == 0 {
 		return nil, fmt.Errorf("%s configures no providers\n\n%s", path, configHelp)

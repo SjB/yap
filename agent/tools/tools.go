@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -39,6 +40,15 @@ type Tool struct {
 var registryMu sync.RWMutex
 
 var registry = map[string]*Tool{}
+
+var networkGuard *safety.NetworkGuard
+
+// SetNetworkGuard installs the immutable destination policy for the turn.
+func SetNetworkGuard(g *safety.NetworkGuard) {
+	registryMu.Lock()
+	networkGuard = g
+	registryMu.Unlock()
+}
 
 // Run executes the tool's validated run function.
 func (t *Tool) Run(args json.RawMessage) (result, ui string, err error) {
@@ -231,6 +241,9 @@ func Rules() []GuardRule {
 			out = append(out, GuardRule{Tool: g.tool, Name: r.Name})
 		}
 	}
+	for _, tool := range []string{"bash", "fetch", "mcp_*"} {
+		out = append(out, GuardRule{Tool: tool, Name: "mentions protected destination (configured guard.network)"})
+	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Tool != out[j].Tool {
 			return out[i].Tool < out[j].Tool
@@ -251,7 +264,66 @@ func Match(name string, args json.RawMessage) string {
 			return reason
 		}
 	}
-	return ""
+	return matchNetworkMention(name, args)
+}
+
+func matchNetworkMention(name string, args json.RawMessage) string {
+	registryMu.RLock()
+	g := networkGuard
+	registryMu.RUnlock()
+	if g == nil {
+		return ""
+	}
+	if name == "bash" || name == "fetch" {
+		var a struct {
+			Command string `json:"command"`
+			URL     string `json:"url"`
+		}
+		if json.Unmarshal(args, &a) != nil {
+			return ""
+		}
+		if name == "bash" {
+			return g.Match(a.Command)
+		}
+		u, err := url.Parse(a.URL)
+		if err != nil {
+			return ""
+		}
+		return g.Match(u.Hostname())
+	}
+	if !strings.HasPrefix(name, "mcp_") {
+		return ""
+	}
+	var value any
+	if json.Unmarshal(args, &value) != nil {
+		return ""
+	}
+	var visit func(any) string
+	visit = func(v any) string {
+		switch v := v.(type) {
+		case string:
+			return g.Match(v)
+		case []any:
+			for _, child := range v {
+				if reason := visit(child); reason != "" {
+					return reason
+				}
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(v))
+			for key := range v {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				if reason := visit(v[key]); reason != "" {
+					return reason
+				}
+			}
+		}
+		return ""
+	}
+	return visit(value)
 }
 
 // All returns all registered tools, sorted by name (stable requests).

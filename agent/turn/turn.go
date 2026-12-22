@@ -465,6 +465,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	if err != nil {
 		return err
 	}
+	tools.SetNetworkGuard(cfg.NetworkGuard)
 	utils.SetFrontendCwd(req.Cwd)
 	utils.SetAssetsBase(req.AssetsDir)
 	utils.SetCacheBase(req.CacheDir)
