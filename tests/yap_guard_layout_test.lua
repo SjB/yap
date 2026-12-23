@@ -63,10 +63,10 @@ local heading_indent = #lines()[newest - 1]:match("^%s*")
 local entry_indent = #lines()[newest]:match("^%s*")
 assert(entry_indent == heading_indent + 5, "settled approval needs an extra indentation level")
 local pending_indent = #lines()[park]:match("^%s*")
-assert(pending_indent == heading_indent + 2, "pending approval retains its deeper indentation")
+assert(pending_indent == 0 and park == 1, "pending approval must share its root session row")
 local status_width = vim.fn.strdisplaywidth(yap.config.icons.approval)
-assert(heading_indent == status_width + 2, "history heading must align with sibling branches")
-assert(entry_indent == status_width + 7, "settled entries must also move two spaces deeper")
+assert(heading_indent == 0, "history rail must start at column zero")
+assert(entry_indent == 5, "settled entries must nest beneath the history rail")
 
 assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
 assert(not lines()[1]:find("▾", 1, true), "root must not show disclosure arrow")
@@ -77,7 +77,7 @@ assert(
   "history did not show the full collapsed raw command"
 )
 assert(auto == newest + 1 and oldest == auto + 1, "history must use exactly one ordinary line per entry")
-assert(#lines() == 9, "collapsed pending reason/history emitted unexpected detail lines")
+assert(#lines() == 8, "collapsed pending reason/history emitted unexpected detail lines")
 for _, forbidden in ipairs({ "hist-new", "hist-auto", "hist-old", "hist-timeout", "ago", "Approved" }) do
   assert(not th.lines(board):find(forbidden, 1, true), "history exposes reason/age/old label: " .. forbidden)
 end
@@ -147,7 +147,10 @@ guard.touch(a)
 assert(vim.api.nvim_win_get_cursor(win)[1] == row("Allowed  bash printf"), "refresh lost history selection")
 no_folds(win)
 
--- Root collapse removes flat history, then refresh/reopen restores the same entries.
+-- Root collapse without a pending approval hides its history across refresh/reopen.
+local pending_request = state.pending_approvals[a]
+state.pending_approvals[a] = nil
+guard.touch(a)
 vim.api.nvim_win_set_cursor(win, { 1, 0 })
 key("<Tab>")
 assert(not row("Allowed  bash printf") and not row("$ rm -rf /tmp/x"), "root collapse kept approval rows")
@@ -159,6 +162,8 @@ win = vim.api.nvim_get_current_win()
 assert(not row("Allowed  bash printf"), "reopen forgot root collapse")
 vim.api.nvim_win_set_cursor(win, { 1, 0 })
 key("<Tab>")
+state.pending_approvals[a] = pending_request
+guard.touch(a)
 assert(vim.deep_equal(lines(), before), "reexpand changed flat history")
 no_folds(win)
 

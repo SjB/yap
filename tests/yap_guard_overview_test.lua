@@ -71,11 +71,7 @@ assert(
   display_col(alpha, yap.config.icons.running) == display_col(beta, yap.config.icons.idle),
   "root state column is misaligned"
 )
-assert(
-  display_col(scout, yap.config.icons.idle)
-    == display_col(alpha, yap.config.icons.running) + vim.fn.strdisplaywidth(yap.config.icons.running) + 5,
-  "child status must follow its connector at description depth"
-)
+assert(display_col(scout, yap.config.icons.idle) == 3, "child status must follow its column-zero connector")
 assert(
   display_col(beta, yap.config.icons.idle) == display_col(alpha, yap.config.icons.running),
   "second root state column is misaligned"
@@ -134,7 +130,7 @@ state.pending_approvals[b] = {
 guard.touch(b)
 local pending, pending_text = row("/var/lib/overview-target")
 assert(
-  pending and pending_text:match("└─ write /var/lib/overview%-target · outside allowed paths$"),
+  pending == row("overview-beta") and pending_text:match("write /var/lib/overview%-target · outside allowed paths$"),
   "approval does not lead with its target"
 )
 assert(not row("write target outside allowed write paths (pre-run)"), "full reason must start collapsed")
@@ -160,12 +156,12 @@ regression("approval reason", function()
   local before = vim.api.nvim_buf_line_count(board)
   local cursor = vim.api.nvim_win_get_cursor(win)
   key("<Tab>")
-  assert(row(reason) == pending + 1, "Tab did not reveal the exact full reason")
+  assert(row(reason) == pending + 2, "Tab did not reveal the exact full reason")
   assert(row("/var/lib/overview-target") == pending, "Tab hid or moved command target")
-  assert(vim.api.nvim_buf_line_count(board) == before + 1, "reason should be one detail line")
+  assert(vim.api.nvim_buf_line_count(board) == before + 2, "expansion should show target and full reason")
   assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor), "reason expansion moved selection")
   guard.touch()
-  assert(row(reason) == pending + 1, "refresh forgot expanded reason")
+  assert(row(reason) == pending + 2, "refresh forgot expanded reason")
   key("za")
   assert(not row(reason), "za did not collapse full reason")
   assert(lines()[pending] == pending_text, "collapse changed compact approval row")
@@ -205,7 +201,7 @@ regression("help documentation", function()
   assert(vim.bo.buftype == "help", "? did not open documentation")
   assert(vim.api.nvim_get_current_line():find("yap%-guard%-shortcuts"), "wrong help section")
   local help = th.lines(vim.api.nvim_get_current_buf())
-  for _, shortcut in ipairs({ "<CR> / i", "<Tab> / za", "r / d", "Ctrl-W v", "Ctrl-W s", "<leader>j" }) do
+  for _, shortcut in ipairs({ "<CR>", "<Tab> / za", "r / d", "Ctrl-W v", "Ctrl-W s", "<leader>j" }) do
     assert(help:find(shortcut, 1, true), "docs missing " .. shortcut)
   end
   assert(vim.api.nvim_win_get_buf(win) == board, "help replaced Guard")

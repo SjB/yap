@@ -104,7 +104,9 @@ local function visible(label)
       accented = true
     end
   end
-  assert((text:find(label .. " ●", 1, true) ~= nil) == accented, "visible title must have a trailing dot")
+  local status = text:match("^└─%s+(%S+)") or text:match("^├─%s+(%S+)") or text:match("^(%S+)")
+  assert((status == "●") == accented, "visible transcript must replace its status glyph with ●")
+  assert(not text:find(label .. " ●", 1, true), "visibility must not append a trailing title dot")
   assert(vim.wo[win].signcolumn == "no", "Guard reserves a sign column")
   local hl = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
   assert(hl.bold and hl.fg, "visible title must be bold with an accent foreground")

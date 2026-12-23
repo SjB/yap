@@ -28,18 +28,20 @@ assert(vim.fn.bufname(board):match("^Yap Guard"), "board did not open")
 
 local lines = vim.api.nvim_buf_get_lines(board, 0, -1, false)
 
--- The bash entry renders the tail's `$ command` header (plus its operator
--- continuation); the write entry uses the tool name as its muted prompt.
-local cmd_line, cont_line
-for i, l in ipairs(lines) do
-  if l:find("$ rm -rf", 1, true) then
+-- Compact approvals share the session row; operators are not split into extra rows.
+local cmd_line
+for i, line in ipairs(lines) do
+  if line:find("$ rm -rf /tmp/x && echo done", 1, true) then
     cmd_line = i
-  elseif l:find("&& echo done", 1, true) then
-    cont_line = i
   end
 end
-assert(cmd_line, "bash entry missing its `$ command` header")
-assert(cont_line == cmd_line + 1, "command continuation not directly under the header")
+assert(cmd_line, "bash activity missing its compact command")
+assert(vim.api.nvim_buf_line_count(board) >= 2, "missing session rows")
+vim.api.nvim_win_set_cursor(0, { cmd_line, 0 })
+vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
+local command_detail = cmd_line + 1
+assert(vim.api.nvim_buf_get_lines(board, command_detail - 1, command_detail, false)[1]:find(
+  "$ rm -rf /tmp/x && echo done", 1, true), "expanded command must preserve operators on the original raw line")
 
 -- Tree roots group sessions without adding horizontal separators.
 local sep = 0
@@ -73,8 +75,8 @@ local function groups_on(line)
   end
   return groups
 end
-assert(groups_on(cmd_line).YapGuardPrompt, "bash `$ ` prompt should be muted")
-assert(groups_on(cmd_line).YapGuardCommand, "bash command should be bright")
+assert(groups_on(command_detail).YapGuardPrompt, "bash `$ ` prompt should be muted")
+assert(groups_on(command_detail).YapGuardCommand, "bash command should be bright")
 guard.toggle(b) -- close the visible A projection, regardless of invoking owner
 guard.toggle(b) -- open B
 board = guard.buf(b)
@@ -86,6 +88,9 @@ for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
 end
 assert(write_line, "write detail missing")
 assert(th.lines(board):find("write ~/.ssh", 1, true), "write entry missing its tool-name prompt")
+vim.api.nvim_win_set_cursor(0, { write_line, 0 })
+vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
+write_line = write_line + 1
 assert(groups_on(write_line).YapGuardPrompt, "write tool-name prompt should be muted")
 assert(groups_on(write_line).YapGuardCommand, "write path should be bright")
 

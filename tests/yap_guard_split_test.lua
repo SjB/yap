@@ -87,7 +87,7 @@ local function inspect(key, needle, expected, anchor, call_line)
   end
   if call_line then
     assert(vim.api.nvim_win_get_cursor(win)[1] == call_line, "split revealed the wrong call occurrence")
-    assert(state.running[expected].paused_follow[win], "call inspection did not pause new window follow")
+    assert(not state.running[expected].paused_follow[win], "session split unexpectedly paused call follow")
   end
   assert(vim.api.nvim_win_get_cursor(visible)[1] == 1, "split moved the existing transcript view")
   vim.api.nvim_win_close(win, true)
@@ -96,7 +96,7 @@ end
 for _, key in ipairs({ "<C-w>v", "<C-w>s" }) do
   inspect(key, "split-root", root, latest)
   inspect(key, "split-scout", child, latest)
-  inspect(key, "$ echo split-call", child, latest, 7)
+  inspect(key, "$ echo split-call", child, latest, 1)
 
   -- A closed most-recent editing window falls back to the surviving MRU.
   vim.api.nvim_set_current_win(older)
@@ -116,8 +116,8 @@ for _, key in ipairs({ "<C-w>v", "<C-w>s" }) do
     "deleted MRU did not create a new split"
   )
   assert(
-    vim.api.nvim_win_get_buf(win) == child and vim.api.nvim_win_get_cursor(win)[1] == 7,
-    "deleted MRU lost child call selection"
+    vim.api.nvim_win_get_buf(win) == child and vim.api.nvim_win_get_cursor(win)[1] == 1,
+    "deleted MRU lost child session selection"
   )
   local pos, anchor_pos = vim.api.nvim_win_get_position(win), vim.api.nvim_win_get_position(older)
   if key == "<C-w>v" then

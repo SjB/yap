@@ -48,7 +48,7 @@ assert(
 )
 local collapsed_count = vim.api.nvim_buf_line_count(board)
 vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
-assert(vim.api.nvim_buf_line_count(board) == collapsed_count + 1, "Tab did not reveal full approval reason")
+assert(vim.api.nvim_buf_line_count(board) == collapsed_count + 2, "Tab did not reveal command and full approval reason")
 assert(th.lines(board):find("git push", 1, true), "Tab hid the command")
 guard.toggle() -- close (defer)
 
@@ -56,7 +56,7 @@ guard.toggle() -- close (defer)
 -- approval: it navigates the session, never a modal or the audit log.
 guard.toggle()
 board = guard.buf(chat)
-assert(vim.api.nvim_buf_line_count(board) == collapsed_count + 1, "reopen forgot expanded reason")
+assert(vim.api.nvim_buf_line_count(board) == collapsed_count + 2, "reopen forgot expanded reason")
 vim.api.nvim_feedkeys("za", "mtx", false)
 assert(vim.api.nvim_buf_line_count(board) == collapsed_count, "za did not collapse full reason")
 guard.touch()

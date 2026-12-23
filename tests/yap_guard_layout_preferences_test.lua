@@ -71,15 +71,15 @@ check("content-sized columns", function()
   assert(status_col == 0, "status must be the first column")
   assert(col(beta, "I!") == status_col, "root state alignment differs")
   assert(scout:find("└─ R!   scout", 1, true), "child lacks connector followed by configured status")
-  assert(col(scout, "R!") == vim.fn.strdisplaywidth("R!") + 5, "child status has wrong depth")
+  assert(col(scout, "R!") == 3 and scout:find("└─", 1, true) == 1, "child rail must start at column zero")
   local title_col = status_col + vim.fn.strdisplaywidth("R!") + 2
   assert(col(alpha, "layout-alpha") == title_col + 2, "title must follow status and disclosure")
   assert(col(beta, "layout-beta") == title_col + 2, "root titles misaligned")
   assert(
-    col(scout, "scout") == title_col + vim.fn.strdisplaywidth("R!") + 6,
+    col(scout, "scout") == 3 + vim.fn.strdisplaywidth("R!") + 3,
     "child title must follow connector and status"
   )
-  assert(col(alpha, "bash") == title_col + 16, "title column is not measured from content")
+  assert(col(alpha, "bash") > col(scout, "scout") + #"scout", "activity must follow the longest title")
   assert(col(scout, "read") == col(alpha, "bash"), "activity misaligned")
   local elapsed = assert(alpha:match("(%d+[smh])$"), "running time missing")
   assert(col(alpha, elapsed) == col(alpha, "bash") + #"bash" + 2, "time column stretched")
@@ -125,13 +125,13 @@ check("finished child has no path", function()
   state.awaiting[child] = true
   guard.touch()
   local _, loaded = row("scout")
-  assert(col(loaded, "D!") == vim.fn.strdisplaywidth("D!") + 5, "finished loaded child lost status after connector")
+  assert(col(loaded, "D!") == 3, "finished loaded child lost status after connector")
   assert(not loaded:find("/project/", 1, true), "loaded child shows path")
   work.remember(child, a)
   vim.api.nvim_buf_delete(child, { unload = true, force = true })
   guard.touch()
   local _, unloaded = row("scout")
-  assert(col(unloaded, "D!") == vim.fn.strdisplaywidth("D!") + 5, "unloaded child lost finished status after connector")
+  assert(col(unloaded, "D!") == 3, "unloaded child lost finished status after connector")
   assert(not unloaded:find("/project/", 1, true), "remembered child shows path")
 end)
 check("selection survives collapsed approval insertion and expansion", function()
@@ -148,7 +148,7 @@ check("selection survives collapsed approval insertion and expansion", function(
   assert(col(lines()[1], "A!") == 0, "approval glyph missing from first column")
   local approval, text = row("echo target")
   assert(text:find("$ echo target · " .. reason, 1, true), "unknown policy reason was abbreviated")
-  assert(row("layout-beta") == before + 1, "collapsed approval must insert only its summary")
+  assert(row("layout-beta") == before, "collapsed approval must remain in the session activity")
   assert(
     vim.deep_equal(vim.api.nvim_win_get_cursor(win), { row("layout-beta"), 5 }),
     "approval insertion changed selected session or column"
@@ -156,14 +156,14 @@ check("selection survives collapsed approval insertion and expansion", function(
   assert(vim.api.nvim_get_current_win() == win, "insertion stole focus")
   vim.api.nvim_win_set_cursor(win, { approval, 4 })
   key("<Tab>")
-  assert(vim.trim(lines()[approval + 1]):sub(-#reason) == reason, "Tab did not reveal full unknown reason")
+  assert(vim.trim(lines()[approval + 2]):sub(-#reason) == reason, "Tab did not reveal full unknown reason")
   assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { approval, 4 }), "expansion moved approval selection")
-  vim.api.nvim_win_set_cursor(win, { approval + 1, 4 })
+  vim.api.nvim_win_set_cursor(win, { approval + 2, 4 })
   key("<Tab>")
-  assert(row("layout-beta") == before + 1, "Tab from detail did not collapse reason")
+  assert(row("layout-beta") == before, "Tab from detail did not collapse reason")
   assert(vim.api.nvim_win_get_cursor(win)[1] == approval, "hidden reason did not fall back to command")
   guard.touch()
-  assert(row("layout-beta") == before + 1, "refresh forgot collapsed reason")
+  assert(row("layout-beta") == before, "refresh forgot collapsed reason")
   key("za")
   assert(row("layout-beta") == before + 2, "za did not restore full reason")
   assert(lines()[approval] == text, "expansion changed compact summary")
@@ -178,6 +178,7 @@ check("missing cells do not leave trailing padding", function()
 end)
 check("empty optional columns disappear", function()
   state.pending_approvals[a], state.running[a], state.live[a] = nil, nil, nil
+  guard.touch()
   state.awaiting[child] = nil
   vim.b[a].yap_project_cwd, vim.b[b].yap_project_cwd = "", ""
   -- The finished child keeps its project, so collapse it out of the measured table.

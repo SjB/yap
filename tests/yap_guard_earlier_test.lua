@@ -99,7 +99,7 @@ assert(row("now") and row("Earlier subagents · 2"), "spawned completion was gro
 local function check_group(expanded)
   local line, text = row("Earlier subagents · 2")
   assert(
-    line and (text:find("├─ Earlier subagents", 1, true) or text:find("└─ Earlier subagents", 1, true)),
+    line and (text:find("├─ Earlier subagents", 1, true) == 1 or text:find("└─ Earlier subagents", 1, true) == 1),
     "Earlier heading lacks its tree branch"
   )
   assert(not text:find("▾", 1, true) and not text:find("▸", 1, true), "Earlier heading has a disclosure icon")
@@ -151,8 +151,8 @@ guard.touch()
 local function check_history_rails()
   local _, group = row("Earlier subagents · 2")
   local _, history = row("Recent approvals")
-  assert(group:match("^%s*├─"), "Earlier must continue to its history sibling")
-  assert(history:match("^%s*└─"), "history must close the sibling rail")
+  assert(group:match("^├─"), "Earlier must continue to its history sibling")
+  assert(history:match("^└─"), "history must close the sibling rail")
   assert(#group:match("^%s*") == #history:match("^%s*"), "history branch is offset from Earlier")
   local _, entry = row("Allowed  bash echo history")
   assert(#entry:match("^%s*") == #history:match("^%s*") + 5, "decision is not nested under history")

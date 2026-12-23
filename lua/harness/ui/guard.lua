@@ -103,7 +103,12 @@ local function output_session(row)
   end
 end
 
+local function actionable(row)
+  return row and (row.approval or row)
+end
+
 local function hint_segments(row)
+  row = actionable(row)
   local segments = {}
   local function action(key, label)
     if #segments > 0 then
@@ -166,7 +171,7 @@ local function ensure_board(owner)
     return boards[owner]
   end
   local buf = util.find_or_create_buffer(BOARD_NAME .. " #" .. owner, false, true)
-  local board = { buf = buf, collapsed = {}, approval_open = {}, earlier_open = {} }
+  local board = { buf = buf, collapsed = {}, approval_open = {}, earlier_open = {}, recent_collapsed = {} }
   boards[owner] = board
   vim.b[buf].yap_owner = owner
   vim.bo[buf].bufhidden = "hide"
@@ -264,46 +269,36 @@ end
 
 -- ─── Rendering ─────────────────────────────────────────────────────────────
 
---- Detail lines for a row: the payload rendered like the live tail's
---- `$ command` header — a muted prompt (`$ ` for bash, the tool name
---- otherwise) and the bright payload, wrapped at shell operators.
-local function detail_lines(row)
-  local indent = "  "
-  local tool = row.tool or "?"
-  local payload = row.raw_command or ""
-  local prompt = tool == "bash" and "$ " or (tool .. " ")
-  if payload == "" then
-    return { { { text = indent }, { text = tool, hl = HL.prompt } } }
-  end
-  -- Continuations indent by the prompt width so they align under the command
-  -- text (under `$ ` for bash), mirroring the live tail.
-  local lines = view.shell_lines(payload, (" "):rep(#prompt))
-  local out = {
-    { { text = indent }, { text = prompt, hl = HL.prompt }, { text = lines[1], hl = HL.command } },
-  }
-  for i = 2, #lines do
-    out[#out + 1] = { { text = indent }, { text = lines[i], hl = HL.command } }
-  end
-  return out
-end
-
 local function pending_lines(row, expanded)
-  local lines = detail_lines(row)
-  for _, segments in ipairs(lines) do
-    segments[1].text = ""
-  end
+  local prompt = row.tool == "bash" and "$ " or ((row.tool or "tool") .. " ")
+  local summary = {
+    { text = prompt, hl = HL.prompt },
+    { text = view.collapse(row.raw_command), hl = HL.command },
+  }
   local reason = view.collapse(row.reason)
   if reason ~= "" then
-    local summary = reason:gsub(" target outside allowed write paths %(pre%-run%)$", " outside allowed paths")
-    if row.tool and summary:sub(1, #row.tool + 1) == row.tool .. " " then
-      summary = summary:sub(#row.tool + 2)
+    local compact = reason:gsub(" target outside allowed write paths %(pre%-run%)$", " outside allowed paths")
+    if row.tool and compact:sub(1, #row.tool + 1) == row.tool .. " " then
+      compact = compact:sub(#row.tool + 2)
     end
-    lines[1][#lines[1] + 1] = { text = " · " .. summary, hl = HL.approval }
-    if expanded then
-      lines[#lines + 1] = { { text = "  " .. reason, hl = HL.meta } }
+    summary[#summary + 1] = { text = " · " .. compact, hl = HL.approval }
+  end
+  local detail = {}
+  if expanded then
+    local raw_lines = vim.split(row.raw_command, "\n", { plain = true })
+    for i, line in ipairs(raw_lines) do
+      detail[#detail + 1] = {
+        { text = "  " .. (i == 1 and prompt or string.rep(" ", #prompt)), hl = HL.prompt },
+        { text = line, hl = HL.command },
+      }
+    end
+    for _, line in ipairs(vim.split(row.reason, "\n", { plain = true })) do
+      if line ~= "" then
+        detail[#detail + 1] = { { text = "  " .. line, hl = HL.meta } }
+      end
     end
   end
-  return table.remove(lines, 1), lines
+  return summary, detail
 end
 
 local OUTCOME = { granted = "Allowed", denied = "Denied", timeout = "Timed out" }
@@ -412,8 +407,20 @@ local function render(board)
       end
       return
     end
-    node.state_text = glyphs[node.status] or ""
-    node.activity_text = node.activity or ""
+    node.state_text = visible[node.buf] and "●" or glyphs[node.status] or ""
+    local ev = node.kind == "session" and state.pending_approvals[node.buf]
+    if ev then
+      node.approval = approval_row(node.buf, ev)
+      node.approval.owner = node.owner
+      local summary = pending_lines(node.approval, false)
+      local text = {}
+      for _, seg in ipairs(summary) do
+        text[#text + 1] = seg.text
+      end
+      node.activity_text = table.concat(text)
+    else
+      node.activity_text = node.activity or ""
+    end
     if node.auto_accept then
       node.activity_text = harness().config.icons.auto_accept
         .. (node.activity_text ~= "" and " " .. node.activity_text or "")
@@ -421,7 +428,6 @@ local function render(board)
     name_width = math.max(
       name_width,
       vim.fn.strdisplaywidth(node.text)
-        + (visible[node.buf] and 2 or 0)
         + (node.depth + group_depth) * 3
         + 2
         + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) + 2 or 0)
@@ -463,7 +469,7 @@ local function render(board)
       local expanded = board.earlier_open[node.key]
       emit_row(node, {
         {
-          text = string.rep(" ", status_width + 2) .. rail .. (last and "└─ " or "├─ ") .. node.text,
+          text = rail .. (last and "└─ " or "├─ ") .. node.text,
           hl = HL.history,
         },
       }, {})
@@ -487,24 +493,22 @@ local function render(board)
     local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
     local disclosure = " "
     node.expandable = expandable
-    local status_hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta
-    local function title_cell(text, size)
-      if visible[node.buf] then
-        local suffix = " ●"
-        text = view.truncate_display(text, math.max(1, size - vim.fn.strdisplaywidth(suffix))) .. suffix
-      end
-      return cell(text, size)
-    end
+    local status_hl = node.status == "approval" and HL.approval
+      or node.status == "error" and HL.denied
+      or node.status == "running" and "DiagnosticInfo"
+      or (node.status == "done" or node.status == "waiting") and HL.granted
+      or HL.meta
+    local title_cell = cell
     local summary
     if parent_key then
-      local prefix = string.rep(" ", status_width + 2) .. branch .. " "
+      local prefix = branch .. " "
       local title = disclosure .. " " .. node.text
       local used = vim.fn.strdisplaywidth(branch .. " " .. node.state_text .. " " .. title)
       summary = {
         { text = prefix, hl = HL.meta },
         { text = node.state_text .. " ", hl = status_hl },
         {
-          text = title_cell(title, math.max(3, name_width - used + vim.fn.strdisplaywidth(title))),
+          text = title_cell(title, math.max(3, status_width + 2 + name_width - used + vim.fn.strdisplaywidth(title))),
           hl = visible[node.buf] and HL.visible or HL.section,
         },
       }
@@ -522,7 +526,11 @@ local function render(board)
         summary[#summary + 1] = { text = "  " .. cell(text, size), hl = HL.meta }
       end
     end
-    column(node.activity_text, activity_width)
+    if node.approval and activity_width > 0 then
+      summary[#summary + 1] = { text = "  " .. cell(node.activity_text, activity_width), hl = HL.approval }
+    else
+      column(node.activity_text, activity_width)
+    end
     column(node.elapsed or "", time_width)
     -- Keep alignment between populated columns, never pad the end of a row.
     while #summary > 0 do
@@ -538,30 +546,22 @@ local function render(board)
     if node.depth == 0 then
       board.root_lines[#board.root_lines + 1] = line
     end
-    if collapsed then
-      return
+    if node.approval then
+      board.approval_line = board.approval_line or line
+      board.approval_lines[#board.approval_lines + 1] = line
     end
     local child_rail = rail .. (parent_key and (last and "   " or "│  ") or "")
-    local detail_indent = string.rep(" ", status_width + 2) .. child_rail
-    if node.kind == "session" then
-      local ev = state.pending_approvals[node.buf]
-      if ev then
-        local row = approval_row(node.buf, ev)
-        row.owner = node.owner
-        local segs, detail = pending_lines(row, board.approval_open[row.key] == true)
-        local has_next = #settled > 0
-        for _, child in ipairs(node.children) do
-          has_next = has_next or (child.kind == "session" or child.kind == "earlier")
-        end
-        table.insert(segs, 1, { text = detail_indent .. "  " .. (has_next and "├─ " or "└─ "), hl = HL.meta })
-        for _, segments in ipairs(detail) do
-          table.insert(segments, 1, { text = detail_indent .. "  " .. (has_next and "│  " or "   "), hl = HL.meta })
-        end
-        local start = emit_row(row, segs, detail)
-        board.parents[row.key] = node.key
-        board.approval_line = board.approval_line or start
-        board.approval_lines[#board.approval_lines + 1] = start
+    local detail_indent = child_rail
+    if node.approval and board.approval_open[node.approval.key] then
+      local _, detail = pending_lines(node.approval, true)
+      for _, segments in ipairs(detail) do
+        table.insert(segments, 1, { text = detail_indent .. "  ", hl = HL.meta })
+        emit_segments(segments)
+        row_map[#lines] = node
       end
+    end
+    if collapsed then
+      return
     end
     local children = {}
     for _, child in ipairs(node.children) do
@@ -574,14 +574,22 @@ local function render(board)
     end
     if node.kind == "session" and node.depth == 0 and node.path then
       if #settled > 0 then
-        emit_segments({ { text = detail_indent .. "└─ Recent approvals", hl = HL.history } })
-      end
-      for _, row in ipairs(settled) do
-        row.owner = node.owner
-        local summary = history_summary(row)
-        summary[1].text = detail_indent .. "     " .. summary[1].text:gsub("^%s+", "")
-        emit_row(row, summary, {})
-        board.parents[row.key] = node.key
+        local group = {
+          key = node.key .. ":recent",
+          kind = "recent",
+          owner = node.owner,
+        }
+        emit_row(group, { { text = detail_indent .. "└─ Recent approvals", hl = HL.history } }, {})
+        board.parents[group.key] = node.key
+        if not board.recent_collapsed[group.key] then
+          for _, row in ipairs(settled) do
+            row.owner = node.owner
+            local summary = history_summary(row)
+            summary[1].text = detail_indent .. "     " .. summary[1].text:gsub("^%s+", "")
+            emit_row(row, summary, {})
+            board.parents[row.key] = group.key
+          end
+        end
       end
     end
   end
@@ -601,7 +609,7 @@ local function render(board)
       lines[#lines + 1] = ""
     end
     local win = vim.fn.win_findbuf(buf)[1]
-    local row = win and board.rows and board.rows[vim.api.nvim_win_get_cursor(win)[1]]
+    local row = win and row_map[vim.api.nvim_win_get_cursor(win)[1]]
     emit_segments(hint_segments(row))
   end
 
@@ -741,8 +749,12 @@ local function install_keymaps(owner, board)
     if row and row.kind == "earlier" then
       board.earlier_open[row.key] = not board.earlier_open[row.key]
       M.touch(owner)
-    elseif row and row.kind == "approval" then
-      board.approval_open[row.key] = not board.approval_open[row.key]
+    elseif row and row.kind == "recent" then
+      board.recent_collapsed[row.key] = not board.recent_collapsed[row.key] or nil
+      M.touch(owner)
+    elseif row and (row.approval or row.kind == "approval") then
+      local approval = actionable(row)
+      board.approval_open[approval.key] = not board.approval_open[approval.key]
       M.touch(owner)
     elseif row and row.kind == "session" and row.expandable then
       board.collapsed[row.key] = not board.collapsed[row.key] or nil
@@ -773,11 +785,11 @@ local function install_keymaps(owner, board)
     end, { buf = buf, silent = true, desc = "yap: next guard entry" })
   end
 
-  local function act(action)
+  local function act(action, session)
     return function()
       local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
       if row then
-        action(row)
+        action(session and row or actionable(row))
       end
     end
   end
@@ -792,7 +804,7 @@ local function install_keymaps(owner, board)
       require("harness.session.buffers").adopt(target, row.path)
     end
     harness().scratch_toggle(target, vim.api.nvim_get_current_win())
-  end)
+  end, true)
   vim.keymap.set("n", "s", scratch, { buf = buf, silent = true, desc = "yap: selected session scratch" })
   if cfg.keymaps.scratch ~= "" then
     vim.keymap.set(
@@ -820,7 +832,18 @@ local function install_keymaps(owner, board)
   vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve guard row" })
   vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny guard row" })
   vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect guard row" })
-  vim.keymap.set("n", "<CR>", act(inspect_row), { buf = buf, silent = true, desc = "yap: open selected session" })
+  vim.keymap.set(
+    "n",
+    "<CR>",
+    act(function(row)
+      if row.kind == "earlier" or row.kind == "recent" then
+        toggle_fold()
+      else
+        inspect_row(actionable(row))
+      end
+    end, true),
+    { buf = buf, silent = true, desc = "yap: open selected session" }
+  )
   for key, split in pairs({ ["<C-w>v"] = "vsplit", ["<C-w>s"] = "split" }) do
     vim.keymap.set(
       "n",
@@ -829,7 +852,7 @@ local function install_keymaps(owner, board)
         if row.path then
           harness().reveal_call(row.path, row.call, split)
         end
-      end),
+      end, true),
       { buf = buf, silent = true, desc = "yap: open transcript in new " .. split }
     )
   end

@@ -93,6 +93,8 @@ selected("work-alpha")
 
 -- Root expansion removes real lines, survives refresh and drawer reopening,
 -- and stays local to this projection rather than hiding work in every drawer.
+state.pending_approvals[b] = nil
+guard.touch(b)
 select("work-beta")
 local expanded_count = vim.api.nvim_buf_line_count(board)
 key("<Tab>")
@@ -123,10 +125,12 @@ key("za")
 assert(row("work-scout"), "za did not expand session")
 
 -- New rows before a selected child must not change its identity or focus.
+select("work-alpha")
+key("<Tab>")
 select("work-scout")
 local old_line = row("work-scout")
 state.errors[a] = "new alpha activity"
-state.pending_approvals[a].command = vim.json.encode({ command = "echo review-alpha && echo inserted" })
+state.pending_approvals[a].command = vim.json.encode({ command = "echo review-alpha\necho inserted" })
 park(b, "replacement-beta")
 guard.touch(a)
 selected("work-scout")
@@ -192,6 +196,8 @@ assert(state.pending_approvals[b] and state.pending_approvals[a], "disabling aut
 yap.answer_approval = original_answer
 
 -- History selection survives insertion, refresh and root collapse without folds.
+state.pending_approvals[b] = nil
+guard.touch(b)
 guard.record_result(b, {
   id = "history-beta",
   tool = "bash",
@@ -321,7 +327,7 @@ assert(not row("work-beta") and not row("work-scout"), "closed parent's retained
 assert(#roots() == 1 and row("work-alpha"), "closing another root removed A")
 -- A redraw preserves the exact cursor position within an approval's details.
 select("review-alpha")
-assert(row("&& echo inserted"), "multiline approval detail was lost")
+assert(row("echo inserted"), "multiline approval detail was lost")
 local detail_line = assert(row("review-alpha")) + 1
 vim.api.nvim_win_set_cursor(win, { detail_line, 3 })
 state.steer[a] = "redraw detail selection"

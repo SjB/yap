@@ -640,19 +640,17 @@ and Recent approvals use plain branch labels without disclosure icons; visible
 child rows make expansion apparent.
 
 Row order stays stable; state changes never trigger automatic sorting.
-A bold, accent-coloured title marks the exact session or subagent transcript
-shown in a normal window in the current tab. Utility windows, floats and transcripts
-in other tabs do not count. Visibility adds a trailing `●` immediately after the displayed title, including
-truncated titles. Its width is reserved before clipping; there is no gutter.
-The dot and bold distinguish visibility without relying on colour. State indicators remain independent. Window and tab changes
-refresh the title styling without changing column widths.
+A visible transcript replaces its status glyph with `●`, coloured by status,
+without a trailing title marker. Its title remains bold and accented. Visibility
+counts only normal transcript windows in this tab, not utilities or other tabs.
+Tree branches start at column zero, with consistent three-column nesting.
 
-Each session's parked approval and newest-first settled approvals sit below its
-row. Pending approval entries and settled decisions use an additional two-space
-indentation level to distinguish them from session branches. A pending row combines
-the command or target with a concise reason, separated by a middle dot. Known
-outside-write-path wording is shortened; unknown policy wording stays intact.
-`<Tab>` or `za` reveals the exact reason below the row without hiding the target.
+Pending approvals occupy the requesting session's activity column: command or
+target plus concise reason, replacing redundant approval activity text. Truncation
+is marked with an ellipsis. That session row supports approve, deny, raw bash copy,
+call inspection and approval navigation. Tab/za reveals the full multiline command
+and exact reason; details remain actionable. Settled decisions stay beneath Recent
+approvals. Known outside-write-path wording is shortened; unknown wording is retained.
 Opening a parent discovers its saved descendants once from project-scoped metadata;
 redraws never scan the archive or load child buffers. Saved children remain under
 their parent and are replaced without duplication when opened. `+` remains the
@@ -661,7 +659,8 @@ Live and finished children remain while their parent is open or the child itself
 is loaded.
 
 Session and group rows have no disclosure arrows; their child rows show expansion. `<Tab>` or `za` expands
-and collapses them, never `<CR>`. Recent approvals are flat, newest-first lines:
+and collapses them. Enter also toggles Earlier and Recent approvals headings;
+on session rows it inspects the transcript or pending call. Recent approvals are flat, newest-first lines:
 Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
 The history heading shares the sibling rail with child sessions and Earlier
 subagents, with decisions nested beneath it. A dedicated history highlight uses the muted Comment foreground but

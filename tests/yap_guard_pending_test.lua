@@ -29,30 +29,22 @@ local function key(keys)
   vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
 end
 local pending, summary = row("$ printf")
-assert(summary:find(" · " .. reason, 1, true), "unknown reason must remain intact beside first command line")
-local previous = pending
-for _, command in ipairs({ "echo second", "&& echo third", "cat <<'EOF'", "full payload", "EOF", "echo last" }) do
-  local found
-  for i = previous + 1, #lines() do
-    if lines()[i]:find(command, 1, true) then
-      found = i
-      break
-    end
-  end
-  assert(found, "pending multiline command lost or reordered: " .. command)
-  previous = found
-end
-assert(previous == #lines(), "full reason must be collapsed initially")
+assert(summary:find("…", 1, true), "long inline activity must be clipped")
+assert(#lines() == 1, "collapsed pending approval must stay on the session row")
 local collapsed = lines()
-vim.api.nvim_win_set_cursor(win, { pending, 3 })
+vim.api.nvim_win_set_cursor(win, { pending, 0 })
 key("Y")
 assert(vim.fn.getreg('"') == raw and vim.fn.getreg("+") == raw, "pending copy changed raw multiline command")
 key("<Tab>")
 local expanded = lines()
-assert(#expanded == #collapsed + 1, "expansion must add only the full reason")
-assert(vim.deep_equal(vim.list_slice(expanded, 1, #collapsed), collapsed), "expansion changed command lines")
+local raw_lines = vim.split(raw, "\n", { plain = true })
+assert(#expanded == #collapsed + #raw_lines + 1, "expansion must reveal raw command lines and full reason")
+assert(expanded[pending] == summary, "expansion changed inline summary")
+for i, command in ipairs(raw_lines) do
+  assert(expanded[pending + i]:sub(-#command) == command, "pending multiline command lost or reordered: " .. command)
+end
 assert(vim.trim(expanded[#expanded]):sub(-#reason) == reason, "expansion lost exact unknown policy reason")
-assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { pending, 3 }), "expansion moved selection")
+assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), { pending, 0 }), "expansion moved selection")
 guard.touch(chat)
 assert(vim.deep_equal(lines(), expanded), "refresh forgot expanded state")
 -- Continuation and reason lines belong to the same approval, including copy/toggle actions.
@@ -60,7 +52,7 @@ vim.api.nvim_win_set_cursor(win, { #expanded, 0 })
 key("Y")
 assert(vim.fn.getreg('"') == raw and vim.fn.getreg("+") == raw, "copy from full reason changed raw command")
 key("za")
-assert(vim.deep_equal(lines(), collapsed), "collapse lost multiline command lines or compact reason")
+assert(vim.deep_equal(lines(), collapsed), "collapse did not restore compact activity")
 assert(vim.api.nvim_win_get_cursor(win)[1] == pending, "collapse from detail lost approval selection")
 guard.toggle(chat)
 guard.toggle(chat)
