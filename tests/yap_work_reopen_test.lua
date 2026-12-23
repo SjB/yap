@@ -122,7 +122,7 @@ end
 state.running[grandchild], state.pending_approvals[grandchild], state.errors[grandchild] = nil, nil, nil
 assert(tree().children[1].earlier == true, "settled descendant must return never-loaded ancestor to Earlier")
 vim.api.nvim_buf_delete(grandchild, { force = true })
-assert(tree().children[1].children[1].earlier == false, "wiping a loaded descendant lost promotion")
+assert(tree().children[1].children[1].earlier == true, "wiped descendant must return to Earlier")
 -- Opening a discovered child replaces metadata, not an additional row.
 state.running[parent] = { started_at = vim.uv.now() }
 local live_child = assert(buffers.open(child_path))
@@ -152,7 +152,7 @@ guard.toggle(parent)
 
 -- Unloading and reopening an alias of the same normalized path preserves promotion.
 vim.api.nvim_buf_delete(live_child, { force = true, unload = true })
-assert(tree().children[1].earlier == false, "unloading a promoted child hid it")
+assert(tree().children[1].earlier == true, "unloaded child must return to Earlier")
 local alias = vim.fn.fnamemodify(child_path, ":h")
   .. "/../"
   .. vim.fn.fnamemodify(child_path, ":h:t")
@@ -168,25 +168,28 @@ assert(tree().children[1].earlier == false, "reopening a child lost promotion")
 -- Loading the grandchild replaces only its own metadata row.
 local nested = assert(buffers.open(nested_path))
 assert(tree().children[1].children[1].buf == nested)
--- Finished loaded children are retained without duplicating saved metadata.
+-- Closed children retain their metadata under Earlier.
 vim.api.nvim_buf_delete(nested, { force = true })
 vim.api.nvim_buf_delete(live_child, { force = true })
 node = tree()
 assert(#node.children == 1 and node.children[1].path == child_path)
 assert(
-  node.children[1].earlier == false and node.children[1].children[1].earlier == false,
-  "wiping promoted children hid them"
+  node.children[1].earlier == true and node.children[1].children[1].earlier == true,
+  "closed children must return to Earlier"
 )
 guard.toggle(parent)
 board = assert(guard.buf(parent))
+if not th.lines(board):find("scout", 1, true) then
+  expand_earlier()
+end
 assert(table.concat(vim.api.nvim_buf_get_lines(board, 0, -1, false), "\n"):find("scout", 1, true))
 -- Closing the parent releases metadata; reopening rediscovers it.
 vim.api.nvim_buf_delete(parent, { force = true })
 assert(#work.rows() == 0)
 parent = assert(buffers.open(parent_path))
 assert(tree().children[1].path == child_path)
-assert(tree().children[1].earlier == false, "reopening parent lost lifetime promotion of unloaded child")
-assert(tree().children[1].children[1].earlier == false, "rediscovery lost descendant promotion")
+assert(tree().children[1].earlier == true, "reopened parent must group closed children")
+assert(tree().children[1].children[1].earlier == true, "rediscovered closed descendant must be Earlier")
 -- A child already loaded before its parent reopens must not get a saved duplicate.
 live_child = assert(buffers.open(child_path))
 vim.api.nvim_buf_delete(parent, { force = true })

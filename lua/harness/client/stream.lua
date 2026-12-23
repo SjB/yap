@@ -1108,6 +1108,17 @@ function M.stop(buf, opts)
   end
   state.compact_queued[buf] = nil
   scratchmod.finish_queue(buf, false) -- also retract a scheduled follow-up
+  if opts and opts.leaving then
+    -- Finish while BufUnload still gives us the transcript. A graceful cancel
+    -- can otherwise stream into (or reload) the deleted buffer, and strand a
+    -- parent waiting for this subagent's result.
+    if turn then
+      stopped[buf] = true
+      complete(turn, { cancelled = true })
+    end
+    M.forget(buf)
+    return
+  end
   local proc = turn and turn.process
   if proc then
     if turn.stop_requested then

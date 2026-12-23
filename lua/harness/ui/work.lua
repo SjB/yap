@@ -8,7 +8,6 @@ local frontmatter = require("harness.model.frontmatter")
 local paths = require("harness.path")
 local remembered = {}
 local discovered = {}
-local opened_paths = {}
 
 local function loaded(buf)
   return type(buf) == "number" and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].yap
@@ -17,9 +16,6 @@ end
 --- Retain a child's identity and outcome, never its conversation or tool history.
 function M.remember(child, parent)
   local path = session.display_path(child)
-  if path then
-    opened_paths[vim.fs.normalize(path)] = true
-  end
   remembered[child] = {
     parent = parent,
     label = vim.b[child].yap_agent or session.live_label(child, parent),
@@ -146,7 +142,7 @@ local function details(node, parent)
 end
 
 --- Ordered nested nodes: {key, kind, buf?, depth, text, hl?, children}.
---- Session nodes also expose status, earlier (saved, never-opened settled children without
+--- Session nodes also expose status, earlier (closed settled children without
 --- attention-needed descendants), and (roots only) auto_accept. Roots and
 --- siblings sort by buffer ID, then saved path; current activities precede child sessions.
 --- No windows, filesystem reads, timers, or finished tool history.
@@ -159,10 +155,6 @@ function M.rows()
       fm = fm or {}
       if vim.b[buf].yap_kind ~= "eval" and fm.kind ~= "eval" then
         open[buf] = fm
-        local opened_path = session.display_path(buf)
-        if opened_path then
-          opened_paths[vim.fs.normalize(opened_path)] = true
-        end
         local path = vim.b[buf].yap_path or session.display_path(buf)
         by_dir[vim.fs.normalize(vim.fn.fnamemodify(path, ":h"))] = buf
         by_path[vim.fs.normalize(path)] = buf
@@ -284,8 +276,7 @@ function M.rows()
     node.earlier = parent ~= nil
       and settled
       and not needs_attention
-      and saved[buf] ~= nil
-      and not opened_paths[vim.fs.normalize(meta.path)]
+      and not open[buf]
     return node, needs_attention
   end
   for _, buf in ipairs(ids) do

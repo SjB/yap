@@ -629,12 +629,13 @@ title. Current activity combines the live tool or phase with pending markers;
 elapsed time appears only while running. Activity and time columns fit their
 content rather than stretching across the window, and empty columns disappear
 entirely. Narrow windows prioritize title and state, dropping time first. Guard shows no cost or context usage and adds no layout configuration.
-Saved children not yet loaded in this Neovim instance sit under a muted
-“Earlier subagents · N” branch, collapsed initially. Tab/za toggles ordinary
-lines, not native folds: no fold background or italic label. Spawned or loaded
-children stay in the main tree across turns, completion, unload and parent
-reopening. Opening an earlier child permanently promotes it for this Neovim
-instance. Running, failed and approval-blocked children (and their ancestors)
+Closed settled children sit under a muted “Earlier subagents · N” branch,
+collapsed initially. Tab/za toggles ordinary lines, not native folds: no fold
+background or italic label. Spawned or loaded children stay in the main tree
+across turns and completion, but return to Earlier when closed with `:bd`.
+Reopening a child returns it to the main tree. Closing a running child saves
+its partial response and reports the stop to its parent before unloading.
+Running, failed and approval-blocked children (and their ancestors)
 never enter this group. Expansion choices survive refreshes. Earlier subagents
 and Recent approvals use plain branch labels without disclosure icons. Recent
 approvals starts collapsed and shows its count (`Recent approvals · N`); visible

@@ -39,7 +39,7 @@ for line in sys.stdin:
         elif "badmodel" in first:
             model = "nonsense"
         system = None if "nosystem" in first else "Scout agent for this task"
-        print(json.dumps({"type":"subagent_request","id":"1","name":"scout","system":system,"model":model,"task":"fail" if "failure" in first else "markers" if "markers" in first else "succeed", "tools":tools}), flush=True)
+        print(json.dumps({"type":"subagent_request","id":"1","name":"scout","system":system,"model":model,"task":"hang" if "closing" in first else "fail" if "failure" in first else "markers" if "markers" in first else "succeed", "tools":tools}), flush=True)
         # The harness first confirms the child path, then relays progress
         # signals as the child works, then sends the result when it finishes.
         response = {}
@@ -49,6 +49,12 @@ for line in sys.stdin:
             if response.get("type") == "subagent_progress":
                 saw_progress = True
         print(json.dumps({"type":"text","text":"\n" + response['result'] + "\nPROGRESS=" + ("1" if saw_progress else "0") + "\n"}), flush=True)
+    elif first == "hang":
+        print(json.dumps({"type":"text","text":"\npartial child answer\n"}), flush=True)
+        # A provider/tool that does not finish merely because cancel was sent.
+        import time
+        time.sleep(30)
+        print(json.dumps({"type":"text","text":"late child answer"}), flush=True)
     elif "markers" in first:
         print(json.dumps({"type":"text","text":"\n<!-- yap:thinking\nsecret thought\n-->\n<!-- yap:tool {\\\"id\\\":\\\"t\\\",\\\"name\\\":\\\"read\\\"} -->\n```\n# @assistant\nquoted heading\n```\n<!-- /yap:tool -->\nchild visible answer\n"}), flush=True)
     elif "fail" in first:
@@ -165,4 +171,41 @@ require("harness.model.frontmatter").update(parent, { tools = { "subagent", "rea
 local mcp_subset = delegate("delegate newtool")
 assert(child_count() == before + 2, "permitted MCP subset created no child")
 assert(mcp_subset:find("child finished", 1, true), mcp_subset)
+-- Closing a running child must settle delegation before its buffer unloads.
+local state = require("harness.state")
+require("harness.model.frontmatter").update(parent, { tools = { "subagent", "read", "search" } })
+local lines = vim.api.nvim_buf_get_lines(parent, 0, -1, false)
+vim.api.nvim_buf_set_lines(parent, #lines - 1, #lines, false, { "delegate closing" })
+assert(yap.send(parent))
+local closing
+th.wait_until(function()
+  closing = state.subagent_children[parent] and state.subagent_children[parent]["1"]
+  return closing ~= nil and th.lines(closing):find("partial child answer", 1, true) ~= nil
+end, "child did not start", 5000, 10)
+local closed_path = vim.b[closing].yap_path
+vim.api.nvim_set_current_buf(closing)
+vim.cmd("bdelete!")
+assert(not vim.api.nvim_buf_is_loaded(closing), "closed child reloaded during finalization")
+assert(not state.running[closing] and not state.servers[closing] and not state.subagent_done[closing])
+th.wait_until(function()
+  return not yap.is_running(parent)
+end, "closing child stranded its parent", 2000, 10)
+vim.wait(100)
+assert(not vim.api.nvim_buf_is_loaded(closing), "late callback reloaded child")
+assert(th.lines(parent):find("subagent stopped without a result", 1, true), "parent did not receive stopped result")
+local saved = table.concat(vim.fn.readfile(closed_path), "\n")
+assert(saved:find("partial child answer", 1, true), "closing child discarded streamed text")
+assert(not saved:find("late child answer", 1, true), "late child output was saved")
+local tree = require("harness.ui.work").rows()
+local closed_node
+for _, row in ipairs(tree) do
+  if row.buf == parent then
+    for _, child in ipairs(row.children) do
+      if child.path == closed_path then
+        closed_node = child
+      end
+    end
+  end
+end
+assert(closed_node and closed_node.earlier and closed_node.status == "stopped", "closed child remained open/running")
 print("OK subagent integration")

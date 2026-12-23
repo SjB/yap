@@ -93,7 +93,10 @@ for _, open_key in ipairs({ "s", (vim.g.mapleader or "\\") .. "j" }) do
   assert(vim.deep_equal(vim.fn.readfile(child_path), saved_text), "scratch modified saved transcript on disk")
   vim.api.nvim_buf_delete(adopted, { force = true, unload = true })
   guard.touch()
-  assert(not th.lines(board):find("Earlier subagents", 1, true), "unloading adopted child lost promotion")
-  assert(th.lines(board):find("saved-scout", 1, true), "unloaded adopted child left main tree")
+  assert(th.lines(board):find("Earlier subagents · 1", 1, true), "unloaded child did not return to Earlier")
+  local children = require("harness.ui.work").rows()[1].children
+  assert(vim.iter(children):any(function(node)
+    return node.path == child_path and node.earlier
+  end), "unloaded child remained in open tree")
 end
 print("OK Guard scratch keys route loaded and saved sessions without revealing transcripts")

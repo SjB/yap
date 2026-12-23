@@ -546,11 +546,11 @@ function M.setup(opts)
       local buf = args.buf
       if vim.b[buf].yap then
         vim.b[buf].yap_resume_pending = true
-        require("harness.ui.work").rows()
         subagent.close_children(buf)
+        M.stop(buf, { leaving = true })
+        require("harness.ui.work").rows()
         require("harness.ui.work").forget(buf)
         vim.schedule(guard.touch)
-        M.stop(buf, { leaving = true })
       end
     end,
   })
