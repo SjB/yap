@@ -642,8 +642,9 @@ child rows make expansion apparent.
 Row order stays stable; state changes never trigger automatic sorting.
 A bold, accent-coloured title marks the exact session or subagent transcript
 shown in a normal window in the current tab. Utility windows, floats and transcripts
-in other tabs do not count. Visibility adds no gutter or row text; bold remains a
-cue without colour. State indicators remain independent. Window and tab changes
+in other tabs do not count. Visibility adds a trailing `●` immediately after the displayed title, including
+truncated titles. Its width is reserved before clipping; there is no gutter.
+The dot and bold distinguish visibility without relying on colour. State indicators remain independent. Window and tab changes
 refresh the title styling without changing column widths.
 
 Each session's parked approval and newest-first settled approvals sit below its
@@ -659,7 +660,7 @@ conversation archive picker. A loaded child without an open parent is a root.
 Live and finished children remain while their parent is open or the child itself
 is loaded.
 
-Only expandable session rows have disclosure arrows. `<Tab>` or `za` expands
+Session and group rows have no disclosure arrows; their child rows show expansion. `<Tab>` or `za` expands
 and collapses them, never `<CR>`. Recent approvals are flat, newest-first lines:
 Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
 The history heading shares the sibling rail with child sessions and Earlier

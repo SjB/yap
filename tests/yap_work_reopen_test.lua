@@ -80,10 +80,10 @@ local function key(keys)
 end
 local function expand_earlier()
   for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
-    if line:find("▸ Earlier subagents", 1, true) then
+    if line:find("Earlier subagents", 1, true) then
       vim.api.nvim_win_set_cursor(0, { i, 0 })
       key("<Tab>")
-      return expand_earlier()
+      return
     end
   end
 end

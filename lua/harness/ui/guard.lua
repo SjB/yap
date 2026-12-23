@@ -306,8 +306,6 @@ local function pending_lines(row, expanded)
   return table.remove(lines, 1), lines
 end
 
-local CHEV_OPEN = "▾"
-local CHEV_CLOSED = "▸"
 local OUTCOME = { granted = "Allowed", denied = "Denied", timeout = "Timed out" }
 
 local function history_summary(row)
@@ -423,7 +421,8 @@ local function render(board)
     name_width = math.max(
       name_width,
       vim.fn.strdisplaywidth(node.text)
-        + (node.depth + group_depth) * 2
+        + (visible[node.buf] and 2 or 0)
+        + (node.depth + group_depth) * 3
         + 2
         + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) + 2 or 0)
     )
@@ -470,7 +469,7 @@ local function render(board)
       }, {})
       board.parents[node.key] = parent_key
       if expanded then
-        local next_rail = rail .. (last and "  " or "│ ")
+        local next_rail = rail .. (last and "   " or "│  ")
         for i, child in ipairs(node.children) do
           emit_node(child, node.key, next_rail, i == #node.children)
         end
@@ -486,9 +485,16 @@ local function render(board)
       expandable = expandable or (child.kind == "session" or child.kind == "earlier")
     end
     local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
-    local disclosure = expandable and (collapsed and CHEV_CLOSED or CHEV_OPEN) or " "
+    local disclosure = " "
     node.expandable = expandable
     local status_hl = node.status == "approval" and HL.approval or node.status == "error" and HL.denied or HL.meta
+    local function title_cell(text, size)
+      if visible[node.buf] then
+        local suffix = " ●"
+        text = view.truncate_display(text, math.max(1, size - vim.fn.strdisplaywidth(suffix))) .. suffix
+      end
+      return cell(text, size)
+    end
     local summary
     if parent_key then
       local prefix = string.rep(" ", status_width + 2) .. branch .. " "
@@ -498,7 +504,7 @@ local function render(board)
         { text = prefix, hl = HL.meta },
         { text = node.state_text .. " ", hl = status_hl },
         {
-          text = cell(title, math.max(1, name_width - used + vim.fn.strdisplaywidth(title))),
+          text = title_cell(title, math.max(3, name_width - used + vim.fn.strdisplaywidth(title))),
           hl = visible[node.buf] and HL.visible or HL.section,
         },
       }
@@ -506,7 +512,7 @@ local function render(board)
       summary = {
         { text = cell(node.state_text, status_width) .. "  ", hl = status_hl },
         {
-          text = cell(disclosure .. " " .. node.text, name_width),
+          text = title_cell(disclosure .. " " .. node.text, name_width),
           hl = visible[node.buf] and HL.visible or HL.section,
         },
       }
@@ -535,7 +541,7 @@ local function render(board)
     if collapsed then
       return
     end
-    local child_rail = rail .. (parent_key and (last and "  " or "│ ") or "")
+    local child_rail = rail .. (parent_key and (last and "   " or "│  ") or "")
     local detail_indent = string.rep(" ", status_width + 2) .. child_rail
     if node.kind == "session" then
       local ev = state.pending_approvals[node.buf]

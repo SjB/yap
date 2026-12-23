@@ -54,7 +54,7 @@ end
 
 local initial = lines()
 assert(
-  initial[1]:find(yap.config.icons.running, 1, true) == 1 and initial[1]:find("  ▾ overview-alpha", 1, true),
+  initial[1]:find(yap.config.icons.running, 1, true) == 1 and initial[1]:find("    overview-alpha", 1, true),
   "first root must start on line one without headings"
 )
 assert(#initial == 3, "expected exactly three session rows without separators")

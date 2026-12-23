@@ -104,7 +104,7 @@ local function visible(label)
       accented = true
     end
   end
-  assert(not text:find("●", 1, true), "visibility dot leaked into row text")
+  assert((text:find(label .. " ●", 1, true) ~= nil) == accented, "visible title must have a trailing dot")
   assert(vim.wo[win].signcolumn == "no", "Guard reserves a sign column")
   local hl = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
   assert(hl.bold and hl.fg, "visible title must be bold with an accent foreground")

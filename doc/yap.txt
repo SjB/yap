@@ -1227,7 +1227,8 @@ are no open Yap sessions, it reports that instead of opening an empty panel.
 A bold, accent-coloured title means that exact transcript is shown in a
 normal window in this tab. Scratch, tail and floating windows do not count,
 nor do transcripts in another tab. Bold works without colour; status icons
-keep their own meaning. There is no extra visibility dot or gutter.
+keep their own meaning. A small ● follows the displayed title, even when truncated. It provides a
+colour-independent cue without a gutter or changing status meaning.
 
 Enter reuses the last editing window. Ctrl-W v and Ctrl-W s instead create a
 new split there and focus it, leaving Guard intact. Closing and reopening
@@ -1244,7 +1245,7 @@ reopening. Opening an earlier child permanently promotes it for this Neovim
 instance. Running, failed and approval-blocked children (and their ancestors)
 never enter this group. Expansion choices survive refreshes.
 
-Only rows with expandable content have a disclosure arrow. <Tab> and za
+Rows have no disclosure arrows; visible child rows show expansion. <Tab> and za
 expand or collapse those rows; <CR> opens the transcript, never expands.
 Recent approvals are ordinary, newest-first lines: Allowed, Auto-allowed,
 Denied or Timed out, followed by the tool and target. They have no folds,

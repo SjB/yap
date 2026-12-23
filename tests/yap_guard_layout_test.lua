@@ -69,7 +69,7 @@ assert(heading_indent == status_width + 2, "history heading must align with sibl
 assert(entry_indent == status_width + 7, "settled entries must also move two spaces deeper")
 
 assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
-assert(lines()[1]:find("  ▾ ", 1, true), "root with approvals lacks expansion control")
+assert(not lines()[1]:find("▾", 1, true), "root must not show disclosure arrow")
 assert(not lines()[park]:match("%[%d+%-%d+%]"), "pending row has a redundant ID chip")
 local collapsed = raw:gsub("%s+", " ")
 assert(

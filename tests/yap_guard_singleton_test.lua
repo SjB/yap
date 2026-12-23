@@ -69,11 +69,11 @@ assert(row(board_a, "nested-child"), "missing expanded nested child:\n" .. th.li
 local _, nested_text = row(board_a, "nested-child")
 local _, last_text = row(board_a, "last-child")
 assert(
-  first_text:find("├─ " .. yap.config.icons.idle .. " ▾ first-child", 1, true),
+  first_text:find("├─ " .. yap.config.icons.idle .. "   first-child", 1, true),
   "non-last child lacks branch connector"
 )
 assert(
-  nested_text:find("│ └─ " .. yap.config.icons.idle .. "   nested-child", 1, true),
+  nested_text:find("│  └─ " .. yap.config.icons.idle .. "   nested-child", 1, true),
   "nested child lacks ancestor rail and end connector"
 )
 assert(last_text:find("└─ " .. yap.config.icons.idle .. "   last-child", 1, true), "last child lacks end connector")
