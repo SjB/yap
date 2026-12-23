@@ -636,7 +636,8 @@ children stay in the main tree across turns, completion, unload and parent
 reopening. Opening an earlier child permanently promotes it for this Neovim
 instance. Running, failed and approval-blocked children (and their ancestors)
 never enter this group. Expansion choices survive refreshes. Earlier subagents
-and Recent approvals use plain branch labels without disclosure icons; visible
+and Recent approvals use plain branch labels without disclosure icons. Recent
+approvals starts collapsed and shows its count (`Recent approvals · N`); visible
 child rows make expansion apparent.
 
 Row order stays stable; state changes never trigger automatic sorting.
@@ -672,7 +673,8 @@ Incoming events never take focus or move the cursor to new work. Refreshes prese
 the selected row, cursor column and screen position in each window, including on
 blank lines. Hidden selections fall back to their nearest visible ancestor;
 otherwise keep the nearest surviving line. Unchanged text is not rewritten.
-The toolbar shows the panel title and counts, not a repeated session ID or description.
+The toolbar shows the panel title, parked count and auto-accept indicator, not
+a repeated history count, session ID or description. History counts live on the group heading.
 
 `r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
 activity or tool transcript like quickfix, in the last normal editing window in the

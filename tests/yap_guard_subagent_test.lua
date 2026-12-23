@@ -66,7 +66,18 @@ guard.record_result(
 )
 state.last_tool_call[child] = { id = "later-child-call", occurrence = 1 }
 guard.touch(parent)
-assert(th.lines(board):find("Allowed  bash echo sub", 1, true), "subagent decision missing from parent history")
+local collapsed = th.lines(board)
+assert(collapsed:find("Recent approvals · 1", 1, true), "parent history must count the recorded child decision")
+assert(not collapsed:find("Allowed  bash echo sub", 1, true), "child history must default hidden")
+for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
+  if line:find("Recent approvals · 1", 1, true) then
+    vim.api.nvim_win_set_cursor(0, { i, 0 })
+    vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
+    break
+  end
+end
+guard.touch(parent)
+assert(th.lines(board):find("Allowed  bash echo sub", 1, true), "subagent decision missing after expansion/refresh")
 local original_reveal = yap.reveal_call
 local inspected
 yap.reveal_call = function(path, call)

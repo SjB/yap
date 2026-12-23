@@ -119,6 +119,11 @@ yap.reveal_call = original_reveal
 guard.record_result(child, state.pending_approvals[child], true)
 state.pending_approvals[child] = nil
 guard.touch()
+assert(th.lines(board):find("Recent approvals · 1", 1, true), "child history heading has wrong count")
+assert(not th.lines(board):find("Allowed  bash echo parked", 1, true), "child history must default hidden")
+select("Recent approvals · 1")
+key("<CR>")
+guard.touch()
 select("Allowed  bash echo parked")
 assert(hints():find("t output", 1, true), "History lacks session-tail hint")
 key("t")

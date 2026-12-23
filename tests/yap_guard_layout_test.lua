@@ -53,12 +53,21 @@ end
 local function select(text)
   vim.api.nvim_win_set_cursor(win, { assert(row(text), "missing row: " .. text), 0 })
 end
+assert(row("Recent approvals · 3") and row("Recent approvals · 1"), "history headings have wrong counts")
+assert(
+  not row("Allowed  bash printf") and not row("Auto-allowed") and not row("Denied") and not row("Timed out"),
+  "history must start hidden"
+)
+select("Recent approvals · 3")
+key("<CR>")
+select("Recent approvals · 1")
+key("<Tab>")
 local park, newest, auto, oldest =
   row("$ rm -rf /tmp/x"), row("Allowed  bash printf"), row("Auto-allowed  bash echo auto"), row("Denied  bash echo old")
 assert(lines()[park]:match("%$ rm %-rf /tmp/x · park%-a$"), "unknown reason must remain intact beside its command")
 assert(park and newest and auto and oldest, "expected pending and history rows are missing")
 assert(park < newest and newest < auto and auto < oldest, "rows are not pending-first and latest-first")
-assert(lines()[newest - 1]:match("└─ Recent approvals$"), "history needs its nested Recent approvals heading")
+assert(lines()[newest - 1]:match("└─ Recent approvals · 3$"), "history needs its nested Recent approvals heading")
 local heading_indent = #lines()[newest - 1]:match("^%s*")
 local entry_indent = #lines()[newest]:match("^%s*")
 assert(entry_indent == heading_indent + 5, "settled approval needs an extra indentation level")
@@ -171,11 +180,32 @@ no_folds(win)
 guard.toggle(b) -- close the visible A projection, regardless of invoking owner
 guard.toggle(b) -- open B
 assert(guard.buf(b) ~= board, "second owner reused first board buffer")
-local global = th.lines(guard.buf(b))
+local b_board = guard.buf(b)
+local global = th.lines(b_board)
+assert(
+  not global:find("Allowed  bash printf", 1, true) and not global:find("Timed out", 1, true),
+  "B inherited A's history expansion"
+)
+for _, count in ipairs({ 3, 1 }) do
+  local found = false
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(b_board, 0, -1, false)) do
+    if line:find("Recent approvals · " .. count, 1, true) then
+      vim.api.nvim_win_set_cursor(0, { i, 0 })
+      key("<Tab>")
+      found = true
+      break
+    end
+  end
+  assert(found, "B missing history heading/count " .. count)
+end
+global = th.lines(b_board)
 assert(
   global:find("Allowed  bash printf", 1, true) and global:find("Timed out  write /tmp/timeout-target", 1, true),
   "B drawer lacks global history"
 )
 assert(not vim.wo.foldenable, "second drawer enabled history folds")
 state.running[a] = nil
+local winbar =
+  vim.api.nvim_eval_statusline(vim.wo.winbar, { winid = vim.api.nvim_get_current_win(), use_winbar = true }).str
+assert(not winbar:find("History", 1, true), "winbar repeats history count")
 print("OK guard layout")

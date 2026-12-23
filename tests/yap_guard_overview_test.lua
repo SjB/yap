@@ -63,7 +63,7 @@ local ci, scout = row("scout")
 local bi, beta = row("overview-beta")
 assert(ai == 1 and ci == 2 and bi == 3, "session rows must be contiguous")
 assert(
-  scout:find("└─ " .. yap.config.icons.idle .. "   scout", 1, true),
+  scout:find("└─ " .. yap.config.icons.idle .. " scout", 1, true),
   "child must use its short assigned role, not a generated description"
 )
 assert(not th.lines(board):find("redundant generated", 1, true), "child generated description leaked into overview")

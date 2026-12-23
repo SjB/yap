@@ -1247,7 +1247,8 @@ never enter this group. Expansion choices survive refreshes.
 Rows have no disclosure arrows; visible child rows show expansion. <Tab> and za
 expand or collapse those rows. Enter toggles Earlier subagents and Recent
 approvals headings; on sessions it opens the transcript or pending call.
-Recent approvals are ordinary, newest-first lines: Allowed, Auto-allowed,
+Recent approvals starts collapsed with a count (`Recent approvals · N`).
+Enter or Tab toggles it. Its decisions are ordinary, newest-first lines: Allowed, Auto-allowed,
 Denied or Timed out, followed by the tool and target. They have no folds,
 background, repeated reason or age. The heading and entries are muted regular
 text, never italic, and nested a level deeper than session branches. <CR>
@@ -1299,7 +1300,7 @@ settled decisions in memory; the board never reads the audit log back.
 
 Root rows show a bracketed short ID before the description, for example
 ● [22-004] Title. Subagents keep their short names. The winbar shows the
-panel title, global parked count, selected owner's settled count
+panel title and global parked count
 and auto-accept indicator.
 The contextual footer shows only r approve / d deny on an approval, <CR>
 open, t output for loaded sessions (never on a parked approval), and ? help.

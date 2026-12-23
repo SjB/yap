@@ -171,7 +171,7 @@ local function ensure_board(owner)
     return boards[owner]
   end
   local buf = util.find_or_create_buffer(BOARD_NAME .. " #" .. owner, false, true)
-  local board = { buf = buf, collapsed = {}, approval_open = {}, earlier_open = {}, recent_collapsed = {} }
+  local board = { buf = buf, collapsed = {}, approval_open = {}, earlier_open = {}, recent_open = {} }
   boards[owner] = board
   vim.b[buf].yap_owner = owner
   vim.bo[buf].bufhidden = "hide"
@@ -438,7 +438,7 @@ local function render(board)
       vim.fn.strdisplaywidth(node.display_title)
         + (node.depth + group_depth) * 3
         + 2
-        + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) + 2 or 0)
+        + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) or 0)
     )
     status_width = math.max(status_width, vim.fn.strdisplaywidth(node.state_text))
     activity_width = math.max(activity_width, vim.fn.strdisplaywidth(node.activity_text))
@@ -499,7 +499,6 @@ local function render(board)
       expandable = expandable or (child.kind == "session" or child.kind == "earlier")
     end
     local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
-    local disclosure = " "
     node.expandable = expandable
     local status_hl = node.status == "approval" and HL.approval
       or node.status == "error" and HL.denied
@@ -510,7 +509,7 @@ local function render(board)
     local summary
     if parent_key then
       local prefix = branch .. " "
-      local title = disclosure .. " " .. node.text
+      local title = node.text
       local used = vim.fn.strdisplaywidth(branch .. " " .. node.state_text .. " " .. title)
       summary = {
         { text = prefix, hl = HL.meta },
@@ -590,9 +589,9 @@ local function render(board)
           kind = "recent",
           owner = node.owner,
         }
-        emit_row(group, { { text = detail_indent .. "└─ Recent approvals", hl = HL.history } }, {})
+        emit_row(group, { { text = detail_indent .. "└─ Recent approvals · " .. #settled, hl = HL.history } }, {})
         board.parents[group.key] = node.key
-        if not board.recent_collapsed[group.key] then
+        if board.recent_open[group.key] then
           for _, row in ipairs(settled) do
             row.owner = node.owner
             local summary = history_summary(row)
@@ -666,16 +665,11 @@ function M.winbar()
   local left_text = "Yap Guard"
   local left = bar.segment("Yap Guard ", BAR.title)
   local parked_count = vim.tbl_count(state.pending_approvals)
-  local history = #(state.settled_approvals[session_path(owner)] or {})
   local right, right_text = {}, {}
   if parked_count > 0 then
     local parked_label = ("Parked %d"):format(parked_count)
     right[#right + 1] = bar.segment(parked_label, BAR.parked)
     right_text[#right_text + 1] = parked_label
-  end
-  if history > 0 then
-    right[#right + 1] = bar.segment(("History %d"):format(history), BAR.meta)
-    right_text[#right_text + 1] = ("History %d"):format(history)
   end
   if state.auto_accept[owner] then
     local auto_text = harness().config.icons.auto_accept .. " auto"
@@ -758,7 +752,7 @@ local function install_keymaps(owner, board)
       board.earlier_open[row.key] = not board.earlier_open[row.key]
       M.touch(owner)
     elseif row and row.kind == "recent" then
-      board.recent_collapsed[row.key] = not board.recent_collapsed[row.key] or nil
+      board.recent_open[row.key] = not board.recent_open[row.key] or nil
       M.touch(owner)
     elseif row and (row.approval or row.kind == "approval") then
       local approval = actionable(row)

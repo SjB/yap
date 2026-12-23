@@ -73,8 +73,8 @@ local _, child_line = row("work-scout")
 local _, nested_line = row("work-nested")
 assert(nested_line, "missing expanded nested child:\n" .. th.lines(board))
 assert(
-  child_line:find("└─ " .. yap.config.icons.approval .. "   work-scout", 1, true)
-    and nested_line:find("  └─ " .. yap.config.icons.idle .. "   work-nested", 1, true),
+  child_line:find("└─ " .. yap.config.icons.approval .. " work-scout", 1, true)
+    and nested_line:find("  └─ " .. yap.config.icons.idle .. " work-nested", 1, true),
   "children are not nested real lines"
 )
 select("review-alpha")
@@ -205,6 +205,10 @@ guard.record_result(b, {
   reason = "hidden-history-reason",
 }, true)
 guard.touch(b)
+assert(row("Recent approvals · 1"), "B history heading must count the recorded decision")
+assert(not row("Allowed  bash echo history"), "history must default hidden")
+select("Recent approvals · 1")
+key("<Tab>")
 select("Allowed  bash echo history")
 local selected_history = assert(row("Allowed  bash echo history"))
 vim.api.nvim_win_set_cursor(win, { selected_history, 9 })
@@ -216,6 +220,7 @@ vim.api.nvim_set_current_win(win)
 guard.record_result(b, { tool = "write", command = '{"path":"/tmp/newer-history"}' }, false)
 guard.touch(b)
 selected("Allowed  bash echo history")
+assert(row("Recent approvals · 2"), "history update did not refresh heading count")
 assert(row("Allowed  bash echo history") == selected_history + 1, "fixture did not insert before history")
 assert(vim.api.nvim_win_get_cursor(win)[2] == 9, "history refresh lost cursor column")
 assert(
