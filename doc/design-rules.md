@@ -643,6 +643,8 @@ Row order stays stable; state changes never trigger automatic sorting.
 A visible transcript replaces its status glyph with `●`, coloured by status,
 without a trailing title marker. Its title remains bold and accented. Visibility
 counts only normal transcript windows in this tab, not utilities or other tabs.
+Root titles follow their status glyph with exactly one space, then a bracketed short
+session ID, e.g. `● [22-004] Title`, without disclosure padding.
 Tree branches start at column zero, with consistent three-column nesting.
 
 Pending approvals occupy the requesting session's activity column: command or
@@ -670,7 +672,7 @@ Incoming events never take focus or move the cursor to new work. Refreshes prese
 the selected row, cursor column and screen position in each window, including on
 blank lines. Hidden selections fall back to their nearest visible ancestor;
 otherwise keep the nearest surviving line. Unchanged text is not rewritten.
-The toolbar identifies the selected session owner by its short ID, not its description.
+The toolbar shows the panel title and counts, not a repeated session ID or description.
 
 `r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
 activity or tool transcript like quickfix, in the last normal editing window in the

@@ -408,6 +408,14 @@ local function render(board)
       return
     end
     node.state_text = visible[node.buf] and "●" or glyphs[node.status] or ""
+    node.display_title = node.text
+    if node.depth == 0 then
+      local path = node.path or (node.buf and session_path(node.buf))
+      local id = path and paths.session_name(path)
+      if id then
+        node.display_title = "[" .. id .. "] " .. node.text
+      end
+    end
     local ev = node.kind == "session" and state.pending_approvals[node.buf]
     if ev then
       node.approval = approval_row(node.buf, ev)
@@ -427,7 +435,7 @@ local function render(board)
     end
     name_width = math.max(
       name_width,
-      vim.fn.strdisplaywidth(node.text)
+      vim.fn.strdisplaywidth(node.display_title)
         + (node.depth + group_depth) * 3
         + 2
         + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) + 2 or 0)
@@ -514,9 +522,12 @@ local function render(board)
       }
     else
       summary = {
-        { text = cell(node.state_text, status_width) .. "  ", hl = status_hl },
+        { text = node.state_text .. " ", hl = status_hl },
         {
-          text = title_cell(disclosure .. " " .. node.text, name_width),
+          text = title_cell(
+            node.display_title,
+            name_width + status_width + 1 - vim.fn.strdisplaywidth(node.state_text)
+          ),
           hl = visible[node.buf] and HL.visible or HL.section,
         },
       }
@@ -652,11 +663,8 @@ function M.winbar()
   if not vim.api.nvim_buf_is_valid(owner) then
     return bar.segment("Yap Guard", BAR.title)
   end
-  local label = paths.session_name(session_path(owner)) or "Session"
-  local left_text = "Yap Guard · " .. label
+  local left_text = "Yap Guard"
   local left = bar.segment("Yap Guard ", BAR.title)
-    .. bar.segment("· ", BAR.sep)
-    .. bar.segment(label, BAR.description)
   local parked_count = vim.tbl_count(state.pending_approvals)
   local history = #(state.settled_approvals[session_path(owner)] or {})
   local right, right_text = {}, {}
@@ -675,7 +683,7 @@ function M.winbar()
     right_text[#right_text + 1] = auto_text
   end
 
-  -- Keep the session ID when the counts would not fit.
+  -- Keep the panel title when the counts would not fit.
   local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local sep = bar.segment(" · ", BAR.sep)
   local right_w = #right_text > 0 and vim.fn.strdisplaywidth(table.concat(right_text, " · ")) + #right_text - 1 or 0

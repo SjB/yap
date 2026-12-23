@@ -49,7 +49,7 @@ assert(th.lines(board_a):find("echo gb", 1, true), "global A board lacks B appro
 assert(bar_for(a):find("Parked 2", 1, true), "global parked count missing")
 local bar_a = bar_for(a)
 local path = require("harness.path")
-assert(bar_a:find(path.session_name(path.session_path(a)), 1, true), "winbar lacks selected session ID")
+assert(not bar_a:find(path.session_name(path.session_path(a)), 1, true), "winbar repeats session ID")
 assert(not bar_a:find("alpha", 1, true), "winbar repeats session description")
 assert(not bar_a:find("accept All", 1, true), "global accept action remains in winbar")
 

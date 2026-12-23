@@ -45,7 +45,11 @@ local hints = vim.api.nvim_eval_statusline(vim.wo[board_win].statusline, { winid
 assert(hints:find("r approve · d deny · Enter open · ? help", 1, true), "board shortcut labels are wrong: " .. hints)
 assert(not hints:find("accept All", 1, true), "obsolete accept-All shortcut remains: " .. hints)
 local short_id = require("harness.path").session_name(require("harness.path").session_path(chat))
-assert(bar_text():find(short_id, 1, true), "winbar missing session ID: " .. bar_text())
+assert(not bar_text():find(short_id, 1, true), "winbar repeats session ID")
+assert(
+  th.lines(vim.api.nvim_win_get_buf(board_win)):find("[" .. short_id .. "] Guard test session", 1, true),
+  "row lacks bracketed session ID"
+)
 assert(not bar_text():find("Guard test session", 1, true), "winbar repeats session description")
 assert(bar_text():find("Parked 1", 1, true), "winbar missing parked count")
 assert(not bar_text():find("auto", 1, true), "auto-accept marker shown while off")

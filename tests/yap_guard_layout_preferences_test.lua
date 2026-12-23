@@ -72,13 +72,11 @@ check("content-sized columns", function()
   assert(col(beta, "I!") == status_col, "root state alignment differs")
   assert(scout:find("└─ R!   scout", 1, true), "child lacks connector followed by configured status")
   assert(col(scout, "R!") == 3 and scout:find("└─", 1, true) == 1, "child rail must start at column zero")
-  local title_col = status_col + vim.fn.strdisplaywidth("R!") + 2
-  assert(col(alpha, "layout-alpha") == title_col + 2, "title must follow status and disclosure")
-  assert(col(beta, "layout-beta") == title_col + 2, "root titles misaligned")
-  assert(
-    col(scout, "scout") == 3 + vim.fn.strdisplaywidth("R!") + 3,
-    "child title must follow connector and status"
-  )
+  local title_col = status_col + vim.fn.strdisplaywidth("R!") + 1
+  local id_width = #assert(alpha:match("(%[.-%] )"))
+  assert(col(alpha, "layout-alpha") == title_col + id_width, "title must follow status with one space")
+  assert(col(beta, "layout-beta") == title_col + #assert(beta:match("(%[.-%] )")), "root titles misaligned")
+  assert(col(scout, "scout") == 3 + vim.fn.strdisplaywidth("R!") + 3, "child title must follow connector and status")
   assert(col(alpha, "bash") > col(scout, "scout") + #"scout", "activity must follow the longest title")
   assert(col(scout, "read") == col(alpha, "bash"), "activity misaligned")
   local elapsed = assert(alpha:match("(%d+[smh])$"), "running time missing")
@@ -86,7 +84,9 @@ check("content-sized columns", function()
   assert(not th.lines(board):find("/project/", 1, true), "Guard must not show project paths")
   for _, line in ipairs(lines()) do
     assert(not line:match("%s$"), "row has trailing padding: " .. vim.inspect(line))
-    assert(not line:find("[", 1, true), "row has ID chip")
+    if line:find("scout", 1, true) then
+      assert(not line:find("[", 1, true), "child has redundant ID")
+    end
     assert(vim.fn.strdisplaywidth(line) < 80, "short content stretches across wide window")
   end
 end)
@@ -190,7 +190,10 @@ check("empty optional columns disappear", function()
   assert(alpha:match("layout%-alpha$") and beta:match("layout%-beta$"), "empty columns leave trailing cells")
   assert(row("layout-beta") == row("layout-alpha") + 1, "single-row sessions have a blank separator")
   assert(col(alpha, "I!") == 0, "empty optional columns moved status")
-  assert(col(alpha, "layout-alpha") == vim.fn.strdisplaywidth("I!") + 4, "empty optional columns affect title position")
+  assert(
+    col(alpha, "layout-alpha") == vim.fn.strdisplaywidth("I!") + 1 + #assert(alpha:match("(%[.-%] )")),
+    "empty optional columns affect title position"
+  )
 end)
 state.running[a], state.running[child] = nil, nil
 assert(#failures == 0, table.concat(failures, "\n"))

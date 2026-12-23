@@ -70,7 +70,7 @@ assert(entry_indent == 5, "settled entries must nest beneath the history rail")
 
 assert(row("Timed out  write /tmp/timeout-target"), "timeout outcome/target missing")
 assert(not lines()[1]:find("▾", 1, true), "root must not show disclosure arrow")
-assert(not lines()[park]:match("%[%d+%-%d+%]"), "pending row has a redundant ID chip")
+assert(lines()[park]:match("%[%d+%-%d+%]"), "root row lacks bracketed session ID")
 local collapsed = raw:gsub("%s+", " ")
 assert(
   vim.trim(lines()[newest]) == "Allowed  bash " .. collapsed,

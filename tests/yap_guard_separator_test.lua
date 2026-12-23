@@ -40,8 +40,12 @@ assert(vim.api.nvim_buf_line_count(board) >= 2, "missing session rows")
 vim.api.nvim_win_set_cursor(0, { cmd_line, 0 })
 vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
 local command_detail = cmd_line + 1
-assert(vim.api.nvim_buf_get_lines(board, command_detail - 1, command_detail, false)[1]:find(
-  "$ rm -rf /tmp/x && echo done", 1, true), "expanded command must preserve operators on the original raw line")
+assert(
+  vim.api
+    .nvim_buf_get_lines(board, command_detail - 1, command_detail, false)[1]
+    :find("$ rm -rf /tmp/x && echo done", 1, true),
+  "expanded command must preserve operators on the original raw line"
+)
 
 -- Tree roots group sessions without adding horizontal separators.
 local sep = 0
@@ -59,7 +63,7 @@ for _, l in ipairs(lines) do
     chips = chips + 1
   end
 end
-assert(chips == 0, "pending rows duplicate session identity in chips: " .. chips)
+assert(chips == 2, "pending rows duplicate session identity in chips: " .. chips)
 
 -- Prompt is muted, command bright — the same split the tail uses.
 local ns = vim.api.nvim_get_namespaces()["yap.guard.hl"]

@@ -1297,8 +1297,9 @@ parked approvals, never all sessions. Auto-accept ends with the session or
 Neovim and inherits to children as before. Each session keeps its latest 30
 settled decisions in memory; the board never reads the audit log back.
 
-The selected session owner's short ID (for example 22-009) appears in the
-winbar, without repeating the description. It shows the global parked count, that owner's settled count
+Root rows show a bracketed short ID before the description, for example
+● [22-004] Title. Subagents keep their short names. The winbar shows the
+panel title, global parked count, selected owner's settled count
 and auto-accept indicator.
 The contextual footer shows only r approve / d deny on an approval, <CR>
 open, t output for loaded sessions (never on a parked approval), and ? help.

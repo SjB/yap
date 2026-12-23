@@ -288,7 +288,7 @@ selected("work-alpha")
 assert(not row("work-loaded-later"), "unloaded root remains in live tree")
 local _, orphan_line = row("work-orphan")
 assert(
-  orphan_line and orphan_line:match("    work%-orphan%s*$") and #roots() == 3,
+  orphan_line and orphan_line:match(" work%-orphan%s*$") and #roots() == 3,
   "loaded child without open parent did not become a root"
 )
 vim.api.nvim_buf_delete(orphan, { force = true })

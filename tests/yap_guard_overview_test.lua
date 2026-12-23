@@ -54,7 +54,7 @@ end
 
 local initial = lines()
 assert(
-  initial[1]:find(yap.config.icons.running, 1, true) == 1 and initial[1]:find("    overview-alpha", 1, true),
+  initial[1]:find(yap.config.icons.running, 1, true) == 1 and initial[1]:find(" overview-alpha", 1, true),
   "first root must start on line one without headings"
 )
 assert(#initial == 3, "expected exactly three session rows without separators")
@@ -135,7 +135,7 @@ assert(
 )
 assert(not row("write target outside allowed write paths (pre-run)"), "full reason must start collapsed")
 assert(
-  not pending_text:find("approval-id", 1, true) and not pending_text:match("%[.-%]"),
+  not pending_text:find("approval-id", 1, true) and pending_text:match("%[.-%]"),
   "pending approval has an ID chip"
 )
 assert(not pending_text:find("ago", 1, true) and not pending_text:find("1h", 1, true), "pending approval shows age")

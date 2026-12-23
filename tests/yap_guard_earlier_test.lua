@@ -99,7 +99,8 @@ assert(row("now") and row("Earlier subagents · 2"), "spawned completion was gro
 local function check_group(expanded)
   local line, text = row("Earlier subagents · 2")
   assert(
-    line and (text:find("├─ Earlier subagents", 1, true) == 1 or text:find("└─ Earlier subagents", 1, true) == 1),
+    line
+      and (text:find("├─ Earlier subagents", 1, true) == 1 or text:find("└─ Earlier subagents", 1, true) == 1),
     "Earlier heading lacks its tree branch"
   )
   assert(not text:find("▾", 1, true) and not text:find("▸", 1, true), "Earlier heading has a disclosure icon")
