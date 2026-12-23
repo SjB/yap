@@ -464,12 +464,7 @@ local function render(board)
       local expanded = board.earlier_open[node.key]
       emit_row(node, {
         {
-          text = string.rep(" ", status_width + 2)
-            .. rail
-            .. (last and "└─ " or "├─ ")
-            .. (expanded and CHEV_OPEN or CHEV_CLOSED)
-            .. " "
-            .. node.text,
+          text = string.rep(" ", status_width + 2) .. rail .. (last and "└─ " or "├─ ") .. node.text,
           hl = HL.history,
         },
       }, {})
@@ -731,86 +726,9 @@ local function install_keymaps(owner, board)
     end, { buf = buf, silent = true, desc = "yap: guard board" })
   end
 
-  local help_win, help_anchor, help_lines
-  local function position_help()
-    if not help_win or not vim.api.nvim_win_is_valid(help_win) or not vim.api.nvim_win_is_valid(help_anchor) then
-      return
-    end
-    local pos = vim.api.nvim_win_get_position(help_anchor)
-    local width = 1
-    for _, line in ipairs(help_lines) do
-      width = math.max(width, vim.fn.strdisplaywidth(line))
-    end
-    local height = math.min(#help_lines, math.max(1, vim.o.lines - vim.o.cmdheight - 3))
-    local row = pos[1] - height - 2
-    if row < 0 then
-      row = math.max(0, math.min(pos[1], vim.o.lines - vim.o.cmdheight - height - 2))
-    end
-    vim.api.nvim_win_set_config(help_win, {
-      relative = "editor",
-      row = row,
-      col = math.min(pos[2], math.max(0, vim.o.columns - width - 2)),
-      width = math.max(1, math.min(width, vim.o.columns - 2)),
-      height = height,
-    })
-  end
-  local function close_help()
-    if help_win and vim.api.nvim_win_is_valid(help_win) then
-      vim.api.nvim_win_close(help_win, true)
-    end
-    help_win, help_anchor = nil, nil
-  end
   vim.keymap.set("n", "?", function()
-    if help_win and vim.api.nvim_win_is_valid(help_win) then
-      close_help()
-      return
-    end
-    local help_buf = vim.api.nvim_create_buf(false, true)
-    local lines = {
-      "Open",
-      "  Enter / i   Open transcript in last editing window",
-      "  t           Open session output (waits if no output yet)",
-      "  Bold accent Transcript displayed in this tab",
-      "  Ctrl-W v    Open transcript in a new vertical split",
-      "  Ctrl-W s    Open transcript in a new horizontal split",
-      "  s           Open session scratch",
-      "",
-      "Review",
-      "  r / d       Approve / deny selected approval",
-      "  Y           Copy selected bash command",
-      "  a           DANGEROUS: session auto-accept, including parked approvals",
-      "",
-      "Navigate",
-      "  Tab / za    Expand / collapse entry",
-      "  ]a / [a     Next / previous approval",
-      "  ]r / [r     Next / previous root session",
-      "  q           Close Guard",
-      "  ?           Toggle this help",
-    }
-    vim.api.nvim_buf_set_lines(help_buf, 0, -1, false, lines)
-    vim.bo[help_buf].bufhidden = "wipe"
-    vim.bo[help_buf].modifiable = false
-    local width = 0
-    for _, line in ipairs(lines) do
-      width = math.max(width, vim.fn.strdisplaywidth(line))
-    end
-    help_anchor, help_lines = vim.api.nvim_get_current_win(), lines
-    help_win = vim.api.nvim_open_win(help_buf, false, {
-      relative = "editor",
-      row = 1,
-      col = 2,
-      width = math.min(width, vim.o.columns - 4),
-      height = math.min(#lines, vim.o.lines - 4),
-      focusable = false,
-      style = "minimal",
-      border = "rounded",
-    })
-    position_help()
-  end, { buf = buf, silent = true, desc = "yap: guard shortcuts" })
-
-  vim.api.nvim_create_autocmd("BufLeave", { buf = buf, callback = close_help })
-  vim.api.nvim_create_autocmd({ "WinResized", "VimResized", "WinScrolled" }, { callback = position_help })
-  vim.keymap.set("n", "<Esc>", close_help, { buf = buf, silent = true, desc = "yap: close help" })
+    vim.cmd.help("yap-guard-shortcuts")
+  end, { buf = buf, silent = true, desc = "yap: guard documentation" })
 
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]

@@ -194,38 +194,25 @@ regression("Enter inspection", function()
   assert(row("scout"), "za did not restore child after inspection")
 end)
 
-regression("help popup", function()
-  -- Help is non-focusable, leaves Guard active, and stays until toggled.
+regression("help documentation", function()
   select("overview-alpha")
+  local help_root = vim.fn.tempname()
+  vim.fn.mkdir(help_root .. "/doc", "p")
+  vim.fn.writefile(vim.fn.readfile(th.ROOT .. "/doc/yap.txt"), help_root .. "/doc/yap.txt")
+  vim.cmd("helptags " .. vim.fn.fnameescape(help_root .. "/doc"))
+  vim.opt.runtimepath:prepend(help_root)
   key("?")
-  assert(
-    vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == board,
-    "help took focus from Guard"
-  )
-  local popup
-  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if vim.api.nvim_win_get_config(candidate).relative ~= "" then
-      assert(not popup, "help opened multiple popups")
-      popup = candidate
-    end
+  assert(vim.bo.buftype == "help", "? did not open documentation")
+  assert(vim.api.nvim_get_current_line():find("yap%-guard%-shortcuts"), "wrong help section")
+  local help = th.lines(vim.api.nvim_get_current_buf())
+  for _, shortcut in ipairs({ "<CR> / i", "<Tab> / za", "r / d", "Ctrl-W v", "Ctrl-W s", "<leader>j" }) do
+    assert(help:find(shortcut, 1, true), "docs missing " .. shortcut)
   end
-  assert(popup, "? did not open help")
-  assert(vim.api.nvim_win_get_config(popup).focusable == false, "help popup is focusable")
-  local help = th.lines(vim.api.nvim_win_get_buf(popup))
-  for _, shortcut in ipairs({ "Enter / i", "Tab / za", "r / d", "Y", "auto-accept", "]a / [a", "]r / [r", "q" }) do
-    assert(help:find(shortcut, 1, true), "full help is missing " .. shortcut)
-  end
-  local previous_line = vim.api.nvim_win_get_cursor(win)[1]
-  key("j")
-  assert(vim.api.nvim_win_get_cursor(win)[1] ~= previous_line, "help blocked cursor movement")
-  -- This script remains inside one Lua command, so dispatch the movement event explicitly.
-  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
-  assert(vim.api.nvim_win_is_valid(popup), "help closed on cursor movement")
-  key("?")
-  assert(not vim.api.nvim_win_is_valid(popup), "? did not close help")
-  assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_win_get_buf(win) == board, "closing help left Guard")
-  assert(help:lower():find("danger", 1, true), "help must warn that session auto-accept is dangerous")
+  assert(vim.api.nvim_win_get_buf(win) == board, "help replaced Guard")
+  vim.cmd.close()
+  vim.api.nvim_set_current_win(win)
 end)
+
 state.running[a] = nil
 state.pending_approvals[b] = nil
 assert(#failures == 0, table.concat(failures, "\n"))

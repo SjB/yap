@@ -98,7 +98,11 @@ assert(row("now") and row("Earlier subagents · 2"), "spawned completion was gro
 
 local function check_group(expanded)
   local line, text = row("Earlier subagents · 2")
-  assert(line and text:find(expanded and "▾ Earlier" or "▸ Earlier", 1, true), "wrong Earlier disclosure")
+  assert(
+    line and (text:find("├─ Earlier subagents", 1, true) or text:find("└─ Earlier subagents", 1, true)),
+    "Earlier heading lacks its tree branch"
+  )
+  assert(not text:find("▾", 1, true) and not text:find("▸", 1, true), "Earlier heading has a disclosure icon")
   assert(not vim.wo[win].foldenable and vim.fn.foldclosed(line) == -1, "Earlier used native folds")
   local marks = vim.api.nvim_buf_get_extmarks(
     board,

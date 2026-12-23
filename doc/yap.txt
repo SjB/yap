@@ -1233,10 +1233,8 @@ Enter reuses the last editing window. Ctrl-W v and Ctrl-W s instead create a
 new split there and focus it, leaving Guard intact. Closing and reopening
 Guard preserves its selection and collapsed branches.
 
-? opens nonfocusable shortcut help. It stays open during board refreshes and
-cursor movement; press ? again, Esc, or leave Guard to close it. It opens
-above Guard at its left edge when space permits, otherwise as a full popup
-over the panel. It follows resizing and is clamped to the screen.
+? opens this shortcut reference in a normal Vim help window. Guard stays
+open; use normal window navigation or :q to return from help.
 
 Saved children not yet loaded in this Neovim instance sit under a muted
 “Earlier subagents · N” branch, collapsed initially. Tab/za toggles ordinary
@@ -1257,12 +1255,14 @@ Incoming events never take focus or jump the cursor. Refreshes preserve the
 selected row, cursor column and scroll position in each window. A hidden
 selection falls back to its session; otherwise the nearest surviving line.
 
+GUARD SHORTCUTS                                          *yap-guard-shortcuts*
+
   r / d       Approve / deny only the selected approval.
   <CR> / i    Open the selected session, activity or tool transcript.
   <Tab> / za  Expand / collapse; toggle the parked approval's reason.
   ]a / [a     Next / previous visible approval across the tree.
   ]r / [r     Next / previous root.
-  s           Open scratch for the selected session.
+  s / <leader>j  Open scratch for the selected session.
   Ctrl-W v    Open selected transcript/call in a new vertical editing split.
   Ctrl-W s    Open selected transcript/call in a new horizontal editing split.
   t           Open the selected session's live tail, even before output arrives.
@@ -1270,7 +1270,7 @@ selection falls back to its session; otherwise the nearest surviving line.
   Y           Copy the current entry's bash command, folded or open, to the
               unnamed (`"`) and clipboard (`+`) registers.
   q           Close the board without answering approvals.
-  ?           Open the help popup with the full shortcut list.
+  ?           Open this shortcut reference in Vim help.
 
 <CR> and i open transcripts like quickfix: reuse the last normal editing
 window in the current tab, or create a split above Guard if none remains.

@@ -635,7 +635,9 @@ lines, not native folds: no fold background or italic label. Spawned or loaded
 children stay in the main tree across turns, completion, unload and parent
 reopening. Opening an earlier child permanently promotes it for this Neovim
 instance. Running, failed and approval-blocked children (and their ancestors)
-never enter this group. Expansion choices survive refreshes.
+never enter this group. Expansion choices survive refreshes. Earlier subagents
+and Recent approvals use plain branch labels without disclosure icons; visible
+child rows make expansion apparent.
 
 Row order stays stable; state changes never trigger automatic sorting.
 A bold, accent-coloured title marks the exact session or subagent transcript
@@ -692,11 +694,9 @@ for loaded sessions, including before output arrives, and never on a parked appr
 opens the session tail, not output stored for that call. The standalone live
 shortcut still opens an empty tail. The contextual footer contains only `r` approve /
 `d` deny on approvals, `<CR>` open, `t` output for loaded sessions (never on parked
-approvals), and `?` help. The help popup lists the remaining shortcuts and labels
-`a` session auto-accept as dangerous. Help is a nonfocusable float that survives
-board redraws, timer ticks and cursor movement. `?` or Esc closes it; leaving Guard also closes it. Help is anchored above
-Guard at its left edge when there is room; otherwise it overlays the panel
-using available screen height instead of collapsing to a single heading. It follows resizing. `a` toggles
+approvals), and `?` help. `?` opens `:help yap-guard-shortcuts` in a normal help window, leaving Guard
+open. The shortcut list lives in the documentation, not a duplicated overlay.
+It labels session auto-accept as dangerous. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
 lifetime and inherits to children as before, never to unrelated sessions.

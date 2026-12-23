@@ -63,103 +63,26 @@ local function floats()
 end
 
 select("visibility-other", 4)
+local original_cursor = vim.api.nvim_win_get_cursor(win)
+local help_root = vim.fn.tempname()
+vim.fn.mkdir(help_root .. "/doc", "p")
+vim.fn.writefile(vim.fn.readfile(th.ROOT .. "/doc/yap.txt"), help_root .. "/doc/yap.txt")
+vim.cmd("helptags " .. vim.fn.fnameescape(help_root .. "/doc"))
+vim.opt.runtimepath:prepend(help_root)
 key("?")
-local popup = assert(floats()[1], "? did not open help")
-local help_buf = vim.api.nvim_win_get_buf(popup)
-local help_text = th.lines(help_buf)
-local function same_help()
-  assert(#floats() == 1 and floats()[1] == popup, "refresh closed or replaced help float")
-  assert(
-    vim.api.nvim_win_get_buf(popup) == help_buf and th.lines(help_buf) == help_text,
-    "refresh replaced help buffer"
-  )
-  local config = vim.api.nvim_win_get_config(popup)
-  assert(config.focusable == false, "help is focusable")
-  local position = vim.api.nvim_win_get_position(win)
-  assert(config.relative == "editor" and config.col == position[2], "help is not aligned with Guard's left edge")
-  assert(config.row + config.height + 2 <= position[1], "help overlaps Guard instead of sitting above it")
-  assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == board, "help took focus")
-end
-same_help()
--- A tall Guard leaves too little room above it: use a complete overlay instead.
-local guard_height = vim.api.nvim_win_get_height(win)
-vim.api.nvim_win_set_height(win, vim.o.lines - 6)
-vim.api.nvim_exec_autocmds("WinResized", {})
-local tight = vim.api.nvim_win_get_config(popup)
-assert(tight.height == vim.api.nvim_buf_line_count(help_buf), "help collapsed to its first heading")
-assert(tight.row + tight.height + 2 <= vim.o.lines - vim.o.cmdheight, "help extends below the screen")
-assert(vim.api.nvim_get_current_win() == win, "help fallback stole focus")
-vim.api.nvim_win_set_height(win, guard_height)
-vim.api.nvim_exec_autocmds("WinResized", {})
-same_help()
-assert(vim.api.nvim_win_get_position(win)[2] > 0, "help anchor fixture needs an offset Guard")
-for _, columns in ipairs({ 220, 180, 200 }) do
-  vim.o.columns = columns
-  vim.api.nvim_exec_autocmds("VimResized", {})
-  guard.touch()
-  same_help()
-end
-vim.api.nvim_win_set_height(win, 12)
-vim.api.nvim_exec_autocmds("WinResized", {})
-same_help()
-key("<Esc>")
-assert(not vim.api.nvim_win_is_valid(popup) and #floats() == 0, "Esc did not dismiss help")
-assert(vim.api.nvim_get_current_win() == win and vim.api.nvim_win_get_buf(win) == board, "Esc closed or left Guard")
-key("?")
-popup = assert(floats()[1], "? did not reopen help after Esc")
-help_buf = vim.api.nvim_win_get_buf(popup)
-help_text = th.lines(help_buf)
-same_help()
-
--- Insert new rows above the selection, rather than only refreshing unchanged text.
-local old_line = row("visibility-other")
-state.pending_approvals[root] =
-  { id = "help-insert", tool = "bash", command = '{"command":"echo help"}', reason = "help insertion" }
-guard.touch()
-assert(row("visibility-other") > old_line, "approval did not insert rows above selection")
-selected("visibility-other", 4)
-same_help()
-state.running[child] = { started_at = vim.uv.now() - 65000 }
-audit.tool_start(child, "echo help activity")
+local help_win = vim.api.nvim_get_current_win()
+assert(vim.bo.buftype == "help", "? did not open Vim help")
+assert(#floats() == 0, "? opened an overlay")
+assert(vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == board, "help replaced Guard")
+local help_buf = vim.api.nvim_get_current_buf()
+assert(vim.api.nvim_get_current_line():find("yap%-guard%-shortcuts"), "help opened at wrong tag")
 state.steer[child] = "next instruction"
 guard.touch()
-assert(row_text("visibility-child"):find("steer pending", 1, true), "activity refresh did not change board")
-selected("visibility-other", 4)
-same_help()
-
--- Observe a real timer tick after draining the coalesced window refresh.
-vim.wait(200, function()
-  return false
-end, 20)
-local original_touch = guard.touch
-local ticks = 0
-guard.touch = function(...)
-  ticks = ticks + 1
-  return original_touch(...)
-end
-local ok, err = pcall(function()
-  th.wait_until(function()
-    return ticks > 0
-  end, "running session did not trigger timer refresh", 2500, 20)
-  same_help()
-  selected("visibility-other", 4)
-end)
-guard.touch = original_touch
-assert(ok, err)
-key("k")
-vim.api.nvim_exec_autocmds("CursorMoved", { buffer = board })
-assert(vim.api.nvim_win_get_cursor(win)[1] ~= row("visibility-other"), "help blocked movement")
-same_help()
-key("?")
-assert(not vim.api.nvim_win_is_valid(popup) and #floats() == 0, "? did not dismiss help")
-key("?")
-popup = assert(floats()[1], "? did not reopen help")
-vim.api.nvim_set_current_win(editing)
-assert(not vim.api.nvim_win_is_valid(popup), "BufLeave did not dismiss help")
-state.pending_approvals[root] = nil
-state.running[child] = nil
+assert(vim.api.nvim_get_current_win() == help_win, "refresh stole focus from docs")
+assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), original_cursor), "help moved Guard selection")
+vim.cmd.close()
+select("visibility-other", 4)
 state.steer[child] = nil
-guard.touch()
 
 local function visible(label)
   local line, text = row(label)
