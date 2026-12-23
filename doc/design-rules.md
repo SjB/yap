@@ -642,7 +642,8 @@ child rows make expansion apparent.
 
 Row order stays stable; state changes never trigger automatic sorting.
 A visible transcript replaces its status glyph with `●`, coloured by status,
-without a trailing title marker. Its title remains bold and accented. Visibility
+without a trailing title marker. Pending approval indicators always take priority
+over the circle, including inherited child approvals. Its title remains bold and accented. Visibility
 counts only normal transcript windows in this tab, not utilities or other tabs.
 Root titles follow their status glyph with exactly one space, then a bracketed short
 session ID, e.g. `● [22-004] Title`, without disclosure padding.

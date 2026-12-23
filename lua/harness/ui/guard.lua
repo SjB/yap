@@ -407,7 +407,10 @@ local function render(board)
       end
       return
     end
-    node.state_text = visible[node.buf] and "●" or glyphs[node.status] or ""
+    node.state_text = node.status == "approval" and glyphs.approval
+      or visible[node.buf] and "●"
+      or glyphs[node.status]
+      or ""
     node.display_title = node.text
     if node.depth == 0 then
       local path = node.path or (node.buf and session_path(node.buf))

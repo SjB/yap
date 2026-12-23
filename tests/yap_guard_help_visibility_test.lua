@@ -105,7 +105,9 @@ local function visible(label)
     end
   end
   local status = text:match("^└─%s+(%S+)") or text:match("^├─%s+(%S+)") or text:match("^(%S+)")
-  assert((status == "●") == accented, "visible transcript must replace its status glyph with ●")
+  if status ~= yap.config.icons.approval then
+    assert((status == "●") == accented, "visible transcript must replace its status glyph with ●")
+  end
   assert(not text:find(label .. " ●", 1, true), "visibility must not append a trailing title dot")
   assert(vim.wo[win].signcolumn == "no", "Guard reserves a sign column")
   local hl = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
@@ -139,6 +141,17 @@ assert(
   "parent did not aggregate child's approval glyph"
 )
 assert(not row_text("visibility-root"):find("Needs you", 1, true), "approval state must remain glyph-only")
+assert(
+  row_text("visibility-child"):find(yap.config.icons.approval, 1, true),
+  "visible child hid its pending approval behind a circle"
+)
+vim.api.nvim_win_set_buf(editing, root)
+visibility(true, false, false)
+assert(
+  row_text("visibility-root"):find(yap.config.icons.approval, 1, true) == 1,
+  "visible parent hid inherited approval behind a circle"
+)
+
 state.pending_approvals[child] = nil
 guard.touch()
 

@@ -1225,6 +1225,7 @@ Guard in this tab, moves it here from another tab, or opens below the current wi
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
 A visible transcript replaces its status icon with ●, coloured by its state.
+Pending approval icons take priority over the circle, including child approvals.
 Its title remains bold and accented. This counts only normal transcript
 windows in this tab, not utility windows or other tabs. No trailing dot is
 added. Tree branches start at the left edge with consistent nesting.
