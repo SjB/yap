@@ -644,6 +644,9 @@ connectors, retaining the ancestor rail and indentation. Their ancestor rails, i
 use the same non-italic muted history highlight as settled decisions.
 
 Row order stays stable; state changes never trigger automatic sorting.
+Window and buffer lifecycle events coalesce into a next-event-loop refresh and
+redraw, after Neovim finishes changing the layout. Buffer deletion must not wait
+for a timer or another keypress to update transcript visibility.
 A visible transcript replaces its status glyph with `●`, coloured by status,
 without a trailing title marker. Pending approval and waiting-for-your-reply indicators always take priority
 over the circle, including inherited child approvals. Its title remains bold and accented. Visibility

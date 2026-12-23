@@ -902,12 +902,15 @@ local function sync_timer()
     timer:stop()
   end
 end
-vim.api.nvim_create_autocmd({ "BufWinEnter", "BufWinLeave", "WinClosed", "WinResized", "TabEnter" }, {
-  group = vim.api.nvim_create_augroup("YapGuardRefresh", { clear = true }),
-  callback = function()
-    M.request_refresh()
-  end,
-})
+vim.api.nvim_create_autocmd(
+  { "BufWinEnter", "BufWinLeave", "BufDelete", "BufUnload", "WinClosed", "WinResized", "TabEnter" },
+  {
+    group = vim.api.nvim_create_augroup("YapGuardRefresh", { clear = true }),
+    callback = function()
+      M.request_refresh()
+    end,
+  }
+)
 
 local refresh_pending = false
 function M.request_refresh()
@@ -915,10 +918,11 @@ function M.request_refresh()
     return
   end
   refresh_pending = true
-  vim.defer_fn(function()
+  vim.schedule(function()
     refresh_pending = false
     M.touch()
-  end, 80)
+    vim.cmd.redraw()
+  end)
 end
 
 --- Toggle Guard from a session or any editing buffer.
