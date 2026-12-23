@@ -638,7 +638,9 @@ instance. Running, failed and approval-blocked children (and their ancestors)
 never enter this group. Expansion choices survive refreshes. Earlier subagents
 and Recent approvals use plain branch labels without disclosure icons. Recent
 approvals starts collapsed and shows its count (`Recent approvals · N`); visible
-child rows make expansion apparent.
+child rows make expansion apparent. Earlier entries omit individual branch
+connectors, retaining the ancestor rail and indentation. Their icons and titles
+use the same non-italic muted history highlight as settled decisions.
 
 Row order stays stable; state changes never trigger automatic sorting.
 A visible transcript replaces its status glyph with `●`, coloured by status,

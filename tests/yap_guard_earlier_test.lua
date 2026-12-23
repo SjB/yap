@@ -132,6 +132,29 @@ local collapsed_lines = vim.api.nvim_buf_line_count(board)
 key("<Tab>")
 check_group(true)
 assert(row("old") and row("selected"), "Tab did not reveal saved children")
+for _, label in ipairs({ "old", "selected" }) do
+  local line, text = row(label)
+  assert(not text:find("├─", 1, true) and not text:find("└─", 1, true), "archived entry has an extra branch")
+  local marks = vim.api.nvim_buf_get_extmarks(
+    board,
+    vim.api.nvim_create_namespace("yap.guard.hl"),
+    { line - 1, 0 },
+    { line - 1, -1 },
+    { details = true }
+  )
+  local muted = 0
+  for _, mark in ipairs(marks) do
+    if mark[4].hl_group == "YapGuardHistory" then
+      muted = muted + 1
+    end
+    assert(
+      mark[4].hl_group ~= "YapGuardSection" and mark[4].hl_group ~= "YapGuardGranted",
+      "archived entry looks active"
+    )
+  end
+  assert(muted >= 2, "archived icon and title must both be muted")
+end
+
 assert(vim.api.nvim_buf_line_count(board) == collapsed_lines + 2, "Earlier expansion did not insert ordinary rows")
 for _ = 1, 3 do
   guard.touch()
@@ -149,7 +172,10 @@ assert(row("old") and row("selected"), "za did not expand Earlier children")
 -- History and Earlier are siblings; the rail must continue to history.
 guard.record_result(parent, { tool = "bash", command = '{"command":"echo history"}' }, true)
 guard.touch()
-assert(row("Recent approvals · 1") and not row("Allowed  bash echo history"), "history must start collapsed with count")
+assert(
+  row("Recent approvals · 1") and not row("Allowed  bash echo history"),
+  "history must start collapsed with count"
+)
 select("Recent approvals · 1")
 key("<CR>")
 local function check_history_rails()

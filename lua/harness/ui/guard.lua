@@ -474,7 +474,7 @@ local function render(board)
   end
   board.approval_line = nil
   board.approval_lines, board.root_lines, board.parents = {}, {}, {}
-  local function emit_node(node, parent_key, rail, last)
+  local function emit_node(node, parent_key, rail, last, archived)
     rail = rail or ""
     if node.kind == "earlier" then
       local expanded = board.earlier_open[node.key]
@@ -488,7 +488,7 @@ local function render(board)
       if expanded then
         local next_rail = rail .. (last and "   " or "│  ")
         for i, child in ipairs(node.children) do
-          emit_node(child, node.key, next_rail, i == #node.children)
+          emit_node(child, node.key, next_rail, i == #node.children, true)
         end
       end
       return
@@ -501,9 +501,10 @@ local function render(board)
     for _, child in ipairs(node.children) do
       expandable = expandable or (child.kind == "session" or child.kind == "earlier")
     end
-    local branch = parent_key and (rail .. (last and "└─" or "├─")) or ""
+    local branch = parent_key and (rail .. (archived and "  " or last and "└─" or "├─")) or ""
     node.expandable = expandable
-    local status_hl = node.status == "approval" and HL.approval
+    local status_hl = archived and HL.history
+      or node.status == "approval" and HL.approval
       or node.status == "error" and HL.denied
       or node.status == "running" and "DiagnosticInfo"
       or (node.status == "done" or node.status == "waiting") and HL.granted
@@ -519,7 +520,7 @@ local function render(board)
         { text = node.state_text .. " ", hl = status_hl },
         {
           text = title_cell(title, math.max(3, status_width + 2 + name_width - used + vim.fn.strdisplaywidth(title))),
-          hl = visible[node.buf] and HL.visible or HL.section,
+          hl = archived and HL.history or visible[node.buf] and HL.visible or HL.section,
         },
       }
     else
@@ -530,7 +531,7 @@ local function render(board)
             node.display_title,
             name_width + status_width + 1 - vim.fn.strdisplaywidth(node.state_text)
           ),
-          hl = visible[node.buf] and HL.visible or HL.section,
+          hl = archived and HL.history or visible[node.buf] and HL.visible or HL.section,
         },
       }
     end
@@ -583,7 +584,7 @@ local function render(board)
       end
     end
     for i, child in ipairs(children) do
-      emit_node(child, node.key, child_rail, i == #children and #settled == 0)
+      emit_node(child, node.key, child_rail, i == #children and #settled == 0, archived)
     end
     if node.kind == "session" and node.depth == 0 and node.path then
       if #settled > 0 then
