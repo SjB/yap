@@ -133,10 +133,10 @@ end
 
 local function utility_style(win, opts)
   M.style(win, opts)
-  vim.wo[win].statusline = ""
-  vim.wo[win].spell = false
-  vim.wo[win].foldmethod = "manual"
-  vim.wo[win].foldenable = false
+  vim.api.nvim_set_option_value("statusline", "", { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("spell", false, { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("foldmethod", "manual", { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("foldenable", false, { win = win, scope = "local" })
 end
 
 --- Tab-local utility toggle. `anchor` may name Guard's window; scratch and

@@ -382,6 +382,9 @@ function M.set_view_level(level)
   local w = window(s, win)
   s.default_view, w.view = level, level
   w.intent, w.rebuild, w.reset = {}, true, true
+  -- Explicit view selection recovers from zn or a reused panel window.
+  -- Reconciliation alone must still respect deliberately disabled folding.
+  vim.api.nvim_set_option_value("foldenable", true, { win = win, scope = "local" })
   apply(buf, win, w, intended(identify(buf, s, parse(buf)), level))
   badge.sync(buf)
 end

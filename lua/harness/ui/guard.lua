@@ -967,13 +967,17 @@ function M.toggle(buf)
   if not win then
     return
   end
-  vim.wo[win].winbar = "%!v:lua.require'harness.ui.guard'.winbar()"
-  vim.wo[win].statusline = "%!v:lua.require'harness.ui.guard'.statusline()"
+  vim.api.nvim_set_option_value("winbar", "%!v:lua.require'harness.ui.guard'.winbar()", { win = win, scope = "local" })
+  vim.api.nvim_set_option_value(
+    "statusline",
+    "%!v:lua.require'harness.ui.guard'.statusline()",
+    { win = win, scope = "local" }
+  )
   render(board)
   install_keymaps(owner, board)
-  vim.wo[win].foldmethod = "manual"
-  vim.wo[win].foldenable = false
-  vim.wo[win].signcolumn = "no"
+  vim.api.nvim_set_option_value("foldmethod", "manual", { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("foldenable", false, { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("signcolumn", "no", { win = win, scope = "local" })
   sync_timer()
   if board.saved_view then
     vim.api.nvim_win_call(win, function()

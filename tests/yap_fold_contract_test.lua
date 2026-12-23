@@ -24,6 +24,21 @@ end
 local closed = "<!-- /yap:tool -->"
 local fixture = { "# @assistant", "", tool("a"), "one", closed, "", tool("b"), "two", closed, "" }
 
+-- Explicit view shortcuts recover disabled folding; background updates do not.
+local disabled = make(fixture)
+for _, level in ipairs({ 1, 2, 3 }) do
+  vim.cmd("normal! zn")
+  append(disabled, "\nprose")
+  assert(not vim.wo.foldenable, "stream update undid zn")
+  vim.api.nvim_feedkeys(vim.keycode(keys["view_" .. level]), "mtx", false)
+  assert(vim.wo.foldenable and fold.level() == level, "view shortcut did not enable folding")
+  local expected = level == 1 and 1 or level == 2 and 3 or -1
+  assert(fn.foldclosed(3) == expected, "view shortcut projected wrong folds")
+end
+fold.set_view_level(2)
+fold.toggle(3)
+assert(fn.foldclosed(3) == -1, "toggle failed after recovering folding")
+
 -- Message separators stay outside closed folds, including user-added blanks.
 for _, level in ipairs({ 1, 2 }) do
   local gap = make({ "# @system", "", "instructions", "", "# @user", "", "question" }, level)
