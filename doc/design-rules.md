@@ -645,7 +645,7 @@ use the same non-italic muted history highlight as settled decisions.
 
 Row order stays stable; state changes never trigger automatic sorting.
 A visible transcript replaces its status glyph with `●`, coloured by status,
-without a trailing title marker. Pending approval indicators always take priority
+without a trailing title marker. Pending approval and waiting-for-your-reply indicators always take priority
 over the circle, including inherited child approvals. Its title remains bold and accented. Visibility
 counts only normal transcript windows in this tab, not utilities or other tabs.
 Root titles follow their status glyph with exactly one space, then a bracketed short
@@ -666,7 +666,9 @@ Live and finished children remain while their parent is open or the child itself
 is loaded.
 
 Session and group rows have no disclosure arrows; their child rows show expansion. `<Tab>` or `za` expands
-and collapses them. Enter also toggles Earlier and Recent approvals headings;
+and collapses them. From inside a group, Tab/za closes the nearest enclosing
+group unless the row has its own expandable details; selection returns to its
+heading while retaining its screen position. Enter also toggles Earlier and Recent approvals headings;
 on session rows it inspects the transcript or pending call. Recent approvals are flat, newest-first lines:
 Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
 The history heading shares the sibling rail with child sessions and Earlier

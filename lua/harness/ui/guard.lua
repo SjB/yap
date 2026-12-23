@@ -407,7 +407,7 @@ local function render(board)
       end
       return
     end
-    node.state_text = node.status == "approval" and glyphs.approval
+    node.state_text = (node.status == "approval" or node.status == "waiting") and glyphs[node.status]
       or visible[node.buf] and "●"
       or glyphs[node.status]
       or ""
@@ -752,20 +752,33 @@ local function install_keymaps(owner, board)
 
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
-    if row and row.kind == "earlier" then
+    if
+      row
+      and row.kind ~= "earlier"
+      and row.kind ~= "recent"
+      and not row.approval
+      and row.kind ~= "approval"
+      and not (row.kind == "session" and row.expandable)
+    then
+      repeat
+        local parent = board.parents[row.key]
+        row = parent and board.rows[board.key_lines[parent]]
+      until not row or row.kind == "earlier" or row.kind == "recent"
+    end
+    if not row then
+      return
+    end
+    if row.kind == "earlier" then
       board.earlier_open[row.key] = not board.earlier_open[row.key]
-      M.touch(owner)
-    elseif row and row.kind == "recent" then
+    elseif row.kind == "recent" then
       board.recent_open[row.key] = not board.recent_open[row.key] or nil
-      M.touch(owner)
-    elseif row and (row.approval or row.kind == "approval") then
+    elseif row.approval or row.kind == "approval" then
       local approval = actionable(row)
       board.approval_open[approval.key] = not board.approval_open[approval.key]
-      M.touch(owner)
-    elseif row and row.kind == "session" and row.expandable then
+    else
       board.collapsed[row.key] = not board.collapsed[row.key] or nil
-      M.touch(owner)
     end
+    M.touch(owner)
   end
   for _, key in ipairs({ "za", "<Tab>" }) do
     vim.keymap.set("n", key, toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })

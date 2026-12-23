@@ -84,6 +84,21 @@ vim.cmd.close()
 select("visibility-other", 4)
 state.steer[child] = nil
 
+-- Reply-needed state beats visibility; running state still uses the circle.
+vim.api.nvim_win_set_buf(editing, root)
+state.awaiting[root] = true
+guard.touch()
+assert(
+  row_text("visibility-root"):find(yap.config.icons.waiting, 1, true) == 1,
+  "visible session hides reply-needed state"
+)
+state.running[root] = { id = "visible-running", started_at = vim.uv.now() }
+guard.touch()
+assert(row_text("visibility-root"):find("●", 1, true) == 1, "visible running session lacks circle")
+state.running[root], state.awaiting[root] = nil, nil
+vim.api.nvim_win_set_buf(editing, vim.api.nvim_create_buf(true, false))
+guard.touch()
+
 local function visible(label)
   local line, text = row(label)
   local marks = vim.api.nvim_buf_get_extmarks(
@@ -105,7 +120,7 @@ local function visible(label)
     end
   end
   local status = text:match("^└─%s+(%S+)") or text:match("^├─%s+(%S+)") or text:match("^(%S+)")
-  if status ~= yap.config.icons.approval then
+  if status ~= yap.config.icons.approval and status ~= yap.config.icons.waiting then
     assert((status == "●") == accented, "visible transcript must replace its status glyph with ●")
   end
   assert(not text:find(label .. " ●", 1, true), "visibility must not append a trailing title dot")

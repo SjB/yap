@@ -1225,7 +1225,8 @@ Guard in this tab, moves it here from another tab, or opens below the current wi
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
 A visible transcript replaces its status icon with ●, coloured by its state.
-Pending approval icons take priority over the circle, including child approvals.
+Pending approval and waiting-for-your-reply icons take priority over the circle,
+including child approvals.
 Its title remains bold and accented. This counts only normal transcript
 windows in this tab, not utility windows or other tabs. No trailing dot is
 added. Tree branches start at the left edge with consistent nesting.
@@ -1247,7 +1248,8 @@ Running, failed and approval-blocked children (and their ancestors)
 never enter this group. Expansion choices survive refreshes.
 
 Rows have no disclosure arrows; visible child rows show expansion. <Tab> and za
-expand or collapse those rows. Enter toggles Earlier subagents and Recent
+expand or collapse those rows. Inside a group, Tab closes the nearest enclosing
+group unless the selected row has its own expandable details. Enter toggles Earlier subagents and Recent
 approvals headings; on sessions it opens the transcript or pending call.
 Recent approvals starts collapsed with a count (`Recent approvals · N`).
 Enter or Tab toggles it. Its decisions are ordinary, newest-first lines: Allowed, Auto-allowed,

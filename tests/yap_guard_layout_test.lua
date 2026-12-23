@@ -130,11 +130,14 @@ end
 no_folds(win)
 select("Allowed  bash printf")
 local before = lines()
-local cursor = vim.api.nvim_win_get_cursor(win)
 key("<Tab>")
 key("za")
 assert(vim.deep_equal(lines(), before), "history Tab/za must be a no-op")
-assert(vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor), "history Tab/za moved selection")
+assert(
+  lines()[vim.api.nvim_win_get_cursor(win)[1]]:find("Recent approvals", 1, true),
+  "history Tab must return to heading"
+)
+select("Allowed  bash printf")
 key("Y")
 assert(vim.fn.getreg('"') == raw, "history copy lost raw multiline payload")
 assert(vim.fn.getreg("+") == raw, "history clipboard lost raw multiline payload")
