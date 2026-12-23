@@ -152,7 +152,7 @@ for _, label in ipairs({ "old", "selected" }) do
       "archived entry looks active"
     )
   end
-  assert(muted >= 2, "archived icon and title must both be muted")
+  assert(muted >= 3, "archived rail, icon and title must all be muted")
 end
 
 assert(vim.api.nvim_buf_line_count(board) == collapsed_lines + 2, "Earlier expansion did not insert ordinary rows")

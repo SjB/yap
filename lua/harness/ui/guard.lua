@@ -516,7 +516,7 @@ local function render(board)
       local title = node.text
       local used = vim.fn.strdisplaywidth(branch .. " " .. node.state_text .. " " .. title)
       summary = {
-        { text = prefix, hl = HL.meta },
+        { text = prefix, hl = archived and HL.history or HL.meta },
         { text = node.state_text .. " ", hl = status_hl },
         {
           text = title_cell(title, math.max(3, status_width + 2 + name_width - used + vim.fn.strdisplaywidth(title))),
