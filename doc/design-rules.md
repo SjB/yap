@@ -916,7 +916,9 @@ Delegated child results and failures are reported to the running parent, not toa
 separately.
 
 The icon-only winbar rollup counts open sessions by state, including the one in
-view, so switching buffers does not change its totals. A completed turn updates
+view, so switching buffers does not change its totals. When Guard is visible in
+the same tab, the aggregate winbar rollup and reusable overview segment are hidden;
+the current session's own status and details remain. Closing Guard restores them. A completed turn updates
 the waiting count: an imperative UI hint like `errors`/`yap_usage`, not conversation state
 (R-buffer-only-state), and reopened sessions seed it from their content. Why: a "working
 → blocked → idle" notification is a completion *event*, so an autocmd is the

@@ -157,6 +157,18 @@ local function board_owner(buf)
   return buf
 end
 
+function M.is_visible(tab)
+  tab = tab or vim.api.nvim_get_current_tabpage()
+  for _, board in pairs(boards) do
+    for _, win in ipairs(vim.fn.win_findbuf(board.buf)) do
+      if vim.api.nvim_win_get_tabpage(win) == tab then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 --- The session's guard buffer, without creating it. A subagent resolves to its
 --- parent's board.
 function M.buf(owner)

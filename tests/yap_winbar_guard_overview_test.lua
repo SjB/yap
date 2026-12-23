@@ -1,0 +1,27 @@
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ model_groups = th.MOCK })
+local guard = require("harness.ui.guard")
+local state = require("harness.state")
+vim.o.columns = 200
+local buf = yap.new({ provider = "mock", model = "m1" })
+local other = yap.new({ provider = "mock", model = "m1", hidden = true })
+state.awaiting[other] = true
+local editing = vim.api.nvim_get_current_win()
+local function bar()
+  return vim.api.nvim_eval_statusline(yap.winbar(buf), { winid = editing, use_winbar = true, maxwidth = 200 }).str
+end
+local before = bar()
+assert(yap.overview() ~= "", "missing overview before Guard")
+guard.toggle(buf)
+assert(yap.overview() == "", "overview duplicates visible Guard")
+local during = bar()
+assert(during ~= before, "winbar rollup still shown with Guard")
+local id = require("harness.path").session_name(require("harness.path").session_path(buf))
+assert(during:find(id, 1, true), "Guard hid session identity")
+vim.cmd.tabnew()
+assert(yap.overview() ~= "", "Guard in another tab hid overview")
+vim.cmd.tabclose()
+guard.toggle(buf)
+assert(yap.overview() ~= "", "closing Guard did not restore overview")
+assert(bar() == before, "closing Guard did not restore winbar")
+print("OK winbar Guard overview suppression")

@@ -88,6 +88,12 @@ end
 -- by state. Iterating a tiny module map, not a full buffer scan, keeps the
 -- winbar cheap on every redraw; stale entries are skipped via the validity
 -- check.
+local function guard_visible(win)
+  local guard = package.loaded["harness.ui.guard"]
+  local tab = win and vim.api.nvim_win_get_tabpage(win) or vim.api.nvim_get_current_tabpage()
+  return guard and guard.is_visible(tab)
+end
+
 local function session_counts()
   local counts = { running = 0, waiting = 0, stopped = 0, error = 0, idle = 0, approval = 0 }
   for b in pairs(sessions) do
@@ -255,7 +261,7 @@ local function render_winbar(buf, win)
     return n
   end
 
-  local rollup_counts = not inactive and session_counts() or nil
+  local rollup_counts = not inactive and not guard_visible(win) and session_counts() or nil
   local busy = running and running[buf]
 
   -- State stays visible; the rollup and id yield in crowded splits.
@@ -745,6 +751,9 @@ end
 --- shows the same chip, so this is the reusable segment for global
 --- visibility.
 function M.overview()
+  if guard_visible() then
+    return ""
+  end
   local n = session_counts().waiting
   return n > 0 and (require("harness").config.icons.waiting .. n) or ""
 end
