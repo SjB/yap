@@ -61,7 +61,9 @@ It also counts open sessions by state, including the one in view.
 ## Tools and context
 
 Built-in tools read and edit files, run bash, fetch URLs, and delegate work
-to subagents with their own session files. Independent read-only calls can
+to subagents with their own session files. Set `codemode = true` to also offer
+a synchronous JavaScript tool that calls those tools and returns only the
+script's result; it is off by default and does not accept `await`. Independent read-only calls can
 run concurrently. Parallel calls appear in the conversation before they run,
 with queued or running status and their instructions available to inspect.
 Each result fills its own tool region as it finishes; calls stay in their

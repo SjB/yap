@@ -308,6 +308,8 @@ local function handle_event(buf, ev)
     audit.append_event(buf, ev) -- full arguments for every tool (bash renders via tool_start)
   elseif ev.type == "tool_result" then
     audit.append_event(buf, ev) -- full result; bash output already streamed above
+  elseif ev.type == "codemode_call" then
+    audit.append_event(buf, ev) -- a tool call made inside a codemode script
   elseif ev.type == "retry" then
     -- The adapter is about to retry a transient failure, so the pause before
     -- the first token is explained (winbar icon) instead of looking like a
@@ -1065,6 +1067,9 @@ function M.send(buf, override)
     -- The sessions root: the `sessions` tool scopes its list/search/read to
     -- this, so the model can reach other saved sessions.
     sessions_dir = paths.sessions_root(),
+    -- Master switch for the synchronous codemode tool. False omits the
+    -- tool and its contract even if the session allowlist names it.
+    codemode = harness().config.codemode == true,
     -- Resumes approval ids from the audit log across serve restarts.
     approval_seq = audit.max_approval_seq(buf),
   }) .. "\n"
