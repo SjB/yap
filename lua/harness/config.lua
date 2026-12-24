@@ -24,6 +24,7 @@ M.defaults = {
   -- vim.notify for a completed turn when its buffer is not visible
   -- (delegated child results go to the running parent instead).
   notify_done = true,
+  herdr = true,
   -- Neovim's built-in completion is enabled on Yap buffers by default.
   builtin_completion = true,
   -- Terminal glyph availability cannot be detected reliably; set false to use
