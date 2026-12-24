@@ -15,6 +15,7 @@ local describe = require("harness.client.describe")
 local subagent = require("harness.client.subagent")
 local template = require("harness.client.template")
 local guard = require("harness.ui.guard")
+local herdr = require("harness.ui.herdr")
 local audit = require("harness.client.audit")
 local session = require("harness.session")
 local lsp = require("harness.client.lsp")
@@ -489,7 +490,10 @@ function M.setup(opts)
       -- don't iterate/retain entries for buffers that are gone.
       live[args.buf] = nil
       state.live_usage[args.buf] = nil
-      state.sessions[args.buf] = nil
+      if state.sessions[args.buf] then
+        state.sessions[args.buf] = nil
+        herdr.refresh()
+      end
       errors[args.buf] = nil
       state.error_code[args.buf] = nil
       last_turn[args.buf] = nil

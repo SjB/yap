@@ -7,6 +7,7 @@ local audit = require("harness.client.audit")
 local drawer = require("harness.ui.drawer")
 local costguard = require("harness.client.costguard")
 local guard = require("harness.ui.guard")
+local herdr = require("harness.ui.herdr")
 local scratchmod = require("harness.client.scratch")
 local subagent = require("harness.client.subagent")
 local toolslots = require("harness.client.toolslots")
@@ -140,6 +141,7 @@ local function answer_approval(buf, approved, auto)
     return
   end
   pending_approvals[buf] = nil
+  herdr.refresh()
   -- No live backend means the call can no longer be answered; never approve
   -- a stale call.
   local process = servers[buf]
@@ -197,6 +199,7 @@ local function handle_approval_request(buf, ev)
   if auto then
     answer_approval(buf, true, true)
   else
+    herdr.refresh()
     notify_approval(buf, ev)
     guard.touch(buf)
   end
@@ -291,6 +294,7 @@ local function handle_event(buf, ev)
   elseif ev.type == "approval_timeout" then
     local req = pending_approvals[buf]
     pending_approvals[buf] = nil
+    herdr.refresh()
     audit.append_event(buf, ev)
     guard.record_result(buf, req, nil)
     guard.touch(buf)
@@ -644,6 +648,7 @@ local function complete(turn, result)
   sync_followers(turn)
   toolslots.finish(turn, result.cancelled)
   running[buf] = nil
+  herdr.refresh()
   state.retrying[buf] = nil
   spinner.cancel(buf)
   lsp.notify_streaming(buf, false)
@@ -1002,6 +1007,7 @@ function M.send(buf, override)
   turn.anchor =
     vim.api.nvim_buf_set_extmark(buf, turn_start_ns, vim.api.nvim_buf_line_count(buf) - 2, 0, { right_gravity = false })
   running[buf] = turn
+  herdr.refresh()
   follow_tail(turn)
   -- Sends never touch existing fold state or rewrite existing lines: the
   -- buffer is always in its final format, streaming only appends at the end,

@@ -100,6 +100,7 @@ local function spawn(case)
 
     local env = vim.fn.environ()
     env.NVIM, env.NVIM_LOG_FILE, env.__NVIM_LOG_FILE_WANT = nil, nil, nil
+    env.HERDR_ENV, env.HERDR_BIN_PATH, env.HERDR_PANE_ID, env.HERDR_SOCKET_PATH = nil, nil, nil, nil
     env.HOME = home
     env.XDG_CONFIG_HOME = home .. "/.config"
     env.XDG_CACHE_HOME = home .. "/.cache"

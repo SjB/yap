@@ -219,6 +219,12 @@ the cache root follows the XDG cache home.
 
 </details>
 
+### Herdr status
+
+Run Neovim in a [Herdr TUI](https://herdr.dev/tui/) pane and open a Yap session.
+Herdr shows when Yap is working, waiting on tool approval, or done. This needs
+no separate integration install. Opt out with `require("harness").setup({ herdr = false })`.
+
 ## How the agent works
 
 Each session has a Lua frontend in Neovim and its own Go backend
