@@ -1,6 +1,7 @@
 package goai
 
 import (
+	"crypto/rand"
 	"maps"
 
 	sdk "github.com/zendev-sh/goai"
@@ -50,6 +51,15 @@ func (m *modelImpl) cacheOptions(sessionKey string) []sdk.Option {
 				"x-client-request-id": sessionKey,
 			}))
 		}
+	}
+	if m.name == "opencode-go" {
+		if sessionKey == "" {
+			sessionKey = "yap:" + rand.Text()
+		}
+		opts = append(opts, sdk.WithHeaders(map[string]string{
+			"User-Agent":         "yap",
+			"x-opencode-session": sessionKey,
+		}))
 	}
 	if len(provOpts) > 0 {
 		opts = append(opts, sdk.WithProviderOptions(provOpts))
