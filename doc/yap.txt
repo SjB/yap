@@ -170,6 +170,21 @@ Config and data files default under `$XDG_CONFIG_HOME/yap`
   use dashes; OpenRouter IDs may differ. API keys come from
   the named environment variables. Prices come from `agent/price/pricing.json`.
 
+  OpenCode Go requires a Console API key from a workspace with an active Go
+  subscription. Name the provider `opencode-go` so Yap sends its own user
+  agent and OpenCode's required session header. Configure it as follows and
+  export `OPENCODE_API_KEY` before starting Neovim: >json
+
+    {
+      "providers": {
+        "opencode-go": {
+          "base_url": "https://opencode.ai/inference/go/openai/v1",
+          "api_key_env": "OPENCODE_API_KEY"
+        }
+      }
+    }
+<
+
   A provider can also set `"options"` to pass extra request options through
   verbatim to that provider. This is the way to pin a reasoning level without
   Yap knowing the per-provider names: >json

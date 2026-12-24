@@ -179,6 +179,13 @@ session omit them. Neither a header nor a body key guarantees a cache hit.
 See [OpenCode's matching fix](https://github.com/anomalyco/opencode/pull/53767)
 and its [live verification](https://github.com/anomalyco/opencode/issues/53765).
 
+Requests through the `opencode-go` provider identify Yap in `User-Agent` and send
+that same opaque conversation identifier in `x-opencode-session`, as required for
+[OpenCode Go client routing](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+An inference request without a persistent session gets a fresh identifier. No
+other provider receives this header, and this does not change the request body
+or its cacheable prefix.
+
 Generation errors are retried only before the provider has emitted output. A failed or
 cancelled turn clears native history, so the next turn starts cold rather than replaying
 a prefix across a failed attempt. A stop keeps its partial answer as history; only a
