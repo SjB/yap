@@ -116,12 +116,11 @@ local function visible(label)
     local detail = mark[4]
     assert(not detail.sign_text, "visibility must not emit a sign")
     if detail.hl_group == "YapGuardVisible" then
-      local identifier = text:match("%b[]") or label
-      local start = assert(text:find(identifier, 1, true)) - 1
-      assert(mark[3] == start, "visibility underline must start at the identifier")
+      local start = assert(text:find(label, 1, true)) - 1
+      assert(mark[3] == start, "visibility underline must start at the description")
       assert(
-        detail.end_row == line - 1 and detail.end_col == start + #identifier,
-        "visibility underline must cover only the identifier"
+        detail.end_row == line - 1 and detail.end_col == start + #label,
+        "visibility underline must cover only the description"
       )
       accented = true
     end

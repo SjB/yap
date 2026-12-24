@@ -577,11 +577,11 @@ local function render(board)
     end
     if visible[node.buf] then
       local title = summary[#summary]
-      local identifier = parent_key and title.text:match("^(.-)%s*$") or title.text:match("^%b[]")
-      if identifier then
-        summary[#summary] = { text = identifier, hl = { title.hl, HL.visible } }
-        summary[#summary + 1] = { text = title.text:sub(#identifier + 1), hl = title.hl }
-      end
+      local prefix = not parent_key and title.text:match("^%b[]%s+") or ""
+      local description = title.text:sub(#prefix + 1):match("^(.-)%s*$")
+      summary[#summary] = { text = prefix, hl = title.hl }
+      summary[#summary + 1] = { text = description, hl = { title.hl, HL.visible } }
+      summary[#summary + 1] = { text = title.text:sub(#prefix + #description + 1), hl = title.hl }
     end
     local function column(text, size)
       if size > 0 then

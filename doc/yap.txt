@@ -1224,12 +1224,12 @@ board redraws do not scan the archive. Open a saved child with Enter.
 Guard in this tab, moves it here from another tab, or opens below the current window. If there
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
-Guard underlines the bracketed ID of each transcript visible in the current
-tab. Visible subagents have their short names underlined instead. Status icons
-keep showing session state; visibility never replaces them.
-Its title remains bold and accented. This counts only normal transcript
-windows in this tab, not utility windows or other tabs. No trailing dot is
-added. Tree branches start at the left edge with consistent nesting.
+Guard underlines the description of each transcript visible in the current
+tab. Visible subagents have their short names underlined instead. Bracketed
+IDs remain unchanged. Status icons keep showing session state; visibility never
+replaces them. This counts only normal transcript windows in this tab, not
+utility windows or other tabs. No trailing dot is added. Tree branches start
+at the left edge with consistent nesting.
 
 Enter reuses the last editing window. Ctrl-W v and Ctrl-W s instead create a
 new split there and focus it, leaving Guard intact. Closing and reopening
