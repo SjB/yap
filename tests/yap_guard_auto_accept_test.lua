@@ -42,7 +42,7 @@ local board_win = vim.api.nvim_get_current_win()
 assert(vim.wo[board_win].winbar:find("guard'.winbar()", 1, true), "board window has no guard winbar")
 assert(vim.wo[board_win].statusline:find("guard'.statusline()", 1, true), "board window has no shortcut statusline")
 local hints = vim.api.nvim_eval_statusline(vim.wo[board_win].statusline, { winid = board_win }).str
-assert(hints:find("r approve · d deny · Enter open · ? help", 1, true), "board shortcut labels are wrong: " .. hints)
+assert(hints:match("r approve · d deny · Enter open%s+%? help"), "board shortcut labels are wrong: " .. hints)
 assert(not hints:find("accept All", 1, true), "obsolete accept-All shortcut remains: " .. hints)
 local short_id = require("harness.path").session_name(require("harness.path").session_path(chat))
 assert(not bar_text():find(short_id, 1, true), "winbar repeats session ID")

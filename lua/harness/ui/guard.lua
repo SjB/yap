@@ -46,14 +46,40 @@ vim.api.nvim_create_autocmd("ColorScheme", {
   group = vim.api.nvim_create_augroup("YapGuardHistoryHighlight", { clear = true }),
   callback = history_highlight,
 })
-view.link(HL.hint, "Comment")
--- The mnemonic keycap letters are cursive like the words but carry a fixed
--- synthetic accent so they still pop. No semantic link (Keyword, Special,
--- ...) is safe: a monochrome colorscheme resolves them all to the same gray,
--- and a `Comment = { italic = true }` override can drop Comment's foreground
--- entirely. The hue is fixed, never derived from the theme, mirroring the
--- busy spinner's synthetic color so an achromatic theme cannot wash it out.
-vim.api.nvim_set_hl(0, HL.key, { fg = "#ffb454", bold = true, italic = true, default = true })
+-- Keep buffer hints on Normal and statusline hints on their own surface.
+-- Only replace our defaults on a theme change; explicit user overrides survive.
+local hint_defaults = {}
+local function hint_highlights()
+  for _, surface in ipairs({
+    { "", "Normal" },
+    { "Status", "StatusLine" },
+    { "StatusNC", "StatusLineNC" },
+  }) do
+    local suffix, base = unpack(surface)
+    for _, kind in ipairs({ "Hint", "Key" }) do
+      local name = "YapGuard" .. kind .. suffix
+      local current = vim.api.nvim_get_hl(0, { name = name })
+      current.default = nil
+      local owned = hint_defaults[name] and vim.deep_equal(current, hint_defaults[name])
+      local hl = { link = base, default = not owned }
+      if kind == "Key" then
+        hl = vim.api.nvim_get_hl(0, { name = base, link = false })
+        hl.bold, hl.italic, hl.default = true, false, not owned
+      end
+      vim.api.nvim_set_hl(0, name, hl)
+      -- Store only defaults we installed, not pre-existing overrides.
+      if not next(current) or vim.deep_equal(current, hint_defaults[name]) then
+        hint_defaults[name] = vim.api.nvim_get_hl(0, { name = name })
+        hint_defaults[name].default = nil
+      end
+    end
+  end
+end
+hint_highlights()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("YapGuardHintHighlights", { clear = true }),
+  callback = hint_highlights,
+})
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.section, "Title")
@@ -63,8 +89,7 @@ vim.api.nvim_set_hl(
   { fg = vim.api.nvim_get_hl(0, { name = "Special", link = false }).fg, bold = true, default = true }
 )
 
--- The shortcut line, as alternating key/verb segments so each mnemonic letter
--- stands out from the muted verb text. It lives in the window's statusline so
+-- The shortcut line uses bold keys and theme-native labels. It lives in the window's statusline so
 -- it cannot scroll out of view; when the window-local statusline is not drawn
 -- (see render) it falls back to the last buffer line.
 local function hint_key(s)
@@ -107,11 +132,13 @@ local function actionable(row)
   return row and (row.approval or row)
 end
 
-local function hint_segments(row)
+local function hint_segments(row, status)
   row = actionable(row)
   local segments = {}
   local function action(key, label)
-    if #segments > 0 then
+    if status and key == "?" then
+      segments[#segments + 1] = { text = "%=" }
+    elseif #segments > 0 then
       segments[#segments + 1] = hint_rest(" · ")
     end
     segments[#segments + 1] = hint_key(key)
@@ -137,8 +164,9 @@ function M.statusline()
   local board = boards[vim.b[buf].yap_owner]
   local row = board and board.rows and board.rows[vim.api.nvim_win_get_cursor(win)[1]]
   local parts = {}
-  for _, seg in ipairs(hint_segments(row)) do
-    parts[#parts + 1] = bar.segment(seg.text, seg.hl)
+  local suffix = win == vim.api.nvim_get_current_win() and "Status" or "StatusNC"
+  for _, seg in ipairs(hint_segments(row, true)) do
+    parts[#parts + 1] = seg.hl and bar.segment(seg.text, seg.hl .. suffix) or seg.text
   end
   return " " .. table.concat(parts) .. " "
 end

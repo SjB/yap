@@ -102,11 +102,11 @@ assert(count == 1, "activity is duplicated outside the session row")
 
 -- The footer is deliberately small; the rest of the mappings live behind ?.
 select("overview-alpha")
-assert(hints() == "Enter open · t output · ? help", "loaded root lacks output action: " .. hints())
+assert(hints():match("^Enter open · t output%s+%? help$"), "loaded root lacks output action: " .. hints())
 require("harness.client.audit").tool_start(child, "echo overview output")
 guard.touch()
 select("scout")
-assert(hints() == "Enter open · t output · ? help", "output footer is not contextual: " .. hints())
+assert(hints():match("^Enter open · t output%s+%? help$"), "output footer is not contextual: " .. hints())
 
 -- Narrow layouts remove elapsed time and restore it when widened.
 vim.o.columns = 70
@@ -141,7 +141,7 @@ assert(
 assert(not pending_text:find("ago", 1, true) and not pending_text:find("1h", 1, true), "pending approval shows age")
 select("/var/lib/overview-target")
 assert(
-  hints() == "r approve · d deny · Enter open · ? help",
+  hints():match("^r approve · d deny · Enter open%s+%? help$"),
   "pending footer includes unrelated actions: " .. hints()
 )
 local failures = {}
