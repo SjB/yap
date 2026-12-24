@@ -15,7 +15,9 @@ import (
 // It is returned before the script runs.
 const codemodeHint = `Script failed: this codemode tool is synchronous and does not accept await, async, or Promise. Call tools.read({path:"README.md"}) and use the returned value. Do not retry the same script.`
 
-const codemodeDescription = "Run a synchronous JavaScript script and return only its result. " +
+const codemodeDescription = "Prefer codemode when one tool call determines the next, or when you can return a small result " +
+	"instead of dumping large intermediate outputs into the conversation. Use direct tools for simple one-off calls. " +
+	"Run a synchronous JavaScript script and return only its result. " +
 	`The tool argument is JSON: {"source":"..."}. source is the body of a function, and return ends it. ` +
 	`Calls return values, not promises. Write tools.read({path:"README.md"}), then use the string. ` +
 	"Do not send raw JavaScript as the tool input. Do not write await, async, Promise, or Promise.all. " +

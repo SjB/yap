@@ -30,8 +30,16 @@ func TestProviderToolDefsCodemode(t *testing.T) {
 		t.Fatal("enabled turn omitted codemode")
 	}
 	for _, tool := range providerToolDefs(nil) {
-		if tool.Name == "codemode" && !strings.Contains(tool.Description, "Do not write await") {
-			t.Fatalf("offered description: %s", tool.Description)
+		if tool.Name != "codemode" {
+			continue
+		}
+		if !strings.HasPrefix(tool.Description, "Prefer codemode when one tool call determines the next") {
+			t.Errorf("offered description should lead with usage guidance: %s", tool.Description)
+		}
+		for _, want := range []string{"Do not write await", "Use direct tools for simple one-off calls"} {
+			if !strings.Contains(tool.Description, want) {
+				t.Errorf("offered description missing %q: %s", want, tool.Description)
+			}
 		}
 	}
 	allowed := []string{"codemode", "read"}
