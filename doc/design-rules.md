@@ -488,6 +488,9 @@ Parallel calls expose their full headers before dispatch, including each subagen
 instructions. Their results fill those same regions independently; completion order
 never changes transcript order (R-async-stream).
 
+A codemode script is one region. Calls the script makes are internal and do not
+become regions; only the script's return value is the result (R-compiled-tools).
+
 Result content policy: edit/write tools return short confirmations, read-like tools
 truncated content; pretty payloads (diffs) go in parse-excluded yap:ui subsections.
 write/edit headers are slimmed at emission time (`[N lines]` for content,
@@ -555,6 +558,22 @@ History retrieval is prompted when earlier decisions or missing conversational
 context matter, not on every task. Subagents start without parent history: callers
 brief them on relevant constraints and grant `sessions` when further retrieval is
 needed. No history is automatically injected and no background memory calls run.
+
+`codemode` is an opt-in meta-tool (`codemode = false` in setup, sent as the turn's
+`codemode` flag). It stays registered, but it is offered only when that flag is set
+and the session allowlist includes it or the allowlist is absent. Its description,
+including the synchronous contract, is absent from requests that do not offer it.
+The argument is JSON `{"source":"..."}`. `source` is the body of a synchronous
+function; `return` is the only output. `tools.<name>(args)` calls another registered
+tool and returns its text, not a promise. `await`, `async`, and `Promise` are
+rejected before the script runs, with a fixed rewrite hint. The script cannot call
+`codemode` or `subagent`. Nested calls use the same allowlist, static gate, sandbox,
+and secret scrub as a direct call, and they do not become buffer regions
+(R-tool-region). Each nested call is a `codemode_call` audit event, not a
+`tool_call` event (R-audit-log). The script deadline is 30 seconds and does not
+cancel a blocking nested call, which keeps that tool's own timeout. Returned text
+uses the shared 2000-line / 50KB cap. goja has no memory cap. There is no
+`searchTools`, decision model, image generation, store, or parallel fan-out.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session
@@ -750,7 +769,9 @@ in the parent's `<yy-mm>/`; named forks live at `<cwd-slug>/<name>/`.
 
 It is JSON Lines, append-only, written by the Lua side from event frames: full tool
 arguments, full results, `attachment` events for image imports, approval decisions, one
-journal line per turn (model, tokens, cost, ms), and one `summary` line per generated
+`codemode_call` per tool call a codemode script makes (name, scrubbed arguments,
+scrubbed result or error; not a `tool_call`, so it does not move the guard board's
+current call), one journal line per turn (model, tokens, cost, ms), and one `summary` line per generated
 session description (`kind` `user` or `answer` plus the `description`), so the history
 of auto-generated titles is durable. Streamed bash output is NOT duplicated here
 (R-live-output-tail). The file is the authoritative record and survives restarts; a fork
