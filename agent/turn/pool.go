@@ -150,10 +150,18 @@ func availableTools(allowed *[]string) string {
 	var names []string
 	if allowed == nil {
 		for _, t := range tools.All() {
+			if t.Name == "codemode" && !tools.CodemodeEnabled() {
+				continue
+			}
 			names = append(names, t.Name)
 		}
 	} else {
-		names = append(names, *allowed...)
+		for _, name := range *allowed {
+			if name == "codemode" && !tools.CodemodeEnabled() {
+				continue
+			}
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	return strings.Join(names, ", ")
@@ -173,6 +181,9 @@ func runTool(tool *tools.Tool, call llm.ToolCall) taskResult {
 }
 
 func callTool(call llm.ToolCall, allowed *[]string) taskResult {
+	if call.Name == "codemode" && !tools.CodemodeEnabled() {
+		return taskResult{result: "error: codemode is disabled", outcome: wire.AbnormalOutcome("error")}
+	}
 	if !allowedTool(call.Name, allowed) {
 		return taskResult{result: "error: unknown tool " + call.Name + "; available tools: " + availableTools(allowed), outcome: wire.AbnormalOutcome("error")}
 	}

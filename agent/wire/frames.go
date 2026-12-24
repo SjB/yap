@@ -25,7 +25,10 @@ import (
 //                         (agent/tools/subagent.go), tool_call (turn.go),
 //                         error (main.go), and usage, turn_end, retry,
 //                         model_change, tool_text_warning
-//                         (agent/turn/turn.go).
+//                         (agent/turn/turn.go). codemode_call records a
+//                         tool call made inside a codemode script; it is
+//                         not a tool_call and does not move the guard
+//                         board's current call.
 //   - tool_slot         — complete empty tool region (slot, text), before dispatch
 //   - tool_slot_state   — slot acquired a worker (slot, state: "running")
 //   - tool_slot_result  — rendered result/events to insert before closer (slot, text)

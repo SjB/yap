@@ -57,6 +57,10 @@ uses `system`. Like other data paths, it accepts a leading `~`, rejects a
 relative path, and uses an absolute path verbatim. The default is
 `$XDG_CONFIG_HOME/yap/AGENTS.md` (or `~/.config/yap/AGENTS.md`).
 
+`codemode` defaults to false. Set it to true to offer the synchronous
+JavaScript tool (|yap-codemode|). While it is false, the tool and its
+contract are not sent.
+
 `notify_done` defaults to true and notifies when a successful turn completes
 in a hidden buffer, except children reporting to a running parent or sessions
 closing themselves. `User YapTurnDone` carries `{ buf, turn, close_requested }`;
@@ -1343,6 +1347,8 @@ approval rules that sit in front of them (|yap-guard-gate|).
   models         List provider/model combos and their prices.
   close_session  Close the session buffer (and its notes/tail drawers)
                 once the turn has finished.
+  codemode       Run a synchronous JavaScript script that calls the other
+                tools. Off unless |yap-codemode| is enabled.
 
 Configured MCP servers (see the `mcp` block in |yap-configuration|) add their
 tools at runtime, named `mcp_<server>_<tool>`; they are discovered each turn
@@ -1379,6 +1385,21 @@ human approval does not count as idle. That approval appears on the parent's
 Board, and the parent's auto-accept answers it, so a child never needs
 its own board to be opened. Only the final answer reaches the
 parent's context: progress is UI and liveness, never re-sent to the model.
+
+CODEMODE                                                     *yap-codemode*
+
+`codemode` runs a JavaScript script and returns only that script's result.
+Enable it with `codemode = true` in `setup()`; the default is off, and while
+it is off the tool is not offered. The argument is JSON with one field,
+`source`, the body of a synchronous function. `return` ends the script.
+`tools.read({path: "README.md"})` returns the file text. It is not a promise.
+Do not write `await`, `async`, `Promise`, or `Promise.all`: the script is
+rejected before it runs. Call tools one after another. A script cannot call
+`codemode` or `subagent`. Calls inside the script use the same allowlist,
+guard, and sandbox as a direct call, and they do not become their own tool
+regions. The script stops after 30 seconds. A blocking `bash` or `fetch` call
+keeps its own timeout and is not cancelled until it returns. There is no
+parallel fan-out, decision model, or saved store.
 
 ==============================================================================
 13. LANGUAGE SERVER                                            *yap-lsp*
