@@ -63,6 +63,13 @@ closing themselves. `User YapTurnDone` carries `{ buf, turn, close_requested }`;
 `turn` is the `turn_end` payload (model, tokens, cost, ms). Set
 `notify_done = false` to use your own handler.
 
+`herdr` defaults to true. Open a Yap session in Neovim launched from a Herdr
+TUI pane and Herdr will show Yap as working during a turn, blocked while
+waiting for tool approval, or idle between turns. Herdr marks finished panes
+as done until you view them. Hidden sessions and subagents count toward the
+same pane status. No Herdr integration install is needed. Set `herdr = false`
+to opt out, or check `:checkhealth harness` if the status does not appear.
+
 `builtin_completion` defaults to true and enables Neovim's native LSP
 completion popup in Yap sessions. Set it to false for an external completion
 engine whose generic LSP source consumes Yap completion items. See |yap-lsp|.

@@ -403,6 +403,23 @@ local function check_mcp()
   return item(name, "ok", lines)
 end
 
+local function check_herdr()
+  local name = "Herdr"
+  if require("harness").config.herdr == false or vim.env.HERDR_ENV ~= "1" then
+    return item(name, "info", { "inactive (disabled or not running in Herdr)" })
+  end
+  local herdr = require("harness.ui.herdr")
+  local target, err = herdr.available()
+  if not target then
+    return item(name, "warn", { err })
+  end
+  local failure = herdr.failure()
+  if failure then
+    return item(name, "warn", { failure, "Check that the Herdr server is running and update Herdr if needed." })
+  end
+  return item(name, "ok", { "status reporting enabled for " .. target.pane })
+end
+
 -- ─── entry points ──────────────────────────────────────────────────────────
 
 --- Every check, in report order, as { name, status, lines } items. Status is
@@ -420,6 +437,7 @@ function M.collect()
     { "Session data", check_sessions },
     { "Model cache", check_model_cache },
     { "MCP servers", check_mcp },
+    { "Herdr", check_herdr },
   }
   local out = {}
   for _, c in ipairs(checks) do

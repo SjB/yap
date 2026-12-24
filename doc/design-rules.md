@@ -927,3 +927,29 @@ the waiting count: an imperative UI hint like `errors`/`yap_usage`, not conversa
 (R-buffer-only-state), and reopened sessions seed it from their content. Why: a "working
 → blocked → idle" notification is a completion *event*, so an autocmd is the
 Neovim-native hook (noice/nf-notify, chaining a next send).
+
+#### R-herdr-status — Report one Yap lifecycle per Herdr pane
+
+After the first Yap session opens in Neovim launched inside a Herdr pane, Yap
+reports the pane's state through Herdr's CLI. An active turn parked on a human
+approval takes precedence over work in other turns; otherwise any active turn
+means working, and no active turns means idle. Hidden sessions and subagents
+count. Auto-accepted requests do not block. The terminal path clears work on
+failure and cancellation as well as success (R-async-stream); Herdr decides
+when a return to idle is shown as done, independently of `User YapTurnDone`
+(R-turn-complete-event).
+
+Reports have no transcript, tool arguments, or session metadata. They are
+best effort, asynchronous and deduplicated, with at most one status command
+in flight and a monotonic sequence to keep shutdown from racing older reports.
+Release on editor exit is bounded. Outside Herdr or with `herdr = false`, don't
+run the CLI. The health check reports missing prerequisites or report failure
+(R-health-check). Why: the pane represents the whole editor, and a status
+integration must neither depend on the selected buffer nor stall a turn.
+
+## Lua ↔ Go protocol
+
+The protocol reference lives in `agent/wire/doc.go` (channels, `argv`, and the Lua→Go
+record vocabulary) and `agent/wire/frames.go` (the Go→Lua frame vocabulary and the error
+codes). Change the code and those docs together; this file states only the rule
+(R-framed-stream).

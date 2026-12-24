@@ -7,6 +7,7 @@ local document = require("harness.model.document")
 local frontmatter = require("harness.model.frontmatter")
 local audit = require("harness.client.audit")
 local winbar = require("harness.ui.winbar")
+local herdr = require("harness.ui.herdr")
 local paths = require("harness.path")
 local session = require("harness.session")
 local system = require("harness.client.system")
@@ -101,6 +102,7 @@ local function setup_buffer(buf)
   -- add per-redraw cost on a large session and buy nothing (R-buffer-only-state).
   vim.b[buf].yap = true
   state.sessions[buf] = true
+  herdr.refresh()
   -- Track unsaved text more reliably than 'modified' (which can be false while
   -- the buffer still diverges from disk): any line change marks the buffer
   -- dirty, save() clears it, and BufHidden uses it to skip clean buffers.
