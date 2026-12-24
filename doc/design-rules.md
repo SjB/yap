@@ -598,6 +598,10 @@ needed. No history is automatically injected and no background memory calls run.
 `codemode` flag). It stays registered, but it is offered only when that flag is set
 and the session allowlist includes it or the allowlist is absent. Its description,
 including the synchronous contract, is absent from requests that do not offer it.
+When offered, the description leads with when to prefer Codemode: dependent tool
+calls or filtering or summarizing intermediate results. It recommends direct
+tools for simple one-off calls. This guides model choice without forcing it or
+adding instructions when Codemode is unavailable.
 The argument is JSON `{"source":"..."}`. `source` is the body of a synchronous
 function; `return` is the only output. `tools.<name>(args)` calls another registered
 tool and returns its text, not a promise. `await`, `async`, and `Promise` are
