@@ -49,7 +49,8 @@
 // `v` must be 1 — any other version is rejected with CodeInvalidReq, and a
 // malformed line with CodeParse — before anything else is looked at. The
 // remaining fields are turn.Request (transcript or flattened messages,
-// system, context, tools, cwd, assets_dir, cache_dir, sessions_dir), whose
+// system, context, tools, cwd, assets_dir, cache_dir, sessions_dir,
+// codemode), whose
 // per-field meaning is documented in agent/turn/turn.go, plus `approval_seq`
 // (the highest approval ID already in the session's audit log, so IDs stay
 // unique across serve restarts).
