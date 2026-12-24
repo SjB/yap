@@ -62,6 +62,9 @@ end
 
 guard.toggle(a)
 local board_a = guard.buf(a)
+assert(not vim.bo[board_a].buflisted, "Guard entered the buffer list on creation")
+vim.bo[board_a].buflisted = true
+assert(not vim.bo[board_a].buflisted, "Guard was promoted into the buffer list")
 visible(board_a, tab_a)
 assert(not row(board_a, "Earlier subagents"), "loaded descendants entered Earlier")
 local _, first_text = row(board_a, "first-child")

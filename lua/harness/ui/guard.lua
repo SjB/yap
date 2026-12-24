@@ -186,6 +186,13 @@ local function ensure_board(owner)
   local board = { buf = buf, collapsed = {}, approval_open = {}, earlier_open = {}, recent_open = {} }
   boards[owner] = board
   vim.b[buf].yap_owner = owner
+  vim.bo[buf].buflisted = false
+  vim.api.nvim_create_autocmd("BufAdd", {
+    buffer = buf,
+    callback = function()
+      vim.bo[buf].buflisted = false
+    end,
+  })
   vim.bo[buf].bufhidden = "hide"
   vim.bo[buf].modifiable = false
   vim.bo[buf].filetype = "" -- plain text; rows carry their own highlights
