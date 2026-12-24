@@ -1224,9 +1224,9 @@ board redraws do not scan the archive. Open a saved child with Enter.
 Guard in this tab, moves it here from another tab, or opens below the current window. If there
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
-A visible transcript replaces its status icon with ●, coloured by its state.
-Pending approval and waiting-for-your-reply icons take priority over the circle,
-including child approvals.
+Guard underlines the bracketed ID of each transcript visible in the current
+tab. Visible subagents have their short names underlined instead. Status icons
+keep showing session state; visibility never replaces them.
 Its title remains bold and accented. This counts only normal transcript
 windows in this tab, not utility windows or other tabs. No trailing dot is
 added. Tree branches start at the left edge with consistent nesting.
@@ -1303,7 +1303,7 @@ Neovim and inherits to children as before. Each session keeps its latest 30
 settled decisions in memory; the board never reads the audit log back.
 
 Root rows show a bracketed short ID before the description, for example
-● [22-004] Title. Subagents keep their short names. The winbar shows the
+[22-004] Title. Subagents keep their short names. The winbar shows the
 panel title and global parked count
 and auto-accept indicator.
 The contextual footer shows only r approve / d deny on an approval, <CR>

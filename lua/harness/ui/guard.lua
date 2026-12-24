@@ -83,11 +83,7 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.section, "Title")
-vim.api.nvim_set_hl(
-  0,
-  HL.visible,
-  { fg = vim.api.nvim_get_hl(0, { name = "Special", link = false }).fg, bold = true, default = true }
-)
+vim.api.nvim_set_hl(0, HL.visible, { underline = true, default = true })
 
 -- The shortcut line uses bold keys and theme-native labels. It lives in the window's statusline so
 -- it cannot scroll out of view; when the window-local statusline is not drawn
@@ -454,10 +450,7 @@ local function render(board)
       end
       return
     end
-    node.state_text = (node.status == "approval" or node.status == "waiting") and glyphs[node.status]
-      or visible[node.buf] and "●"
-      or glyphs[node.status]
-      or ""
+    node.state_text = glyphs[node.status] or ""
     node.display_title = node.text
     if node.depth == 0 then
       local path = node.path or (node.buf and session_path(node.buf))
@@ -567,7 +560,7 @@ local function render(board)
         { text = node.state_text .. " ", hl = status_hl },
         {
           text = title_cell(title, math.max(3, status_width + 2 + name_width - used + vim.fn.strdisplaywidth(title))),
-          hl = archived and HL.history or visible[node.buf] and HL.visible or HL.section,
+          hl = archived and HL.history or HL.section,
         },
       }
     else
@@ -578,9 +571,17 @@ local function render(board)
             node.display_title,
             name_width + status_width + 1 - vim.fn.strdisplaywidth(node.state_text)
           ),
-          hl = archived and HL.history or visible[node.buf] and HL.visible or HL.section,
+          hl = archived and HL.history or HL.section,
         },
       }
+    end
+    if visible[node.buf] then
+      local title = summary[#summary]
+      local identifier = parent_key and title.text:match("^(.-)%s*$") or title.text:match("^%b[]")
+      if identifier then
+        summary[#summary] = { text = identifier, hl = { title.hl, HL.visible } }
+        summary[#summary + 1] = { text = title.text:sub(#identifier + 1), hl = title.hl }
+      end
     end
     local function column(text, size)
       if size > 0 then

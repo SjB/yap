@@ -84,7 +84,7 @@ vim.cmd.close()
 select("visibility-other", 4)
 state.steer[child] = nil
 
--- Reply-needed state beats visibility; running state still uses the circle.
+-- Visibility never replaces the status glyph.
 vim.api.nvim_win_set_buf(editing, root)
 state.awaiting[root] = true
 guard.touch()
@@ -94,7 +94,10 @@ assert(
 )
 state.running[root] = { id = "visible-running", started_at = vim.uv.now() }
 guard.touch()
-assert(row_text("visibility-root"):find("●", 1, true) == 1, "visible running session lacks circle")
+assert(
+  row_text("visibility-root"):find(require("harness.ui.picker").glyphs().running, 1, true) == 1,
+  "visibility replaced running status"
+)
 state.running[root], state.awaiting[root] = nil, nil
 vim.api.nvim_win_set_buf(editing, vim.api.nvim_create_buf(true, false))
 guard.touch()
@@ -113,20 +116,19 @@ local function visible(label)
     local detail = mark[4]
     assert(not detail.sign_text, "visibility must not emit a sign")
     if detail.hl_group == "YapGuardVisible" then
-      local title = assert(text:find(label, 1, true)) - 1
-      assert(mark[3] > 0 and mark[3] <= title, "visibility highlight overlaps status or misses title")
-      assert(detail.end_row == line - 1 and detail.end_col >= title + #label, "visibility highlight misses title")
+      local identifier = text:match("%b[]") or label
+      local start = assert(text:find(identifier, 1, true)) - 1
+      assert(mark[3] == start, "visibility underline must start at the identifier")
+      assert(
+        detail.end_row == line - 1 and detail.end_col == start + #identifier,
+        "visibility underline must cover only the identifier"
+      )
       accented = true
     end
   end
-  local status = text:match("^└─%s+(%S+)") or text:match("^├─%s+(%S+)") or text:match("^(%S+)")
-  if status ~= yap.config.icons.approval and status ~= yap.config.icons.waiting then
-    assert((status == "●") == accented, "visible transcript must replace its status glyph with ●")
-  end
-  assert(not text:find(label .. " ●", 1, true), "visibility must not append a trailing title dot")
   assert(vim.wo[win].signcolumn == "no", "Guard reserves a sign column")
   local hl = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
-  assert(hl.bold and hl.fg, "visible title must be bold with an accent foreground")
+  assert(hl.underline and not hl.bold and not hl.fg, "visibility must only add underline")
   return accented
 end
 local function visibility(r, c, o)
@@ -146,6 +148,19 @@ assert(not row_text("visibility-root"):find(" · visible", 1, true), "visibility
 vim.api.nvim_win_set_buf(editing, child)
 visibility(false, true, false)
 assert(not row_text("visibility-child"):find(" · visible", 1, true), "visibility must not add row text")
+
+-- Multiple visible transcripts are marked, regardless of which window has focus.
+vim.api.nvim_set_current_win(editing)
+vim.cmd("belowright split")
+local second_transcript = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_buf(second_transcript, other)
+select("visibility-other", 4)
+visibility(false, true, true)
+vim.api.nvim_win_set_buf(editing, root)
+visibility(true, false, true)
+vim.api.nvim_win_close(second_transcript, true)
+vim.api.nvim_win_set_buf(editing, child)
+visibility(false, true, false)
 
 -- A parent's inherited approval status must not inherit the child's visibility.
 state.pending_approvals[child] = { id = "visible-child", tool = "bash", command = '{"command":"echo child"}' }
