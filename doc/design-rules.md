@@ -607,8 +607,11 @@ from `text(value)` appear in order, followed by the `return` value and then
 any console output. A failed script keeps its partial output.
 `tools.<name>(args)` returns a promise for the tool's text. The script sees only
 the tools that are registered and permitted at its start, excluding `codemode`
-and `subagent`. Dispatch still rechecks permission
-and uses the direct call's guard, sandbox, and scrub. Nested calls become
+and `subagent`. `ALL_TOOLS`, `api()`, `searchTools()`, `describeTool()` and
+`describeNamespace()` use that same snapshot; discovery does not activate lazy
+MCP servers. Script aliases map to original registry names, which remain the
+keys for authorization and auditing. Dispatch still rechecks permission and
+uses the direct call's guard, sandbox, and scrub. Nested calls become
 `codemode_call` audit events (R-audit-log), not buffer regions (R-tool-region).
 
 Independent unguarded reads may overlap, up to four at a time; other calls run
@@ -617,7 +620,7 @@ approval prompts. The bridge bounds the number of pending calls and discards
 queued work when the script settles. The 30-second deadline stops JavaScript
 and prevents queued calls from starting; calls already running are joined and
 may still need their own tool timeout. Returned text uses the shared 2,000-line /
-50 KB cap. Goja has no VM heap cap. No late-bound tool discovery, structured
+50 KB cap. Goja has no VM heap cap. No late-bound tool loading, structured
 tool results, or persistent script state is provided.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the

@@ -14,6 +14,7 @@ import (
 
 	"boers.email/yap/agent/internal/testutil"
 	"boers.email/yap/agent/llm"
+	"boers.email/yap/agent/mcp"
 	"boers.email/yap/agent/tools"
 	"boers.email/yap/agent/wire"
 )
@@ -154,9 +155,64 @@ func TestSendOffersAndRunsPiGTwoFileExample(t *testing.T) {
 
 func TestCodemodeBridgeExposesOnlyCallableTools(t *testing.T) {
 	allowed := []string{"codemode", "subagent", "read", "missing_test_tool"}
-	names := codemodeBridge(&allowed).Names()
-	if len(names) != 1 || names[0] != "read" {
-		t.Fatalf("script-visible tools: %v; want [read]", names)
+	callable := codemodeBridge(&allowed).Tools()
+	if len(callable) != 1 || callable[0].Name != "read" {
+		t.Fatalf("script-visible tools: %v; want [read]", callable)
+	}
+}
+
+func TestCodemodeDiscoversAndCallsMCPAlias(t *testing.T) {
+	const name = "mcp_dev-radius_search"
+	fm := useLazyServer(t, mcp.Tool{
+		Name: name, Server: "dev-radius", LocalName: "search",
+		Description: "Search for documents in the index.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}`),
+	})
+	allowed := []string{"codemode", "read", name}
+	tools.SetCodemodeEnabled(true)
+	tools.SetCodemodeBridge(codemodeBridge(&allowed))
+	t.Cleanup(func() {
+		tools.SetCodemodeEnabled(false)
+		tools.SetCodemodeBridge(tools.CodemodeBridge{})
+	})
+	invoke := func(code string) string {
+		args, err := json.Marshal(map[string]string{"code": code})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return callTool(llm.ToolCall{Name: "codemode", Input: args}, &allowed).result
+	}
+	if got := invoke(`return await describeNamespace("dev-radius") === undefined`); got != "true" || fm.active {
+		t.Fatalf("discovery must not activate a lazy server: result=%q, active=%t", got, fm.active)
+	}
+	if err := autoactivateMCP(name); err != nil {
+		t.Fatal(err)
+	}
+	var frames bytes.Buffer
+	old := wire.SetFrameWriter(&frames)
+	t.Cleanup(func() { wire.SetFrameWriter(old) })
+	got := invoke(`
+		const alias = "mcp__dev_radius__search";
+		const ns = await describeNamespace("dev-radius");
+		const hits = await searchTools("document index", { namespace: "DEV-RADIUS", limit: 1 });
+		const described = await describeTool(alias);
+		const apiText = await api("dev-radius.search", { namespace: "dev-radius" });
+		if (ALL_TOOLS.map(t => t.name).sort().join() !== alias + ",read" ||
+		    ns.tools.join() !== alias || hits.length !== 1 || hits[0].name !== alias ||
+		    !(alias in tools) || !("mcp_dev-radius_search" in tools) || "mcp_a_search" in tools ||
+		    await describeTool("mcp_a_search") !== undefined ||
+		    (await searchTools("index", { namespace: "nonexistent" })).length !== 0 ||
+		    !described.includes("query: string") || !apiText.includes(alias + "(args:")) {
+		  throw new Error("unexpected discovery results");
+		}
+		try { tools.rea; throw new Error("missing tool did not throw"); }
+		catch (error) { if (!error.message.includes("Did you mean tools.read?")) throw error; }
+		await tools[alias]({query: "flat"});
+		return await tools.mcp.dev_radius.search({query: "nested"});
+	`)
+	if !strings.Contains(got, "answer") || strings.HasPrefix(got, "error:") || fm.calls != 2 ||
+		strings.Count(frames.String(), `"name":"`+name+`"`) != 2 {
+		t.Fatalf("result=%q, calls=%d, audit=%s", got, fm.calls, frames.String())
 	}
 }
 

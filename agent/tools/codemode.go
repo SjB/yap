@@ -12,6 +12,7 @@ import (
 
 	"github.com/dop251/goja"
 
+	"boers.email/yap/agent/internal/codemode"
 	"boers.email/yap/agent/utils"
 	"boers.email/yap/agent/wire"
 )
@@ -21,6 +22,7 @@ const codemodeDescription = "Prefer codemode when one tool call determines the n
 	`Send {"code":"..."} with the body of an async JavaScript function. ` +
 	`Use await tools.read({path:"README.md"}) to get the tool's text. ` +
 	"Use Promise.all or Promise.allSettled for independent calls, and await work before returning. " +
+	"Use await api(...) for tool signatures, or ALL_TOOLS to list callable tools. " +
 	"Use text(value), return, or console.log() to send output back. Scripts cannot call codemode or subagent."
 
 const (
@@ -29,10 +31,10 @@ const (
 	maxCodemodePending     = 256
 )
 
-// CodemodeBridge is installed by the turn. Names supplies the callable tool
+// CodemodeBridge is installed by the turn. Tools supplies the callable tool
 // snapshot; Call rechecks authorization when the script invokes a tool.
 type CodemodeBridge struct {
-	Names    func() []string
+	Tools    func() []*Tool
 	Parallel func(string, json.RawMessage) bool
 	Call     func(context.Context, string, json.RawMessage) (string, error)
 }
@@ -344,8 +346,11 @@ func bindTools(vm *goja.Runtime, bridge CodemodeBridge, stringify goja.Callable,
 	if err := obj.SetPrototype(nil); err != nil {
 		return err
 	}
-	if bridge.Names != nil && bridge.Call != nil {
-		for _, name := range bridge.Names() {
+	var catalog []codemode.ToolInfo
+	if bridge.Tools != nil && bridge.Call != nil {
+		for _, tool := range bridge.Tools() {
+			name := tool.Name
+			catalog = append(catalog, codemode.Describe(name, tool.Description, tool.Schema, tool.Namespace, tool.LocalName))
 			if err := obj.Set(name, func(call goja.FunctionCall) goja.Value {
 				promise, resolve, reject := vm.NewPromise()
 				args, err := callArgs(call, stringify)
@@ -363,7 +368,7 @@ func bindTools(vm *goja.Runtime, bridge CodemodeBridge, stringify goja.Callable,
 			}
 		}
 	}
-	return vm.Set("tools", obj)
+	return codemode.Bind(vm, obj, catalog)
 }
 
 func callArgs(call goja.FunctionCall, stringify goja.Callable) (json.RawMessage, error) {

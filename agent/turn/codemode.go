@@ -14,14 +14,14 @@ import (
 
 func codemodeBridge(allowed *[]string) tools.CodemodeBridge {
 	return tools.CodemodeBridge{
-		Names: func() []string {
-			var names []string
+		Tools: func() []*tools.Tool {
+			var callable []*tools.Tool
 			for _, tool := range tools.All() {
 				if scriptCallable(tool.Name, allowed) {
-					names = append(names, tool.Name)
+					callable = append(callable, tool)
 				}
 			}
-			return names
+			return callable
 		},
 		Parallel: func(name string, args json.RawMessage) bool {
 			return parallelTools[name] && tools.Match(name, args) == ""

@@ -228,7 +228,7 @@ func (m *Manager) toolsLocked(name string) []Tool {
 			continue
 		}
 		info := s.pub[pub]
-		out = append(out, Tool{Name: pub, Description: info.desc, InputSchema: info.schema, Server: name})
+		out = append(out, Tool{Name: pub, Description: info.desc, InputSchema: info.schema, Server: name, LocalName: info.original})
 	}
 	return out
 }

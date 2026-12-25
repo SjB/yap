@@ -1470,10 +1470,18 @@ emitted is shown before the error. Output is capped at 2,000 lines / 50 KB.
 Calls resolve to tool text or reject with the tool error. Independent unguarded
 reads can overlap; other calls run serially. Await work before returning.
 Scripts see the registered tools permitted for the turn, except `codemode`
-and `subagent`. Nested calls use the same guard and sandbox as direct calls,
-and do not become separate tool regions. The 30-second deadline stops the
-script, but Yap still waits for already-running tools to finish. There is no
-late-bound tool discovery or persistent script state.
+and `subagent`. Use `ALL_TOOLS` to list them, `await api("read")` to see a
+signature, or `await api({query: "find files"})` to search. For structured
+lookups use `await searchTools(query, {limit, namespace})`,
+`await describeTool(name)`, or `await describeNamespace(name)`. These lookups
+do not activate lazy MCP servers or add tools to the model's tool list.
+An MCP tool such as `mcp_dev-radius_search` can also be called as
+`tools.mcp__dev_radius__search(args)`. Use the original Yap name in allowlists.
+Use `"name" in tools` to check for a tool; reading a missing member throws.
+
+Nested calls use the same guard and sandbox as direct calls, and do not become
+separate tool regions. The 30-second deadline stops the script, but Yap still
+waits for already-running tools to finish. There is no persistent script state.
 
 ==============================================================================
 13. LANGUAGE SERVER                                            *yap-lsp*
