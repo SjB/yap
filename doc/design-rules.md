@@ -650,10 +650,7 @@ for a timer or another keypress to update transcript visibility.
 Board underlines only the description of each transcript visible in a normal
 window in the current tab. Visible subagents have their short names underlined;
 bracketed IDs retain their normal styling. Status glyphs always show session state
-and are never replaced for visibility. A neutral `○` after the description marks
-the transcript in the remembered editing window that Enter will reuse. Moving
-through Board rows does not move the marker. It follows changes to the editing
-target and disappears when that window shows a non-session buffer.
+and are never replaced for visibility.
 Root titles follow their status glyph with exactly one space, then a bracketed
 short session ID, e.g. `[22-004] Title`, without disclosure padding.
 Tree branches start at column zero, with consistent three-column nesting.

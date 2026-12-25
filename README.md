@@ -159,10 +159,8 @@ All shortcuts are configurable through `setup({ keymaps = ... })`.
 See `:help yap-keymaps` for the full set.
 
 Yap Board (`<leader>g`) shows sessions, subagents, activity and approvals.
-Underlined descriptions mark transcripts visible in the current tab. A `○`
-after the description marks the transcript in the remembered editing window
-that Enter will reuse, even while you navigate Board. Status icons keep showing
-session state. See `:help yap-board` for navigation and approvals. Guard still
+Underlined descriptions mark transcripts visible in the current tab.
+Status icons keep showing session state. Enter reuses the last editing window. See `:help yap-board` for navigation and approvals. Guard still
 names the safety mechanism; the `guard()` API and `keymaps.guard` setting
 keep their existing names.
 

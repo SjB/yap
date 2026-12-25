@@ -39,7 +39,7 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "WinLeave" }, {
 })
 remember_editing_window()
 
-function M.inspection_window()
+local function inspection_window()
   local tab = vim.api.nvim_get_current_tabpage()
   for _, win in ipairs(editing_windows[tab] or {}) do
     if normal_window(win, tab) then
@@ -50,13 +50,6 @@ function M.inspection_window()
     if normal_window(win, tab) then
       return win
     end
-  end
-end
-
-local function inspection_window()
-  local win = M.inspection_window()
-  if win then
-    return win
   end
   vim.cmd("aboveleft new")
   return vim.api.nvim_get_current_win()

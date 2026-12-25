@@ -434,8 +434,6 @@ local function render(board)
   local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local glyphs = require("harness.ui.picker").glyphs()
   local name_width, status_width, activity_width, time_width = 0, 0, 0, 0
-  local target_win = require("harness.session.sessions").inspection_window()
-  local target_buf = target_win and vim.api.nvim_win_get_buf(target_win)
   local visible = {}
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if vim.api.nvim_win_get_config(win).relative == "" then
@@ -481,7 +479,6 @@ local function render(board)
     name_width = math.max(
       name_width,
       vim.fn.strdisplaywidth(node.display_title)
-        + (target_buf and node.buf == target_buf and 2 or 0)
         + (node.depth + group_depth) * 3
         + 2
         + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) or 0)
@@ -552,13 +549,6 @@ local function render(board)
       or node.status == "running" and "DiagnosticInfo"
       or (node.status == "done" or node.status == "waiting") and HL.granted
       or HL.meta
-    local targeted = target_buf and node.buf == target_buf
-    local function title_cell(text, size)
-      if targeted then
-        text = view.truncate_display(text, math.max(1, size - 2)) .. " ○"
-      end
-      return cell(text, size)
-    end
     local summary
     if parent_key then
       local prefix = branch .. " "
@@ -568,7 +558,7 @@ local function render(board)
         { text = prefix, hl = archived and HL.history or HL.meta },
         { text = node.state_text .. " ", hl = status_hl },
         {
-          text = title_cell(title, math.max(3, status_width + 2 + name_width - used + vim.fn.strdisplaywidth(title))),
+          text = cell(title, math.max(3, status_width + 2 + name_width - used + vim.fn.strdisplaywidth(title))),
           hl = archived and HL.history or HL.section,
         },
       }
@@ -576,10 +566,7 @@ local function render(board)
       summary = {
         { text = node.state_text .. " ", hl = status_hl },
         {
-          text = title_cell(
-            node.display_title,
-            name_width + status_width + 1 - vim.fn.strdisplaywidth(node.state_text)
-          ),
+          text = cell(node.display_title, name_width + status_width + 1 - vim.fn.strdisplaywidth(node.state_text)),
           hl = archived and HL.history or HL.section,
         },
       }
@@ -588,9 +575,6 @@ local function render(board)
       local title = summary[#summary]
       local prefix = not parent_key and title.text:match("^%b[]%s+") or ""
       local description = title.text:sub(#prefix + 1):match("^(.-)%s*$")
-      if targeted then
-        description = description:gsub(" ○$", "")
-      end
       summary[#summary] = { text = prefix, hl = title.hl }
       summary[#summary + 1] = { text = description, hl = { title.hl, HL.visible } }
       summary[#summary + 1] = { text = title.text:sub(#prefix + #description + 1), hl = title.hl }
@@ -963,8 +947,6 @@ local function sync_timer()
   end
 end
 vim.api.nvim_create_autocmd({
-  "WinEnter",
-  "BufEnter",
   "BufWinEnter",
   "BufWinLeave",
   "BufDelete",

@@ -1230,10 +1230,8 @@ Board underlines the description of each transcript visible in the current
 tab. Visible subagents have their short names underlined instead. Bracketed
 IDs remain unchanged. Status icons keep showing session state; visibility never
 replaces them. This counts only normal transcript windows in this tab, not
-utility windows or other tabs. A circle (○) after a description marks the
-transcript in the remembered editing window Enter will reuse. Moving through
-Board rows does not move the circle. It remains when focus moves into Board
-and disappears if the target window shows a non-session buffer. Tree branches start at the left edge with consistent nesting.
+utility windows or other tabs. Tree branches start at the left edge with
+consistent nesting.
 
 Enter reuses the last editing window. Ctrl-W v and Ctrl-W s instead create a
 new split there and focus it, leaving Board intact. Closing and reopening
