@@ -27,7 +27,21 @@ function M.append_text(buf, text)
   fold.before_change(buf, true)
   local row = vim.api.nvim_buf_line_count(buf) - 1
   local col = #(vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or "")
+  -- Inserting into an empty tail moves Neovim's cursor to the last inserted
+  -- character. Preserve it here, before fold reconciliation can save that
+  -- displaced position; tail-following is optional and must not be the fix.
+  local parked = {}
+  if col == 0 then
+    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+      if vim.api.nvim_win_get_cursor(win)[1] == row + 1 then
+        parked[#parked + 1] = win
+      end
+    end
+  end
   vim.api.nvim_buf_set_text(buf, row, col, row, col, text)
+  for _, win in ipairs(parked) do
+    vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
+  end
   fold.after_append(buf, true)
 end
 
