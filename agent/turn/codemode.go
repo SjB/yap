@@ -15,15 +15,7 @@ import (
 
 func codemodeBridge(allowed *[]string) tools.CodemodeBridge {
 	return tools.CodemodeBridge{
-		Tools: func() []*tools.Tool {
-			var callable []*tools.Tool
-			for _, tool := range tools.All() {
-				if scriptCallable(tool.Name, allowed) {
-					callable = append(callable, tool)
-				}
-			}
-			return callable
-		},
+		Tools: func() []*tools.Tool { return scriptTools(allowed) },
 		Parallel: func(name string, args json.RawMessage) bool {
 			return parallelTools[name] && tools.Match(name, args) == ""
 		},
@@ -31,6 +23,29 @@ func codemodeBridge(allowed *[]string) tools.CodemodeBridge {
 			return callNested(ctx, name, args, allowed)
 		},
 	}
+}
+
+// Take a consistent snapshot across MCP registration and activation. Pending
+// entries are descriptors only; they are not registered or directly offered.
+func scriptTools(allowed *[]string) []*tools.Tool {
+	mcpRegistrationMu.Lock()
+	defer mcpRegistrationMu.Unlock()
+	var callable []*tools.Tool
+	for _, tool := range tools.All() {
+		if scriptCallable(tool.Name, allowed) {
+			callable = append(callable, tool)
+		}
+	}
+	for _, tool := range mcpMgr.PendingTools() {
+		if _, registered := tools.Get(tool.Name); registered || !scriptCallable(tool.Name, allowed) {
+			continue
+		}
+		callable = append(callable, &tools.Tool{
+			Name: tool.Name, Description: tool.Description, Schema: tool.InputSchema,
+			Namespace: tool.Server, LocalName: tool.LocalName, ScriptType: mcpScriptType,
+		})
+	}
+	return callable
 }
 
 func scriptCallable(name string, allowed *[]string) bool {
@@ -52,13 +67,9 @@ func callNested(ctx context.Context, name string, args json.RawMessage, allowed 
 	if !scriptCallable(name, allowed) {
 		return fail(fmt.Errorf("unknown tool %s; available tools: %s", name, availableTools(allowed)))
 	}
-	tool, ok := tools.Get(name)
-	if !ok {
-		if err := autoactivateMCP(name); err != nil {
-			return fail(err)
-		}
-		tool, ok = tools.Get(name)
-		if !ok {
+	tool, registered := tools.Get(name)
+	if !registered {
+		if _, pending := mcpMgr.LazyServerFor(name); !pending {
 			return fail(fmt.Errorf("unknown tool %s; available tools: %s", name, availableTools(allowed)))
 		}
 	}
@@ -68,6 +79,15 @@ func callNested(ctx context.Context, name string, args json.RawMessage, allowed 
 	}
 	if err := ctx.Err(); err != nil {
 		return fail(err)
+	}
+	if !registered {
+		if err := autoactivateMCP(name); err != nil {
+			return fail(err)
+		}
+		var ok bool
+		if tool, ok = tools.Get(name); !ok {
+			return fail(fmt.Errorf("unknown tool %s; available tools: %s", name, availableTools(allowed)))
+		}
 	}
 	result, raw, err := tool.RunScript(ctx, args)
 	if err != nil {

@@ -1477,13 +1477,14 @@ non-zero exit. Bash timeouts reject the promise. Output over 1 MiB keeps the
 first and last 512 KiB and reports `full_output_path` or `full_output_error`.
 Direct Bash calls still return the smaller display tail. Independent unguarded
 reads can overlap; other calls run serially. Await work before returning.
-Scripts see the registered tools permitted for the turn, except `codemode`
-and `subagent`. Use `ALL_TOOLS` to list them, `await api("read")` to see a
-signature, or `await api({query: "find files"})` to search. For structured
-lookups use `await searchTools(query, {limit, namespace})`,
+Scripts see the permitted tools, including cached tools from lazy MCP servers,
+except `codemode` and `subagent`. Use `ALL_TOOLS` to list them, `await api("read")`
+to see a signature, or `await api({query: "find files"})` to search. For
+structured lookups use `await searchTools(query, {limit, namespace})`,
 `await describeTool(name)`, or `await describeNamespace(name)`. These lookups
-do not activate lazy MCP servers or add tools to the model's tool list.
-An MCP tool such as `mcp_dev-radius_search` can also be called as
+use cached definitions and do not activate lazy MCP servers. Calling
+an allowed lazy tool activates its server before dispatch, without a separate
+loader call. An MCP tool such as `mcp_dev-radius_search` can also be called as
 `tools.mcp__dev_radius__search(args)`. Use the original Yap name in allowlists.
 Use `"name" in tools` to check for a tool; reading a missing member throws.
 

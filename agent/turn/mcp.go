@@ -20,6 +20,7 @@ type mcpBackend interface {
 	Sync(context.Context, map[string]mcp.ServerConfig) ([]mcp.Tool, []error)
 	CallResult(context.Context, string, json.RawMessage) (mcp.Result, error)
 	Activate(string) ([]mcp.Tool, error)
+	PendingTools() []mcp.Tool
 	LazyServerFor(string) (string, bool)
 	Close()
 }
@@ -120,6 +121,8 @@ func activateMCP(ctx context.Context, server string) ([]string, error) {
 	return names, nil
 }
 
+const mcpScriptType = "{ content: Array<{ type: string; [key: string]: unknown }>; structuredContent?: unknown; isError?: boolean }"
+
 // registerMCPTool registers one discovered MCP tool, routed to mcpMgr.CallResult.
 func registerMCPTool(ctx context.Context, t mcp.Tool) error {
 	name := t.Name
@@ -130,8 +133,7 @@ func registerMCPTool(ctx context.Context, t mcp.Tool) error {
 		}
 		return out.Text(), "", nil
 	}
-	const scriptType = "{ content: Array<{ type: string; [key: string]: unknown }>; structuredContent?: unknown; isError?: boolean }"
-	return tools.RegisterScriptRaw(name, t.Description, t.InputSchema, t.Server, t.LocalName, run, scriptType,
+	return tools.RegisterScriptRaw(name, t.Description, t.InputSchema, t.Server, t.LocalName, run, mcpScriptType,
 		func(ctx context.Context, raw json.RawMessage) (string, json.RawMessage, error) {
 			out, err := mcpMgr.CallResult(ctx, name, raw)
 			if err != nil {
