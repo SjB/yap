@@ -27,6 +27,7 @@ type fakeManager struct {
 	callResult    *mcp.Result
 	callErr       error
 	active        bool
+	activations   int
 	calls         int
 	contexts      []context.Context
 	closed        bool
@@ -64,7 +65,17 @@ func (f *fakeManager) Activate(string) ([]mcp.Tool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.active = true
+	f.activations++
 	return f.activateTools, nil
+}
+
+func (f *fakeManager) PendingTools() []mcp.Tool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.active || f.lazyServer == "" {
+		return nil
+	}
+	return append([]mcp.Tool(nil), f.activateTools...)
 }
 
 func (f *fakeManager) LazyServerFor(name string) (string, bool) {
