@@ -27,7 +27,7 @@
   const findNamespace = (name) => [...namespaces.keys()].find(
     (ns) => loose(ns) === loose(name) || loose(nsName(ns)) === loose(name));
   const paramName = (name) => identifier(name) === name ? name : JSON.stringify(name);
-  const signature = (tool) => `${paramName(tool.id)}(args: ${tool.arguments}): Promise<string>;`;
+  const signature = (tool) => `${paramName(tool.id)}(args: ${tool.arguments}): Promise<${tool.result}>;`;
   const sample = (tool) => `${tool.description}\n\ncodemode tool declaration:\n\`\`\`ts\ndeclare const tools: { ${signature(tool)} };\n\`\`\``;
   const all = Object.freeze(catalog.map((tool) => Object.freeze({ name: tool.id, description: tool.description })));
 

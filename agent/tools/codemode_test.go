@@ -43,16 +43,16 @@ func TestCodemodeParallelAndDependentCalls(t *testing.T) {
 	SetCodemodeBridge(CodemodeBridge{
 		Tools:    func() []*Tool { return []*Tool{{Name: "read"}, {Name: "next"}} },
 		Parallel: func(name string, _ json.RawMessage) bool { return name == "read" },
-		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
+		Call: func(ctx context.Context, name string, args json.RawMessage) (string, json.RawMessage, error) {
 			if name == "read" {
 				started <- struct{}{}
 				select {
 				case <-release:
 				case <-ctx.Done():
-					return "", ctx.Err()
+					return "", nil, ctx.Err()
 				}
 			}
-			return string(args), nil
+			return string(args), nil, nil
 		},
 	})
 	go func() {
@@ -75,9 +75,9 @@ func TestCodemodeStopsQueuedCallsOnReturn(t *testing.T) {
 	enableCodemode(t)
 	SetCodemodeBridge(CodemodeBridge{
 		Tools: func() []*Tool { return []*Tool{{Name: "write"}} },
-		Call: func(context.Context, string, json.RawMessage) (string, error) {
+		Call: func(context.Context, string, json.RawMessage) (string, json.RawMessage, error) {
 			t.Error("unawaited write ran")
-			return "", nil
+			return "", nil, nil
 		},
 	})
 	got, _, err := run(t, "codemode", `{"code":"tools.write({}); return 'done'"}`)
@@ -93,14 +93,14 @@ func TestCodemodeCancellationStopsPendingWork(t *testing.T) {
 	finished := false
 	SetCodemodeBridge(CodemodeBridge{
 		Tools: func() []*Tool { return []*Tool{{Name: "first"}, {Name: "second"}} },
-		Call: func(ctx context.Context, name string, _ json.RawMessage) (string, error) {
+		Call: func(ctx context.Context, name string, _ json.RawMessage) (string, json.RawMessage, error) {
 			if name != "first" {
 				t.Errorf("queued call ran after cancellation: %s", name)
 			}
 			cancel()
 			<-ctx.Done()
 			finished = true
-			return "", ctx.Err()
+			return "", nil, ctx.Err()
 		},
 	})
 	_, err := runCodemode(ctx, `await Promise.all([tools.first(), tools.second()])`)
@@ -128,11 +128,11 @@ func TestCodemodeNestedErrorIsCatchable(t *testing.T) {
 	enableCodemode(t)
 	SetCodemodeBridge(CodemodeBridge{
 		Tools: func() []*Tool { return []*Tool{{Name: "read"}} },
-		Call: func(_ context.Context, name string, args json.RawMessage) (string, error) {
+		Call: func(_ context.Context, name string, args json.RawMessage) (string, json.RawMessage, error) {
 			if name != "read" || !strings.Contains(string(args), "README.md") {
 				t.Errorf("call %s %s", name, args)
 			}
-			return "", errors.New("missing file")
+			return "", nil, errors.New("missing file")
 		},
 	})
 	got, _, err := run(t, "codemode", `{"code":"try { await tools.read({path:\"README.md\"}); return \"no\"; } catch (e) { return e.message; }"}`)
@@ -147,7 +147,9 @@ func TestCodemodeDiscoveryAliasCannotShadowRegisteredName(t *testing.T) {
 		Tools: func() []*Tool {
 			return []*Tool{{Name: "read-file", Description: "Read a document"}, {Name: "read_file", Description: "Read an image"}}
 		},
-		Call: func(_ context.Context, name string, _ json.RawMessage) (string, error) { return name, nil },
+		Call: func(_ context.Context, name string, _ json.RawMessage) (string, json.RawMessage, error) {
+			return name, nil, nil
+		},
 	})
 	got, err := runCodemode(t.Context(), `
 		const hits = await searchTools("image", {limit: 1});

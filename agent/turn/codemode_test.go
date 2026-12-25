@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -216,6 +217,67 @@ func TestCodemodeDiscoversAndCallsMCPAlias(t *testing.T) {
 	}
 }
 
+func TestCodemodeStructuredMCPResult(t *testing.T) {
+	fm := useLazyServer(t)
+	fm.callResult = &mcp.Result{
+		Content:           []json.RawMessage{json.RawMessage(`{"type":"text","text":"lookup failed; api_key=only-for-redaction"}`)},
+		StructuredContent: json.RawMessage(`{"attempt":3,"retry":false,"secret":{"access_token":{"value":"never-visible"}},"note":"Bearer\u0020abcdefghij"}`),
+		IsError:           true,
+	}
+	call := searchCall()
+	if err := autoactivateMCP(call.Name); err != nil {
+		t.Fatal(err)
+	}
+	allowed := []string{"codemode", call.Name}
+	tools.SetCodemodeEnabled(true)
+	tools.SetCodemodeBridge(codemodeBridge(&allowed))
+	t.Cleanup(func() {
+		tools.SetCodemodeEnabled(false)
+		tools.SetCodemodeBridge(tools.CodemodeBridge{})
+	})
+	var frames bytes.Buffer
+	old := wire.SetFrameWriter(&frames)
+	t.Cleanup(func() { wire.SetFrameWriter(old) })
+	invoke := func(code string) string {
+		t.Helper()
+		args, err := json.Marshal(map[string]string{"code": code})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return callTool(llm.ToolCall{Name: "codemode", Input: args}, &allowed).result
+	}
+	got := invoke(`
+		const sig = await api("mcp_a_search");
+		if (!sig.includes("structuredContent?: unknown")) throw new Error(sig);
+		// Results use the host's JSON parser, not a script-replaceable hook.
+		JSON.parse = () => { throw new Error("unexpected parser"); };
+		const value = await tools.mcp_a_search({q: "book"});
+		const d = value.structuredContent;
+		return [value.isError, value.content[0].text, d.attempt, d.retry, d.secret.access_token, d.note];
+	`)
+	want := `[true,"lookup failed; api_key=[REDACTED]",3,false,"[REDACTED]","[REDACTED]"]`
+	if got != want || fm.calls != 1 {
+		t.Fatalf("script result = %q, calls = %d; want %s, one call", got, fm.calls, want)
+	}
+	if strings.Contains(frames.String(), "only-for-redaction") || !strings.Contains(frames.String(), `"type":"codemode_call"`) {
+		t.Fatalf("unexpected audit frames: %s", frames.String())
+	}
+	if got := callTool(call, &allowed).result; got != "Error: lookup failed; api_key=[REDACTED]" {
+		t.Fatalf("direct result = %q", got)
+	}
+	if got := invoke(`return await tools.mcp_a_search({})`); !strings.HasPrefix(got, "error:") || fm.calls != 2 {
+		t.Fatalf("invalid call = %q, calls = %d", got, fm.calls)
+	}
+	fm.callResult.StructuredContent = json.RawMessage(`{"payload":"` + strings.Repeat("x", maxScriptToolJSON) + `"}`)
+	if got := invoke(`try { await tools.mcp_a_search({q: "book"}); } catch (e) { return e.message; }`); got != "structured tool result exceeds 1 MiB" {
+		t.Fatalf("oversized structured result should reject, got %q", got)
+	}
+	fm.callErr = errors.New("transport unavailable")
+	if got := invoke(`try { await tools.mcp_a_search({q: "book"}); } catch (e) { return e.message; }`); got != "transport unavailable" {
+		t.Fatalf("transport failure should reject, got %q", got)
+	}
+}
+
 func TestCallToolPreservesCodemodePartialOutput(t *testing.T) {
 	tools.SetCodemodeEnabled(true)
 	t.Cleanup(func() { tools.SetCodemodeEnabled(false) })
@@ -257,7 +319,7 @@ func TestCallNestedGatesAndAudits(t *testing.T) {
 		wire.ApprovalReplies = oldReplies
 	})
 
-	got, err := callNested(context.Background(), "codemode_probe", json.RawMessage(`{}`), nil)
+	got, _, err := callNested(context.Background(), "codemode_probe", json.RawMessage(`{}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,16 +336,16 @@ func TestCallNestedGatesAndAudits(t *testing.T) {
 
 	frames.Reset()
 	only := []string{"read"}
-	if _, err := callNested(context.Background(), "codemode_probe", json.RawMessage(`{}`), &only); err == nil || !strings.Contains(err.Error(), "unknown tool") {
+	if _, _, err := callNested(context.Background(), "codemode_probe", json.RawMessage(`{}`), &only); err == nil || !strings.Contains(err.Error(), "unknown tool") {
 		t.Fatalf("allowlist: %v", err)
 	}
-	if _, err := callNested(context.Background(), "codemode", json.RawMessage(`{"code":"return 1"}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call codemode") {
+	if _, _, err := callNested(context.Background(), "codemode", json.RawMessage(`{"code":"return 1"}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call codemode") {
 		t.Fatalf("recursion: %v", err)
 	}
-	if _, err := callNested(context.Background(), "subagent", json.RawMessage(`{"system":"s","task":"t","tools":["read"]}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call subagent") {
+	if _, _, err := callNested(context.Background(), "subagent", json.RawMessage(`{"system":"s","task":"t","tools":["read"]}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call subagent") {
 		t.Fatalf("subagent: %v", err)
 	}
-	if _, err := callNested(context.Background(), "read", json.RawMessage(`{"path":"~/.ssh/id_ed25519"}`), nil); err == nil || !strings.Contains(err.Error(), "approval requires yap serve") {
+	if _, _, err := callNested(context.Background(), "read", json.RawMessage(`{"path":"~/.ssh/id_ed25519"}`), nil); err == nil || !strings.Contains(err.Error(), "approval requires yap serve") {
 		t.Fatalf("guard for PiG read path: %v", err)
 	}
 	if strings.Contains(frames.String(), `"type":"tool_call"`) {

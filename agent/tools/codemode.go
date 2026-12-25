@@ -36,7 +36,7 @@ const (
 type CodemodeBridge struct {
 	Tools    func() []*Tool
 	Parallel func(string, json.RawMessage) bool
-	Call     func(context.Context, string, json.RawMessage) (string, error)
+	Call     func(context.Context, string, json.RawMessage) (string, json.RawMessage, error)
 }
 
 var (
@@ -90,6 +90,7 @@ type codemodeCall struct {
 type codemodeResult struct {
 	call codemodeCall
 	text string
+	json json.RawMessage
 	err  error
 }
 
@@ -116,7 +117,9 @@ func runCodemode(parent context.Context, code string) (string, error) {
 	vm := goja.New()
 	stopInterrupt := context.AfterFunc(ctx, func() { vm.Interrupt("script cancelled") })
 	defer stopInterrupt()
-	stringify, _ := goja.AssertFunction(vm.Get("JSON").ToObject(vm).Get("stringify"))
+	jsonObject := vm.Get("JSON").ToObject(vm)
+	stringify, _ := goja.AssertFunction(jsonObject.Get("stringify"))
+	parseJSON, _ := goja.AssertFunction(jsonObject.Get("parse"))
 	toString, _ := goja.AssertFunction(vm.Get("String"))
 	var output codemodeOutput
 	formatOutput, err := bindCodemodeOutput(vm, &output)
@@ -165,8 +168,8 @@ func runCodemode(parent context.Context, code string) (string, error) {
 			serial = !parallel
 			active++
 			workers.Go(func() {
-				text, err := bridge.Call(ctx, call.name, call.args)
-				completed <- codemodeResult{call, text, err}
+				text, raw, err := bridge.Call(ctx, call.name, call.args)
+				completed <- codemodeResult{call, text, raw, err}
 			})
 		}
 		if ctx.Err() != nil {
@@ -183,6 +186,12 @@ func runCodemode(parent context.Context, code string) (string, error) {
 			serial = false
 			if outcome.err != nil {
 				err = outcome.call.reject(vm.NewGoError(outcome.err))
+			} else if len(outcome.json) > 0 {
+				value, parseErr := parseJSON(goja.Undefined(), vm.ToValue(string(outcome.json)))
+				if parseErr != nil {
+					return fail(fmt.Errorf("invalid structured result from %s", outcome.call.name))
+				}
+				err = outcome.call.resolve(value)
 			} else {
 				err = outcome.call.resolve(outcome.text)
 			}
@@ -350,7 +359,7 @@ func bindTools(vm *goja.Runtime, bridge CodemodeBridge, stringify goja.Callable,
 	if bridge.Tools != nil && bridge.Call != nil {
 		for _, tool := range bridge.Tools() {
 			name := tool.Name
-			catalog = append(catalog, codemode.Describe(name, tool.Description, tool.Schema, tool.Namespace, tool.LocalName))
+			catalog = append(catalog, codemode.Describe(name, tool.Description, tool.Schema, tool.Namespace, tool.LocalName, tool.ScriptType))
 			if err := obj.Set(name, func(call goja.FunctionCall) goja.Value {
 				promise, resolve, reject := vm.NewPromise()
 				args, err := callArgs(call, stringify)
