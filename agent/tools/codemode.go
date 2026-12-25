@@ -23,6 +23,7 @@ const codemodeDescription = "Prefer codemode when one tool call determines the n
 	`Use await tools.read({path:"README.md"}) to get the tool's text. ` +
 	"Use Promise.all or Promise.allSettled for independent calls, and await work before returning. " +
 	"Use await api(...) for tool signatures, or ALL_TOOLS to list callable tools. " +
+	"Use store(key, value) and load(key) for small JSON values across scripts. " +
 	"Use text(value), return, or console.log() to send output back. Scripts cannot call codemode or subagent."
 
 const (
@@ -34,9 +35,11 @@ const (
 // CodemodeBridge is installed by the turn. Tools supplies the callable tool
 // snapshot; Call rechecks authorization when the script invokes a tool.
 type CodemodeBridge struct {
-	Tools    func() []*Tool
-	Parallel func(string, json.RawMessage) bool
-	Call     func(context.Context, string, json.RawMessage) (string, json.RawMessage, error)
+	Tools     func() []*Tool
+	Parallel  func(string, json.RawMessage) bool
+	Call      func(context.Context, string, json.RawMessage) (string, json.RawMessage, error)
+	LoadState func() (string, error)
+	SaveState func(context.Context, string) error
 }
 
 var (
@@ -146,6 +149,17 @@ func runCodemode(parent context.Context, code string) (string, error) {
 		}
 		return output.render(), fmt.Errorf("Script failed: %w", err)
 	}
+	var snapshot string
+	if bridge.LoadState != nil {
+		snapshot, err = bridge.LoadState()
+		if err != nil {
+			return fail(err)
+		}
+	}
+	state, err := codemode.BindState(vm, snapshot)
+	if err != nil {
+		return fail(err)
+	}
 	v, err := vm.RunProgram(prog)
 	if err != nil {
 		return fail(err)
@@ -218,6 +232,17 @@ func runCodemode(parent context.Context, code string) (string, error) {
 		}
 		if !goja.IsUndefined(rendered) {
 			output.addText(rendered.String())
+		}
+	}
+	if bridge.SaveState != nil {
+		saved, err := state(goja.Undefined())
+		if err != nil {
+			return fail(err)
+		}
+		if !goja.IsUndefined(saved) {
+			if err := bridge.SaveState(ctx, saved.String()); err != nil {
+				return fail(err)
+			}
 		}
 	}
 	return output.render(), nil
