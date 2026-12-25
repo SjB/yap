@@ -41,7 +41,7 @@ func TestCodemodeParallelAndDependentCalls(t *testing.T) {
 	started := make(chan struct{}, 2)
 	release := make(chan struct{})
 	SetCodemodeBridge(CodemodeBridge{
-		Names:    func() []string { return []string{"read", "next"} },
+		Tools:    func() []*Tool { return []*Tool{{Name: "read"}, {Name: "next"}} },
 		Parallel: func(name string, _ json.RawMessage) bool { return name == "read" },
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			if name == "read" {
@@ -74,7 +74,7 @@ func TestCodemodeParallelAndDependentCalls(t *testing.T) {
 func TestCodemodeStopsQueuedCallsOnReturn(t *testing.T) {
 	enableCodemode(t)
 	SetCodemodeBridge(CodemodeBridge{
-		Names: func() []string { return []string{"write"} },
+		Tools: func() []*Tool { return []*Tool{{Name: "write"}} },
 		Call: func(context.Context, string, json.RawMessage) (string, error) {
 			t.Error("unawaited write ran")
 			return "", nil
@@ -92,7 +92,7 @@ func TestCodemodeCancellationStopsPendingWork(t *testing.T) {
 	defer cancel()
 	finished := false
 	SetCodemodeBridge(CodemodeBridge{
-		Names: func() []string { return []string{"first", "second"} },
+		Tools: func() []*Tool { return []*Tool{{Name: "first"}, {Name: "second"}} },
 		Call: func(ctx context.Context, name string, _ json.RawMessage) (string, error) {
 			if name != "first" {
 				t.Errorf("queued call ran after cancellation: %s", name)
@@ -127,7 +127,7 @@ func TestCodemodeDisabled(t *testing.T) {
 func TestCodemodeNestedErrorIsCatchable(t *testing.T) {
 	enableCodemode(t)
 	SetCodemodeBridge(CodemodeBridge{
-		Names: func() []string { return []string{"read"} },
+		Tools: func() []*Tool { return []*Tool{{Name: "read"}} },
 		Call: func(_ context.Context, name string, args json.RawMessage) (string, error) {
 			if name != "read" || !strings.Contains(string(args), "README.md") {
 				t.Errorf("call %s %s", name, args)
@@ -138,6 +138,23 @@ func TestCodemodeNestedErrorIsCatchable(t *testing.T) {
 	got, _, err := run(t, "codemode", `{"code":"try { await tools.read({path:\"README.md\"}); return \"no\"; } catch (e) { return e.message; }"}`)
 	if err != nil || !strings.Contains(got, "missing file") {
 		t.Fatalf("catch: %q %v", got, err)
+	}
+}
+
+func TestCodemodeDiscoveryAliasCannotShadowRegisteredName(t *testing.T) {
+	enableCodemode(t)
+	SetCodemodeBridge(CodemodeBridge{
+		Tools: func() []*Tool {
+			return []*Tool{{Name: "read-file", Description: "Read a document"}, {Name: "read_file", Description: "Read an image"}}
+		},
+		Call: func(_ context.Context, name string, _ json.RawMessage) (string, error) { return name, nil },
+	})
+	got, err := runCodemode(t.Context(), `
+		const hits = await searchTools("image", {limit: 1});
+		return [await tools["read-file"](), await tools.read_file(), hits[0].name];
+	`)
+	if err != nil || got != `["read-file","read_file","read_file"]` {
+		t.Fatalf("alias and ranking: %q %v", got, err)
 	}
 }
 

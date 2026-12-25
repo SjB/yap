@@ -123,7 +123,7 @@ func activateMCP(ctx context.Context, server string) ([]string, error) {
 // registerMCPTool registers one discovered MCP tool, routed to mcpMgr.Call.
 func registerMCPTool(ctx context.Context, t mcp.Tool) error {
 	name := t.Name
-	return tools.RegisterRaw(name, t.Description, t.InputSchema, func(raw json.RawMessage) (string, string, error) {
+	return tools.RegisterNamespacedRaw(name, t.Description, t.InputSchema, t.Server, t.LocalName, func(raw json.RawMessage) (string, string, error) {
 		out, err := mcpMgr.Call(ctx, name, raw)
 		if err != nil {
 			return "", "", err

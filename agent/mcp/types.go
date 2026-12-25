@@ -54,6 +54,8 @@ type Tool struct {
 	InputSchema json.RawMessage
 	// Server is the originating server name (set for every MCP tool).
 	Server string
+	// LocalName is the original server-side tool name.
+	LocalName string
 	// Loader marks a lazy server's single loader tool: calling it activates
 	// the server's real tools rather than running a server tool.
 	Loader bool
