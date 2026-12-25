@@ -570,6 +570,12 @@ large intermediate results. Direct tools remain available for simple one-off cal
 The argument is JSON `{"code":"..."}`, the body of an async function. Text items
 from `text(value)` appear in order, followed by the `return` value and then
 any console output. A failed script keeps its partial output.
+`image(value)` accepts inline base64 image data, not paths or remote URLs.
+The host detects the format and caps each script at four images and 5 MiB
+of decoded data. The provider adapter takes native tool results as text,
+so images are sent as separate image parts after all results in the round.
+Keep emitted image bytes out of tool result text, the transcript, and audit
+frames. Cold replay retains only the text placeholder.
 `tools.<name>(args)` returns a promise for the tool's text, or for an MCP call,
 a redacted `CallToolResult` object (including server-reported tool failures).
 Transport failures reject. Oversized MCP results (>1 MiB) reject rather

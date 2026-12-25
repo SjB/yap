@@ -875,6 +875,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			out.Flush()
 			continue
 		}
+		var scriptAttachments []llm.Part
 		for _, call := range t.calls {
 			// Flush the session-visible call before publishing its audit event.
 			// Both are frames on one channel, so the header is on the wire
@@ -950,6 +951,17 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					ToolOutput: result,
 				}},
 			})
+			if len(value.imageURLs) > 0 {
+				scriptAttachments = append(scriptAttachments, llm.Part{Type: llm.PartText, Text: "Code Mode image output for tool call " + call.ID + ":"})
+				for _, url := range value.imageURLs {
+					scriptAttachments = append(scriptAttachments, llm.Part{Type: llm.PartImage, URL: url})
+				}
+			}
+		}
+		// The provider adapter's native tool results are text-only. Put image
+		// inputs after the entire tool round, not between call/result pairs.
+		if len(scriptAttachments) > 0 {
+			messages = append(messages, llm.Message{Role: llm.RoleUser, Content: scriptAttachments})
 		}
 		out.Flush()
 	}

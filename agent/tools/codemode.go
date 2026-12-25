@@ -24,7 +24,7 @@ const codemodeDescription = "Prefer codemode when one tool call determines the n
 	"Use Promise.all or Promise.allSettled for independent calls, and await work before returning. " +
 	"Use await api(...) for tool signatures, or ALL_TOOLS to list callable tools. " +
 	"Use store(key, value) and load(key) for small JSON values across scripts. " +
-	"Use text(value), return, or console.log() to send output back. Scripts cannot call codemode or subagent."
+	"Use text(value), image(value), return, or console.log() to send output back. Scripts cannot call codemode or subagent."
 
 const (
 	defaultCodemodeTimeout = 30 * time.Second
@@ -81,6 +81,13 @@ func init() {
 	Register("codemode", codemodeDescription, func(a *codemodeArgs) (string, string, error) {
 		text, err := runCodemode(wire.TurnContext(), a.Code)
 		return text, "", err
+	}, func(a *codemodeArgs, outcome **wire.ToolOutcome) (string, string, error) {
+		var output codemodeOutput
+		text, err := executeCodemode(wire.TurnContext(), a.Code, &output)
+		if len(output.images.URLs) > 0 {
+			*outcome = &wire.ToolOutcome{ImageURLs: output.images.URLs}
+		}
+		return text, "", err
 	})
 }
 
@@ -98,6 +105,10 @@ type codemodeResult struct {
 }
 
 func runCodemode(parent context.Context, code string) (string, error) {
+	return executeCodemode(parent, code, &codemodeOutput{})
+}
+
+func executeCodemode(parent context.Context, code string, output *codemodeOutput) (string, error) {
 	codemodeMu.RLock()
 	on, bridge, timeout := codemodeOn, codemodeBridge, codemodeTimeout
 	codemodeMu.RUnlock()
@@ -124,8 +135,10 @@ func runCodemode(parent context.Context, code string) (string, error) {
 	stringify, _ := goja.AssertFunction(jsonObject.Get("stringify"))
 	parseJSON, _ := goja.AssertFunction(jsonObject.Get("parse"))
 	toString, _ := goja.AssertFunction(vm.Get("String"))
-	var output codemodeOutput
-	formatOutput, err := bindCodemodeOutput(vm, &output)
+	if err := codemode.BindImages(vm, &output.images); err != nil {
+		return "", err
+	}
+	formatOutput, err := bindCodemodeOutput(vm, output)
 	if err != nil {
 		return "", err
 	}
@@ -251,6 +264,7 @@ func runCodemode(parent context.Context, code string) (string, error) {
 // Bound each stream while collecting it. Text takes precedence over console
 // at render time even if the console calls happened first.
 type codemodeOutput struct {
+	images           codemode.Images
 	items            []string
 	textBytes        int
 	console          strings.Builder
