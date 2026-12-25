@@ -75,7 +75,7 @@ func callNested(ctx context.Context, name string, args json.RawMessage, allowed 
 	}
 	result = safety.Scrub(result)
 	if len(raw) > 0 {
-		raw, err = scrubScriptJSON(raw)
+		raw, err = scrubScriptJSON(name, raw)
 		if err != nil {
 			return fail(err)
 		}
@@ -88,9 +88,15 @@ const maxScriptToolJSON = 1 << 20
 
 // Decode first so escapes cannot hide secrets and redaction never corrupts
 // JSON. Reject oversized values rather than returning partial JSON.
-func scrubScriptJSON(raw json.RawMessage) (json.RawMessage, error) {
-	if len(raw) > maxScriptToolJSON {
-		return nil, fmt.Errorf("structured tool result exceeds 1 MiB")
+func scrubScriptJSON(name string, raw json.RawMessage) (json.RawMessage, error) {
+	limitMiB := maxScriptToolJSON >> 20
+	if name == "bash" {
+		// Bash already bounds decoded output to a 1 MiB window plus a
+		// marker. JSON quoting can expand bytes up to sixfold.
+		limitMiB = 7
+	}
+	if len(raw) > limitMiB<<20 {
+		return nil, fmt.Errorf("structured tool result exceeds %d MiB", limitMiB)
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()

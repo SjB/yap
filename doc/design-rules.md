@@ -607,9 +607,13 @@ from `text(value)` appear in order, followed by the `return` value and then
 any console output. A failed script keeps its partial output.
 `tools.<name>(args)` returns a promise for the tool's text, or for an MCP call,
 a redacted `CallToolResult` object (including server-reported tool failures).
-Transport failures reject. Oversized structured results (>1 MiB) reject rather
+Transport failures reject. Oversized MCP results (>1 MiB) reject rather
 than becoming partial JSON. Direct MCP output and nested audit output use the
-normalized text. The script sees only
+normalized text. Bash scripts get merged output and typed exit status from
+that same execution log, including non-zero exits. They get a bounded 1 MiB
+head/tail window (plus a marker and full log path on truncation); direct Bash
+calls still return the display tail. Bash runs under the script context and
+rejects on timeout. The script sees only
 the tools that are registered and permitted at its start, excluding `codemode`
 and `subagent`. `ALL_TOOLS`, `api()`, `searchTools()`, `describeTool()` and
 `describeNamespace()` use that same snapshot; discovery does not activate lazy
