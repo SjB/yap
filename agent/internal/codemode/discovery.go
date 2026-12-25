@@ -32,17 +32,21 @@ type ToolInfo struct {
 	Namespace   string `json:"namespace,omitempty"`
 	Description string `json:"description"`
 	Arguments   string `json:"arguments"`
+	Result      string `json:"result"`
 }
 
 // Describe derives the script alias and declaration from the registered tool.
-func Describe(name, description string, schemaJSON json.RawMessage, namespace, localName string) ToolInfo {
+func Describe(name, description string, schemaJSON json.RawMessage, namespace, localName, result string) ToolInfo {
 	alias := name
 	if namespace != "" && localName != "" {
 		alias = "mcp__" + namespace + "__" + localName
 	}
 	var schema any
 	_ = json.Unmarshal(schemaJSON, &schema)
-	return ToolInfo{name, codemodeIdentifier(alias), namespace, strings.TrimSpace(description), codemodeSchemaType(schema, 0)}
+	if result == "" {
+		result = "string"
+	}
+	return ToolInfo{name, codemodeIdentifier(alias), namespace, strings.TrimSpace(description), codemodeSchemaType(schema, 0), result}
 }
 
 // Render common JSON Schema shapes directly from the schema that validates

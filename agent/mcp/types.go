@@ -65,7 +65,7 @@ type Tool struct {
 // blocks as raw JSON; StructuredContent is set when the server returned
 // structured output.
 type Result struct {
-	Content           []json.RawMessage
-	StructuredContent json.RawMessage
-	IsError           bool
+	Content           []json.RawMessage `json:"content"`
+	StructuredContent json.RawMessage   `json:"structuredContent,omitempty"`
+	IsError           bool              `json:"isError,omitempty"`
 }

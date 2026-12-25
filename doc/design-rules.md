@@ -570,7 +570,11 @@ large intermediate results. Direct tools remain available for simple one-off cal
 The argument is JSON `{"code":"..."}`, the body of an async function. Text items
 from `text(value)` appear in order, followed by the `return` value and then
 any console output. A failed script keeps its partial output.
-`tools.<name>(args)` returns a promise for the tool's text. The script sees only
+`tools.<name>(args)` returns a promise for the tool's text, or for an MCP call,
+a redacted `CallToolResult` object (including server-reported tool failures).
+Transport failures reject. Oversized structured results (>1 MiB) reject rather
+than becoming partial JSON. Direct MCP output and nested audit output use the
+normalized text. The script sees only
 the tools that are registered and permitted at its start, excluding `codemode`
 and `subagent`. `ALL_TOOLS`, `api()`, `searchTools()`, `describeTool()` and
 `describeNamespace()` use that same snapshot; discovery does not activate lazy
@@ -585,8 +589,7 @@ approval prompts. The bridge bounds the number of pending calls and discards
 queued work when the script settles. The 30-second deadline stops JavaScript
 and prevents queued calls from starting; calls already running are joined and
 may still need their own tool timeout. Returned text uses the shared 2,000-line /
-50 KB cap. Goja has no VM heap cap. No late-bound tool loading, structured
-tool results, or persistent script state is provided.
+50 KB cap. Goja has no VM heap cap. No late-bound tool loading or persistent script state is provided.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session

@@ -269,6 +269,15 @@ func (m *Manager) LazyServerFor(publicName string) (string, bool) {
 // Call invokes the tool behind publicName with args, returning the normalized
 // result text.
 func (m *Manager) Call(ctx context.Context, publicName string, args json.RawMessage) (string, error) {
+	res, err := m.CallResult(ctx, publicName, args)
+	if err != nil {
+		return "", err
+	}
+	return res.Text(), nil
+}
+
+// CallResult invokes a tool and returns its protocol result before text normalization.
+func (m *Manager) CallResult(ctx context.Context, publicName string, args json.RawMessage) (Result, error) {
 	m.mu.Lock()
 	var cl serverClient
 	var original string
@@ -279,13 +288,9 @@ func (m *Manager) Call(ctx context.Context, publicName string, args json.RawMess
 	}
 	m.mu.Unlock()
 	if cl == nil {
-		return "", fmt.Errorf("unknown MCP tool %q", publicName)
+		return Result{}, fmt.Errorf("unknown MCP tool %q", publicName)
 	}
-	res, err := cl.callTool(ctx, original, args)
-	if err != nil {
-		return "", err
-	}
-	return res.Text(), nil
+	return cl.callTool(ctx, original, args)
 }
 
 // Close disconnects every server.

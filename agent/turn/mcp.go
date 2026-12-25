@@ -18,7 +18,7 @@ var mcpRegistrationMu sync.Mutex
 // seam so tests can substitute a fake manager instead of a real MCP server.
 type mcpBackend interface {
 	Sync(context.Context, map[string]mcp.ServerConfig) ([]mcp.Tool, []error)
-	Call(context.Context, string, json.RawMessage) (string, error)
+	CallResult(context.Context, string, json.RawMessage) (mcp.Result, error)
 	Activate(string) ([]mcp.Tool, error)
 	LazyServerFor(string) (string, bool)
 	Close()
@@ -120,16 +120,29 @@ func activateMCP(ctx context.Context, server string) ([]string, error) {
 	return names, nil
 }
 
-// registerMCPTool registers one discovered MCP tool, routed to mcpMgr.Call.
+// registerMCPTool registers one discovered MCP tool, routed to mcpMgr.CallResult.
 func registerMCPTool(ctx context.Context, t mcp.Tool) error {
 	name := t.Name
-	return tools.RegisterNamespacedRaw(name, t.Description, t.InputSchema, t.Server, t.LocalName, func(raw json.RawMessage) (string, string, error) {
-		out, err := mcpMgr.Call(ctx, name, raw)
+	run := func(raw json.RawMessage) (string, string, error) {
+		out, err := mcpMgr.CallResult(ctx, name, raw)
 		if err != nil {
 			return "", "", err
 		}
-		return out, "", nil
-	})
+		return out.Text(), "", nil
+	}
+	const scriptType = "{ content: Array<{ type: string; [key: string]: unknown }>; structuredContent?: unknown; isError?: boolean }"
+	return tools.RegisterScriptRaw(name, t.Description, t.InputSchema, t.Server, t.LocalName, run, scriptType,
+		func(ctx context.Context, raw json.RawMessage) (string, json.RawMessage, error) {
+			out, err := mcpMgr.CallResult(ctx, name, raw)
+			if err != nil {
+				return "", nil, err
+			}
+			if out.Content == nil {
+				out.Content = []json.RawMessage{}
+			}
+			value, err := json.Marshal(out)
+			return out.Text(), value, err
+		})
 }
 
 // registerLoader wires a lazy server's loader tool. Calling it activates the

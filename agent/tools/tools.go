@@ -13,6 +13,7 @@ package tools
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -34,8 +35,10 @@ type Tool struct {
 	Description string
 	Schema      json.RawMessage // generated from the tool's Args struct
 	Namespace   string          // optional originating server
+	ScriptType  string          // optional TypeScript return type for Code Mode
 	LocalName   string          // name within the namespace
 	run         func(args json.RawMessage) (result, ui string, err error)
+	runScript   ScriptRunner
 	runOutcome  func(json.RawMessage) (string, string, *wire.ToolOutcome, error)
 }
 
@@ -64,6 +67,18 @@ func (t *Tool) RunOutcome(args json.RawMessage) (string, string, *wire.ToolOutco
 	}
 	result, ui, err := t.Run(args)
 	return result, ui, nil, err
+}
+
+// ScriptRunner returns the normal audit text and an optional JSON script value.
+type ScriptRunner func(context.Context, json.RawMessage) (string, json.RawMessage, error)
+
+// RunScript uses the script-specific result when available, otherwise text.
+func (t *Tool) RunScript(ctx context.Context, args json.RawMessage) (string, json.RawMessage, error) {
+	if t.runScript != nil {
+		return t.runScript(ctx, args)
+	}
+	text, _, _, err := t.RunOutcome(args)
+	return text, nil, err
 }
 
 // Register adds a tool; called from each tool file's init(). T is the
@@ -160,6 +175,11 @@ func RegisterRaw(name, description string, schemaJSON json.RawMessage, run func(
 // RegisterNamespacedRaw is RegisterRaw with script discovery metadata. The
 // registry key, permissions and direct tool declarations still use name.
 func RegisterNamespacedRaw(name, description string, schemaJSON json.RawMessage, namespace, localName string, run func(json.RawMessage) (string, string, error)) error {
+	return RegisterScriptRaw(name, description, schemaJSON, namespace, localName, run, "", nil)
+}
+
+// RegisterScriptRaw registers a raw tool with a separate, validated script runner.
+func RegisterScriptRaw(name, description string, schemaJSON json.RawMessage, namespace, localName string, run func(json.RawMessage) (string, string, error), scriptType string, script ScriptRunner) error {
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	if _, exists := registry[name]; exists {
@@ -175,7 +195,15 @@ func RegisterNamespacedRaw(name, description string, schemaJSON json.RawMessage,
 		}
 		return run(raw)
 	}
-	t := &Tool{Name: name, Description: description, Schema: schemaJSON, Namespace: namespace, LocalName: localName, run: validated}
+	t := &Tool{Name: name, Description: description, Schema: schemaJSON, Namespace: namespace, LocalName: localName, ScriptType: scriptType, run: validated}
+	if script != nil {
+		t.runScript = func(ctx context.Context, raw json.RawMessage) (string, json.RawMessage, error) {
+			if err := validate(raw); err != nil {
+				return "", nil, err
+			}
+			return script(ctx, raw)
+		}
+	}
 	registry[name] = t
 	return nil
 }
