@@ -33,6 +33,8 @@ type Tool struct {
 	Name        string
 	Description string
 	Schema      json.RawMessage // generated from the tool's Args struct
+	Namespace   string          // optional originating server
+	LocalName   string          // name within the namespace
 	run         func(args json.RawMessage) (result, ui string, err error)
 	runOutcome  func(json.RawMessage) (string, string, *wire.ToolOutcome, error)
 }
@@ -152,6 +154,12 @@ func compileSchema(schemaJSON json.RawMessage) (func(json.RawMessage) error, err
 // external servers at runtime. It returns an error instead of panicking so a
 // malformed server schema cannot crash the backend.
 func RegisterRaw(name, description string, schemaJSON json.RawMessage, run func(json.RawMessage) (string, string, error)) error {
+	return RegisterNamespacedRaw(name, description, schemaJSON, "", "", run)
+}
+
+// RegisterNamespacedRaw is RegisterRaw with script discovery metadata. The
+// registry key, permissions and direct tool declarations still use name.
+func RegisterNamespacedRaw(name, description string, schemaJSON json.RawMessage, namespace, localName string, run func(json.RawMessage) (string, string, error)) error {
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	if _, exists := registry[name]; exists {
@@ -167,7 +175,7 @@ func RegisterRaw(name, description string, schemaJSON json.RawMessage, run func(
 		}
 		return run(raw)
 	}
-	t := &Tool{Name: name, Description: description, Schema: schemaJSON, run: validated}
+	t := &Tool{Name: name, Description: description, Schema: schemaJSON, Namespace: namespace, LocalName: localName, run: validated}
 	registry[name] = t
 	return nil
 }
