@@ -160,6 +160,16 @@ func TestCodemodeBridgeExposesOnlyCallableTools(t *testing.T) {
 	}
 }
 
+func TestCallToolPreservesCodemodePartialOutput(t *testing.T) {
+	tools.SetCodemodeEnabled(true)
+	t.Cleanup(func() { tools.SetCodemodeEnabled(false) })
+	got := callTool(llm.ToolCall{Name: "codemode", Input: json.RawMessage(`{"code":"text('partial'); console.log('log'); throw new Error('boom')"}`)}, nil)
+	want := "partial\n<console_output>\nlog\n</console_output>\n\nScript error:\nScript failed: Error: boom"
+	if got.result != want || got.outcome == nil {
+		t.Fatalf("result = %q, outcome = %+v; want %q and a failure outcome", got.result, got.outcome, want)
+	}
+}
+
 func TestCallToolRefusesDisabledCodemode(t *testing.T) {
 	tools.SetCodemodeEnabled(false)
 	t.Cleanup(func() { tools.SetCodemodeEnabled(false) })

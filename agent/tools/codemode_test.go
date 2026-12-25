@@ -145,12 +145,29 @@ func TestCodemodeDeadline(t *testing.T) {
 	enableCodemode(t)
 	setCodemodeTimeout(200 * time.Millisecond)
 	start := time.Now()
-	_, _, err := run(t, "codemode", `{"code":"while (true) {}"}`)
-	if err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
-		t.Fatalf("deadline: %v", err)
+	got, _, err := run(t, "codemode", `{"code":"text('before deadline'); while (true) {}"}`)
+	if err == nil || !strings.Contains(err.Error(), "deadline exceeded") || got != "before deadline" {
+		t.Fatalf("deadline: output=%q error=%v", got, err)
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatalf("deadline took %s", time.Since(start))
+	}
+}
+
+func TestCodemodeTextOutput(t *testing.T) {
+	enableCodemode(t)
+	// Pi's durable output oracle orders text items and the return ahead of
+	// console output, even if the console calls are interleaved.
+	got, err := runCodemode(t.Context(), `text("one"); console.log("log a"); text("two"); console.warn("log b"); return 7`)
+	want := "==> text 1/3 <==\none\n==> text 2/3 <==\ntwo\n==> text 3/3 <==\n7\n<console_output>\nlog a\nlog b\n</console_output>"
+	if err != nil || got != want {
+		t.Fatalf("output = %q, error = %v; want %q", got, err, want)
+	}
+
+	got, err = runCodemode(t.Context(), `text({failure: new TypeError("bad input")}); return null`)
+	want = "==> text 1/2 <==\n" + `{"failure":{"name":"TypeError","message":"bad input"}}` + "\n==> text 2/2 <==\nnull"
+	if err != nil || got != want {
+		t.Fatalf("output = %q, error = %v; want %q", got, err, want)
 	}
 }
 
@@ -169,6 +186,10 @@ func TestCodemodeOutputCap(t *testing.T) {
 	}
 	if !strings.HasPrefix(got, "summary\n<console_output>\n") || !strings.HasSuffix(got, "[truncated at 2000 lines / 50KB]") || len(got) > 52*1024 {
 		t.Fatalf("console cap: len=%d", len(got))
+	}
+	got, err = runCodemode(t.Context(), `for (let i = 0; i < 3000; i++) text("")`)
+	if err != nil || !strings.HasSuffix(got, "[truncated at 2000 lines / 50KB]") || strings.Count(got, "\n") > 2000 {
+		t.Fatalf("text item cap: len=%d, error=%v", len(got), err)
 	}
 }
 

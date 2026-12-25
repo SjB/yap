@@ -21,7 +21,7 @@ const codemodeDescription = "Prefer codemode when one tool call determines the n
 	`Send {"code":"..."} with the body of an async JavaScript function. ` +
 	`Use await tools.read({path:"README.md"}) to get the tool's text. ` +
 	"Use Promise.all or Promise.allSettled for independent calls, and await work before returning. " +
-	"The return value and console output are sent back. Scripts cannot call codemode or subagent."
+	"Use text(value), return, or console.log() to send output back. Scripts cannot call codemode or subagent."
 
 const (
 	defaultCodemodeTimeout = 30 * time.Second
@@ -116,8 +116,9 @@ func runCodemode(parent context.Context, code string) (string, error) {
 	defer stopInterrupt()
 	stringify, _ := goja.AssertFunction(vm.Get("JSON").ToObject(vm).Get("stringify"))
 	toString, _ := goja.AssertFunction(vm.Get("String"))
-	var consoleOutput strings.Builder
-	if err := bindConsole(vm, stringify, &consoleOutput); err != nil {
+	var output codemodeOutput
+	formatOutput, err := bindCodemodeOutput(vm, &output)
+	if err != nil {
 		return "", err
 	}
 	var queue []codemodeCall
@@ -134,11 +135,11 @@ func runCodemode(parent context.Context, code string) (string, error) {
 	fail := func(err error) (string, error) {
 		switch ctx.Err() {
 		case context.DeadlineExceeded:
-			return "", fmt.Errorf("Script failed: deadline exceeded (%s)", timeout)
+			return output.render(), fmt.Errorf("Script failed: deadline exceeded (%s)", timeout)
 		case context.Canceled:
-			return "", fmt.Errorf("Script aborted: %w", ctx.Err())
+			return output.render(), fmt.Errorf("Script aborted: %w", ctx.Err())
 		}
-		return "", fmt.Errorf("Script failed: %w", err)
+		return output.render(), fmt.Errorf("Script failed: %w", err)
 	}
 	v, err := vm.RunProgram(prog)
 	if err != nil {
@@ -199,59 +200,143 @@ func runCodemode(parent context.Context, code string) (string, error) {
 		}
 		return fail(errors.New(message.String()))
 	}
-	text, err := formatCodemodeReturn(v, stringify)
-	if err != nil {
-		return fail(err)
-	}
-	if consoleOutput.Len() > 0 {
-		if text != "" {
-			text += "\n"
+	if !goja.IsUndefined(v) {
+		rendered, err := formatOutput(goja.Undefined(), v, vm.ToValue(true))
+		if err != nil {
+			return fail(err)
 		}
-		text += "<console_output>\n" + consoleOutput.String() + "</console_output>"
+		if !goja.IsUndefined(rendered) {
+			output.addText(rendered.String())
+		}
 	}
-	text, truncated := truncateHead(text)
-	if truncated {
-		text += "\n[truncated at 2000 lines / 50KB]"
-	}
-	return text, nil
+	return output.render(), nil
 }
 
-// Keep at most a result's worth of console text. The final output cap also
-// counts the enclosing console block and the script's return value.
-func bindConsole(vm *goja.Runtime, stringify goja.Callable, output *strings.Builder) error {
-	console := vm.NewObject()
-	appendText := func(s string) {
-		if room := utils.MaxBytes - output.Len(); room > 0 {
-			output.WriteString(utils.Cap(s, room))
+// Bound each stream while collecting it. Text takes precedence over console
+// at render time even if the console calls happened first.
+type codemodeOutput struct {
+	items            []string
+	textBytes        int
+	console          strings.Builder
+	textTruncated    bool
+	consoleTruncated bool
+}
+
+func (o *codemodeOutput) textFull() bool {
+	return o.textTruncated || len(o.items) >= utils.MaxLines || o.textBytes >= utils.MaxBytes
+}
+
+func (o *codemodeOutput) addText(s string) {
+	if o.textFull() {
+		o.textTruncated = true
+		return
+	}
+	clipped := utils.Cap(s, utils.MaxBytes-o.textBytes)
+	if len(clipped) != len(s) {
+		o.textTruncated = true
+		clipped = strings.Clone(clipped) // don't retain the full string backing the prefix
+	}
+	o.items = append(o.items, clipped)
+	o.textBytes += len(clipped)
+}
+
+func (o *codemodeOutput) addConsole(s string) {
+	if o.consoleTruncated {
+		return
+	}
+	clipped := utils.Cap(s, utils.MaxBytes-o.console.Len())
+	o.consoleTruncated = len(clipped) != len(s)
+	o.console.WriteString(clipped)
+}
+
+func (o *codemodeOutput) render() string {
+	var out strings.Builder
+	for i, item := range o.items {
+		if i > 0 {
+			out.WriteByte('\n')
+		}
+		if len(o.items) > 1 {
+			fmt.Fprintf(&out, "==> text %d/%d <==\n", i+1, len(o.items))
+		}
+		out.WriteString(item)
+	}
+	if o.console.Len() > 0 {
+		if len(o.items) > 0 {
+			out.WriteByte('\n')
+		}
+		out.WriteString("<console_output>\n")
+		out.WriteString(o.console.String())
+		if !o.consoleTruncated {
+			out.WriteString("</console_output>")
 		}
 	}
+	text, truncated := truncateHead(out.String())
+	if truncated || o.textTruncated || o.consoleTruncated {
+		text += "\n[truncated at 2000 lines / 50KB]"
+	}
+	return text
+}
+
+func bindCodemodeOutput(vm *goja.Runtime, output *codemodeOutput) (goja.Callable, error) {
+	// Keep PiG's Error formatting local to output. Tool arguments continue
+	// to use plain JSON.stringify with no replacer.
+	formatter, err := vm.RunString(`((stringify, toString, ErrorCtor, assign) => {
+      const errorReplacer = (_, value) => {
+        try {
+          if (value instanceof ErrorCtor)
+            return assign({name: toString(value.name), message: toString(value.message)}, value);
+        } catch {}
+        return value;
+      };
+      return (value, isReturn) => {
+        if (typeof value === "string") return value;
+        if (!isReturn && (value === null || typeof value !== "object" && typeof value !== "function"))
+          return toString(value);
+        const json = stringify(value, errorReplacer);
+        return json === undefined && !isReturn ? toString(value) : json;
+      };
+    })(JSON.stringify, String, Error, Object.assign)`)
+	if err != nil {
+		return nil, err
+	}
+	format, _ := goja.AssertFunction(formatter)
+	display := func(v goja.Value) string {
+		s, err := format(goja.Undefined(), v)
+		if err != nil {
+			panic(vm.NewTypeError(err.Error()))
+		}
+		return s.String()
+	}
+	if err := vm.Set("text", func(call goja.FunctionCall) goja.Value {
+		if output.textFull() {
+			output.textTruncated = true
+		} else {
+			output.addText(display(call.Argument(0)))
+		}
+		return goja.Undefined()
+	}); err != nil {
+		return nil, err
+	}
+	console := vm.NewObject()
 	log := func(call goja.FunctionCall) goja.Value {
 		for i, arg := range call.Arguments {
-			if output.Len() >= utils.MaxBytes {
+			if output.consoleTruncated || output.console.Len() >= utils.MaxBytes {
 				break
 			}
-			if i != 0 {
-				appendText(" ")
+			if i > 0 {
+				output.addConsole(" ")
 			}
-			if s, ok := arg.(goja.String); ok {
-				appendText(s.String())
-				continue
-			}
-			v, err := stringify(goja.Undefined(), arg)
-			if err != nil {
-				panic(vm.NewGoError(err))
-			}
-			appendText(v.String())
+			output.addConsole(display(arg))
 		}
-		appendText("\n")
+		output.addConsole("\n")
 		return goja.Undefined()
 	}
 	for _, name := range []string{"log", "info", "warn", "error", "debug"} {
 		if err := console.Set(name, log); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return vm.Set("console", console)
+	return format, vm.Set("console", console)
 }
 
 func bindTools(vm *goja.Runtime, bridge CodemodeBridge, stringify goja.Callable, enqueue func(codemodeCall) error) error {
@@ -294,18 +379,4 @@ func callArgs(call goja.FunctionCall, stringify goja.Callable) (json.RawMessage,
 		return nil, errors.New("invalid arguments: not JSON serializable")
 	}
 	return json.RawMessage(v.String()), nil
-}
-
-func formatCodemodeReturn(v goja.Value, stringify goja.Callable) (string, error) {
-	if goja.IsUndefined(v) || goja.IsNull(v) {
-		return "", nil
-	}
-	if s, ok := v.(goja.String); ok {
-		return s.String(), nil
-	}
-	value, err := stringify(goja.Undefined(), v)
-	if err != nil || goja.IsUndefined(value) {
-		return "", err
-	}
-	return value.String(), nil
 }
