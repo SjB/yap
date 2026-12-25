@@ -489,7 +489,8 @@ instructions. Their results fill those same regions independently; completion or
 never changes transcript order (R-async-stream).
 
 A codemode script is one region. Calls the script makes are internal and do not
-become regions; only the script's return value is the result (R-compiled-tools).
+become regions; the result contains only the script's output and any script
+error (R-compiled-tools).
 
 Result content policy: edit/write tools return short confirmations, read-like tools
 truncated content; pretty payloads (diffs) go in parse-excluded yap:ui subsections.
@@ -566,10 +567,12 @@ is absent from requests that do not offer it. When offered, the description
 recommends batching independent calls, chaining dependent calls, or filtering
 large intermediate results. Direct tools remain available for simple one-off calls.
 
-The argument is JSON `{"code":"..."}`, the body of an async function. Its
-`return` value is followed by any console output. `tools.<name>(args)` returns
-a promise for the tool's text. The script sees only the tools that are registered and permitted at its
-start, excluding `codemode` and `subagent`. Dispatch still rechecks permission
+The argument is JSON `{"code":"..."}`, the body of an async function. Text items
+from `text(value)` appear in order, followed by the `return` value and then
+any console output. A failed script keeps its partial output.
+`tools.<name>(args)` returns a promise for the tool's text. The script sees only
+the tools that are registered and permitted at its start, excluding `codemode`
+and `subagent`. Dispatch still rechecks permission
 and uses the direct call's guard, sandbox, and scrub. Nested calls become
 `codemode_call` audit events (R-audit-log), not buffer regions (R-tool-region).
 

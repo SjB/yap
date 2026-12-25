@@ -1387,7 +1387,8 @@ parent's context: progress is UI and liveness, never re-sent to the model.
 
 CODEMODE                                                     *yap-codemode*
 
-`codemode` runs a JavaScript script and returns its result and console output.
+`codemode` runs a JavaScript script and reports only its output, not the
+intermediate tool results.
 Enable it with `codemode = true` in `setup()`; the default is off, and while
 it is off the tool is not offered. If the session frontmatter has a `tools`
 allowlist, include `codemode` and the tools the script needs. The argument is
@@ -1399,6 +1400,11 @@ field is no longer accepted. For example: >
     ]);
     return results.map(text => text.split("\n")[0]);
 <
+Use `text(value)` to add a text item without ending the script. The `return`
+value is the final item; `console.log(...)` and other console levels appear
+in a separate block after those items. If a script fails, output already
+emitted is shown before the error. Output is capped at 2,000 lines / 50 KB.
+
 Calls resolve to tool text or reject with the tool error. Independent unguarded
 reads can overlap; other calls run serially. Await work before returning.
 Scripts see the registered tools permitted for the turn, except `codemode`
