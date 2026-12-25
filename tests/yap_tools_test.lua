@@ -20,7 +20,15 @@ vim.api.nvim_buf_set_lines(buf2, -1, -1, false, { "hi" })
 yap.send()
 th.wait_until(function()
   local text = th.lines(buf2)
-  return text:find("received-tools:ls,read", 1, true) ~= nil
+  return text:find("received-tools:ls,read codemode:off", 1, true) ~= nil
 end, "explicit allowlist did not reach the binary", 2000, 20)
 
-print("OK tools allowlist")
+yap.setup({ bin = th.ROOT .. "/tests/mock_tools.py", codemode = true })
+local buf3 = yap.new({ tools = { "read", "codemode" } })
+vim.api.nvim_buf_set_lines(buf3, -1, -1, false, { "batch two reads" })
+yap.send()
+th.wait_until(function()
+  return th.lines(buf3):find("received-tools:codemode,read codemode:on", 1, true) ~= nil
+end, "Code Mode opt-in did not reach the binary", 2000, 20)
+
+print("OK tool allowlist and Code Mode flag")
