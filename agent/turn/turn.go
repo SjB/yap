@@ -68,9 +68,7 @@ type Request struct {
 	// sessions. Set by the frontend from the live config; empty for a
 	// one-shot `yap send`.
 	SessionsDir string `json:"sessions_dir,omitempty"`
-	// Codemode offers the synchronous codemode tool for this turn. The Lua
-	// setup flag is the master switch: false omits the tool and its contract
-	// even when a session allowlist names it. Omitted for a one-shot send.
+	// Codemode is the master switch for offering the tool this turn.
 	Codemode bool `json:"codemode,omitempty"`
 }
 
@@ -476,10 +474,8 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	tools.SetNetworkGuard(cfg.NetworkGuard)
 	tools.SetCodemodeEnabled(req.Codemode)
 	defer tools.SetCodemodeEnabled(false)
-	tools.SetNestedCaller(func(name string, args json.RawMessage) (string, error) {
-		return callNested(name, args, req.Tools)
-	})
-	defer tools.SetNestedCaller(nil)
+	tools.SetCodemodeBridge(codemodeBridge(req.Tools))
+	defer tools.SetCodemodeBridge(tools.CodemodeBridge{})
 	utils.SetFrontendCwd(req.Cwd)
 	utils.SetAssetsBase(req.AssetsDir)
 	utils.SetCacheBase(req.CacheDir)

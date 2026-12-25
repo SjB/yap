@@ -2,10 +2,17 @@ package turn
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"boers.email/yap/agent/internal/testutil"
 	"boers.email/yap/agent/llm"
 	"boers.email/yap/agent/tools"
 	"boers.email/yap/agent/wire"
@@ -36,7 +43,7 @@ func TestProviderToolDefsCodemode(t *testing.T) {
 		if !strings.HasPrefix(tool.Description, "Prefer codemode when one tool call determines the next") {
 			t.Errorf("offered description should lead with usage guidance: %s", tool.Description)
 		}
-		for _, want := range []string{"Do not write await", "Use direct tools for simple one-off calls"} {
+		for _, want := range []string{"Promise.allSettled", "Use direct tools for simple one-off calls"} {
 			if !strings.Contains(tool.Description, want) {
 				t.Errorf("offered description missing %q: %s", want, tool.Description)
 			}
@@ -67,10 +74,96 @@ func TestProviderToolDefsCodemode(t *testing.T) {
 	}
 }
 
+func TestSendOffersAndRunsPiGTwoFileExample(t *testing.T) {
+	// Verbatim script from PiG 4bbcaf8, docs/site/docs/codemode.md.
+	code, err := os.ReadFile("testdata/pig-two-files.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	for name, text := range map[string]string{
+		"a.txt": "only-in-a\nsecond\nthird\n",
+		"b.txt": "only-in-b\nsecond\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	args, err := json.Marshal(map[string]string{"code": string(code)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requests := make(chan string, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		select {
+		case requests <- string(body):
+		default:
+			t.Error("too many model calls")
+		}
+		if strings.Contains(string(body), `"role":"tool"`) {
+			testutil.SSE(w, `{"choices":[{"delta":{"content":"done"}}]}`)
+			return
+		}
+		testutil.SSE(w, fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"code-1","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, args))
+	}))
+	defer srv.Close()
+	testutil.WriteConfigJSON(t, fmt.Sprintf(`{"providers":{"mock":{"base_url":%q}}}`, srv.URL+"/v1"))
+	var out, frames bytes.Buffer
+	old := wire.SetFrameWriter(&frames)
+	defer wire.SetFrameWriter(old)
+	request := `{"messages":[{"role":"user","content":"Batch two reads"}],"tools":["codemode","read"],"codemode":true}`
+	if err := Send("mock", "m1", strings.NewReader(request), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 2 {
+		t.Fatalf("expected request and tool result; got %d requests: %s", len(requests), out.String())
+	}
+	if first := <-requests; !strings.Contains(first, `"name":"codemode"`) || !strings.Contains(first, `"required":["code"]`) {
+		t.Fatalf("model did not receive the Code Mode schema: %s", first)
+	}
+	var second struct {
+		Messages []struct{ Role, Content string }
+	}
+	if err := json.Unmarshal([]byte(<-requests), &second); err != nil {
+		t.Fatal(err)
+	}
+	var results []string
+	for _, msg := range second.Messages {
+		if msg.Role == "tool" {
+			results = append(results, msg.Content)
+		}
+	}
+	want := "{\"a\":3,\"b\":2,\"total\":5}\n<console_output>\nreading both files in one script\n</console_output>"
+	if len(results) != 1 || !strings.Contains(results[0], want) || strings.Contains(results[0], "only-in-") {
+		t.Fatalf("expected only the PiG example's summary and console output, got %q", results)
+	}
+	if got := strings.Count(out.String(), "\n<!-- /yap:tool -->\n"); got != 1 {
+		t.Fatalf("expected one region, got %d: %s", got, out.String())
+	}
+	if got := strings.Count(frames.String(), `"type":"codemode_call"`); got != 2 {
+		t.Fatalf("expected two nested audit events, got %d: %s", got, frames.String())
+	}
+}
+
+func TestCodemodeBridgeExposesOnlyCallableTools(t *testing.T) {
+	allowed := []string{"codemode", "subagent", "read", "missing_test_tool"}
+	names := codemodeBridge(&allowed).Names()
+	if len(names) != 1 || names[0] != "read" {
+		t.Fatalf("script-visible tools: %v; want [read]", names)
+	}
+}
+
 func TestCallToolRefusesDisabledCodemode(t *testing.T) {
 	tools.SetCodemodeEnabled(false)
 	t.Cleanup(func() { tools.SetCodemodeEnabled(false) })
-	got := callTool(llm.ToolCall{Name: "codemode", Input: json.RawMessage(`{"source":"return 1"}`)}, nil)
+	got := callTool(llm.ToolCall{Name: "codemode", Input: json.RawMessage(`{"code":"return 1"}`)}, nil)
 	if !strings.HasPrefix(got.result, "error: codemode is disabled") {
 		t.Fatalf("call: %q", got.result)
 	}
@@ -98,7 +191,7 @@ func TestCallNestedGatesAndAudits(t *testing.T) {
 		wire.ApprovalReplies = oldReplies
 	})
 
-	got, err := callNested("codemode_probe", json.RawMessage(`{}`), nil)
+	got, err := callNested(context.Background(), "codemode_probe", json.RawMessage(`{}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,17 +208,17 @@ func TestCallNestedGatesAndAudits(t *testing.T) {
 
 	frames.Reset()
 	only := []string{"read"}
-	if _, err := callNested("codemode_probe", json.RawMessage(`{}`), &only); err == nil || !strings.Contains(err.Error(), "unknown tool") {
+	if _, err := callNested(context.Background(), "codemode_probe", json.RawMessage(`{}`), &only); err == nil || !strings.Contains(err.Error(), "unknown tool") {
 		t.Fatalf("allowlist: %v", err)
 	}
-	if _, err := callNested("codemode", json.RawMessage(`{"source":"return 1"}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call codemode") {
+	if _, err := callNested(context.Background(), "codemode", json.RawMessage(`{"code":"return 1"}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call codemode") {
 		t.Fatalf("recursion: %v", err)
 	}
-	if _, err := callNested("subagent", json.RawMessage(`{"system":"s","task":"t","tools":["read"]}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call subagent") {
+	if _, err := callNested(context.Background(), "subagent", json.RawMessage(`{"system":"s","task":"t","tools":["read"]}`), nil); err == nil || !strings.Contains(err.Error(), "cannot call subagent") {
 		t.Fatalf("subagent: %v", err)
 	}
-	if _, err := callNested("bash", json.RawMessage(`{"command":"ssh host uptime"}`), nil); err == nil || !strings.Contains(err.Error(), "approval requires yap serve") {
-		t.Fatalf("guard: %v", err)
+	if _, err := callNested(context.Background(), "read", json.RawMessage(`{"path":"~/.ssh/id_ed25519"}`), nil); err == nil || !strings.Contains(err.Error(), "approval requires yap serve") {
+		t.Fatalf("guard for PiG read path: %v", err)
 	}
 	if strings.Contains(frames.String(), `"type":"tool_call"`) {
 		t.Fatalf("nested refusal emitted tool_call: %s", frames.String())

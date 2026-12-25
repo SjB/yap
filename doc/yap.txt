@@ -74,9 +74,8 @@ send and is not written into the session.
 (`~/.config/yap/`). A leading `~` resolves to your home directory; an absolute
 path is used verbatim.
 
-`codemode` defaults to false. Set it to true to offer the synchronous
-JavaScript tool (|yap-codemode|). While it is false, the tool and its
-contract are not sent.
+`codemode` defaults to false. Set it to true to offer the JavaScript tool
+(|yap-codemode|). While it is false, the tool and its contract are not sent.
 
 `notify_done` defaults to true and notifies when a successful turn completes
 in a hidden buffer, except children reporting to a running parent or sessions
@@ -1409,7 +1408,7 @@ approval rules that sit in front of them (|yap-guard-gate|).
   models         List provider/model combos and their prices.
   close_session  Close the session buffer (and its notes/tail drawers)
                 once the turn has finished.
-  codemode       Run a synchronous JavaScript script that calls the other
+  codemode       Run an async JavaScript script that calls the other
                 tools. Off unless |yap-codemode| is enabled.
 
 Configured MCP servers (see the `mcp` block in |yap-configuration|) add their
@@ -1450,18 +1449,25 @@ parent's context: progress is UI and liveness, never re-sent to the model.
 
 CODEMODE                                                     *yap-codemode*
 
-`codemode` runs a JavaScript script and returns only that script's result.
+`codemode` runs a JavaScript script and returns its result and console output.
 Enable it with `codemode = true` in `setup()`; the default is off, and while
-it is off the tool is not offered. The argument is JSON with one field,
-`source`, the body of a synchronous function. `return` ends the script.
-`tools.read({path: "README.md"})` returns the file text. It is not a promise.
-Do not write `await`, `async`, `Promise`, or `Promise.all`: the script is
-rejected before it runs. Call tools one after another. A script cannot call
-`codemode` or `subagent`. Calls inside the script use the same allowlist,
-guard, and sandbox as a direct call, and they do not become their own tool
-regions. The script stops after 30 seconds. A blocking `bash` or `fetch` call
-keeps its own timeout and is not cancelled until it returns. There is no
-parallel fan-out, decision model, or saved store.
+it is off the tool is not offered. If the session frontmatter has a `tools`
+allowlist, include `codemode` and the tools the script needs. The argument is
+JSON with one field, `code`, the body of an async function. The older `source`
+field is no longer accepted. For example: >
+    const results = await Promise.all([
+      tools.read({path: "README.md"}),
+      tools.read({path: "AGENTS.md"}),
+    ]);
+    return results.map(text => text.split("\n")[0]);
+<
+Calls resolve to tool text or reject with the tool error. Independent unguarded
+reads can overlap; other calls run serially. Await work before returning.
+Scripts see the registered tools permitted for the turn, except `codemode`
+and `subagent`. Nested calls use the same guard and sandbox as direct calls,
+and do not become separate tool regions. The 30-second deadline stops the
+script, but Yap still waits for already-running tools to finish. There is no
+late-bound tool discovery or persistent script state.
 
 ==============================================================================
 13. LANGUAGE SERVER                                            *yap-lsp*
