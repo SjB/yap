@@ -5,12 +5,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"boers.email/yap/agent/safety"
 	"boers.email/yap/agent/utils"
@@ -63,6 +65,30 @@ func RunStreamed(name, command string, cmd *exec.Cmd, timeout time.Duration) (te
 
 // RunStreamedOutcome also reports typed execution status without inspecting output.
 func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Duration, outcome **ToolOutcome) (text string, exitCode int, err error) {
+	return RunStreamedResult(TurnContext(), name, command, cmd, timeout, outcome, nil)
+}
+
+// StreamResult is the command output window used by Code Mode. It excludes
+// the human-readable decorations applied to the direct tool result.
+type StreamResult struct {
+	Output          string  `json:"output"`
+	Truncated       bool    `json:"truncated"`
+	FullOutputPath  string  `json:"full_output_path,omitempty"`
+	FullOutputError string  `json:"full_output_error,omitempty"`
+	ExitCode        int     `json:"exit_code"`
+	WallTimeSeconds float64 `json:"wall_time_seconds"`
+}
+
+const maxStreamResultOutput = 1 << 20
+
+// RunStreamedResult optionally captures structured output from the same process log.
+func RunStreamedResult(ctx context.Context, name, command string, cmd *exec.Cmd, timeout time.Duration, outcome **ToolOutcome, result *StreamResult) (text string, exitCode int, err error) {
+	if err := ctx.Err(); err != nil {
+		return "", -1, err
+	}
+	if result != nil {
+		*result = StreamResult{}
+	}
 	if outcome != nil {
 		*outcome = nil
 		defer func() {
@@ -101,13 +127,13 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 
 	if err := cmd.Start(); err != nil {
 		_ = pr.Close()
-		_ = pw.Close() // no-op if Start already closed the child copy
+		_ = pw.Close()
 		_ = out.Close()
 		_ = os.Remove(outPath)
 		return "", -1, err
 	}
-	// Start closes the parent's copy of pw; only the child and its
-	// descendants hold it now.
+	// Close our write end so EOF arrives when the child closes its copies.
+	_ = pw.Close()
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
@@ -122,7 +148,9 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 	// drives it (not the output) so a quiet command still reports elapsed time.
 	start := time.Now()
 	stop := make(chan struct{})
+	progressDone := make(chan struct{})
 	go func() {
+		defer close(progressDone)
 		t := time.NewTicker(progressInterval)
 		defer t.Stop()
 		for {
@@ -149,7 +177,7 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 	cancelled := false
 	select {
 	case err = <-done:
-	case <-TurnContext().Done():
+	case <-ctx.Done():
 		cancelled = true
 		_ = syscall.Kill(-pgid, syscall.SIGKILL) // the whole tree
 		err = <-done
@@ -158,15 +186,13 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 		_ = syscall.Kill(-pgid, syscall.SIGKILL) // the whole tree
 		err = <-done
 	}
-	// Stop the reader now that the direct child is gone, without waiting for
-	// a background grandchild to close its inherited stdout. A deadline in the
-	// past returns the already-buffered bytes and then a timeout, so the
-	// goroutine drains the child's real output and exits (EOF already did this
-	// on the common path where no daemon holds the pipe).
-	_ = pr.SetReadDeadline(time.Now())
+	// Let the reader drain buffered bytes even if it has not reached its next
+	// Read yet. Bound the wait if a descendant is still holding the pipe open.
+	_ = pr.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	<-readDone
 	writer.flush()
-	close(stop) // no progress frames after tool_end
+	close(stop)
+	<-progressDone // no progress frames after tool_end
 	// Let the Lua side drain the final bytes before an untruncated log is
 	// removed; deleting it here raced the drain.
 	var size int64
@@ -174,12 +200,16 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 		size = st.Size()
 	}
 	text, truncated := readToolTail(outPath, size)
-	EmitEvent(map[string]any{"type": "tool_end", "name": name, "log": outPath, "truncated": truncated})
+	if result != nil && !cancelled {
+		result.WallTimeSeconds = math.Round(time.Since(start).Seconds()*10) / 10
+		result.capture(out, size)
+	}
+	EmitEvent(map[string]any{"type": "tool_end", "name": name, "log": outPath, "truncated": truncated || result != nil && result.FullOutputPath != ""})
 
 	if cancelled {
 		// The turn was cancelled: the tail gets its final bytes and the log
 		// is cleaned up, but the result is moot (the model will not see it).
-		return "", -1, context.Canceled
+		return "", -1, ctx.Err()
 	}
 
 	exit := 0
@@ -190,6 +220,9 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 		return "", -1, fmt.Errorf("run: %w", err)
 	}
 
+	if result != nil {
+		result.ExitCode = exit
+	}
 	if truncated {
 		text = fmt.Sprintf("[truncated: showing tail; full output (%d bytes) at %s]\n%s", size, outPath, text)
 	}
@@ -211,6 +244,43 @@ func RunStreamedOutcome(name, command string, cmd *exec.Cmd, timeout time.Durati
 		}
 	}
 	return text, exit, nil
+}
+
+// Capture before tool_end: the frontend can remove unreferenced logs then.
+func (r *StreamResult) capture(file *os.File, size int64) {
+	r.Truncated = size > maxStreamResultOutput
+	if !r.Truncated {
+		p := make([]byte, int(size))
+		n, err := file.ReadAt(p, 0)
+		r.Output = string(p[:n])
+		if err != nil {
+			r.FullOutputError = err.Error()
+		}
+		return
+	}
+	half := maxStreamResultOutput / 2
+	head, tail := make([]byte, half), make([]byte, half)
+	n, headErr := file.ReadAt(head, 0)
+	m, tailErr := file.ReadAt(tail, size-int64(half))
+	// Exclude code points split by the two cuts.
+	if n > 0 {
+		last := n - 1
+		for last > 0 && !utf8.RuneStart(head[last]) {
+			last--
+		}
+		if !utf8.FullRune(head[last:n]) {
+			n = last
+		}
+	}
+	first := 0
+	for first < m && !utf8.RuneStart(tail[first]) {
+		first++
+	}
+	r.Output = fmt.Sprintf("%s\n\n[... %d bytes omitted ...]\n\n%s", head[:n], size-int64(n+m-first), tail[first:m])
+	r.FullOutputPath = file.Name()
+	if headErr != nil || tailErr != nil {
+		r.FullOutputError = fmt.Sprintf("could not capture output window: %v, %v", headErr, tailErr)
+	}
 }
 
 // plainOutputWriter removes terminal styling and keeps only the final version

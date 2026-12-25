@@ -37,7 +37,8 @@ func TestSandboxFinalOutcome(t *testing.T) {
 				return cmd
 			}
 			var outcome *wire.ToolOutcome
-			text, err := runSandboxed(tc.command, dir, build, 30*time.Millisecond, &outcome)
+			var result wire.StreamResult
+			text, err := runSandboxed(t.Context(), tc.command, dir, build, 30*time.Millisecond, &outcome, &result)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -50,6 +51,12 @@ func TestSandboxFinalOutcome(t *testing.T) {
 			}
 			if tc.want == "exit" && (outcome.Code == nil || *outcome.Code != 6) {
 				t.Fatalf("wrong final code: %+v", outcome)
+			}
+			if tc.approved && (strings.Contains(result.Output, "Read-only file system") || tc.want != "timeout" && result.Output != "final") {
+				t.Fatalf("incorrect structured retry output: %+v", result)
+			}
+			if tc.want == "exit" && result.ExitCode != 6 || !tc.approved && result.ExitCode != 1 {
+				t.Fatalf("incorrect structured exit code: %+v", result)
 			}
 			if tc.approved && strings.Contains(text, "Read-only file system") {
 				t.Fatalf("first attempt leaked: %s", text)
