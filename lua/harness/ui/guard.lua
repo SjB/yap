@@ -83,7 +83,14 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 view.link(HL.command, "Title")
 view.link(HL.prompt, "Comment")
 view.link(HL.section, "Title")
-vim.api.nvim_set_hl(0, HL.visible, { underline = true, default = true })
+local function visibility_highlight()
+  vim.api.nvim_set_hl(0, HL.visible, { underline = true, default = true })
+end
+visibility_highlight()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("YapGuardVisibilityHighlight", { clear = true }),
+  callback = visibility_highlight,
+})
 
 -- The shortcut line uses bold keys and theme-native labels. It lives in the window's statusline so
 -- it cannot scroll out of view; when the window-local statusline is not drawn

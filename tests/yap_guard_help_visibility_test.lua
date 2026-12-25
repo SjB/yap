@@ -161,6 +161,12 @@ vim.api.nvim_win_close(second_transcript, true)
 vim.api.nvim_win_set_buf(editing, child)
 visibility(false, true, false)
 
+-- A real colourscheme reset must retain the visibility underline.
+vim.cmd("colorscheme default")
+local visible_hl = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
+assert(visible_hl.underline, "colourscheme reset cleared the visibility underline")
+visibility(false, true, false)
+
 -- A parent's inherited approval status must not inherit the child's visibility.
 state.pending_approvals[child] = { id = "visible-child", tool = "bash", command = '{"command":"echo child"}' }
 guard.touch()
