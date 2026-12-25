@@ -170,7 +170,13 @@ func availableTools(allowed *[]string) string {
 func runTool(tool *tools.Tool, call llm.ToolCall) taskResult {
 	result, ui, outcome, err := tool.RunOutcome(call.Input)
 	if err != nil {
-		result, ui = "error: "+err.Error(), ""
+		if call.Name == "codemode" && result != "" {
+			// A failed script can still have emitted text and console output.
+			result += "\n\nScript error:\n" + err.Error()
+		} else {
+			result = "error: " + err.Error()
+		}
+		ui = ""
 		if outcome == nil {
 			outcome = wire.AbnormalOutcome("error")
 		}
