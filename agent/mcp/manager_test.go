@@ -413,6 +413,15 @@ func TestManagerLazyServerFor(t *testing.T) {
 	if _, ok := m.LazyServerFor("mcp_a_nope"); ok {
 		t.Fatal("unknown tool reported a loader")
 	}
+	if pending := m.PendingTools(); len(pending) != 1 || pending[0].Name != "mcp_a_search" || pending[0].LocalName != "search" || pending[0].Server != "a" {
+		t.Fatalf("pending tools = %+v; want only a's lazy search definition", pending)
+	}
+	if _, err := m.Activate("a"); err != nil {
+		t.Fatal(err)
+	}
+	if pending := m.PendingTools(); len(pending) != 0 {
+		t.Fatalf("activated tools still pending: %+v", pending)
+	}
 }
 
 func TestLoaderDescriptionListsCallableNames(t *testing.T) {

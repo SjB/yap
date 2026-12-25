@@ -233,6 +233,21 @@ func (m *Manager) toolsLocked(name string) []Tool {
 	return out
 }
 
+// PendingTools returns cached definitions for inactive lazy servers, without
+// activating them. Only the winning owner of each public tool is included.
+func (m *Manager) PendingTools() []Tool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Tool
+	for _, name := range slices.Sorted(maps.Keys(m.servers)) {
+		s := m.servers[name]
+		if s.cfg.Lazy && !s.active {
+			out = append(out, m.toolsLocked(name)...)
+		}
+	}
+	return out
+}
+
 // Activate exposes a lazy server's definitions for this connection's lifetime.
 // Registration still validates schemas; callers must report registration errors.
 // Repeated activation returns the same definitions.

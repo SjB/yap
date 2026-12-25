@@ -578,13 +578,14 @@ normalized text. Bash scripts get merged output and typed exit status from
 that same execution log, including non-zero exits. They get a bounded 1 MiB
 head/tail window (plus a marker and full log path on truncation); direct Bash
 calls still return the display tail. Bash runs under the script context and
-rejects on timeout. The script sees only
-the tools that are registered and permitted at its start, excluding `codemode`
-and `subagent`. `ALL_TOOLS`, `api()`, `searchTools()`, `describeTool()` and
-`describeNamespace()` use that same snapshot; discovery does not activate lazy
-MCP servers. Script aliases map to original registry names, which remain the
-keys for authorization and auditing. Dispatch still rechecks permission and
-uses the direct call's guard, sandbox, and scrub. Nested calls become
+rejects on timeout. The script sees tools permitted at its start, including
+cached definitions from lazy MCP servers, but not `codemode` or `subagent`.
+`ALL_TOOLS`, `api()`, `searchTools()`, `describeTool()` and
+`describeNamespace()` use that same snapshot. Discovery neither activates a
+server nor registers its definitions for the model. A permitted call activates
+the server on demand after the guard passes. Script aliases map to original
+registry names, which remain the keys for authorization and auditing. Dispatch
+still rechecks permission and uses the direct call's guard, sandbox, and scrub. Nested calls become
 `codemode_call` audit events (R-audit-log), not buffer regions (R-tool-region).
 
 Independent unguarded reads may overlap, up to four at a time; other calls run
@@ -593,7 +594,7 @@ approval prompts. The bridge bounds the number of pending calls and discards
 queued work when the script settles. The 30-second deadline stops JavaScript
 and prevents queued calls from starting; calls already running are joined and
 may still need their own tool timeout. Returned text uses the shared 2,000-line /
-50 KB cap. Goja has no VM heap cap. No late-bound tool loading or persistent script state is provided.
+50 KB cap. Goja has no VM heap cap. No persistent script state is provided.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session

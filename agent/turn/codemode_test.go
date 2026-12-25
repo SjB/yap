@@ -163,7 +163,7 @@ func TestCodemodeBridgeExposesOnlyCallableTools(t *testing.T) {
 	}
 }
 
-func TestCodemodeDiscoversAndCallsMCPAlias(t *testing.T) {
+func TestCodemodeDiscoversAndActivatesLazyMCPAlias(t *testing.T) {
 	const name = "mcp_dev-radius_search"
 	fm := useLazyServer(t, mcp.Tool{
 		Name: name, Server: "dev-radius", LocalName: "search",
@@ -184,11 +184,20 @@ func TestCodemodeDiscoversAndCallsMCPAlias(t *testing.T) {
 		}
 		return callTool(llm.ToolCall{Name: "codemode", Input: args}, &allowed).result
 	}
-	if got := invoke(`return await describeNamespace("dev-radius") === undefined`); got != "true" || fm.active {
-		t.Fatalf("discovery must not activate a lazy server: result=%q, active=%t", got, fm.active)
+	if got := invoke(`
+		const ns = await describeNamespace("dev-radius");
+		if ("mcp_a_search" in tools || await describeTool("mcp_a_search") !== undefined) throw new Error("disallowed tool exposed");
+		try { tools.mcp__dev_radius__unknown({}); } catch (_) {}
+		tools.mcp__dev_radius__search({query: "not awaited"});
+		return ns.tools;
+	`); got != `["mcp__dev_radius__search"]` || fm.active || fm.calls != 0 {
+		t.Fatalf("discovery and unawaited calls must not activate a lazy server: result=%q, active=%t, calls=%d", got, fm.active, fm.calls)
 	}
-	if err := autoactivateMCP(name); err != nil {
-		t.Fatal(err)
+	if _, ok := tools.Get(name); ok {
+		t.Fatal("discovery registered a direct tool")
+	}
+	if _, _, err := callNested(context.Background(), "mcp_a_search", json.RawMessage(`{"q":"denied"}`), &allowed); err == nil || fm.active {
+		t.Fatalf("disallowed call must not activate: err=%v, active=%t", err, fm.active)
 	}
 	var frames bytes.Buffer
 	old := wire.SetFrameWriter(&frames)
@@ -212,9 +221,12 @@ func TestCodemodeDiscoversAndCallsMCPAlias(t *testing.T) {
 		await tools[alias]({query: "flat"});
 		return await tools.mcp.dev_radius.search({query: "nested"});
 	`)
-	if !strings.Contains(got, "answer") || strings.HasPrefix(got, "error:") || fm.calls != 2 ||
+	if !strings.Contains(got, "answer") || strings.HasPrefix(got, "error:") || fm.calls != 2 || fm.activations != 1 ||
 		strings.Count(frames.String(), `"name":"`+name+`"`) != 2 {
-		t.Fatalf("result=%q, calls=%d, audit=%s", got, fm.calls, frames.String())
+		t.Fatalf("result=%q, calls=%d, activations=%d, audit=%s", got, fm.calls, fm.activations, frames.String())
+	}
+	if _, ok := tools.Get(name); !ok {
+		t.Fatal("first call did not register the activated tool")
 	}
 }
 
