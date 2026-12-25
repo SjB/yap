@@ -461,7 +461,7 @@ function M.setup(opts)
   if M.config.keymaps.guard ~= "" then
     vim.keymap.set("n", M.config.keymaps.guard, function()
       guard.toggle()
-    end, { silent = true, desc = "yap: guard board" })
+    end, { silent = true, desc = "yap: Board" })
   end
 
   -- The right-click popup menu is global too (menus have no buffer scope);

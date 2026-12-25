@@ -487,7 +487,7 @@ function M.scratch_toggle(buf, anchor)
     if cfg.keymaps.guard ~= "" then
       vim.keymap.set("n", cfg.keymaps.guard, function()
         require("harness.ui.guard").toggle()
-      end, { buf = scratch, silent = true, desc = "yap: guard board" })
+      end, { buf = scratch, silent = true, desc = "yap: Board" })
     end
     if cfg.keymaps.insert ~= "" then
       local insert_template = function()

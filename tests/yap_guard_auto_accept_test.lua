@@ -35,7 +35,7 @@ state.pending_approvals[chat] = {
 
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board):match("^Yap Guard"), "guard board did not open")
+assert(vim.fn.bufname(board):match("^Yap Board"), "guard board did not open")
 -- The description and the counts ride the window chrome, so the board window carries a
 -- guard winbar and the shortcut line as its statusline.
 local board_win = vim.api.nvim_get_current_win()

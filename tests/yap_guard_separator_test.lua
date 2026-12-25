@@ -24,7 +24,7 @@ park(b, "p2", "write", { path = "~/.ssh/id_rsa" }, "writes a secret path", 2)
 
 guard.toggle(a)
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board):match("^Yap Guard"), "board did not open")
+assert(vim.fn.bufname(board):match("^Yap Board"), "board did not open")
 
 local lines = vim.api.nvim_buf_get_lines(board, 0, -1, false)
 

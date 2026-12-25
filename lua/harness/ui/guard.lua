@@ -12,7 +12,7 @@ local function harness()
   return require("harness")
 end
 
-local BOARD_NAME = "Yap Guard"
+local BOARD_NAME = "Yap Board"
 local MAX_HISTORY_ROWS = 30 -- cap the settled-history list
 
 -- Highlight groups: structure is colored, content stays default. Linked
@@ -434,6 +434,8 @@ local function render(board)
   local width = (win and vim.api.nvim_win_get_width(win) or vim.o.columns)
   local glyphs = require("harness.ui.picker").glyphs()
   local name_width, status_width, activity_width, time_width = 0, 0, 0, 0
+  local target_win = require("harness.session.sessions").inspection_window()
+  local target_buf = target_win and vim.api.nvim_win_get_buf(target_win)
   local visible = {}
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if vim.api.nvim_win_get_config(win).relative == "" then
@@ -479,6 +481,7 @@ local function render(board)
     name_width = math.max(
       name_width,
       vim.fn.strdisplaywidth(node.display_title)
+        + (target_buf and node.buf == target_buf and 2 or 0)
         + (node.depth + group_depth) * 3
         + 2
         + (node.depth > 0 and vim.fn.strdisplaywidth(node.state_text) or 0)
@@ -549,7 +552,13 @@ local function render(board)
       or node.status == "running" and "DiagnosticInfo"
       or (node.status == "done" or node.status == "waiting") and HL.granted
       or HL.meta
-    local title_cell = cell
+    local targeted = target_buf and node.buf == target_buf
+    local function title_cell(text, size)
+      if targeted then
+        text = view.truncate_display(text, math.max(1, size - 2)) .. " ○"
+      end
+      return cell(text, size)
+    end
     local summary
     if parent_key then
       local prefix = branch .. " "
@@ -579,6 +588,9 @@ local function render(board)
       local title = summary[#summary]
       local prefix = not parent_key and title.text:match("^%b[]%s+") or ""
       local description = title.text:sub(#prefix + 1):match("^(.-)%s*$")
+      if targeted then
+        description = description:gsub(" ○$", "")
+      end
       summary[#summary] = { text = prefix, hl = title.hl }
       summary[#summary + 1] = { text = description, hl = { title.hl, HL.visible } }
       summary[#summary + 1] = { text = title.text:sub(#prefix + #description + 1), hl = title.hl }
@@ -712,10 +724,10 @@ function M.winbar()
   local row = board and board.rows and win and board.rows[vim.api.nvim_win_get_cursor(win)[1]]
   owner = row and row.owner or owner
   if not vim.api.nvim_buf_is_valid(owner) then
-    return bar.segment("Yap Guard", BAR.title)
+    return bar.segment("Yap Board", BAR.title)
   end
-  local left_text = "Yap Guard"
-  local left = bar.segment("Yap Guard ", BAR.title)
+  local left_text = "Yap Board"
+  local left = bar.segment("Yap Board ", BAR.title)
   local parked_count = vim.tbl_count(state.pending_approvals)
   local right, right_text = {}, {}
   if parked_count > 0 then
@@ -782,7 +794,7 @@ local function install_keymaps(owner, board)
   local cfg = harness().config
   vim.keymap.set("n", "q", function()
     M.toggle()
-  end, { buf = buf, silent = true, desc = "yap: close guard board" })
+  end, { buf = buf, silent = true, desc = "yap: close board" })
   if cfg.keymaps.live ~= "" then
     vim.keymap.set("n", cfg.keymaps.live, function()
       harness().live()
@@ -791,12 +803,12 @@ local function install_keymaps(owner, board)
   if cfg.keymaps.guard ~= "" then
     vim.keymap.set("n", cfg.keymaps.guard, function()
       M.toggle()
-    end, { buf = buf, silent = true, desc = "yap: guard board" })
+    end, { buf = buf, silent = true, desc = "yap: board" })
   end
 
   vim.keymap.set("n", "?", function()
     vim.cmd.help("yap-guard-shortcuts")
-  end, { buf = buf, silent = true, desc = "yap: guard documentation" })
+  end, { buf = buf, silent = true, desc = "yap: board documentation" })
 
   local function toggle_fold()
     local row = board.rows[vim.api.nvim_win_get_cursor(0)[1]]
@@ -829,7 +841,7 @@ local function install_keymaps(owner, board)
     M.touch(owner)
   end
   for _, key in ipairs({ "za", "<Tab>" }) do
-    vim.keymap.set("n", key, toggle_fold, { buf = buf, silent = true, desc = "yap: toggle guard entry" })
+    vim.keymap.set("n", key, toggle_fold, { buf = buf, silent = true, desc = "yap: toggle board entry" })
   end
   local function jump(lines, backwards)
     local cur = vim.api.nvim_win_get_cursor(0)[1]
@@ -849,7 +861,7 @@ local function install_keymaps(owner, board)
   for key, backwards in pairs({ ["]a"] = false, ["[a"] = true, ["]r"] = false, ["[r"] = true }) do
     vim.keymap.set("n", key, function()
       jump(key:sub(2) == "a" and board.approval_lines or board.root_lines, backwards)
-    end, { buf = buf, silent = true, desc = "yap: next guard entry" })
+    end, { buf = buf, silent = true, desc = "yap: next board entry" })
   end
 
   local function act(action, session)
@@ -896,9 +908,9 @@ local function install_keymaps(owner, board)
     end),
     { buf = buf, silent = true, desc = "yap: selected session output" }
   )
-  vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve guard row" })
-  vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny guard row" })
-  vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect guard row" })
+  vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve board row" })
+  vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny board row" })
+  vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect board row" })
   vim.keymap.set(
     "n",
     "<CR>",
@@ -950,15 +962,22 @@ local function sync_timer()
     timer:stop()
   end
 end
-vim.api.nvim_create_autocmd(
-  { "BufWinEnter", "BufWinLeave", "BufDelete", "BufUnload", "WinClosed", "WinResized", "TabEnter" },
-  {
-    group = vim.api.nvim_create_augroup("YapGuardRefresh", { clear = true }),
-    callback = function()
-      M.request_refresh()
-    end,
-  }
-)
+vim.api.nvim_create_autocmd({
+  "WinEnter",
+  "BufEnter",
+  "BufWinEnter",
+  "BufWinLeave",
+  "BufDelete",
+  "BufUnload",
+  "WinClosed",
+  "WinResized",
+  "TabEnter",
+}, {
+  group = vim.api.nvim_create_augroup("YapGuardRefresh", { clear = true }),
+  callback = function()
+    M.request_refresh()
+  end,
+})
 
 local refresh_pending = false
 function M.request_refresh()
@@ -973,7 +992,7 @@ function M.request_refresh()
   end)
 end
 
---- Toggle Guard from a session or any editing buffer.
+--- Toggle Board from a session or any editing buffer.
 function M.toggle(buf)
   local tab = vim.api.nvim_get_current_tabpage()
   for candidate, existing in pairs(boards) do

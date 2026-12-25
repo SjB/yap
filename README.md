@@ -150,13 +150,21 @@ and MCP setup.
 | `<leader>j` | Open the scratch buffer to steer or queue.           |
 | `<leader>m` | Change this session's model.                        |
 | `<leader>t` | Open the live tool tail.                            |
-| `<leader>g` | Open or close the current session's guard board.     |
+| `<leader>g` | Open or close Yap Board.                            |
 | `+` / `g+`  | Pick a saved session in this project / all projects. |
 | `<C-Enter>` | Pick a template.                                    |
 
 In scratch, `<C-Enter>` inserts template text at the cursor without sending.
 All shortcuts are configurable through `setup({ keymaps = ... })`.
 See `:help yap-keymaps` for the full set.
+
+Yap Board (`<leader>g`) shows sessions, subagents, activity and approvals.
+Underlined descriptions mark transcripts visible in the current tab. A `○`
+after the description marks the transcript in the remembered editing window
+that Enter will reuse, even while you navigate Board. Status icons keep showing
+session state. See `:help yap-board` for navigation and approvals. Guard still
+names the safety mechanism; the `guard()` API and `keymaps.guard` setting
+keep their existing names.
 
 ## Display
 

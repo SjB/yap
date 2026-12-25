@@ -4,7 +4,7 @@ local menu = require("harness.ui.menu")
 
 -- The session verbs are flat normal-mode items, hidden by default. menu_info
 -- keys by display name (no accelerator, plain spaces).
-local want = { "Send", "Stop", "Scratch", "Guard Board", "Live Tool Output" }
+local want = { "Send", "Stop", "Scratch", "Board", "Live Tool Output" }
 for _, name in ipairs(want) do
   local info = vim.fn.menu_info("PopUp." .. name)
   assert(info and info.modes == "n", "missing or wrong-mode verb: " .. name)

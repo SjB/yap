@@ -291,7 +291,7 @@ closed or orphaned. Standalone agent roles are ordinary conversations. Child
 transcripts remain accessible through their parent's tool results and by file path.
 Rows show title and relative age, with no live status, elapsed time, turn counts or
 subagent counts. They sort by last activity (`updated_at`, then `created_at`, then
-file mtime), using path order to break ties, independent of buffer state. Guard owns
+file mtime), using path order to break ties, independent of buffer state. Board owns
 live supervision. A
 blank session is listed while loaded and hidden once unloaded unless it has a prompt, a
 completed turn, a description or a renamed transcript; `kind: eval` records stay hidden
@@ -594,7 +594,7 @@ match was already approved, so it runs unsandboxed without prompting twice. read
 edit, search and sessions reads pause before touching a secret path (~/.ssh, ~/.gnupg, ~/.aws,
 ~/.config/sops, /etc/ssh, /run/agenix, /run/agenix.d, /etc/agenix).
 
-Rules are declared in the tool's own file via `Gate`; `yap guard`, the guard board and
+Rules are declared in the tool's own file via `Gate`; `yap guard`, the Board and
 `tools.Match` → `safety.MatchRules` all read that one registry, walking it in
 declaration order and taking the first match as the approval reason.
 The optional `guard.network` policy runs after existing rules. It matches configured
@@ -602,7 +602,7 @@ ASCII domain suffixes and literal IP CIDRs in Bash command text, Fetch's initial
 hostname, and decoded MCP argument string values (including nested arrays/objects).
 Names normalize case and trailing dots; suffix matches respect label boundaries.
 Configuration is validated and installed on each turn; absent/empty policy matches
-nothing. The rule appears in `yap guard` and the guard board as configuration-dependent.
+nothing. The rule appears in `yap guard` and the Board as configuration-dependent.
 It performs no DNS lookup, script inspection, runtime monitoring or redirect approval.
 Bash/MCP prose mentions can prompt; constructed names and delegated connections can
 escape notice. Denial prevents the matched tool call; approval authorizes the whole
@@ -612,23 +612,23 @@ confinement or a destination-scoped capability.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 
-Only one Guard window is visible across Neovim. `guard()` / `<leader>g` works
-from any buffer. If Guard is visible in the current tab, the toggle closes it;
-if it is in another tab, the toggle moves it here. With no visible Guard it opens
+Only one Board window is visible across Neovim. `guard()` / `<leader>g` works
+from any buffer. If Board is visible in the current tab, the toggle closes it;
+if it is in another tab, the toggle moves it here. With no visible Board it opens
 below the current editing window or session. With no open sessions it reports
 that fact without opening an empty panel. Persistent board buffers retain their
-selection, viewport and collapsed branches on reopening. Guard is a read-only overview
+selection, viewport and collapsed branches on reopening. Board is a read-only overview
 of all open sessions in this Neovim. Session and subagent rows form an aligned table
 without headings, row IDs or blank separators. Unicode `├─`, `└─` and `│` rails
 connect child sessions, approvals and history to their owners.
 The configured status icon leads root rows; child rows place their icon after
-the tree connector, beside the description. There is no repeated state word. The title follows, with its disclosure arrow
-and depth indentation. Titles use at most 45 display columns and shrink with the
+the tree connector, beside the description. There is no repeated state word. The title follows with depth indentation
+and no disclosure arrow. Titles use at most 45 display columns and shrink with the
 window. Project paths are not displayed. Children use their assigned name instead of a redundant generated
 title. Current activity combines the live tool or phase with pending markers;
 elapsed time appears only while running. Activity and time columns fit their
 content rather than stretching across the window, and empty columns disappear
-entirely. Narrow windows prioritize title and state, dropping time first. Guard shows no cost or context usage and adds no layout configuration.
+entirely. Narrow windows prioritize title and state, dropping time first. Board shows no cost or context usage and adds no layout configuration.
 Closed settled children sit under a muted “Earlier subagents · N” branch,
 collapsed initially. Tab/za toggles ordinary lines, not native folds: no fold
 background or italic label. Spawned or loaded children stay in the main tree
@@ -647,12 +647,15 @@ Row order stays stable; state changes never trigger automatic sorting.
 Window and buffer lifecycle events coalesce into a next-event-loop refresh and
 redraw, after Neovim finishes changing the layout. Buffer deletion must not wait
 for a timer or another keypress to update transcript visibility.
-A visible transcript replaces its status glyph with `●`, coloured by status,
-without a trailing title marker. Pending approval and waiting-for-your-reply indicators always take priority
-over the circle, including inherited child approvals. Its title remains bold and accented. Visibility
-counts only normal transcript windows in this tab, not utilities or other tabs.
-Root titles follow their status glyph with exactly one space, then a bracketed short
-session ID, e.g. `● [22-004] Title`, without disclosure padding.
+Board underlines only the description of each transcript visible in a normal
+window in the current tab. Visible subagents have their short names underlined;
+bracketed IDs retain their normal styling. Status glyphs always show session state
+and are never replaced for visibility. A neutral `○` after the description marks
+the transcript in the remembered editing window that Enter will reuse. Moving
+through Board rows does not move the marker. It follows changes to the editing
+target and disappears when that window shows a non-session buffer.
+Root titles follow their status glyph with exactly one space, then a bracketed
+short session ID, e.g. `[22-004] Title`, without disclosure padding.
 Tree branches start at column zero, with consistent three-column nesting.
 
 Pending approvals occupy the requesting session's activity column: command or
@@ -687,16 +690,16 @@ a repeated history count, session ID or description. History counts live on the 
 
 `r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
 activity or tool transcript like quickfix, in the last normal editing window in the
-current tab, falling back to a split above Guard. Guard-local `Ctrl-W v` and
+current tab, falling back to a split above Board. Board-local `Ctrl-W v` and
 `Ctrl-W s` open the selected transcript or call in a new vertical or horizontal
-split of that editing window, never of Guard. Focus moves to the new split.
-Guard stays open. `Y` keeps copying
+split of that editing window, never of Board. Focus moves to the new split.
+Board stays open. `Y` keeps copying
 the selected bash command. `]a`/`[a` navigate all visible approvals and `]r`/`[r`
 navigate roots. `s` opens scratch and `t` opens
 the existing live tail for the selected row's actual session or subagent, not
-the drawer's invoking owner or the subagent's parent. Scratch and output share one companion window below Guard; switching preserves
-both buffers. Closing the companion returns to Guard. `s` and `<leader>j` in
-Guard open scratch for the selected actual session, adopting saved children
+the drawer's invoking owner or the subagent's parent. Scratch and output share one companion window below Board; switching preserves
+both buffers. Closing the companion returns to Board. `s` and `<leader>j` in
+Board open scratch for the selected actual session, adopting saved children
 without replacing any transcript window. From a transcript, `<leader>j` opens
 scratch below that transcript. Invoking scratch from elsewhere focuses an already
 visible scratch in this tab; invoking from scratch closes it. Draft cursor and
@@ -707,8 +710,12 @@ for loaded sessions, including before output arrives, and never on a parked appr
 opens the session tail, not output stored for that call. The standalone live
 shortcut still opens an empty tail. The contextual footer contains only `r` approve /
 `d` deny on approvals, `<CR>` open, `t` output for loaded sessions (never on parked
-approvals), and `?` help. `?` opens `:help yap-guard-shortcuts` in a normal help window, leaving Guard
-open. The shortcut list lives in the documentation, not a duplicated overlay.
+approvals), and `?` help. `?` opens `:help yap-guard-shortcuts` in a normal help window, leaving Board
+open. Help sits at the right of the statusline, or inline in the buffer fallback.
+Labels use StatusLine or StatusLineNC, and keys use the same colours with bold.
+The buffer fallback uses Normal with bold keys. Theme changes refresh these
+styles without replacing explicit user overrides. The shortcut list lives in the
+documentation, not a duplicated overlay.
 It labels session auto-accept as dangerous. `a` toggles
 auto-accept only for the selected row's session owner; a subagent inherits its
 parent's owner. Auto-accept includes parked approvals, lasts for the session's
@@ -853,7 +860,7 @@ A fold's leading badge lives in the sign column, chosen by precedence: an abnorm
 outcome (Error, Timed out, exit code) beats a guard refusal (Denied), which beats a
 privileged escalation (Sudo), which beats the muted context badges (Approved,
 Auto-approved, Cleared), which beat the informational markers. Auto-approved calls use
-the guard board's auto-accept shield without a suffix. Search, glob, fetch,
+the Board's auto-accept shield without a suffix. Search, glob, fetch,
 models, and sessions carry tool identity icons. Edit and write keep their diff counts
 without identity icons, and reads get an identity icon only for skill files. A
 subagent delegation and a bash call's program (a curated allowlist of command
@@ -916,9 +923,9 @@ Delegated child results and failures are reported to the running parent, not toa
 separately.
 
 The icon-only winbar rollup counts open sessions by state, including the one in
-view, so switching buffers does not change its totals. When Guard is visible in
+view, so switching buffers does not change its totals. When Board is visible in
 the same tab, the aggregate winbar rollup and reusable overview segment are hidden;
-the current session's own status and details remain. Closing Guard restores them. A completed turn updates
+the current session's own status and details remain. Closing Board restores them. A completed turn updates
 the waiting count: an imperative UI hint like `errors`/`yap_usage`, not conversation state
 (R-buffer-only-state), and reopened sessions seed it from their content. Why: a "working
 → blocked → idle" notification is a completion *event*, so an autocmd is the

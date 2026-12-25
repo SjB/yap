@@ -99,7 +99,7 @@ local function history_style(fg)
     "history must not link to italic Comment"
   )
   local active = vim.api.nvim_get_hl(0, { name = "YapGuardVisible", link = false })
-  assert(active.bold and active.fg, "active session title must remain bold and accented")
+  assert(active.underline and not active.bold and not active.fg, "visible descriptions must only add underline")
   local ns = assert(vim.api.nvim_get_namespaces()["yap.guard.hl"])
   for _, line in ipairs({ newest - 1, newest, auto, oldest }) do
     local marks = vim.api.nvim_buf_get_extmarks(board, ns, { line - 1, 0 }, { line - 1, -1 }, { details = true })

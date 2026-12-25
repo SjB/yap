@@ -39,7 +39,7 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "WinLeave" }, {
 })
 remember_editing_window()
 
-local function inspection_window()
+function M.inspection_window()
   local tab = vim.api.nvim_get_current_tabpage()
   for _, win in ipairs(editing_windows[tab] or {}) do
     if normal_window(win, tab) then
@@ -50,6 +50,13 @@ local function inspection_window()
     if normal_window(win, tab) then
       return win
     end
+  end
+end
+
+local function inspection_window()
+  local win = M.inspection_window()
+  if win then
+    return win
   end
   vim.cmd("aboveleft new")
   return vim.api.nvim_get_current_win()
@@ -128,7 +135,7 @@ function M.live(buf, anchor)
   if harness().config.keymaps.guard ~= "" then
     vim.keymap.set("n", harness().config.keymaps.guard, function()
       guard.toggle()
-    end, { buf = t.bufnr, silent = true, desc = "yap: guard board" })
+    end, { buf = t.bufnr, silent = true, desc = "yap: board" })
   end
   vim.keymap.set("n", "Y", function()
     audit.copy_command(owner, vim.api.nvim_win_get_cursor(0)[1])

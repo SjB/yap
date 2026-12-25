@@ -22,7 +22,7 @@ local full = height(chat_win)
 -- Open the board from the session: it lands below the session window.
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
-assert(vim.fn.bufname(board):match("^Yap Guard"), "guard board did not open")
+assert(vim.fn.bufname(board):match("^Yap Board"), "guard board did not open")
 local board_win = vim.api.nvim_get_current_win()
 assert(row(board_win) > row(chat_win), "board is not below the session")
 assert(vim.fn.maparg("<leader>t", "n", false, true).buffer == 1, "board has no <leader>t map")
@@ -68,7 +68,7 @@ assert(vim.fn.maparg("<leader>g", "n", false, true).buffer == 1, "log has no <le
 
 vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(leader .. "g", true, false, true), "mtx", false)
 local board_win2 = vim.api.nvim_get_current_win()
-assert(buf_name(board_win2):match("^Yap Guard"), "log <leader>g did not open the board")
+assert(buf_name(board_win2):match("^Yap Board"), "log <leader>g did not open the board")
 assert(row(chat_win) < row(board_win2), "board is not below the session")
 assert(row(board_win2) < row(log_win2), "board is not above the log")
 

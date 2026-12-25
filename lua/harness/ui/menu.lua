@@ -9,7 +9,7 @@ local VERBS = {
   { pri = "1.10", path = [[PopUp.&Send]], fn = "send" },
   { pri = "1.20", path = [[PopUp.Sto&p]], fn = "stop" },
   { pri = "1.30", path = [[PopUp.S&cratch]], fn = "scratch" },
-  { pri = "1.40", path = [[PopUp.&Guard\ Board]], fn = "guard_board" },
+  { pri = "1.40", path = [[PopUp.&Board]], fn = "guard_board" },
   { pri = "1.50", path = [[PopUp.&Live\ Tool\ Output]], fn = "live" },
 }
 

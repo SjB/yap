@@ -14,6 +14,7 @@ CONTENTS                                                     *yap-contents*
      Audit log & cache .... |yap-audit| |yap-prompt-cache|
   8. Folding & navigation . |yap-folding|
   9. Winbar & supervision . |yap-winbar|
+     Yap Board ............ |yap-board|
  10. Templates & skills ... |yap-templates|
  11. The guard gate ....... |yap-guard-gate|
  12. Tools ................ |yap-tools|
@@ -396,7 +397,7 @@ are no `:Yap...` commands for them. Bind them to keys or call them directly:
   require("harness").send()                 -- send the transcript
   require("harness").stop()                 -- stop the in-flight request
   require("harness").live()                 -- open the live tool tail
-  require("harness").guard()                -- open/close the guard board
+  require("harness").guard()                -- open/close the Board
   require("harness").insert(name)           -- insert a template / merge a skill
   require("harness").change_model(combo)    -- set this session's provider/model
   require("harness").sessions()            -- pick a saved session (current project)
@@ -427,7 +428,7 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
                         marker as a record, excludes both from the next
                         request, and opens a fresh prompt.
   <leader>m             Change model (picker, see change_model()).
-  <leader>g             Open/close the guard board (see guard()).
+  <leader>g             Open/close the Board (see guard()).
   <leader>t             Watch the live tool tail (see live()).
   <leader>s             Pick a message: messages newest-first, jumping to the
                         message's prose (see symbols()).
@@ -463,7 +464,7 @@ View 2 is the default; the system prompt stays folded in views 1 and 2
 (|yap-folding|).
 
 Right-click opens the |popup-menu| (with `'mousemodel'` `popup` or
-`popup_setpos`). Over a Yap buffer, Send, Stop, Scratch, Guard Board and
+`popup_setpos`). Over a Yap buffer, Send, Stop, Scratch, Board and
 Live Tool Output appear at the top. Elsewhere those entries are hidden. In Visual mode the menu offers "Explain selection" in any buffer,
 running |:YapEval| on the selection.
 
@@ -707,7 +708,7 @@ Renamed filenames take precedence over generated descriptions.
 
 Forks remain independent entries. Delegated sessions are omitted even when
 their parent is closed or missing; standalone agent roles are still listed.
-Open a child through its parent's tool-result link or its file path. Guard
+Open a child through its parent's tool-result link or its file path. Board
 handles live work and subagent supervision; the history picker has no live
 status, running timers, turn counts or subagent counts. Preview and Enter
 still let you inspect and resume a conversation.
@@ -803,7 +804,7 @@ Scratch starts unlisted and is excluded from session discovery. Use
 `:setlocal buflisted` to include it in |:ls|, or `:setlocal nobuflisted` to
 hide it again. This choice persists while the buffer is loaded. Its window
 has spell checking enabled. Leaving a session does not close scratch, the
-live tail, or the guard board; use their toggles or normal window commands.
+live tail, or the Board; use their toggles or normal window commands.
 
 AUDIT LOG                                                        *yap-audit*
 
@@ -842,11 +843,11 @@ output) to the unnamed (`"`) and clipboard (`+`) registers. The tail keeps
 streamed output in memory; the audit log stores the truncated tool result.
 Temporary streaming logs are removed at turn completion. Wiping the session
 buffer wipes its tail.
-guard() opens the invoking session owner's guard board with the shared live
-work tree; see |yap-guard-board|.
+guard() opens the invoking session owner's Board with the shared live
+work tree; see |yap-board|.
 
 The owning session's label sits in the tail window's 'winbar' and the shortcut
-line (`q` close, `Y` copy) is its 'statusline', mirroring the guard board.
+line (`q` close, `Y` copy) is its 'statusline', mirroring the Board.
 
 Session data directories under the sessions root are mode 0700; transcripts,
 notes and audit logs are mode 0600.
@@ -915,9 +916,9 @@ because a closed fold is one visual row.
 Watching running sessions                              *yap-supervision*
 
 Use <leader>t for the current session's live tool output and <leader>g for
-the invoking session owner's guard board, showing the live work tree across
-open sessions (|yap-guard-board|). Both keys work in every Yap panel. The
-panels stay in session → guard → log order regardless of
+the invoking session owner's Board, showing the live work tree across
+open sessions (|yap-board|). Both keys work in every Yap panel. The
+panels stay in session → Board → log order regardless of
 which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
 <leader>m to change the model (|change_model()|).
 
@@ -925,7 +926,7 @@ The winbar's left icon shows idle, awaiting your reply, stopped, stopping,
 error, or a finished subagent. Stopped and error remain until the next send.
 While a turn streams, the icon animates; inactive windows use a static icon.
 
-When session auto-accept is on (|yap-guard-board|), an `auto-approval` badge
+When session auto-accept is on (|yap-board|), an `auto-approval` badge
 appears in the active window. Subagent winbars also show it when their
 parent's auto-accept is on.
 The other icons beside the state show a pending `# @steer`, queued
@@ -1134,7 +1135,7 @@ adding a location to its list drives both surfaces, and scrub.go redacts any
 secret that still reaches a result as the backstop.
 
 A matching rule supplies the approval reason in the notification, audit log
-and guard board. Shell rules cannot see computed command names (`eval "$CMD"`,
+and Board. Shell rules cannot see computed command names (`eval "$CMD"`,
 `xargs`, `bash -c "$VAR"`). They are pre-flight checks, not a security boundary.
 Add rules in the tool's source and recompile; `yap guard` reads that registry.
 
@@ -1190,22 +1191,23 @@ config mounted (so nothing else of the home directory is reachable); see the
 "Session jail" section of the README. The two compose: the per-tool
 sandbox still applies inside the jail.
 
-GUARD BOARD                                              *yap-guard-board*
+YAP BOARD                                                *yap-board*
+                                                         *yap-guard-board*
 
-<leader>g toggles Guard from any buffer. Only one Guard window is visible in
+<leader>g toggles Board from any buffer. Only one Board window is visible in
 Neovim: toggling closes it in this tab or moves it here from another tab.
-Guard is a read-only overview of all open sessions in this Neovim. Session and subagent rows form an aligned table without headings
-or row IDs, with no blank separators. Unicode tree rails connect children and details. The configured
+Yap Board is a read-only overview of all open sessions in this Neovim.
+Session and subagent rows form an aligned table without headings or row IDs, with no blank separators. Unicode tree rails connect children and details. The configured
 status icon leads roots; children place it after their tree connector beside
 the description. There is no repeated state word. The title
-follows, with its disclosure arrow and depth indentation. Titles use at most
+follows with depth indentation and no disclosure arrow. Titles use at most
 45 display columns and shrink with the window.
 Project paths are not displayed. Children use their assigned name instead of a generated title.
 
 Current activity combines the live tool or phase with pending markers.
 Elapsed time appears only while running. Activity and time columns fit their
 content, not the full window; empty columns disappear entirely. Narrow
-windows prioritize title and state, dropping time first. Guard
+windows prioritize title and state, dropping time first. Board
 shows no cost or context usage and needs no new layout configuration.
 State changes never automatically sort the rows.
 
@@ -1221,22 +1223,34 @@ board redraws do not scan the archive. Open a saved child with Enter.
 + / g+ remain the conversation archive pickers.
 
 <leader>g works from any buffer. Outside a session, it toggles an existing
-Guard in this tab, moves it here from another tab, or opens below the current window. If there
+Board in this tab, moves it here from another tab, or opens below the current window. If there
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
-Guard underlines the description of each transcript visible in the current
+Board underlines the description of each transcript visible in the current
 tab. Visible subagents have their short names underlined instead. Bracketed
 IDs remain unchanged. Status icons keep showing session state; visibility never
 replaces them. This counts only normal transcript windows in this tab, not
-utility windows or other tabs. No trailing dot is added. Tree branches start
-at the left edge with consistent nesting.
+utility windows or other tabs. A circle (○) after a description marks the
+transcript in the remembered editing window Enter will reuse. Moving through
+Board rows does not move the circle. It remains when focus moves into Board
+and disappears if the target window shows a non-session buffer. Tree branches start at the left edge with consistent nesting.
 
 Enter reuses the last editing window. Ctrl-W v and Ctrl-W s instead create a
-new split there and focus it, leaving Guard intact. Closing and reopening
-Guard preserves its selection and collapsed branches.
+new split there and focus it, leaving Board intact. Closing and reopening
+Board preserves its selection and collapsed branches.
 
-? opens this shortcut reference in a normal Vim help window. Guard stays
-open; use normal window navigation or :q to return from help.
+? opens this shortcut reference in a normal Vim help window. Board stays
+open; use normal window navigation or :q to return from help. The contextual
+help bar shows only actions relevant to the row, with bold keys in the theme's
+statusline colours. Inactive Board windows use StatusLineNC. With laststatus=0
+or 3, the bar appears in the buffer using Normal instead. Help sits at the right
+of the statusline, or inline in the buffer fallback. Colourscheme changes refresh
+the styling without replacing explicit user highlight overrides.
+
+The view is called Yap Board; Guard still names the approval safety mechanism.
+The guard() API, keymaps.guard setting and YapGuard highlight names remain
+unchanged for compatibility. The older yap-guard-board and yap-guard-shortcuts
+help tags remain aliases.
 
 Closed settled children sit under a muted “Earlier subagents · N” branch,
 collapsed initially. Tab/za toggles ordinary lines, not native folds: no fold
@@ -1261,7 +1275,8 @@ Incoming events never take focus or jump the cursor. Refreshes preserve the
 selected row, cursor column and scroll position in each window. A hidden
 selection falls back to its session; otherwise the nearest surviving line.
 
-GUARD SHORTCUTS                                          *yap-guard-shortcuts*
+BOARD SHORTCUTS                                          *yap-board-shortcuts*
+                                                         *yap-guard-shortcuts*
 
   r / d       Approve / deny only the selected approval.
   <CR>        Toggle group headings; otherwise open transcript/pending call.
@@ -1280,12 +1295,12 @@ GUARD SHORTCUTS                                          *yap-guard-shortcuts*
   ?           Open this shortcut reference in Vim help.
 
 <CR> and i open transcripts like quickfix: reuse the last normal editing
-window in the current tab, or create a split above Guard if none remains.
-Guard stays open.
+window in the current tab, or create a split above Board if none remains.
+Board stays open.
 
-Scratch and output share a companion window below Guard, preserving their
-buffers when switching. Closing it returns to Guard. Both s and <leader>j
-from Guard target the selected actual session or subagent; saved children
+Scratch and output share a companion window below Board, preserving their
+buffers when switching. Closing it returns to Board. Both s and <leader>j
+from Board target the selected actual session or subagent; saved children
 are adopted without replacing a transcript window. From a transcript,
 <leader>j opens scratch below it. Invoking scratch elsewhere focuses its
 existing window in this tab; invoking from scratch closes it. Draft cursor
@@ -1363,7 +1378,7 @@ the current phase (running a tool, answering, awaiting approval) and the
 parent's live tail mirrors the child's streamed output. The 30-minute wait
 stops early if the child makes no progress for 3 minutes; a child parked on a
 human approval does not count as idle. That approval appears on the parent's
-guard board, and the parent's auto-accept answers it, so a child never needs
+Board, and the parent's auto-accept answers it, so a child never needs
 its own board to be opened. Only the final answer reaches the
 parent's context: progress is UI and liveness, never re-sent to the model.
 
