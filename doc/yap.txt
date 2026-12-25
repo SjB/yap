@@ -1407,10 +1407,14 @@ emitted is shown before the error. Output is capped at 2,000 lines / 50 KB.
 
 Most calls resolve to tool text. MCP calls resolve to an object with `content`,
 optional `structuredContent`, and `isError` when the server reports a tool
-failure. Transport errors and other call failures reject the promise. Structured
-results are redacted and rejected if larger than 1 MiB. Direct MCP calls still
-return text. Independent unguarded reads can overlap; other calls run serially.
-Await work before returning.
+failure. Transport errors and other call failures reject the promise.
+MCP results are redacted and rejected if larger than 1 MiB. Direct MCP calls
+still return text. Code Mode Bash calls resolve to `output` (merged stdout
+and stderr), `truncated`, `exit_code`, and `wall_time_seconds`, even for a
+non-zero exit. Bash timeouts reject the promise. Output over 1 MiB keeps the
+first and last 512 KiB and reports `full_output_path` or `full_output_error`.
+Direct Bash calls still return the smaller display tail. Independent unguarded
+reads can overlap; other calls run serially. Await work before returning.
 Scripts see the registered tools permitted for the turn, except `codemode`
 and `subagent`. Use `ALL_TOOLS` to list them, `await api("read")` to see a
 signature, or `await api({query: "find files"})` to search. For structured

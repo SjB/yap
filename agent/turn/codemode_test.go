@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -214,6 +215,61 @@ func TestCodemodeDiscoversAndCallsMCPAlias(t *testing.T) {
 	if !strings.Contains(got, "answer") || strings.HasPrefix(got, "error:") || fm.calls != 2 ||
 		strings.Count(frames.String(), `"name":"`+name+`"`) != 2 {
 		t.Fatalf("result=%q, calls=%d, audit=%s", got, fm.calls, frames.String())
+	}
+}
+
+func TestCodemodeStructuredBashResult(t *testing.T) {
+	allowed := []string{"codemode", "bash"}
+	tools.SetCodemodeEnabled(true)
+	tools.SetCodemodeBridge(codemodeBridge(&allowed))
+	t.Cleanup(func() {
+		tools.SetCodemodeEnabled(false)
+		tools.SetCodemodeBridge(tools.CodemodeBridge{})
+	})
+	old := wire.SetFrameWriter(io.Discard)
+	t.Cleanup(func() { wire.SetFrameWriter(old) })
+	invoke := func(code string) string {
+		t.Helper()
+		args, err := json.Marshal(map[string]string{"code": code})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return callTool(llm.ToolCall{Name: "codemode", Input: args}, &allowed).result
+	}
+	got := invoke(`
+		const sig = await api("bash");
+		if (!sig.includes("exit_code: number")) throw new Error(sig);
+		const r = await tools.bash({command: "echo out; echo err >&2; exit 7"});
+		return [r.output, r.exit_code, r.truncated, typeof r.wall_time_seconds, "full_output_path" in r];
+	`)
+	if want := `["out\nerr\n",7,false,"number",false]`; got != want {
+		t.Fatalf("script result = %q, want %s", got, want)
+	}
+	got = invoke(`
+		const r = await tools.bash({command: "seq 1 5000"});
+		return [r.truncated, r.output.split("\n")[0], r.output.trimEnd().endsWith("\n5000")];
+	`)
+	if got != `[false,"1",true]` {
+		t.Fatalf("script should get more than the direct display cap: %s", got)
+	}
+	got = invoke(`
+		const r = await tools.bash({command: "echo first; seq 1 200000; echo last"});
+		return [r.truncated, r.output.startsWith("first\n"), r.output.includes(" bytes omitted ...]"), r.output.endsWith("last\n"), r.full_output_path];
+	`)
+	var check []json.RawMessage
+	if err := json.Unmarshal([]byte(got), &check); err != nil || len(check) != 5 || !strings.HasPrefix(got, `[true,true,true,true,`) {
+		t.Fatalf("large output summary = %q", got)
+	}
+	var path string
+	if err := json.Unmarshal(check[4], &path); err != nil || path == "" {
+		t.Fatalf("missing full output path: %s", got)
+	}
+	t.Cleanup(func() { _ = os.Remove(path) })
+	if info, err := os.Stat(path); err != nil || info.Size() <= 1<<20 {
+		t.Fatalf("full log not retained: %v, %v", info, err)
+	}
+	if got := invoke(`try { await tools.bash({command: "sleep 5", timeout: 1}); } catch (e) { return e.message.includes("timed out"); }`); got != "true" {
+		t.Fatalf("timeout should reject, got %q", got)
 	}
 }
 

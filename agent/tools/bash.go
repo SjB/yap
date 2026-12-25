@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -22,7 +23,7 @@ type bashArgs struct {
 }
 
 func init() {
-	Register("bash",
+	RegisterWithScript("bash",
 		"Execute a bash command. Runs inside a bubblewrap sandbox (read-only filesystem; the project directory and session assets/cache are writable); a command that tries to write elsewhere is paused for approval. High-risk commands require user confirmation. Returns combined stdout/stderr and the exit code "+
 			"(a non-zero exit is reported, not an error). Output is truncated to the LAST "+
 			"2000 lines / 50KB; when truncated, the full output is saved to a file in the session cache dir (system temp for one-shot runs). "+
@@ -30,7 +31,7 @@ func init() {
 			"Use the real session cache path or $TMPDIR for shared scratch; sandboxed /tmp is private to each call. "+
 			"Runs in the Neovim working directory already — change it with `cwd`, never prefix `cd`. "+
 			"To read files or list the project, prefer the `read`, `search`, or `glob` tools over `cat`/`ls`/`find`.",
-		runBash, runBashOutcome)
+		runBash, bashScriptType, runBashScript, runBashOutcome)
 	Gate("bash", func(a *bashArgs) string { return a.Command }, bashRules...)
 }
 
@@ -546,6 +547,26 @@ func runBash(a *bashArgs) (string, string, error) {
 }
 
 func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, error) {
+	return executeBash(wire.TurnContext(), a, outcome, nil)
+}
+
+const bashScriptType = "{ output: string; truncated: boolean; full_output_path?: string; full_output_error?: string; exit_code: number; wall_time_seconds: number }"
+
+func runBashScript(ctx context.Context, a *bashArgs) (string, json.RawMessage, error) {
+	var result wire.StreamResult
+	var outcome *wire.ToolOutcome
+	text, _, err := executeBash(ctx, a, &outcome, &result)
+	if err != nil {
+		return text, nil, err
+	}
+	if outcome != nil && outcome.Outcome == "timeout" {
+		return text, nil, fmt.Errorf("%s", text)
+	}
+	value, err := json.Marshal(result)
+	return text, value, err
+}
+
+func executeBash(ctx context.Context, a *bashArgs, outcome **wire.ToolOutcome, result *wire.StreamResult) (string, string, error) {
 	if strings.TrimSpace(a.Command) == "" {
 		return "", "", fmt.Errorf("empty command")
 	}
@@ -591,11 +612,11 @@ func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, er
 	}
 
 	if safety.SandboxActive() && !preApproved {
-		text, err := runSandboxed(a.Command, projectDir, buildCmd, timeout, outcome)
+		text, err := runSandboxed(ctx, a.Command, projectDir, buildCmd, timeout, outcome, result)
 		return text, "", err
 	}
 
-	text, _, err := wire.RunStreamedOutcome("bash", a.Command, buildCmd(), timeout, outcome)
+	text, _, err := wire.RunStreamedResult(ctx, "bash", a.Command, buildCmd(), timeout, outcome, result)
 	if err != nil {
 		return "", "", err
 	}
@@ -607,8 +628,8 @@ func runBashOutcome(a *bashArgs, outcome **wire.ToolOutcome) (string, string, er
 // Run/Deny approval the static guard rules use — whether to re-run the command
 // unsandboxed; approval re-runs it, denial returns the sandboxed failure. A
 // deny-read shadow is silent by design and never escalates.
-func runSandboxed(command, projectDir string, buildCmd func() *exec.Cmd, timeout time.Duration, outcome **wire.ToolOutcome) (string, error) {
-	text, exit, err := wire.RunStreamedOutcome("bash", command, safety.SandboxWrap(command, projectDir, buildCmd().Dir), timeout, outcome)
+func runSandboxed(ctx context.Context, command, projectDir string, buildCmd func() *exec.Cmd, timeout time.Duration, outcome **wire.ToolOutcome, result *wire.StreamResult) (string, error) {
+	text, exit, err := wire.RunStreamedResult(ctx, "bash", command, safety.SandboxWrap(command, projectDir, buildCmd().Dir), timeout, outcome, result)
 	if err != nil {
 		return text, err // bwrap start failure (should not happen: SandboxActive() probed it)
 	}
@@ -625,6 +646,6 @@ func runSandboxed(command, projectDir string, buildCmd func() *exec.Cmd, timeout
 	if !approved {
 		return text + "\n[sandbox: write blocked by read-only filesystem; approval denied]", nil
 	}
-	text, _, err = wire.RunStreamedOutcome("bash", command, buildCmd(), timeout, outcome)
+	text, _, err = wire.RunStreamedResult(ctx, "bash", command, buildCmd(), timeout, outcome, result)
 	return text, err
 }
