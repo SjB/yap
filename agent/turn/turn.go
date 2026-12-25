@@ -474,7 +474,13 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 	tools.SetNetworkGuard(cfg.NetworkGuard)
 	tools.SetCodemodeEnabled(req.Codemode)
 	defer tools.SetCodemodeEnabled(false)
-	tools.SetCodemodeBridge(codemodeBridge(req.Tools))
+	var scriptState codemodeTurnState
+	if req.Transcript != "" {
+		scriptState.assets, scriptState.transcript = req.AssetsDir, req.Transcript
+	}
+	bridge := codemodeBridge(req.Tools)
+	bridge.LoadState, bridge.SaveState = scriptState.load, scriptState.save
+	tools.SetCodemodeBridge(bridge)
 	defer tools.SetCodemodeBridge(tools.CodemodeBridge{})
 	utils.SetFrontendCwd(req.Cwd)
 	utils.SetAssetsBase(req.AssetsDir)
@@ -927,6 +933,11 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 				}
 			}
 			render.EmitToolEvents(out, events...)
+			if call.Name == "codemode" {
+				if event := scriptState.takeEvent(); event != nil {
+					render.EmitToolEvents(out, event)
+				}
+			}
 			render.EmitToolCloser(out)
 			wire.EmitEvent(map[string]any{"type": "tool_result", "id": call.ID, "name": call.Name, "bytes": len(result), "result": result})
 			wrote, trail = true, 2 // regions self-terminate with a blank line

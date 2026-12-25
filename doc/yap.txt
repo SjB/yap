@@ -1428,7 +1428,20 @@ Use `"name" in tools` to check for a tool; reading a missing member throws.
 
 Nested calls use the same guard and sandbox as direct calls, and do not become
 separate tool regions. The 30-second deadline stops the script, but Yap still
-waits for already-running tools to finish. There is no persistent script state.
+waits for already-running tools to finish.
+
+`store(key, value)` saves a small JSON value. Keys are strings. `load(key)`
+returns a fresh copy, or `undefined` if the key is absent. To delete a key,
+call `store(key, undefined)`. A script can read its own writes, but only
+successful scripts commit changes. Values are limited to 262,144 UTF-16 code
+units of JSON; all keys and values together are limited to 1,048,576.
+
+Saved sessions keep snapshots in their assets directory. The transcript
+references the active snapshot, so forks and rewinds use the latest snapshot
+in their retained history. `:YapClear` leaves the reference intact. Without session
+assets, state lasts only for the current turn. Use it for IDs, cursors, and
+summaries, not secrets: snapshots are ordinary files that can sync and be
+copied with the session.
 
 ==============================================================================
 13. LANGUAGE SERVER                                            *yap-lsp*

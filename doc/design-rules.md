@@ -594,7 +594,18 @@ approval prompts. The bridge bounds the number of pending calls and discards
 queued work when the script settles. The 30-second deadline stops JavaScript
 and prevents queued calls from starting; calls already running are joined and
 may still need their own tool timeout. Returned text uses the shared 2,000-line /
-50 KB cap. Goja has no VM heap cap. No persistent script state is provided.
+50 KB cap. Goja has no VM heap cap.
+
+`store(key, value)` and `load(key)` share bounded JSON state between scripts;
+`undefined` deletes a key. Keys must be strings, values at most 262,144 UTF-16
+code units when serialized, and the sum of keys and values at most 1,048,576.
+Writes are private to the script until successful completion. A saved session
+stores each commit as an immutable snapshot in its assets and records only the
+snapshot name in tool-region metadata (not in provider messages). The transcript
+selects the last committed snapshot, so dropping a suffix restores its prior
+state, clearing result text does not, and a fork inherits the snapshot at the
+end of its retained prefix.
+Turns without session assets use in-memory state scoped to the turn.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session
