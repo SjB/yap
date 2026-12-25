@@ -43,12 +43,13 @@ func (p *progressTracker) snapshot() (int64, int64) {
 	return p.bytes.Load(), p.lines.Load()
 }
 
-// ToolOutcome is display-only metadata, separate from provider tool output.
-// A nil outcome means normal completion (or a guard decision, badged separately).
+// ToolOutcome carries metadata alongside a tool's text result. Only the
+// completion status is serializable; image data is passed to the model separately.
 type ToolOutcome struct {
-	Type    string `json:"type"`
-	Outcome string `json:"outcome"`
-	Code    *int   `json:"code,omitempty"`
+	Type      string   `json:"type"`
+	Outcome   string   `json:"outcome"`
+	Code      *int     `json:"code,omitempty"`
+	ImageURLs []string `json:"-"`
 }
 
 func AbnormalOutcome(outcome string) *ToolOutcome {

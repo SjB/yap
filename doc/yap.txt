@@ -1467,6 +1467,16 @@ value is the final item; `console.log(...)` and other console levels appear
 in a separate block after those items. If a script fails, output already
 emitted is shown before the error. Output is capped at 2,000 lines / 50 KB.
 
+`image(value)` sends an inline image to a vision-capable model. Pass a base64
+`data:` URI, `{image_url: uri}`, or an MCP image block
+`{type: "image", data: base64, mimeType: "image/png"}`. Yap detects PNG,
+JPEG, GIF, or WebP from the bytes. Remote URLs and file paths are not
+accepted. There is a limit of four images and 5 MiB of decoded image data
+per script. Images emitted before a script failure are still sent.
+Yap sends images as a separate attachment message after the tool results.
+The transcript records an image count, not the emitted bytes, so these
+attachments are not available when replaying from the saved transcript.
+
 Most calls resolve to tool text. MCP calls resolve to an object with `content`,
 optional `structuredContent`, and `isError` when the server reports a tool
 failure. Transport errors and other call failures reject the promise.
