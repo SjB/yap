@@ -1,6 +1,7 @@
 package turn
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -26,7 +27,7 @@ func codemodeBridge(allowed *[]string) tools.CodemodeBridge {
 		Parallel: func(name string, args json.RawMessage) bool {
 			return parallelTools[name] && tools.Match(name, args) == ""
 		},
-		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
+		Call: func(ctx context.Context, name string, args json.RawMessage) (string, json.RawMessage, error) {
 			return callNested(ctx, name, args, allowed)
 		},
 	}
@@ -36,11 +37,11 @@ func scriptCallable(name string, allowed *[]string) bool {
 	return name != "codemode" && name != "subagent" && allowedTool(name, allowed)
 }
 
-func callNested(ctx context.Context, name string, args json.RawMessage, allowed *[]string) (string, error) {
-	fail := func(err error) (string, error) {
+func callNested(ctx context.Context, name string, args json.RawMessage, allowed *[]string) (string, json.RawMessage, error) {
+	fail := func(err error) (string, json.RawMessage, error) {
 		text := safety.Scrub(err.Error())
 		emitCodemodeCall(name, args, "", text)
-		return "", fmt.Errorf("%s", text)
+		return "", nil, fmt.Errorf("%s", text)
 	}
 	if err := ctx.Err(); err != nil {
 		return fail(err)
@@ -68,13 +69,62 @@ func callNested(ctx context.Context, name string, args json.RawMessage, allowed 
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
-	result, _, _, err := tool.RunOutcome(args)
+	result, raw, err := tool.RunScript(ctx, args)
 	if err != nil {
 		return fail(err)
 	}
 	result = safety.Scrub(result)
+	if len(raw) > 0 {
+		raw, err = scrubScriptJSON(raw)
+		if err != nil {
+			return fail(err)
+		}
+	}
 	emitCodemodeCall(name, args, result, "")
-	return result, nil
+	return result, raw, nil
+}
+
+const maxScriptToolJSON = 1 << 20
+
+// Decode first so escapes cannot hide secrets and redaction never corrupts
+// JSON. Reject oversized values rather than returning partial JSON.
+func scrubScriptJSON(raw json.RawMessage) (json.RawMessage, error) {
+	if len(raw) > maxScriptToolJSON {
+		return nil, fmt.Errorf("structured tool result exceeds 1 MiB")
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var value any
+	if !json.Valid(raw) || d.Decode(&value) != nil {
+		return nil, fmt.Errorf("invalid structured tool result")
+	}
+	var scrub func(any) any
+	scrub = func(value any) any {
+		switch v := value.(type) {
+		case string:
+			return safety.Scrub(v)
+		case []any:
+			for i, item := range v {
+				v[i] = scrub(item)
+			}
+		case map[string]any:
+			clean := make(map[string]any, len(v))
+			for key, item := range v {
+				// Apply the same named-assignment rules to JSON fields,
+				// regardless of whether their values are strings or objects.
+				named := key + `: "yap_scrub_probe"`
+				cleanKey := safety.Scrub(key)
+				if !strings.HasSuffix(safety.Scrub(named), `"yap_scrub_probe"`) {
+					clean[cleanKey] = "[REDACTED]"
+				} else {
+					clean[cleanKey] = scrub(item)
+				}
+			}
+			return clean
+		}
+		return value
+	}
+	return json.Marshal(scrub(value))
 }
 
 func emitCodemodeCall(name string, args json.RawMessage, result, errText string) {
