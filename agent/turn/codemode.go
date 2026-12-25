@@ -1,6 +1,7 @@
 package turn
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -11,17 +12,43 @@ import (
 	"boers.email/yap/agent/wire"
 )
 
-// callNested runs one tool call made by a codemode script. The result is the
-// tool's text, not a transcript fence, and the call does not emit tool_call.
-func callNested(name string, args json.RawMessage, allowed *[]string) (string, error) {
+func codemodeBridge(allowed *[]string) tools.CodemodeBridge {
+	return tools.CodemodeBridge{
+		Names: func() []string {
+			var names []string
+			for _, tool := range tools.All() {
+				if scriptCallable(tool.Name, allowed) {
+					names = append(names, tool.Name)
+				}
+			}
+			return names
+		},
+		Parallel: func(name string, args json.RawMessage) bool {
+			return parallelTools[name] && tools.Match(name, args) == ""
+		},
+		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
+			return callNested(ctx, name, args, allowed)
+		},
+	}
+}
+
+func scriptCallable(name string, allowed *[]string) bool {
+	return name != "codemode" && name != "subagent" && allowedTool(name, allowed)
+}
+
+func callNested(ctx context.Context, name string, args json.RawMessage, allowed *[]string) (string, error) {
 	fail := func(err error) (string, error) {
-		emitCodemodeCall(name, args, "", err.Error())
-		return "", err
+		text := safety.Scrub(err.Error())
+		emitCodemodeCall(name, args, "", text)
+		return "", fmt.Errorf("%s", text)
+	}
+	if err := ctx.Err(); err != nil {
+		return fail(err)
 	}
 	if name == "codemode" || name == "subagent" {
 		return fail(fmt.Errorf("a script cannot call %s", name))
 	}
-	if !allowedTool(name, allowed) {
+	if !scriptCallable(name, allowed) {
 		return fail(fmt.Errorf("unknown tool %s; available tools: %s", name, availableTools(allowed)))
 	}
 	tool, ok := tools.Get(name)
@@ -37,6 +64,9 @@ func callNested(name string, args json.RawMessage, allowed *[]string) (string, e
 	call := llm.ToolCall{Name: name, Input: args}
 	if denial := staticGate(call); denial != "" {
 		return fail(fmt.Errorf("%s", strings.TrimPrefix(denial, "error: ")))
+	}
+	if err := ctx.Err(); err != nil {
+		return fail(err)
 	}
 	result, _, _, err := tool.RunOutcome(args)
 	if err != nil {

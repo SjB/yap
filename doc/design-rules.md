@@ -561,23 +561,26 @@ needed. No history is automatically injected and no background memory calls run.
 
 `codemode` is an opt-in meta-tool (`codemode = false` in setup, sent as the turn's
 `codemode` flag). It stays registered, but it is offered only when that flag is set
-and the session allowlist includes it or the allowlist is absent. Its description,
-including the synchronous contract, is absent from requests that do not offer it.
-When offered, the description leads with when to prefer Codemode: dependent tool
-calls or filtering or summarizing intermediate results. It recommends direct
-tools for simple one-off calls. This guides model choice without forcing it or
-adding instructions when Codemode is unavailable.
-The argument is JSON `{"source":"..."}`. `source` is the body of a synchronous
-function; `return` is the only output. `tools.<name>(args)` calls another registered
-tool and returns its text, not a promise. `await`, `async`, and `Promise` are
-rejected before the script runs, with a fixed rewrite hint. The script cannot call
-`codemode` or `subagent`. Nested calls use the same allowlist, static gate, sandbox,
-and secret scrub as a direct call, and they do not become buffer regions
-(R-tool-region). Each nested call is a `codemode_call` audit event, not a
-`tool_call` event (R-audit-log). The script deadline is 30 seconds and does not
-cancel a blocking nested call, which keeps that tool's own timeout. Returned text
-uses the shared 2000-line / 50KB cap. goja has no memory cap. There is no
-`searchTools`, decision model, image generation, store, or parallel fan-out.
+and the session allowlist includes it or the allowlist is absent. Its description
+is absent from requests that do not offer it. When offered, the description
+recommends batching independent calls, chaining dependent calls, or filtering
+large intermediate results. Direct tools remain available for simple one-off calls.
+
+The argument is JSON `{"code":"..."}`, the body of an async function. Its
+`return` value is followed by any console output. `tools.<name>(args)` returns
+a promise for the tool's text. The script sees only the tools that are registered and permitted at its
+start, excluding `codemode` and `subagent`. Dispatch still rechecks permission
+and uses the direct call's guard, sandbox, and scrub. Nested calls become
+`codemode_call` audit events (R-audit-log), not buffer regions (R-tool-region).
+
+Independent unguarded reads may overlap, up to four at a time; other calls run
+one at a time without overlapping reads, so a script cannot race edits or
+approval prompts. The bridge bounds the number of pending calls and discards
+queued work when the script settles. The 30-second deadline stops JavaScript
+and prevents queued calls from starting; calls already running are joined and
+may still need their own tool timeout. Returned text uses the shared 2,000-line /
+50 KB cap. Goja has no VM heap cap. No late-bound tool discovery, structured
+tool results, or persistent script state is provided.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session
