@@ -3,9 +3,12 @@ package turn
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -152,6 +155,78 @@ func TestSendOffersAndRunsPiGTwoFileExample(t *testing.T) {
 	}
 	if got := strings.Count(frames.String(), `"type":"codemode_call"`); got != 2 {
 		t.Fatalf("expected two nested audit events, got %d: %s", got, frames.String())
+	}
+}
+
+func TestSendCodemodeImageOutput(t *testing.T) {
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, image.NewRGBA(image.Rect(0, 0, 2, 3))); err != nil {
+		t.Fatal(err)
+	}
+	data := base64.StdEncoding.EncodeToString(pngBytes.Bytes())
+	url := "data:image/png;base64," + data
+	// Split the literal so the emitted URL is not present even in the call args.
+	args, err := json.Marshal(map[string]string{"code": fmt.Sprintf(`image({type:"image",data:%q + %q}); text("caption"); throw new Error("partial");`, data[:12], data[12:])})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requests := make(chan json.RawMessage, 3)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		select {
+		case requests <- body:
+		default:
+			t.Error("too many requests")
+		}
+		if bytes.Contains(body, []byte(`"role":"tool"`)) {
+			testutil.SSE(w, `{"choices":[{"delta":{"content":"done"}}]}`)
+			return
+		}
+		testutil.SSE(w, fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"code-img","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, args))
+	}))
+	defer srv.Close()
+	testutil.WriteConfigJSON(t, fmt.Sprintf(`{"providers":{"mock":{"base_url":%q}}}`, srv.URL+"/v1"))
+	var out, frames bytes.Buffer
+	old := wire.SetFrameWriter(&frames)
+	defer wire.SetFrameWriter(old)
+	if err := Send("mock", "m1", strings.NewReader(`{"messages":[{"role":"user","content":"Show the image"}],"tools":["codemode"],"codemode":true}`), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 2 {
+		t.Fatalf("expected two model calls, got %d: %s", len(requests), out.String())
+	}
+	<-requests
+	var second struct {
+		Messages []struct {
+			Role    string
+			Content json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(<-requests, &second); err != nil {
+		t.Fatal(err)
+	}
+	messages := second.Messages
+	if len(messages) < 2 || messages[len(messages)-2].Role != "tool" || messages[len(messages)-1].Role != "user" {
+		t.Fatalf("expected tool result followed by the attachment message: %+v", messages)
+	}
+	result := string(messages[len(messages)-2].Content)
+	if !strings.Contains(result, "caption") || !strings.Contains(result, "Script error") || strings.Contains(result, url) {
+		t.Fatalf("unexpected tool result: %s", result)
+	}
+	var parts []struct {
+		Type     string
+		ImageURL struct{ URL string } `json:"image_url"`
+	}
+	if err := json.Unmarshal(messages[len(messages)-1].Content, &parts); err != nil || len(parts) != 2 || parts[1].Type != "image_url" || parts[1].ImageURL.URL != url {
+		t.Fatalf("expected an actual provider image part: %+v (%v)", parts, err)
+	}
+	if strings.Contains(out.String(), data) || strings.Contains(frames.String(), data) || !strings.Contains(out.String(), "Code Mode emitted 1 image") {
+		t.Fatal("expected an image placeholder, not emitted base64, in transcript and audit")
 	}
 }
 
