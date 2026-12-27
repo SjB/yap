@@ -519,6 +519,10 @@ Parallel calls expose their full headers before dispatch, including each subagen
 instructions. Their results fill those same regions independently; completion order
 never changes transcript order (R-async-stream).
 
+A codemode script is one region. Calls the script makes are internal and do not
+become regions; the result contains only the script's output and any script
+error (R-compiled-tools).
+
 Result content policy: edit/write tools return short confirmations, read-like tools
 truncated content; pretty payloads (diffs) go in parse-excluded yap:ui subsections.
 write/edit headers are slimmed at emission time (`[N lines]` for content,
@@ -586,6 +590,59 @@ History retrieval is prompted when earlier decisions or missing conversational
 context matter, not on every task. Subagents start without parent history: callers
 brief them on relevant constraints and grant `sessions` when further retrieval is
 needed. No history is automatically injected and no background memory calls run.
+
+`codemode` is an opt-in meta-tool (`codemode = false` in setup, sent as the turn's
+`codemode` flag). It stays registered, but it is offered only when that flag is set
+and the session allowlist includes it or the allowlist is absent. Its description
+is absent from requests that do not offer it. When offered, the description
+recommends batching independent calls, chaining dependent calls, or filtering
+large intermediate results. Direct tools remain available for simple one-off calls.
+
+The argument is JSON `{"code":"..."}`, the body of an async function. Text items
+from `text(value)` appear in order, followed by the `return` value and then
+any console output. A failed script keeps its partial output.
+`image(value)` accepts inline base64 image data, not paths or remote URLs.
+The host detects the format and caps each script at four images and 5 MiB
+of decoded data. The provider adapter takes native tool results as text,
+so images are sent as separate image parts after all results in the round.
+Keep emitted image bytes out of tool result text, the transcript, and audit
+frames. Cold replay retains only the text placeholder.
+`tools.<name>(args)` returns a promise for the tool's text, or for an MCP call,
+a redacted `CallToolResult` object (including server-reported tool failures).
+Transport failures reject. Oversized MCP results (>1 MiB) reject rather
+than becoming partial JSON. Direct MCP output and nested audit output use the
+normalized text. Bash scripts get merged output and typed exit status from
+that same execution log, including non-zero exits. They get a bounded 1 MiB
+head/tail window (plus a marker and full log path on truncation); direct Bash
+calls still return the display tail. Bash runs under the script context and
+rejects on timeout. The script sees tools permitted at its start, including
+cached definitions from lazy MCP servers, but not `codemode` or `subagent`.
+`ALL_TOOLS`, `api()`, `searchTools()`, `describeTool()` and
+`describeNamespace()` use that same snapshot. Discovery neither activates a
+server nor registers its definitions for the model. A permitted call activates
+the server on demand after the guard passes. Script aliases map to original
+registry names, which remain the keys for authorization and auditing. Dispatch
+still rechecks permission and uses the direct call's guard, sandbox, and scrub. Nested calls become
+`codemode_call` audit events (R-audit-log), not buffer regions (R-tool-region).
+
+Independent unguarded reads may overlap, up to four at a time; other calls run
+one at a time without overlapping reads, so a script cannot race edits or
+approval prompts. The bridge bounds the number of pending calls and discards
+queued work when the script settles. The 30-second deadline stops JavaScript
+and prevents queued calls from starting; calls already running are joined and
+may still need their own tool timeout. Returned text uses the shared 2,000-line /
+50 KB cap. Goja has no VM heap cap.
+
+`store(key, value)` and `load(key)` share bounded JSON state between scripts;
+`undefined` deletes a key. Keys must be strings, values at most 262,144 UTF-16
+code units when serialized, and the sum of keys and values at most 1,048,576.
+Writes are private to the script until successful completion. A saved session
+stores each commit as an immutable snapshot in its assets and records only the
+snapshot name in tool-region metadata (not in provider messages). The transcript
+selects the last committed snapshot, so dropping a suffix restores its prior
+state, clearing result text does not, and a fork inherits the snapshot at the
+end of its retained prefix.
+Turns without session assets use in-memory state scoped to the turn.
 
 bash runs inside a bubblewrap (bwrap) sandbox on Linux (agent/safety/sandbox.go): the
 filesystem is bind-mounted read-only, an allowlist (the project, the session
@@ -802,7 +859,9 @@ in the parent's `<yy-mm>/`; named forks live at `<cwd-slug>/<name>/`.
 
 It is JSON Lines, append-only, written by the Lua side from event frames: full tool
 arguments, full results, `attachment` events for image imports, approval decisions, one
-journal line per turn (model, tokens, cost, ms), and one `summary` line per generated
+`codemode_call` per tool call a codemode script makes (name, scrubbed arguments,
+scrubbed result or error; not a `tool_call`, so it does not move the guard board's
+current call), one journal line per turn (model, tokens, cost, ms), and one `summary` line per generated
 session description (`kind` `user` or `answer` plus the `description`), so the history
 of auto-generated titles is durable. Streamed bash output is NOT duplicated here
 (R-live-output-tail). The file is the authoritative record and survives restarts; a fork

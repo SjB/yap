@@ -11,6 +11,8 @@ M.defaults = {
   -- (pi-style ~/.config/yap/AGENTS.md), otherwise this fallback.
   system = "You are a helpful coding assistant. Answer concisely.",
   agents_file = paths.config_home() .. "/yap/AGENTS.md",
+  -- Offer the Code Mode tool. See |yap-codemode|.
+  codemode = false,
   -- Templates are text files inserted into the context by insert()
   -- (a compaction prompt, a snippet, ...); skills are the same but
   -- system-prompt material, merged into the `# @system` message.

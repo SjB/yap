@@ -57,6 +57,9 @@ uses `system`. Like other data paths, it accepts a leading `~`, rejects a
 relative path, and uses an absolute path verbatim. The default is
 `$XDG_CONFIG_HOME/yap/AGENTS.md` (or `~/.config/yap/AGENTS.md`).
 
+`codemode` defaults to false. Set it to true to offer the JavaScript tool
+(|yap-codemode|). While it is false, the tool and its contract are not sent.
+
 `notify_done` defaults to true and notifies when a successful turn completes
 in a hidden buffer, except children reporting to a running parent or sessions
 closing themselves. `User YapTurnDone` carries `{ buf, turn, close_requested }`;
@@ -1366,6 +1369,8 @@ approval rules that sit in front of them (|yap-guard-gate|).
   models         List provider/model combos and their prices.
   close_session  Close the session buffer (and its notes/tail drawers)
                 once the turn has finished.
+  codemode       Run an async JavaScript script that calls the other
+                tools. Off unless |yap-codemode| is enabled.
 
 Configured MCP servers (see the `mcp` block in |yap-configuration|) add their
 tools at runtime, named `mcp_<server>_<tool>`; they are discovered each turn
@@ -1402,6 +1407,74 @@ human approval does not count as idle. That approval appears on the parent's
 Board, and the parent's auto-accept answers it, so a child never needs
 its own board to be opened. Only the final answer reaches the
 parent's context: progress is UI and liveness, never re-sent to the model.
+
+CODEMODE                                                     *yap-codemode*
+
+`codemode` runs a JavaScript script and reports only its output, not the
+intermediate tool results.
+Enable it with `codemode = true` in `setup()`; the default is off, and while
+it is off the tool is not offered. If the session frontmatter has a `tools`
+allowlist, include `codemode` and the tools the script needs. The argument is
+JSON with one field, `code`, the body of an async function. The older `source`
+field is no longer accepted. For example: >
+    const results = await Promise.all([
+      tools.read({path: "README.md"}),
+      tools.read({path: "AGENTS.md"}),
+    ]);
+    return results.map(text => text.split("\n")[0]);
+<
+Use `text(value)` to add a text item without ending the script. The `return`
+value is the final item; `console.log(...)` and other console levels appear
+in a separate block after those items. If a script fails, output already
+emitted is shown before the error. Output is capped at 2,000 lines / 50 KB.
+
+`image(value)` sends an inline image to a vision-capable model. Pass a base64
+`data:` URI, `{image_url: uri}`, or an MCP image block
+`{type: "image", data: base64, mimeType: "image/png"}`. Yap detects PNG,
+JPEG, GIF, or WebP from the bytes. Remote URLs and file paths are not
+accepted. There is a limit of four images and 5 MiB of decoded image data
+per script. Images emitted before a script failure are still sent.
+Yap sends images as a separate attachment message after the tool results.
+The transcript records an image count, not the emitted bytes, so these
+attachments are not available when replaying from the saved transcript.
+
+Most calls resolve to tool text. MCP calls resolve to an object with `content`,
+optional `structuredContent`, and `isError` when the server reports a tool
+failure. Transport errors and other call failures reject the promise.
+MCP results are redacted and rejected if larger than 1 MiB. Direct MCP calls
+still return text. Code Mode Bash calls resolve to `output` (merged stdout
+and stderr), `truncated`, `exit_code`, and `wall_time_seconds`, even for a
+non-zero exit. Bash timeouts reject the promise. Output over 1 MiB keeps the
+first and last 512 KiB and reports `full_output_path` or `full_output_error`.
+Direct Bash calls still return the smaller display tail. Independent unguarded
+reads can overlap; other calls run serially. Await work before returning.
+Scripts see the permitted tools, including cached tools from lazy MCP servers,
+except `codemode` and `subagent`. Use `ALL_TOOLS` to list them, `await api("read")`
+to see a signature, or `await api({query: "find files"})` to search. For
+structured lookups use `await searchTools(query, {limit, namespace})`,
+`await describeTool(name)`, or `await describeNamespace(name)`. These lookups
+use cached definitions and do not activate lazy MCP servers. Calling
+an allowed lazy tool activates its server before dispatch, without a separate
+loader call. An MCP tool such as `mcp_dev-radius_search` can also be called as
+`tools.mcp__dev_radius__search(args)`. Use the original Yap name in allowlists.
+Use `"name" in tools` to check for a tool; reading a missing member throws.
+
+Nested calls use the same guard and sandbox as direct calls, and do not become
+separate tool regions. The 30-second deadline stops the script, but Yap still
+waits for already-running tools to finish.
+
+`store(key, value)` saves a small JSON value. Keys are strings. `load(key)`
+returns a fresh copy, or `undefined` if the key is absent. To delete a key,
+call `store(key, undefined)`. A script can read its own writes, but only
+successful scripts commit changes. Values are limited to 262,144 UTF-16 code
+units of JSON; all keys and values together are limited to 1,048,576.
+
+Saved sessions keep snapshots in their assets directory. The transcript
+references the active snapshot, so forks and rewinds use the latest snapshot
+in their retained history. `:YapClear` leaves the reference intact. Without session
+assets, state lasts only for the current turn. Use it for IDs, cursors, and
+summaries, not secrets: snapshots are ordinary files that can sync and be
+copied with the session.
 
 ==============================================================================
 13. LANGUAGE SERVER                                            *yap-lsp*

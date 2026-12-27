@@ -112,6 +112,7 @@ func runParallelRound(calls []llm.ToolCall, round int, slots bool, canonical io.
 type taskResult struct {
 	result, ui string
 	outcome    *wire.ToolOutcome
+	imageURLs  []string
 }
 
 // staticGate runs a tool's deterministic guard rules before it executes. A
@@ -150,10 +151,18 @@ func availableTools(allowed *[]string) string {
 	var names []string
 	if allowed == nil {
 		for _, t := range tools.All() {
+			if t.Name == "codemode" && !tools.CodemodeEnabled() {
+				continue
+			}
 			names = append(names, t.Name)
 		}
 	} else {
-		names = append(names, *allowed...)
+		for _, name := range *allowed {
+			if name == "codemode" && !tools.CodemodeEnabled() {
+				continue
+			}
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	return strings.Join(names, ", ")
@@ -161,18 +170,40 @@ func availableTools(allowed *[]string) string {
 
 func runTool(tool *tools.Tool, call llm.ToolCall) taskResult {
 	result, ui, outcome, err := tool.RunOutcome(call.Input)
+	var images []string
+	if outcome != nil {
+		images = outcome.ImageURLs
+		if outcome.Type == "" {
+			outcome = nil
+		}
+	}
+	if len(images) > 0 {
+		if result != "" {
+			result += "\n\n"
+		}
+		result += fmt.Sprintf("[Code Mode emitted %d image(s)]", len(images))
+	}
 	if err != nil {
-		result, ui = "error: "+err.Error(), ""
+		if call.Name == "codemode" && result != "" {
+			// A failed script can still have emitted text and console output.
+			result += "\n\nScript error:\n" + err.Error()
+		} else {
+			result = "error: " + err.Error()
+		}
+		ui = ""
 		if outcome == nil {
 			outcome = wire.AbnormalOutcome("error")
 		}
 	} else {
 		result = render.FenceResult(call.Name, string(call.Input), result)
 	}
-	return taskResult{result: safety.Scrub(result), ui: ui, outcome: outcome}
+	return taskResult{result: safety.Scrub(result), ui: ui, outcome: outcome, imageURLs: images}
 }
 
 func callTool(call llm.ToolCall, allowed *[]string) taskResult {
+	if call.Name == "codemode" && !tools.CodemodeEnabled() {
+		return taskResult{result: "error: codemode is disabled", outcome: wire.AbnormalOutcome("error")}
+	}
 	if !allowedTool(call.Name, allowed) {
 		return taskResult{result: "error: unknown tool " + call.Name + "; available tools: " + availableTools(allowed), outcome: wire.AbnormalOutcome("error")}
 	}

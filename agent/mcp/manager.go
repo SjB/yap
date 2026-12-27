@@ -228,7 +228,22 @@ func (m *Manager) toolsLocked(name string) []Tool {
 			continue
 		}
 		info := s.pub[pub]
-		out = append(out, Tool{Name: pub, Description: info.desc, InputSchema: info.schema, Server: name})
+		out = append(out, Tool{Name: pub, Description: info.desc, InputSchema: info.schema, Server: name, LocalName: info.original})
+	}
+	return out
+}
+
+// PendingTools returns cached definitions for inactive lazy servers, without
+// activating them. Only the winning owner of each public tool is included.
+func (m *Manager) PendingTools() []Tool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Tool
+	for _, name := range slices.Sorted(maps.Keys(m.servers)) {
+		s := m.servers[name]
+		if s.cfg.Lazy && !s.active {
+			out = append(out, m.toolsLocked(name)...)
+		}
 	}
 	return out
 }
@@ -269,6 +284,15 @@ func (m *Manager) LazyServerFor(publicName string) (string, bool) {
 // Call invokes the tool behind publicName with args, returning the normalized
 // result text.
 func (m *Manager) Call(ctx context.Context, publicName string, args json.RawMessage) (string, error) {
+	res, err := m.CallResult(ctx, publicName, args)
+	if err != nil {
+		return "", err
+	}
+	return res.Text(), nil
+}
+
+// CallResult invokes a tool and returns its protocol result before text normalization.
+func (m *Manager) CallResult(ctx context.Context, publicName string, args json.RawMessage) (Result, error) {
 	m.mu.Lock()
 	var cl serverClient
 	var original string
@@ -279,13 +303,9 @@ func (m *Manager) Call(ctx context.Context, publicName string, args json.RawMess
 	}
 	m.mu.Unlock()
 	if cl == nil {
-		return "", fmt.Errorf("unknown MCP tool %q", publicName)
+		return Result{}, fmt.Errorf("unknown MCP tool %q", publicName)
 	}
-	res, err := cl.callTool(ctx, original, args)
-	if err != nil {
-		return "", err
-	}
-	return res.Text(), nil
+	return cl.callTool(ctx, original, args)
 }
 
 // Close disconnects every server.

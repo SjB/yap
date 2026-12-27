@@ -68,9 +68,12 @@ type Request struct {
 	// sessions. Set by the frontend from the live config; empty for a
 	// one-shot `yap send`.
 	SessionsDir string `json:"sessions_dir,omitempty"`
+	// Codemode is the master switch for offering the tool this turn.
+	Codemode bool `json:"codemode,omitempty"`
 }
 
 // providerToolDefs converts registered tools (compiled-in plus MCP) to adapter Tool definitions.
+// codemode is omitted unless this turn enabled it, so its contract is not sent otherwise.
 func providerToolDefs(allowed *[]string) []llm.Tool {
 	permitted := map[string]bool{}
 	if allowed != nil {
@@ -84,6 +87,9 @@ func providerToolDefs(allowed *[]string) []llm.Tool {
 	}
 	defs := make([]llm.Tool, 0, len(all))
 	for _, t := range all {
+		if t.Name == "codemode" && !tools.CodemodeEnabled() {
+			continue
+		}
 		if allowed != nil && !permitted[t.Name] {
 			continue
 		}
@@ -470,6 +476,16 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 		return err
 	}
 	tools.SetNetworkGuard(cfg.NetworkGuard)
+	tools.SetCodemodeEnabled(req.Codemode)
+	defer tools.SetCodemodeEnabled(false)
+	var scriptState codemodeTurnState
+	if req.Transcript != "" {
+		scriptState.assets, scriptState.transcript = req.AssetsDir, req.Transcript
+	}
+	bridge := codemodeBridge(req.Tools)
+	bridge.LoadState, bridge.SaveState = scriptState.load, scriptState.save
+	tools.SetCodemodeBridge(bridge)
+	defer tools.SetCodemodeBridge(tools.CodemodeBridge{})
 	utils.SetFrontendCwd(req.Cwd)
 	utils.SetAssetsBase(req.AssetsDir)
 	utils.SetCacheBase(req.CacheDir)
@@ -863,6 +879,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			out.Flush()
 			continue
 		}
+		var scriptAttachments []llm.Part
 		for _, call := range t.calls {
 			// Flush the session-visible call before publishing its audit event.
 			// Both are frames on one channel, so the header is on the wire
@@ -921,6 +938,11 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 				}
 			}
 			render.EmitToolEvents(out, events...)
+			if call.Name == "codemode" {
+				if event := scriptState.takeEvent(); event != nil {
+					render.EmitToolEvents(out, event)
+				}
+			}
 			render.EmitToolCloser(out)
 			wire.EmitEvent(map[string]any{"type": "tool_result", "id": call.ID, "name": call.Name, "bytes": len(result), "result": result})
 			wrote, trail = true, 2 // regions self-terminate with a blank line
@@ -933,6 +955,17 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 					ToolOutput: result,
 				}},
 			})
+			if len(value.imageURLs) > 0 {
+				scriptAttachments = append(scriptAttachments, llm.Part{Type: llm.PartText, Text: "Code Mode image output for tool call " + call.ID + ":"})
+				for _, url := range value.imageURLs {
+					scriptAttachments = append(scriptAttachments, llm.Part{Type: llm.PartImage, URL: url})
+				}
+			}
+		}
+		// The provider adapter's native tool results are text-only. Put image
+		// inputs after the entire tool round, not between call/result pairs.
+		if len(scriptAttachments) > 0 {
+			messages = append(messages, llm.Message{Role: llm.RoleUser, Content: scriptAttachments})
 		}
 		out.Flush()
 	}

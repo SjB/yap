@@ -433,7 +433,7 @@ func TestWriteEdit(t *testing.T) {
 
 func TestSchemasAndValidation(t *testing.T) {
 	// generated schemas are valid JSON; edit's mentions oldText; no leaks
-	for _, name := range []string{"bash", "close_session", "edit", "fetch", "glob", "models", "read", "search", "sessions", "write"} {
+	for _, name := range []string{"bash", "close_session", "codemode", "edit", "fetch", "glob", "models", "read", "search", "sessions", "write"} {
 		tl, ok := Get(name)
 		if !ok {
 			t.Fatalf("%s not registered", name)
@@ -546,7 +546,7 @@ func TestToolSchemasHaveNoRefs(t *testing.T) {
 
 // TestToolsOnlyToolFiles guards the package layout: every non-test .go file
 // except tools.go (the registry) must define exactly one tool and
-// self-register via Register. MCP tools are not files here (see the package
+// self-register via Register or RegisterWithScript. MCP tools are not files here (see the package
 // doc). Helpers that tools need belong in agent/utils, not here.
 func TestToolsOnlyToolFiles(t *testing.T) {
 	entries, err := os.ReadDir(".")
@@ -562,7 +562,7 @@ func TestToolsOnlyToolFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(data), "Register(") {
+		if !strings.Contains(string(data), "Register(") && !strings.Contains(string(data), "RegisterWithScript(") {
 			t.Errorf("%s: non-tool file in agent/tools — helpers belong in agent/utils", name)
 		}
 	}

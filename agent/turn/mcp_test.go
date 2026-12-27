@@ -24,8 +24,10 @@ type fakeManager struct {
 	activateTools []mcp.Tool // returned by Activate (the server's real tools)
 	lazyServer    string     // server name LazyServerFor resolves; "" means unknown
 	callOut       string
+	callResult    *mcp.Result
 	callErr       error
 	active        bool
+	activations   int
 	calls         int
 	contexts      []context.Context
 	closed        bool
@@ -41,25 +43,39 @@ func (f *fakeManager) Sync(context.Context, map[string]mcp.ServerConfig) ([]mcp.
 	return out, nil
 }
 
-func (f *fakeManager) Call(ctx context.Context, _ string, _ json.RawMessage) (string, error) {
+func (f *fakeManager) CallResult(ctx context.Context, _ string, _ json.RawMessage) (mcp.Result, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
 	f.contexts = append(f.contexts, ctx)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return mcp.Result{}, err
 	}
 	if f.callErr != nil {
-		return "", f.callErr
+		return mcp.Result{}, f.callErr
 	}
-	return f.callOut, nil
+	if f.callResult != nil {
+		return *f.callResult, nil
+	}
+	block, err := json.Marshal(map[string]string{"type": "text", "text": f.callOut})
+	return mcp.Result{Content: []json.RawMessage{block}}, err
 }
 
 func (f *fakeManager) Activate(string) ([]mcp.Tool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.active = true
+	f.activations++
 	return f.activateTools, nil
+}
+
+func (f *fakeManager) PendingTools() []mcp.Tool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.active || f.lazyServer == "" {
+		return nil
+	}
+	return append([]mcp.Tool(nil), f.activateTools...)
 }
 
 func (f *fakeManager) LazyServerFor(name string) (string, bool) {

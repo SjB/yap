@@ -13,6 +13,7 @@ package tools
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -33,7 +34,11 @@ type Tool struct {
 	Name        string
 	Description string
 	Schema      json.RawMessage // generated from the tool's Args struct
+	Namespace   string          // optional originating server
+	ScriptType  string          // optional TypeScript return type for Code Mode
+	LocalName   string          // name within the namespace
 	run         func(args json.RawMessage) (result, ui string, err error)
+	runScript   ScriptRunner
 	runOutcome  func(json.RawMessage) (string, string, *wire.ToolOutcome, error)
 }
 
@@ -64,10 +69,27 @@ func (t *Tool) RunOutcome(args json.RawMessage) (string, string, *wire.ToolOutco
 	return result, ui, nil, err
 }
 
+// ScriptRunner returns the normal audit text and an optional JSON script value.
+type ScriptRunner func(context.Context, json.RawMessage) (string, json.RawMessage, error)
+
+// RunScript uses the script-specific result when available, otherwise text.
+func (t *Tool) RunScript(ctx context.Context, args json.RawMessage) (string, json.RawMessage, error) {
+	if t.runScript != nil {
+		return t.runScript(ctx, args)
+	}
+	text, _, _, err := t.RunOutcome(args)
+	return text, nil, err
+}
+
 // Register adds a tool; called from each tool file's init(). T is the
 // tool's argument struct: json tags name the parameters (omitempty =
 // optional), jsonschema tags carry descriptions.
 func Register[T any](name, description string, run func(args *T) (result, ui string, err error), outcomeRun ...func(*T, **wire.ToolOutcome) (string, string, error)) {
+	RegisterWithScript(name, description, run, "", nil, outcomeRun...)
+}
+
+// RegisterWithScript adds a typed tool with an optional structured Code Mode result.
+func RegisterWithScript[T any](name, description string, run func(*T) (string, string, error), scriptType string, script func(context.Context, *T) (string, json.RawMessage, error), outcomeRun ...func(*T, **wire.ToolOutcome) (string, string, error)) {
 	// Inline every nested struct; do not emit $defs/$ref. Moonshot's
 	// schema validator rejects $ref to $defs as "infinite recursion
 	// without termination condition".
@@ -82,29 +104,43 @@ func Register[T any](name, description string, run func(args *T) (result, ui str
 	if err != nil {
 		panic(fmt.Sprintf("tools: %s: %v", name, err))
 	}
-	validated := func(raw json.RawMessage) (string, string, error) {
+	parse := func(raw json.RawMessage) (*T, error) {
 		if err := validate(raw); err != nil {
-			return "", "", err
+			return nil, err
 		}
 		var args T
 		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", "", fmt.Errorf("invalid arguments: %v", err)
+			return nil, fmt.Errorf("invalid arguments: %v", err)
 		}
-		return run(&args)
+		return &args, nil
+	}
+	validated := func(raw json.RawMessage) (string, string, error) {
+		args, err := parse(raw)
+		if err != nil {
+			return "", "", err
+		}
+		return run(args)
 	}
 	var runOutcome func(json.RawMessage) (string, string, *wire.ToolOutcome, error)
 	if len(outcomeRun) > 0 {
 		runOutcome = func(raw json.RawMessage) (string, string, *wire.ToolOutcome, error) {
-			if err := validate(raw); err != nil {
-				return "", "", nil, err
-			}
-			var args T
-			if err := json.Unmarshal(raw, &args); err != nil {
+			args, err := parse(raw)
+			if err != nil {
 				return "", "", nil, err
 			}
 			var outcome *wire.ToolOutcome
-			result, ui, err := outcomeRun[0](&args, &outcome)
+			result, ui, err := outcomeRun[0](args, &outcome)
 			return result, ui, outcome, err
+		}
+	}
+	var runScript ScriptRunner
+	if script != nil {
+		runScript = func(ctx context.Context, raw json.RawMessage) (string, json.RawMessage, error) {
+			args, err := parse(raw)
+			if err != nil {
+				return "", nil, err
+			}
+			return script(ctx, args)
 		}
 	}
 	registryMu.Lock()
@@ -113,6 +149,8 @@ func Register[T any](name, description string, run func(args *T) (result, ui str
 		Name:        name,
 		Description: description,
 		Schema:      schemaJSON,
+		ScriptType:  scriptType,
+		runScript:   runScript,
 		run:         validated,
 		runOutcome:  runOutcome,
 	}
@@ -152,6 +190,17 @@ func compileSchema(schemaJSON json.RawMessage) (func(json.RawMessage) error, err
 // external servers at runtime. It returns an error instead of panicking so a
 // malformed server schema cannot crash the backend.
 func RegisterRaw(name, description string, schemaJSON json.RawMessage, run func(json.RawMessage) (string, string, error)) error {
+	return RegisterNamespacedRaw(name, description, schemaJSON, "", "", run)
+}
+
+// RegisterNamespacedRaw is RegisterRaw with script discovery metadata. The
+// registry key, permissions and direct tool declarations still use name.
+func RegisterNamespacedRaw(name, description string, schemaJSON json.RawMessage, namespace, localName string, run func(json.RawMessage) (string, string, error)) error {
+	return RegisterScriptRaw(name, description, schemaJSON, namespace, localName, run, "", nil)
+}
+
+// RegisterScriptRaw registers a raw tool with a separate, validated script runner.
+func RegisterScriptRaw(name, description string, schemaJSON json.RawMessage, namespace, localName string, run func(json.RawMessage) (string, string, error), scriptType string, script ScriptRunner) error {
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	if _, exists := registry[name]; exists {
@@ -167,7 +216,15 @@ func RegisterRaw(name, description string, schemaJSON json.RawMessage, run func(
 		}
 		return run(raw)
 	}
-	t := &Tool{Name: name, Description: description, Schema: schemaJSON, run: validated}
+	t := &Tool{Name: name, Description: description, Schema: schemaJSON, Namespace: namespace, LocalName: localName, ScriptType: scriptType, run: validated}
+	if script != nil {
+		t.runScript = func(ctx context.Context, raw json.RawMessage) (string, json.RawMessage, error) {
+			if err := validate(raw); err != nil {
+				return "", nil, err
+			}
+			return script(ctx, raw)
+		}
+	}
 	registry[name] = t
 	return nil
 }

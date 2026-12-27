@@ -54,6 +54,8 @@ type Tool struct {
 	InputSchema json.RawMessage
 	// Server is the originating server name (set for every MCP tool).
 	Server string
+	// LocalName is the original server-side tool name.
+	LocalName string
 	// Loader marks a lazy server's single loader tool: calling it activates
 	// the server's real tools rather than running a server tool.
 	Loader bool
@@ -63,7 +65,7 @@ type Tool struct {
 // blocks as raw JSON; StructuredContent is set when the server returned
 // structured output.
 type Result struct {
-	Content           []json.RawMessage
-	StructuredContent json.RawMessage
-	IsError           bool
+	Content           []json.RawMessage `json:"content"`
+	StructuredContent json.RawMessage   `json:"structuredContent,omitempty"`
+	IsError           bool              `json:"isError,omitempty"`
 }
