@@ -107,8 +107,8 @@ type Result struct {
 type Params struct {
 	Messages []Message
 	Tools    []Tool
-	// PromptCacheKey identifies a session for OpenAI cache accounting and
-	// ChatGPT HTTP session affinity. Empty omits it.
+	// PromptCacheKey is the opaque session identifier for provider cache
+	// routing. Empty means there is no persistent session.
 	PromptCacheKey string
 }
 
