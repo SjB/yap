@@ -95,6 +95,7 @@ M.defaults = {
     live = "<leader>t",
     scratch = "<leader>s",
     insert = "<C-CR>",
+    pick_skill = "<leader>k",
     sessions = "<leader>y",
     sessions_all = "<leader>Y",
     symbols = "<leader>p",

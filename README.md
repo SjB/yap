@@ -157,8 +157,10 @@ and MCP setup.
 | `<leader>b` | Open or close Yap Board.                            |
 | `<leader>y` / `<leader>Y` | Pick a saved session in this project / all projects. |
 | `<C-Enter>` | Pick a template.                                    |
+| `<leader>k` | Pick and merge a skill, including user-only skills.  |
 
-In scratch, `<C-Enter>` inserts template text at the cursor without sending.
+In scratch, `<C-Enter>` inserts template text and `<leader>k` inserts a skill
+body at the cursor without sending.
 Transcript shortcuts are configurable through `setup({ keymaps = ... })`,
 except session cycling. Board actions use fixed keys.
 `g?` opens regular Vim help in every Yap panel; Board also accepts `?`.

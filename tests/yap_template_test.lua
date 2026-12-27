@@ -24,7 +24,10 @@ yap.setup({
 
 -- the skills list for the About Yap prefix resolves description
 local skills = require("harness.client.template").skills_intro_lines()
-assert(vim.deep_equal(skills, { "- frontend: Review frontend code" }), "skills intro: " .. vim.inspect(skills))
+assert(
+  vim.deep_equal(skills, { "- frontend: Review frontend code (`" .. tmp .. "/skills/frontend.md`)" }),
+  "skills intro: " .. vim.inspect(skills)
+)
 
 -- a new buffer's system block holds only the user's system prompt: skills are
 -- injected in the About Yap prefix on send, not baked in here
